@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "serda-dev/Jamba2-3B-Turkish-SFT-v4-20261018",
+  "slug": "serda-dev-jamba2-3b-turkish-sft-v4-20261018",
+  "author": "serda-dev",
+  "url": "https://huggingface.co/serda-dev/Jamba2-3B-Turkish-SFT-v4-20261018",
+  "created_at": "2026-10-17T23:54:20.000Z",
+  "updated_at": "2026-12-27T13:18:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6084767944,
+  "storage_human": "6.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

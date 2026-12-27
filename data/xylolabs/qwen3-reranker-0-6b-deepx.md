@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Qwen3-Reranker-0.6B-DEEPX es una cuantizacion a 8 bits del modelo de reranking Qwen/Qwen3-Reranker-0.6B, empaquetada como grafos DXNN v9 para la NPU DEEPX DX-M1. La publica Xylolabs como proyecto comunitario independiente, no afiliado a DEEPX Co., Ltd., y se distribuye mediante la libreria dxrt junto con el runtime dx-open-runtime.
+Xylolabs/Qwen3-Reranker-0.6B-DEEPX es una version cuantizada a 8 bits del modelo de reranking Qwen/Qwen3-Reranker-0.6B, empaquetada como grafos DXNN v9 completos para la NPU de borde DEEPX DX-M1. Lo distribuye Xylolabs como proyecto comunitario independiente, no afiliado a DEEPX Co., Ltd., y su proposito es ejecutar un cross-encoder de ranking de texto enteramente sobre silicio NPU de bajo consumo en lugar de sobre GPU o CPU.
 
-El modelo resuelve la segunda etapa de los pipelines de recuperacion de informacion: dada una consulta y un conjunto de documentos candidatos, asigna una probabilidad de relevancia a cada par consulta-documento. Al ejecutar el modelo sobre una NPU de bajo consumo en lugar de una GPU, permite desplegar reranking en entornos de borde, estaciones de trabajo o servidores de bajo perfil termico.
+El modelo base es un transformer denso de 0,6B parametros de la familia Qwen3, especializado en reranking de pares consulta-documento con una ventana de contexto de 32k y soporte de mas de 100 idiomas. Esta variante concreta no es un modelo nuevo: conserva los pesos del original y los traduce a 48 grafos DXNN (`l00_qkv`, 28 bloques transformer fusionados y 19 shards de LM-head) que permanecen residentes en 0,56 GiB de DRAM de la NPU, con carga inferior al segundo y sin intercambio de bancos de memoria.
 
-Su relevancia actual radica en que el modelo base Qwen3-Reranker-0.6B ofrece 32k tokens de contexto y soporte para mas de 100 idiomas, y esta variante lo lleva a un formato ejecutable en hardware dedicado con 0.56 GiB de huella en DRAM de NPU, carga inferior a medio segundo y sin intercambio de bancos de memoria.
+Es relevante ahora porque demuestra que un reranker moderno de 0,6B puede desplegarse en un modulo M.2 de bajo consumo con latencias de 1,62 s por par (15,3 ms por token) y sin perdida apreciable de fidelidad frente a PyTorch FP32: correlacion de Pearson de 0,999851 y ROC-AUC de 1,0000 en 16 pares EN/KO. Para equipos que construyen pipelines RAG o motores de busqueda en el borde, abre una via de inferencia local sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de Qwen3, cuantizado a 8 bits y compilado a grafos DXNN v9 |
-| Parametros totales | 0.6B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32k (contexto de entrenamiento del modelo base); los benchmarks de esta variante usan `--ctx 512` |
-| Tipos de cuantizacion | 8 bits (grafos DXNN v9); KV cache en FP32 o INT8 |
-| Idiomas soportados | Mas de 100 idiomas segun el modelo base; la model card de esta variante no detalla lista propia |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Grafos DXNN v9 (48 grafos: `l00_qkv`, 28 bloques transformer fusionados y 19 fragmentos de LM-head) mas `pack/tokenizer.json` |
+| Arquitectura | Transformer denso derivado de Qwen3-Reranker-0.6B, cuantizado a 8 bits y compilado a grafos DXNN v9 para NPU DX-M1 |
+| Parametros totales | 0,6B (modelo base) |
+| Parametros activos | No aplica: modelo denso, no es MoE |
+| Longitud de contexto | 32k tokens (segun el modelo base) |
+| Tipos de cuantizacion | 8 bits (grafos DXNN v9 completos); KV cache disponible en FP32 e INT8 en runtime |
+| Idiomas soportados | Mas de 100 idiomas (modelo base); no se detalla lista especifica |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen3-Reranker-0.6B) |
+| Formato de pesos | Grafos DXNN v9 empaquetados en `pack` y `graphs` para dx-open-runtime (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Qwen3-Reranker-0.6B, es un transformer denso de 0.6B parametros derivado de la familia Qwen3, especializado en reranking de texto. Produce una puntuacion de relevancia por par consulta-documento mediante la comparacion de probabilidades entre dos tokens de respuesta (`yes`/`no`, IDs 9693 y 2152) aplicando softmax sobre los logits de la ultima posicion. Admite instrucciones definidas por el usuario para adaptar el comportamiento a tareas, idiomas o escenarios concretos.
+El modelo base Qwen3-Reranker-0.6B es un transformer denso de la serie Qwen3 Embedding, disenado especificamente para tareas de ranking de texto: recibe un par consulta-documento y produce una probabilidad de relevancia mediante la comparacion de las probabilidades de los tokens `yes`/`no` (IDs 9693 y 2152). Soporta instrucciones definidas por el usuario para ajustar el comportamiento en dominios, idiomas o escenarios concretos.
 
-La variante DEEPX no cambia la arquitectura: cuantiza los pesos a 8 bits y los compila en 48 grafos DXNN v9 que permanecen residentes en 0.56 GiB de DRAM de la NPU. No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento, el numero de tokens, ni de si el modelo base uso RLHF o DPO. La model card cita el paper arXiv:2506.05176 y reproduce parcialmente la documentacion de Qwen, pero no describe el proceso de cuantizacion mas alla de indicar la precision 8 bits.
+Esta variante de Xylolabs no reentrena el modelo: aplica una cuantizacion a 8 bits y compila los pesos del checkpoint `e61197ed4502` de Qwen3-Reranker-0.6B a 48 grafos DXNN v9 ejecutables por dx-open-runtime sobre la NPU DX-M1. La innovacion tecnica principal es el empaquetado completo en memoria de NPU (0,56 GiB) con carga de 0,40-0,44 s, ademas del soporte de decodificacion con KV cache en FP32 o INT8 y el flag `--async-reap` del runtime. No se ha publicado informacion sobre el proceso de entrenamiento, datos, RLHF/DPO ni composicion del dataset del modelo base en la informacion disponible.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento mediante puntuacion de probabilidad yes/no.
-- Instrucciones definidas por el usuario para ajustar el ranking a tareas o dominios.
-- Recuperacion multilingue y entre idiomas segun las capacidades del modelo base (100+ idiomas), incluyendo recuperacion de codigo.
-- Comprension de textos largos: el modelo base soporta contextos de hasta 32k tokens.
-- Ejecucion en NPU DEEPX DX-M1 con carga completa de los grafos en 0.40-0.44 s y sin intercambio de bancos.
-- Soporte de KV cache en FP32 o INT8 mediante el runtime dx-open-runtime.
-- No dispone de generacion de texto abierta: el pipeline es `text-ranking`, no de chat.
+- Reranking de texto: puntua pares consulta-documento y devuelve probabilidades de relevancia (2-way `yes`/`no`).
+- Recuperacion de informacion: reordenacion de resultados de un retriever para pipelines RAG.
+- Busqueda multilingue y cross-lingual: mas de 100 idiomas segun el modelo base, con demostracion en pares EN/KO.
+- Recuperacion de codigo: el modelo base cubre recuperacion de codigo y bitext mining.
+- Clasificacion de texto y clustering (capacidades heredadas del base).
+- Longitud de contexto de 32k tokens, apta para documentos largos.
+- Instrucciones definidas por el usuario para adaptar el ranking a tareas concretas.
+- Ejecucion autonomica en NPU DX-M1 sin GPU.
+- Soporta KV cache FP32 e INT8 en el runtime dx-open-runtime.
+- No se documenta soporte de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG de borde: tras una busqueda vectorial con un modelo de embedding pequeno, el reranker reordena los documentos candidatos en la propia NPU DX-M1, evitando el coste y la latencia de enviar los pares a una GPU o a un servicio en la nube.
-- Busqueda documental en entornos con privacidad estricta: al ejecutarse localmente sobre hardware de bajo consumo, los documentos no salen del dispositivo, lo que resulta adecuado para expedientes medicos, legales o financieros.
-- Motor de busqueda interna en estaciones de trabajo: hasta 512 tokens de contexto y una latencia de 1.62 s por par (15.3 ms/token) permiten reordenar decenas de candidatos por consulta en un PC con una NPU M.2, sin ocupar la GPU del sistema.
-- Recuperacion de codigo en asistentes de desarrollo: el modelo base cubre recuperacion de codigo y mas de 100 idiomas, por lo que puede priorizar fragmentos de codigo o documentacion tecnica antes de pasarlos a un LLM generador.
-- Clasificacion y filtrado de candidatos en procesos de seleccion o moderacion: el reranker puntua pares consulta-documento con una probabilidad calibrada (MAE 0.0042 frente a PyTorch FP32 en 16 pares), lo que permite fijar umbrales de relevancia reproducibles.
-- Sistemas de recomendacion de contenido textual: combinado con un indice de embeddings, el modelo reordena articulos, noticias o fichas de producto segun la consulta del usuario con instrucciones especificas por dominio.
-- Despliegue en hardware embebido con restricciones termicas: la ejecucion completa cabe en 0.56 GiB de DRAM de la NPU y opera por debajo de 70 C, lo que facilita su integracion en dispositivos sin refrigeracion activa.
+- Reordenacion de resultados en un motor de busqueda local: el modelo evalua el par consulta-documento y devuelve la probabilidad de relevancia; con 32k de contexto puede puntuar pasajes largos y funciona en un modulo M.2 sin servidor GPU.
+- Pipeline RAG en dispositivos de borde: tras la recuperacion vectorial, el reranker refina el top-k antes de pasar los documentos al LLM generador, reduciendo ruido contextual en entornos con recursos limitados.
+- Asistente de documentacion tecnica on-premise: desplegado sobre una NPU DX-M1 dentro de una maquina industrial o embebida, reordena fragmentos de manuales multilingues sin enviar datos a la nube.
+- Clasificacion de tickets de soporte: se pueden definir instrucciones de usuario que conviertan el reranker en un clasificador de relevancia por categoria o idioma, con inferencia completamente local.
+- Busqueda de codigo en repositorios internos: el modelo base soporta recuperacion de codigo; la variante cuantizada permite reordenar resultados de un indice de codigo en una estacion de desarrollo con NPU.
+- Filtrado de contenido en el borde: dado un par consulta-texto, se descartan documentos no relevantes en tiempo de ejecucion antes de procesarlos, con carga de grafo sub-segundo y latencia de ~1,62 s por par.
+- Evaluacion offline de conjuntos de pares: el runtime expone logits FP32 y permite comparar probabilidades frente a PyTorch FP32, util para validar la fidelidad de la cuantizacion en un pipeline de pruebas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados comparan la variante DEEPX ejecutada en silicio real con PyTorch FP32, no frente a otros modelos. Se midieron 16 pares consulta-documento en ingles y coreano sobre una placa DX-M1 M.2 (PCIe 3.0 x4), CPU Ryzen 5 9600X, firmware 2.8.1 y `dx-open-runtime` v0.5.0.
+Resultados publicados en la model card, evaluados en DX-M1 M.2 (PCIe 3.0 x4, firmware 2.8.1 salvo indicacion), Ryzen 5 9600X, dxm1-open 3.2.2 y dx-open-runtime v0.5.0, con `--fast --spin-us 2000`, `--ctx 512` y temperatura <= 70 C. La comparacion de reranking se realiza sobre 16 pares EN/KO frente a PyTorch FP32.
 
 | Metrica | Valor |
 |---|---:|
-| Correlacion de Pearson en 16 pares (silicio real) | 0.999851 |
-| ROC-AUC en 16 pares | 1.0000 |
-| Coincidencia por pares / binaria | 8/8 y 16/16 (MAE 0.0042) |
-| KL media de vocabulario / coseno en 16 pares | 0.0254 / 0.9899 |
-| Latencia media de reranking (106.1 tokens/pares de media) | 1.62 s por par (15.3 ms por token) |
-| Huella en NPU | 0.56 GiB (48 grafos, carga de 0.40-0.44 s) |
-| Decodificacion 128-in/128-out con KV en FP32 | 46.69 tokens/s |
-| Decodificacion 128-in/128-out con `--async-reap` y KV en INT8 | 45.70 y 49.73 tokens/s |
+| Correlacion de Pearson / ROC-AUC (16 pares, silicio real) | 0,999851 / 1,0000 |
+| Coincidencia pairwise / binaria | 8/8 / 16/16 (MAE 0,0042) |
+| KL medio sobre vocabulario / coseno (16 pares) | 0,0254 / 0,9899 |
+| Latencia media de reranking (106,1 tok/pair de media) | 1,62 s/pair (15,3 ms/tok) |
+| Huella en NPU | 0,56 GiB (48 grafos, carga de 0,40-0,44 s) |
+| Decode 128-in/128-out, KV FP32 (media de 4 ejecuciones, firmware 2.8.1) | 46,69 tok/s |
+| Decode 128-in/128-out, `--async-reap` / KV INT8 (firmware 2.7.6, 63 C) | 45,70 / 49,73 tok/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, MTEB o similares) para esta variante en la informacion disponible. La model card reproduce el texto de Qwen sobre MTEB, pero el detalle disponible no incluye tabla de resultados.
+No se proporcionan resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, MTEB) para esta variante en la informacion disponible; la tarjeta menciona que el modelo base de 8B ocupa el puesto 1 en MTEB multilingue con 70,58 (a 5 de junio de 2025), pero ese dato corresponde al modelo base de embedding, no a esta variante.
 
 ## Requisitos de hardware
 
-- VRAM o memoria NPU: 0.56 GiB de DRAM de NPU para los 48 grafos; el repositorio ocupa 0.9 GB en disco.
-- GPU o acelerador recomendado: NPU DEEPX DX-M1 en formato M.2 con PCIe 3.0 x4. No es un modelo pensado para GPU convencional.
-- GPU de consumo: no aplica; el modelo se distribuye en grafos DXNN, no en safetensors ni GGUF, por lo que no puede cargarse en una RTX 4090 u otra GPU sin reconvertir.
-- Runtime y despliegue: `dx-open-runtime` v0.5.0 (binario `dx_open_llm`, compilado con Cargo en Linux), driver `dxm1-open` y libreria `dxrt`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y rendimiento: 1.62 s por par de 106.1 tokens de media (15.3 ms por token) para reranking; 46.69 tokens/s en decodificacion 128-in/128-out con KV en FP32 y hasta 49.73 tokens/s con KV en INT8 y `--async-reap`.
-- Temperatura de operacion: los benchmarks se ejecutaron a 70 C o menos.
-- Contexto de ejecucion: los benchmarks emplean `--ctx 512` con las opciones `--fast --spin-us 2000`, aunque el modelo base soporta ventanas de 32k.
+- VRAM/NPU DRAM: 0,56 GiB de memoria de la NPU DX-M1 para los 48 grafos, con carga de 0,40-0,44 s y sin intercambio de bancos.
+- Acelerador recomendado: DEEPX DX-M1 en modulo M.2 (PCIe 3.0 x4). No se documenta ejecucion en GPU A100, H100 o RTX 4090 para este artefacto, que depende de dx-open-runtime.
+- Cabe en GPU consumer: no aplica a este formato; los grafos DXNN solo se ejecutan en la NPU DX-M1.
+- Plataforma de host: Ubuntu 26.04 x86-64 con AVX2/FMA, driver dxm1-open y `curl` (segun la guia de inicio).
+- Despliegue: dx-open-runtime v0.7.2 (`dx_open_llm --pack ... --graphs ...`), disponible en instalacion precompilada via script; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1,62 s por par de reranking (15,3 ms/token, media 106,1 tok/pair) y 46,69 tok/s en decode 128-in/128-out con KV FP32; hasta 49,73 tok/s con KV INT8 y `--async-reap`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia | Estado |
-|---|---:|---:|---|---|---|
-| Qwen3-Reranker-0.6B-DEEPX | 0.6B (8 bits, grafos DXNN) | 32k en base; 512 en benchmarks | NPU DEEPX DX-M1 | Apache 2.0 | Disponible en Hugging Face |
-| Qwen/Qwen3-Reranker-0.6B | 0.6B | 32k | GPU o CPU con PyTorch | Apache 2.0 | Disponible en Hugging Face |
-| Qwen3-Reranker-4B | 4B | 32k | GPU | Apache 2.0 | Disponible en Hugging Face |
-| Qwen3-Reranker-8B | 8B | 32k | GPU | Apache 2.0 | Disponible en Hugging Face |
+| Modelo | Parametros | Contexto | Ejecucion | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Xylolabs/Qwen3-Reranker-0.6B-DEEPX | 0,6B (8 bits) | 32k | NPU DX-M1 (dx-open-runtime) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes en fecha de consulta |
+| Qwen/Qwen3-Reranker-0.6B | 0,6B | 32k | GPU/CPU (PyTorch, safetensors) | Apache 2.0 | Modelo base oficial, referenciado en la card |
+| Qwen3-Reranker-4B / 8B | 4B / 8B | no disponible en la informacion | GPU/CPU | Apache 2.0 | Familia Qwen3 Embedding; el 8B es No.1 en MTEB multilingue (70,58, junio 2025) |
 
-La variante DEEPX mantiene las mismas capacidades que el modelo base de 0.6B y sacrifica precision numerica (8 bits) a cambio de ejecucion en NPU con huella de 0.56 GiB. Frente a las variantes de 4B y 8B de la misma familia, la de 0.6B reduce el coste de inferencia pero no dispone de resultados de benchmarks estandar en esta model card para comparar calidad de ranking. No se dispone de datos de modelos comparables fuera de la familia Qwen3 Reranker en la informacion proporcionada.
+No se dispone de datos de rendimiento de esta variante frente a alternativas cuantizadas en GPU (GGUF, AWQ, GPTQ) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 8 bits introduce una desviacion frente a FP32: KL media de vocabulario de 0.0254 y coseno de 0.9899 en 16 pares, aunque la correlacion de Pearson es de 0.999851.
-- Las pruebas publicadas cubren solo 16 pares en ingles y coreano; el comportamiento en otras lenguas no esta medido por el autor.
-- Los benchmarks de latencia usan `--ctx 512`; el rendimiento con contextos cercanos a 32k no esta documentado.
-- El modelo solo funciona con hardware DEEPX DX-M1 y el runtime `dx-open-runtime`; no hay conversiones a GGUF, safetensors ni integraciones con vLLM, Ollama o TGI.
-- La licencia Apache 2.0 permite uso comercial, pero el proyecto es comunitario y no cuenta con respaldo de DEEPX Co., Ltd.; no hay garantias de soporte.
-- El modelo es un reranker: no genera texto y requiere formatear los pares con la plantilla de chat del tokenizador incluido (`pack/tokenizer.json`) y aplicar la logica yes/no sobre los logits.
-- Como cualquier modelo de ranking entrenado con datos web, puede heredar sesgos del modelo base Qwen3; la model card no documenta analisis de sesgos.
-- La pareja `pack/tokenizer.json` y los grafos deben usarse con la version exacta del runtime documentada (`v0.5.0`); cambios de version no estan validados.
-- El repositorio se publico en diciembre de 2026 y no registra descargas ni valoraciones en el momento de la consulta, por lo que no existe evidencia de uso en produccion.
+- Artefacto especifico de hardware: solo funciona en NPU DEEPX DX-M1 con dx-open-runtime; no es portable a GPU ni CPU sin volver al modelo base.
+- Ventana de contexto del modelo base de 32k, pero los benchmarks se realizaron con `--ctx 512`; no hay mediciones publicadas a contexto completo.
+- Riesgo de alucinacion: como reranker, produce una probabilidad de relevancia condicionada al par; no valida factualmente el contenido del documento.
+- Idiomas: la card del base declara mas de 100 idiomas, pero la variante solo se ha evaluado en 16 pares EN/KO; el rendimiento en espanol u otros idiomas no esta medido.
+- Sesgos del modelo base Qwen3 no documentados en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero se anaden condiciones en NOTICE; conviene revisar atribucion al proyecto base Qwen y a DEEPX.
+- Proyecto comunitario independiente, no afiliado a DEEPX Co., Ltd.; no hay garantia de soporte del fabricante.
+- Estado de adopcion nulo en el momento de la consulta (0 descargas, 0 likes) y runtime en desarrollo (la fila de benchmarks usa desarrollo de v0.1.2, la guia cita v0.7.2): versionado a verificar antes de produccion.
+- Sin datos de entrenamiento, dataset ni proceso de RLHF del modelo base en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-Reranker-0.6B-DEEPX
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B/tree/e61197ed45024b0ed8a2d74b80b4d909f1255473
-- Paper citado: https://arxiv.org/abs/2506.05176
-- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Driver dxm1-open: https://github.com/XylolabsInc/dx-open-driver
-- Repositorio auxiliar tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Resultados detallados (BENCHMARKS.md): https://huggingface.co/Xylolabs/Qwen3-Reranker-0.6B-DEEPX/blob/main/BENCHMARKS.md
+- Runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Paper referenciado en tags: arxiv:2506.05176 (https://arxiv.org/abs/2506.05176)
+- Tabla completa de benchmarks: BENCHMARKS.md dentro del repositorio del modelo

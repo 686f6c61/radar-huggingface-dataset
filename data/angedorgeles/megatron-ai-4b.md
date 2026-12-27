@@ -2,89 +2,85 @@
 
 ## Resumen
 
-MeGaTron AI 4B (version 2.0) es una copia íntegra y renombrada de Qwen/Qwen3-4B, publicada por el usuario angedorgeles en Hugging Face con fines personales. No incorpora entrenamiento, ajuste fino ni fusión de pesos: los 4.022.468.096 parámetros (aproximadamente 4,02 mil millones) son exactamente los del modelo original de Qwen (Alibaba), verificados por MD5 en los tres shards safetensors que suman unos 7,6 GB.
+MeGaTron-AI-4B es un modelo de lenguaje conversacional presentado por el usuario angedorgeles, publicado en Hugging Face el 24 de diciembre de 2026. Se trata de una copia integral, sin entrenamiento ni fusión, de los pesos de Qwen/Qwen3-4B, un modelo de 4.022.468.096 parámetros (aproximadamente 4.000 millones) de la familia Qwen3, empaquetado en formato safetensors con pesos en bfloat16 (unos 8,04 GB).
 
-El interés técnico de esta ficha radica en que el modelo es funcionalmente idéntico a Qwen3-4B, un LLM conversacional de la familia Qwen3 basado en arquitectura transformer causal con decodificación autoregresiva, muy utilizado en entornos con recursos limitados por su equilibrio entre tamaño y capacidades. Su relevancia ahora es sobre todo documental y de cumplimiento: sirve de ejemplo de redistribución derivada bajo Apache 2.0 y de por qué la copia de pesos no aporta capacidad nueva, sino solo un cambio de denominación.
+El único cambio respecto al modelo original es el renombrado de los campos `_name_or_path` y `name_or_path` a «MeGaTron AI», además de la inclusión de un mensaje de sistema por defecto en el template de chat. Los campos técnicos `model_type: qwen3` y `architectures: Qwen3ForCausalLM` se mantienen para conservar la compatibilidad con `transformers`. El autor declara explícitamente que no se ha realizado entrenamiento adicional, ajuste fino ni fusión de pesos, por lo que las capacidades y el rendimiento son exactamente los del modelo base.
 
-Al tratarse de una copia sin modificar, toda la información técnica, de entrenamiento y de capacidades hereda directamente la de Qwen3-4B; la model card del depósito no aporta detalles adicionales sobre dataset, tokenización, contexto ni benchmarks.
+Es relevante únicamente como ejemplo de reetiquetado en el ecosistema Hugging Face: no aporta mejoras técnicas, pero ilustra las dudas de trazabilidad, atribución y licencias cuando un repositorio redistribuye pesos ajenos bajo un nombre nuevo con fines personales. El repositorio se publica bajo licencia Apache 2.0, heredada del original, y está marcado con las etiquetas «copie» y «usage-personnel».
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal autoregresivo (Qwen3ForCausalLM, model_type qwen3) |
-| Parametros totales | 4.022.468.096 (aprox. 4,02B) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | no disponible en la información proporcionada |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3 shards; 7,6 GB en bfloat16, ~8 GB de repo) |
+| Arquitectura | Transformer decoder-only causal (Qwen3ForCausalLM, family qwen3) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | No procede (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (los pesos del repositorio estan en bfloat16; no se distribuyen versiones cuantizadas) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (3 shards, ~7,6 GB) + configuracion JSON; libreria transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es la de Qwen3-4B: un transformer causal para generación de texto con `architectures: Qwen3ForCausalLM` y `model_type: qwen3`, compatible con la librería `transformers`. Los pesos ocupan 8,04 GB en bfloat16, lo que coincide con los ~4,02 mil millones de parámetros. El depositor solo ha modificado los campos `_name_or_path` y `name_or_path` para renombrar el modelo como «MeGaTron AI», manteniendo intactos los campos técnicos necesarios para la carga.
+El modelo hereda la arquitectura Qwen3ForCausalLM de Qwen/Qwen3-4B: un transformer causal denso de aproximadamente 4.000 millones de parámetros con el tokenizador Qwen3. No hay innovaciones propias: los campos `model_type` y `architectures` se mantienen idénticos al original para que `transformers` cargue los pesos sin cambios.
 
-No se ha realizado ningún tipo de entrenamiento, ajuste, RLHF, DPO ni fusión de pesos en este repositorio: según la model card, los 13 archivos, incluidos los tres shards `model-*.safetensors`, se han copiado a la identidad con verificación MD5. En consecuencia, no hay información sobre número de tokens de entrenamiento, composición del dataset ni técnicas de alineación en la información disponible, más allá de la que corresponda al modelo base Qwen/Qwen3-4B (no detallada en la model card de este depósito).
-
-Un punto técnico destacable que el propio autor señala es que fusionar modelos no crea parámetros nuevos: la única vía para incrementar el recuento sin entrenar es partir de un base de mayor tamaño, motivo por el que pasaron de una versión 1.0 (~1,7B) a esta v2.0 (~4B).
+Según el autor, los 13 archivos del repositorio, incluidos los tres shards `model-*.safetensors` (7,6 GB), se copiaron con verificación MD5. No hubo entrenamiento, fine-tuning, RLHF, DPO ni fusión de modelos. El repositorio recoge 8,1 GB en total, coherente con pesos en bfloat16 (~8,04 GB). El único cambio funcional es la integración de un mensaje de sistema por defecto en el template de chat para forzar la identidad «MeGaTron AI».
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno mediante plantilla de chat (`apply_chat_template`), según el ejemplo de uso del repositorio.
-- Compatibilidad con la librería `transformers` y con el especial de text-generation-inference y endpoints compatibles, según las etiquetas del Hub.
-- Capacidades heredadas del modelo base Qwen3-4B (razonamiento, código, matemáticas, multilingüismo): no detalladas explícitamente en la model card de este depósito.
-- Etiquetas `think` del modelo base: la model card no las menciona explícitamente, por lo que no se confirma su comportamiento en modo razonamiento.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles (modelo de texto en la información proporcionada).
+Las capacidades son las de Qwen3-4B, pues los pesos son idénticos; el autor no documenta ninguna adicional.
+
+- Generación de texto y conversación multi-turno mediante `apply_chat_template`.
+- Razonamiento y seguimiento de instrucciones según el modelo base Qwen3-4B.
+- Capacidad de generación de código y matemáticas inherente a Qwen3 (no verificada en el repositorio).
+- Compatibilidad con transformadores y con Text Generation Inference (tags `transformers`, `text-generation-inference`, `endpoints_compatible`).
+- Identidad de marca «MeGaTron AI» inyectada mediante mensaje de sistema por defecto.
+- Soporte multilingüe: no disponible en la documentación del repositorio.
 
 ## Casos de uso
 
-- Sustitución directa de Qwen3-4B en prototipos locales: carga con `AutoModelForCausalLM.from_pretrained` en bfloat16 con `device_map="auto"` y uso como chatbot conversacional con la plantilla de chat del modelo base.
-- Asistente personal de texto en local: el tamaño de ~4B parámetros permite ejecución en una sola GPU de gama media con unos 8 GB de VRAM en bfloat16, adecuado para usos personales como redacción, resumen y preguntas y respuestas.
-- Base de estudio de distribución de modelos derivados: útil para demostrar cómo se redistribuye un modelo Apache 2.0 conservando el archivo `LICENSE` y renombrando únicamente los campos de identidad.
-- Verificación de integridad de pesos: el repositorio documenta la comprobación MD5 de los shards, lo que sirve como caso práctico de auditoría de copias de modelos.
-- Entorno de desarrollo con `transformers` y `accelerate`: ejemplo de código reproducible para pruebas de generación con `max_new_tokens` y `pad_token_id`.
-- Punto de partida para futuros ajustes personales: al mantener arquitectura y campos técnicos (`model_type: qwen3`), es compatible con herramientas de fine-tuning sobre Qwen3-4B, aunque esa capacidad no se ha validado en este depósito.
+- Despliegue conversacional local: cargar los pesos en `transformers` con `dtype=torch.bfloat16` y `device_map="auto"` para un asistente personal que consume ~8 GB de VRAM/RAM, adecuado para prototipos de chat.
+- Experimentación con identidades personalizadas: usar el mensaje de sistema `SYSTEM_MEGASTRON` para estudiar cómo un cambio de prompt altera la auto-identificación del modelo pese a no haber cambiado los pesos.
+- Investigación sobre trazabilidad y reetiquetado de repositorios: comparar los metadatos del repositorio con los de Qwen3-4B para auditar prácticas de redistribución.
+- Compatibilidad en baterías de pruebas: sustituir Qwen3-4B por este repositorio sin cambios de código en pipelines de evaluación de referencia.
+- Despliegue mediante Text Generation Inference: aprovechar el tag `text-generation-inference` y `endpoints_compatible` para servir el modelo con una API compatible con Hugging Face Endpoints.
+- Evaluación de licencias y cumplimiento: escenario educativo para comprobar cómo la licencia Apache 2.0 obliga a conservar el fichero `LICENSE` y las atribuciones en redistribuciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del depósito no incluye métricas y remite, por identidad de pesos, al modelo base Qwen/Qwen3-4B, pero no se reproducen cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 8 GB para cargar el modelo en bfloat16 (el autor indica explícitamente ~8 GB de RAM/VRAM para los ~4B parámetros).
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría esperar viabilidad en GPU de gama media con 8 GB o más, pero no se confirma en la documentación.
-- Cabe en GPU de consumo: sí, según la estimación de ~8 GB en bfloat16, sin detalle de modelos concretos.
-- Opciones de despliegue: la model card emplea `transformers` con `torch` y `accelerate`; las etiquetas del Hub mencionan text-generation-inference y endpoints compatibles. No se documentan vLLM, llama.cpp, Ollama ni cuantizaciones GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM de inferencia: ~8 GB para cargar el modelo en bfloat16 (según el propio autor). En otras precisiones (fp16, cuantización 8 bits o 4 bits) no se han publicado cifras en el repositorio.
+- GPU adecuadas: cualquier GPU con 8 GB o más de memoria en bfloat16 o fp16; no hay mediciones de latencia ni throughput publicadas.
+- ¿Cabe en GPU de consumo? Sí, si se dispone de al menos 8 GB de VRAM (clases con 8, 12, 16 o 24 GB). Sin datos concretos para modelos específicos.
+- Opciones de despliegue: `transformers` (recomendado por el autor con `torch` y `accelerate`), Text Generation Inference (tag declarado) y cualquier backend compatible con safetensors transformado a GGUF si se convierte externamente (no distribuido).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad | Relación con este modelo |
-|---|---|---|---|---|---|---|
-| MeGaTron AI 4B | 4,02B | no disponible | no disponible | Apache 2.0 | Hugging Face (angedorgeles/MeGaTron-AI-4B, 0 descargas) | Copia íntegra de Qwen3-4B |
-| Qwen/Qwen3-4B | ~4B | no disponible | no disponible | Apache 2.0 | Hugging Face (modelo base) | Modelo origen; pesos idénticos |
-| Qwen3-1,7B (versión anterior citada como v1.0) | ~1,7B | no disponible | no disponible | Apache 2.0 | Hugging Face (modelo base) | Menor tamaño; misma familia según la model card |
-
-Los porcentajes de rendimiento no se proporcionan porque no hay datos de benchmarks en la información disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| MeGaTron-AI-4B | ~4,02 B | No disponible | Apache-2.0 | Hugging Face (angedorgeles) | Copia renombrada de Qwen3-4B |
+| Qwen/Qwen3-4B | ~4,02 B | No disponible | Apache-2.0 | Hugging Face (Qwen) | Modelo original; mismo rendimiento |
+| Otros modelos de ~4 B de la familia Qwen3 | No disponible | No disponible | Apache-2.0 | No disponible | Sin datos proporcionados |
 
 ## Limitaciones y advertencias
 
-- Es una copia sin entrenamiento: no aporta capacidades nuevas respecto a Qwen3-4B; cualquier mejora esperada por el cambio de nombre no existe técnicamente.
-- Depósito personal con 0 descargas y 0 likes: no hay evidencia de comunidad, soporte ni validación independiente.
-- Idiomas y contexto no documentados en la ficha del Hub; dependen de lo que declare el modelo base.
-- Licencia Apache 2.0: permitida para uso comercial y redistribución, pero es obligatorio conservar el archivo `LICENSE`; el depósito afirma haberlo hecho.
-- Riesgo de alucinación: no hay evaluación específica en la información disponible; aplicará el riesgo típico de un LLM de 4B del modelo base.
-- Sesgos: no documentados en la model card.
-- Ausencia de cuantizaciones, benchmarks y recomendaciones de hardware detalladas; el autor solo advierte de los ~8 GB de VRAM/RAM en bfloat16.
-- La model card está en francés y etiquetada como `usage-personnel`; no se especifican términos adicionales de uso.
-- No se confirma soporte de tool calling, agentes ni modo de razonamiento en esta ficha.
+- Al ser copia literal de Qwen3-4B, el modelo puede seguir respondiendo como «Qwen / Alibaba Cloud» ante ciertas preguntas: el propio autor lo advierte y recomienda inyectar el mensaje de sistema para reforzar la identidad MeGaTron AI.
+- La auto-identidad «MeGaTron AI» no está contenida en los pesos; depende del prompt de sistema y no puede garantizarse.
+- Riesgo de alucinación normal en modelos de ~4 B, sin medir específicamente en este repositorio.
+- Idiomas y longitud de contexto no documentados en el repositorio; no puede corroborarse el soporte declarado por el modelo base.
+- No ha habido evaluación ni ajuste: no se debe asumir rendimiento distinto al de Qwen3-4B.
+- Licencia Apache-2.0: exige conservar `LICENSE` y atribuciones al redistribuir. El autor marca el repositorio para «usage-personnel», por lo que conviene revisar los términos aplicables a usos comerciales.
+- Etiquetas «copie» y «usage-personnel»: conviene considerarlas al integrar el repositorio en producción.
+- Alojado por un usuario particular sin afiliación con Alibaba/Qwen; la continuidad del repositorio no está garantizada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/angedorgeles/MeGaTron-AI-4B
+- Modelo en Hugging Face: https://huggingface.co/angedorgeles/MeGaTron-AI-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Archivo de licencia del repositorio: https://huggingface.co/angedorgeles/MeGaTron-AI-4B/blob/main/LICENSE
-- Documentación de transformers: https://huggingface.co/docs/transformers (referencia general de la librería citada)
+- Licencia Apache 2.0 (fichero del repositorio): https://huggingface.co/angedorgeles/MeGaTron-AI-4B/blob/main/LICENSE
+- Perfil del autor: https://huggingface.co/angedorgeles

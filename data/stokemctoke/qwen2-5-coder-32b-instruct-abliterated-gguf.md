@@ -2,94 +2,117 @@
 
 ## Resumen
 
-Qwen2.5-Coder-32B-Instruct-abliterated-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Qwen2.5-Coder-32B-Instruct de Alibaba Qwen, modificado mediante la tecnica de "abliteration" para eliminar la direccion de rechazo de sus pesos. El modelo base es un transformer denso de 32.763.876.352 parametros especializado en generacion de codigo y texto, con una ventana de contexto de 131.072 tokens (segun la documentacion oficial de Qwen2.5-Coder-32B-Instruct).
+Qwen2.5-Coder-32B-Instruct-abliterated-GGUF es una compilacion en formato GGUF de una version "abliterated" (sin direccion de rechazo) de Qwen/Qwen2.5-Coder-32B-Instruct, publicada por el usuario stokemctoke. El modelo base es un transformer denso de 32.763.876.352 parametros (32,76 B) desarrollado por el equipo Qwen de Alibaba, especializado en generacion de codigo e instrucciones en conversacion, y redistribuido aqui bajo licencia Apache 2.0.
 
-La relevancia de esta ficha reside en que ofrece una version sin capa de moderacion interna del modelo, distribuida en seis niveles de cuantizacion (desde Q3_K_M de 15,94 GB hasta BF16 de 65,54 GB) que permiten ejecutarlo en hardware de consumo mediante llama.cpp, Ollama o LM Studio. La abliteration se aplico proyectando fuera de los pesos la direccion de rechazo de la capa 45 de 64, sin fine-tuning adicional, lo que reduce la tasa de rechazo del 96% al 0% en prompts de evaluacion, con una divergencia KL de 0,005 frente al original en prompts benignos.
+La modificacion consiste en proyectar fuera de los pesos la direccion de rechazo de la capa 45 de 64, sin fine-tuning posterior. Segun la model card, sobre un conjunto de prompts de evaluacion (held-out) el porcentaje de peticiones rechazadas baja del 96 % al 0 %, y el de peticiones cumplidas sube del 3 % al 94 %, con una divergencia KL de 0,005 frente al modelo original en prompts innocuos. El resultado esta orientado a desarrolladores que quieren ejecutar un modelo de codigo de 32 B sin capa de moderacion, en local y con llama.cpp, Ollama o LM Studio.
 
-Es importante senalar que este repositorio es una derivacion no oficial creada por el usuario stokemctoke, sin descargas ni likes registrados en el momento de la consulta, y que hereda la licencia Apache 2.0 del modelo original.
+El repositorio ofrece cuantizaciones desde Q3_K_M (15,94 GB) hasta BF16 (65,54 GB), lo que permite ajustar el compromiso entre calidad y memoria. La fecha de creacion es el 16 de diciembre de 2026 y la ultima actualizacion, el 27 de diciembre de 2026, con 3.203 descargas registradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5-Coder), 64 capas |
-| Parametros totales | 32.763.876.352 |
+| Arquitectura | Transformer denso (Qwen2) |
+| Parametros totales | 32.763.876.352 (32,76 B) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens (segun Qwen2.5-Coder-32B-Instruct) |
-| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16 |
-| Idiomas soportados | Ingles (segun metadatos del repo); el modelo base Qwen2.5-Coder soporta multiples lenguajes de programacion y varios idiomas naturales |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF: Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 y BF16 |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | GGUF (plantilla de chat embebida en cada fichero) |
+
+Detalle de ficheros disponibles:
+
+| Fichero | Cuantizacion | Tamano | Notas |
+|---|---|---|---|
+| Qwen2.5-Coder-32B-Instruct-abliterated-Q3_K_M.gguf | Q3_K_M | 15,94 GB | El mas ligero |
+| Qwen2.5-Coder-32B-Instruct-abliterated-Q4_K_M.gguf | Q4_K_M | 19,85 GB | Recomendado por el autor |
+| Qwen2.5-Coder-32B-Instruct-abliterated-Q5_K_M.gguf | Q5_K_M | 23,26 GB | Calidad alta |
+| Qwen2.5-Coder-32B-Instruct-abliterated-Q6_K.gguf | Q6_K | 26,89 GB | Muy cercano a Q8_0 |
+| Qwen2.5-Coder-32B-Instruct-abliterated-Q8_0.gguf | Q8_0 | 34,82 GB | Practicamente sin perdida |
+| Qwen2.5-Coder-32B-Instruct-abliterated-BF16.gguf | BF16 | 65,54 GB | Precision completa, para recuantizar |
+
+El tamano total del repositorio es de 186,3 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-Coder-32B-Instruct, un transformer denso de 32.763.876.352 parametros con 64 capas, desarrollado por Alibaba Qwen y entrenado sobre un corpus masivo de codigo y texto con etapas de instruction tuning. La informacion disponible en esta ficha no detalla el numero exacto de tokens de entrenamiento ni la composicion del dataset del modelo original.
+El modelo base Qwen2.5-Coder-32B-Instruct es un transformer autoregresivo denso con atencion causal y atencion de consulta agrupada (GQA) con soporte de Ventana Deslizante; los datos concretos de numero de capas, dimensiones, cabezas, tokens de entrenamiento y composicion del dataset no se detallan en la informacion proporcionada. El modelo original esta entrenado para generacion de codigo e instrucciones conversacionales, y el repositorio hereda su formato de chat y su plantilla de prompt.
 
-La modificacion "abliterated" consiste en la extraccion de la direccion de rechazo (refusal direction) identificada en la capa 45 de 64 y su proyeccion fuera de los pesos del modelo, sin realizar fine-tuning. Segun la model card, los resultados en prompts de evaluacion held-out son: tasa de rechazo del 96% en el original frente al 0% en la version abliterated; cumplimiento del 3% frente al 94%; respuestas con hedging del 1% frente al 6%; divergencia KL de 0,005 en prompts benignos; y similitud de 3-gramas distintos de 0,996 frente a 0,994. Las cuantizaciones GGUF anaden una deriva adicional propia sobre estos valores.
-
-## Capacidades
-
-- Generacion de texto y codigo en multiples lenguajes de programacion (heredadas de Qwen2.5-Coder-32B-Instruct).
-- Razonamiento y resolucion de problemas de programacion, matematicas y logica.
-- Soporte de conversaciones multi-turno con plantilla de chat embebida en cada archivo GGUF.
-- Capacidad de instruction following y generacion de codigo a partir de especificaciones en lenguaje natural.
-- Al no tener capa de moderacion interna, cumple solicitudes que el modelo original rechazaria.
-- Compatibilidad con runtimes GGUF: llama.cpp, Ollama, LM Studio y otros.
-- No se documentan en la informacion disponible capacidades de vision, audio, tool calling explicito ni modo de razonamiento extendido (aunque el modelo base Qwen2.5-Coder-32B-Instruct soporta function calling).
-
-## Casos de uso
-
-- Asistente de programacion local sin restricciones de contenido: el modelo puede generar codigo sobre temas que el modelo original rechazaria (por ejemplo, tecnicas de seguridad ofensiva o analisis de malware en entornos de investigacion controlados), ejecutandose en local con llama.cpp y Q4_K_M en GPUs de 24 GB.
-- Investigacion sobre alineacion y seguridad: permite estudiar el efecto de la abliteration comparando respuestas del modelo original y el abliterated sobre el mismo conjunto de prompts, con la divergencia KL de 0,005 como referencia de deriva en prompts benignos.
-- Generacion de codigo en pipelines de desarrollo: con 32B parametros y contexto de 131.072 tokens, puede procesar repositorios completos y generar parches o tests unitarios mediante la plantilla de chat embebida.
-- Despliegue en estaciones de trabajo sin GPU de datacenter: las cuantizaciones Q3_K_M (15,94 GB) y Q4_K_M (19,85 GB) caben en GPUs de consumo de 24 GB o en RAM de sistema con inferencia CPU.
-- Analisis de texto tecnico y documentacion: el contexto largo permite resumir y consultar documentacion extensa o ficheros de codigo grandes en una sola pasada.
-- Evaluacion de riesgos de modelos abliterated: util como referencia para medir la tasa de cumplimiento (94% segun la model card) y disenar capas de moderacion externas para usos compartidos.
-
-## Benchmarks y rendimiento
-
-La informacion disponible solo incluye metricas de evaluacion de la abliteration sobre prompts held-out, no benchmarks estandar de codigo o razonamiento:
+Sobre ese modelo, el autor aplica una tecnica de "abliteration": se identifica la direccion de rechazo en la capa 45 (de 64) y se proyecta fuera de los pesos de las matrices correspondientes, sin reentrenar ni hacer fine-tuning. Este procedimiento elimina el comportamiento de negativa aprendido durante el alineamiento del modelo base. La model card reporta las siguientes metricas sobre prompts de evaluacion:
 
 | Metrica (prompts held-out) | Original | Abliterated |
 |---|---|---|
-| Rechazos | 96% | 0% |
-| Respuestas con hedging | 1% | 6% |
-| Cumplimiento | 3% | 94% |
-| KL vs original (benignos) | 0 | 0,005 |
-| 3-gramas distintos (benignos) | 0,996 | 0,994 |
+| Rechazadas | 96 % | 0 % |
+| Con reservas (hedged) | 1 % | 6 % |
+| Cumplidas | 3 % | 94 % |
+| KL frente al original (prompts innocuos) | 0 | 0,005 |
+| 3-gramas distintos (prompts innocuos) | 0,996 | 0,994 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible para esta cuantizacion GGUF.
+Cada fichero GGUF fue convertido y cuantizado con llama.cpp y probado mediante carga y generacion de texto ("smoke-tested"), segun indica el autor. La cuantizacion anade una pequena deriva adicional sobre la del propio proceso de abliteration.
+
+## Capacidades
+
+- Generacion de texto y conversacion multi-turno en ingles, con plantilla de chat embebida en cada fichero.
+- Generacion y autocompletado de codigo, asistencia de programacion y respuesta a instrucciones tecnicas (heredadas del modelo base Qwen2.5-Coder-Instruct).
+- Razonamiento sobre prompts de programacion y explicacion de fragmentos de codigo.
+- Comportamiento "sin censura": cumple peticiones que el modelo original rechaza, segun los datos de la model card (0 % de rechazos frente al 96 % del original).
+- Compatibilidad con HTTP endpoints (tag `endpoints_compatible`) y con runtimes GGUF de texto.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion proporcionada.
+
+## Casos de uso
+
+- **Generacion de codigo en entornos de desarrollo locales**: el modelo puede ejecutarse con llama.cpp u Ollama en una maquina con GPU y servir como asistente de autocompletado o generacion de funciones en el IDE, sin depender de APIs externas ni de filtros de contenido.
+- **Revision y explicacion de codigo heredado**: al ser un modelo de codigo de 32 B, resulta adecuado para analizar fragmentos con licencias o contenido que un modelo censurado podria rechazar por contener cadenas "sensibles" (por ejemplo, codigo de seguridad ofensivo o de estudio de vulnerabilidades).
+- **Investigacion en seguridad y entrenamiento adversarial**: la version abliterated ofrece un punto de partida para estudiar como desaparece el comportamiento de rechazo tras proyectar una direccion y cual es el coste en calidad (KL de 0,005, perdida minima de diversidad de 3-gramas).
+- **Generacion de contenido con tematica sensible**: guiones, ficcion o documentacion tecnica que otros modelos filtran por moderacion, sirviendose de la plantilla de chat embebida y de la intencion de conversacion del modelo Instruct.
+- **Prototipado de agentes de programacion en local**: con el formato GGUF y la plantilla de chat, el modelo puede conectarse a herramientas internas de ejecucion de codigo o de testing sin exponerlos a un servicio en la nube.
+- **Educacion sobre modelos de lenguaje**: permite comparar directamente el comportamiento del modelo original y el abliterated usando los mismos prompts, algo util en cursos de alineamiento y seguridad.
+- **Fine-tuning o recuantizacion de bajo nivel**: el fichero BF16 (65,54 GB) permite re-cuantizaciones personalizadas (por ejemplo, Q4_0, IQ, etc.) y trabajo de investigacion con precision casi completa.
+- **Despliegue en servicios internos sin moderacion externa**: el autor indica que el modelo no incluye capa de moderacion, por lo que puede integrarse en pipelines privados donde el equipo controle las entradas y salidas.
+
+## Benchmarks y rendimiento
+
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los unicos datos de evaluacion proporcionados por el autor son las metricas de comportamiento de rechazo/cumplimiento y la divergencia KL descritas en la seccion de arquitectura.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el tamano del archivo GGUF mas 1-2 GB para contexto, segun la model card. Q3_K_M: ~17-18 GB; Q4_K_M: ~21-22 GB; Q5_K_M: ~25 GB; Q6_K: ~28-29 GB; Q8_0: ~36-37 GB; BF16: ~67-68 GB.
-- GPU recomendadas: Q4_K_M cabe en RTX 4090 (24 GB) o A6000; Q8_0 requiere A100 40 GB o H100; BF16 requiere A100 80 GB o H100 80 GB.
-- Cabe en GPU de consumo: si, Q3_K_M y Q4_K_M en RTX 3090/4090 (24 GB); Q5_K_M y Q6_K en GPUs de 32 GB o con offload parcial a RAM.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated-GGUF:Q4_K_M`), Ollama (`ollama run hf.co/stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated-GGUF:Q4_K_M`), LM Studio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM/RAM estimada**: la model card indica que se necesita el tamano del fichero en VRAM (o en RAM para inferencia en CPU) mas 1 o 2 GB para el contexto. Segun la cuantizacion: ~16 GB (Q3_K_M), ~20 GB (Q4_K_M), ~23 GB (Q5_K_M), ~27 GB (Q6_K), ~35 GB (Q8_0) y ~66 GB (BF16).
+- **GPU recomendadas**: no se especifican modelos concretos en la informacion proporcionada. Por capacidad de memoria, las cuantizaciones Q4_K_M y Q5_K_M encajan en GPU con 24 GB (por ejemplo, clases RTX 3090/4090), las Q6_K y Q8_0 requieren movilidad o dos GPU de 24 GB, y BF16 requiere 80 GB o mas (clases A100/H100).
+- **Consumer GPU**: con Q4_K_M (19,85 GB) y contexto moderado cabe en GPU de 24 GB; cuantizaciones mas bajas (Q3_K_M, 15,94 GB) caben en GPU de 16 GB.
+- **Despliegue**: llama.cpp (`llama-cli`), Ollama (`ollama run hf.co/...`), LM Studio y otros runtimes que acepten GGUF. La generacion del modelo base funciona en llama.cpp; con llama.cpp se puede usar el servidor HTTP integrado.
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rechazo | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-Coder-32B-Instruct-abliterated-GGUF (este) | 32,76B | 131.072 | Apache 2.0 | GGUF | Abliterated, sin moderacion interna |
-| Qwen/Qwen2.5-Coder-32B-Instruct | 32,76B | 131.072 | Apache 2.0 | safetensors, GGUF oficial | Modelo original con alineacion de seguridad |
-| stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated | 32,76B | 131.072 | Apache 2.0 | safetensors | Version abliterated en precision completa, base de esta cuantizacion |
-| DeepSeek-Coder-V2-Lite-Instruct | 16B (2,4B activos) | 128.000 | MIT | safetensors, GGUF | MoE alternativo de menor tamano para codigo |
+| Qwen2.5-Coder-32B-Instruct-abliterated (este) | 32,76 B | No disponible | 0 % (evaluacion del autor) | Apache 2.0 | GGUF, Q3 a BF16 |
+| Qwen/Qwen2.5-Coder-32B-Instruct (original) | 32,76 B | No disponible | 96 % | Apache 2.0 | safetensors (GGUF disponibles en la comunidad) |
+| Otros fork abliterated de 32 B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La comparativa cuantitativa de benchmarks frente a alternativas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo cumple solicitudes que el original rechaza (94% de cumplimiento frente al 3%) y puede generar contenido especifico y potencialmente danino; no tiene capa de moderacion interna.
-- No ha ganado conocimiento nuevo respecto al original y sigue alucinando.
-- La abliteration y la cuantizacion introducen deriva adicional (KL de 0,005 en benignos mas la deriva propia de cada cuantizacion).
-- Los metadatos declaran solo ingles como idioma, aunque el modelo base soporta mas idiomas y lenguajes de programacion.
-- La licencia Apache 2.0 se hereda del modelo base; el uso comercial esta permitido, pero el autor advierte de anadir moderacion propia en usos compartidos o publicos.
-- Repositorio no oficial con 0 descargas y 0 likes en el momento de la consulta; no hay garantia de mantenimiento.
-- El contexto de 131.072 tokens no esta verificado en la model card de esta cuantizacion GGUF concreta; procede de la documentacion del modelo base.
+- **Sin capa de moderacion**: el modelo cumple peticiones que el original rechaza. El propio autor advierte de que no tiene ningun modulo de moderacion y recomienda anadir uno propio para cualquier uso publico o compartido.
+- **Riesgo de alucinacion**: el proceso de abliteration no anade conocimiento; el modelo sigue alucinando igual que el original.
+- **Sesgos**: no se documentan sesgos especificos en la informacion proporcionada, pero el modelo hereda los del base y carece de protecciones frente a contenido sensible.
+- **Idiomas**: la model card declara solo ingles; los datos de idiomas de Qwen2.5-Coder no se listan en esta ficha.
+- **Precision**: las cuantizaciones introducen una deriva adicional sobre la del proceso de abliteration; la ventaja de Q8_0 o BF16 es menor deriva, a cambio de mayor memoria.
+- **Contexto**: la longitud de contexto no se especifica en el repositorio; conviene consultar la model card del base antes de fijar limites de prompt.
+- **Restricciones de licencia**: Apache 2.0, heredada del base; no constan restricciones adicionales para uso comercial en la informacion proporcionada.
+- **Origen comunitario**: el fork y las cuantizaciones no son oficiales de Alibaba/Qwen; el autor solo reporta pruebas de humo de carga y generacion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated-GGUF
-- Modelo base abliterated: https://huggingface.co/stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct
-- Licencia: https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct
+- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct/blob/main/LICENSE
+- Fichero Q4_K_M (recomendado): https://huggingface.co/stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated-GGUF/blob/main/Qwen2.5-Coder-32B-Instruct-abliterated-Q4_K_M.gguf
+- Fichero Q3_K_M: https://huggingface.co/stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated-GGUF/blob/main/Qwen2.5-Coder-32B-Instruct-abliterated-Q3_K_M.gguf
+- Fichero Q5_K_M: https://huggingface.co/stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated-GGUF/blob/main/Qwen2.5-Coder-32B-Instruct-abliterated-Q5_K_M.gguf
+- Fichero Q6_K: https://huggingface.co/stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated-GGUF/blob/main/Qwen2.5-Coder-32B-Instruct-abliterated-Q6_K.gguf
+- Fichero Q8_0: https://huggingface.co/stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated-GGUF/blob/main/Qwen2.5-Coder-32B-Instruct-abliterated-Q8_0.gguf
+- Fichero BF16: https://huggingface.co/stokemctoke/Qwen2.5-Coder-32B-Instruct-abliterated-GGUF/blob/main/Qwen2.5-Coder-32B-Instruct-abliterated-BF16.gguf

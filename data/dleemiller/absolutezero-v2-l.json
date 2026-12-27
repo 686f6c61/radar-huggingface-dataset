@@ -59,79 +59,79 @@
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index (overall)",
-      "value": 56.2
+      "value": 56
     },
     {
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index: NLI",
-      "value": 60.9
+      "value": 60.7
     },
     {
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index: Reasoning",
-      "value": 51.4
+      "value": 51.1
     },
     {
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index: Grounding",
-      "value": 52.7
+      "value": 52.2
     },
     {
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index: Summarization",
-      "value": 54.2
+      "value": 54.4
     },
     {
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index: Domain",
-      "value": 61.7
+      "value": 61.4
     },
     {
       "task": "Semantic Textual Similarity",
       "dataset": "STS Benchmark",
       "metric": "Pearson",
-      "value": 0.918
+      "value": 0.92
     },
     {
       "task": "Semantic Textual Similarity",
       "dataset": "STS Benchmark",
       "metric": "Spearman",
-      "value": 0.919
+      "value": 0.92
     },
     {
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Mean accuracy",
-      "value": 51.9
+      "value": 51.6
     },
     {
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Factuality",
-      "value": 36.4
+      "value": 35.8
     },
     {
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Precise IF",
-      "value": 42.5
+      "value": 40.6
     },
     {
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Math",
-      "value": 49.2
+      "value": 50.3
     },
     {
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Safety",
-      "value": 67.8
+      "value": 67.6
     },
     {
       "task": "Reward Modeling",
@@ -143,79 +143,79 @@
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Ties",
-      "value": 24.4
+      "value": 24.2
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10 (mean)",
-      "value": 0.672
+      "value": 0.707
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: ClimateFEVER",
-      "value": 0.296
+      "value": 0.371
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: DBPedia",
-      "value": 0.692
+      "value": 0.734
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: FEVER",
-      "value": 0.855
+      "value": 0.924
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: FiQA2018",
-      "value": 0.529
+      "value": 0.549
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: HotpotQA",
-      "value": 0.879
+      "value": 0.948
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: MSMARCO",
-      "value": 0.649
+      "value": 0.655
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: NFCorpus",
-      "value": 0.562
+      "value": 0.581
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: NQ",
-      "value": 0.674
+      "value": 0.724
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: QuoraRetrieval",
-      "value": 0.95
+      "value": 0.959
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: SCIDOCS",
-      "value": 0.492
+      "value": 0.506
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: SciFact",
-      "value": 0.809
+      "value": 0.827
     }
   ],
   "sources": []

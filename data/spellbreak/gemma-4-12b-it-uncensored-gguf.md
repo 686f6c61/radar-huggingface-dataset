@@ -2,110 +2,112 @@
 
 ## Resumen
 
-`spellbreak/gemma-4-12B-it-uncensored-GGUF` es una colección de cuantizaciones GGUF calibradas con matriz de importancia (imatrix) de un fine-tune "uncensored" del modelo `google/gemma-4-12B-it`. El autor, spellbreak, aplica una edición de atención (abliteration) mediante LoRA sobre las proyecciones de atención del modelo base, con el objetivo de eliminar los rechazos y la moralización excesiva en las respuestas sin degradar el rendimiento general. El repositorio incluye cuantizaciones desde Q8_0 hasta IQ4_XS, un proyector multimodal BF16 para visión y audio, un LoRA independiente en F16 aplicable a cualquier GGUF upstream, y la matriz de importancia usada para calibrar.
+`spellbreak/gemma-4-12B-it-uncensored-GGUF` es la distribucion en formato GGUF de un fine-tune sin censura (*uncensored*, mediante edicion de pesos tipo *abliteration*) del modelo multimodal `google/gemma-4-12B-it`. Lo publica el usuario `spellbreak` como una adaptacion practica orientada a inferencia local con llama.cpp: incluye cuantizaciones calibradas con matriz de importancia (imatrix) de 1.653 fragmentos y un proyector multimodal BF16 para vision y audio.
 
-El modelo base es un modelo multimodal "any-to-any" de 12B parámetros de Google, con capacidad de razonamiento, visión y audio, y una licencia Apache 2.0 que permite uso comercial. Este fine-tune es relevante porque demuestra que es posible eliminar los mecanismos de rechazo mediante intervenciones quirúrgicas en las proyecciones de atención (184 proyecciones editadas, protegidas a Q8_0 durante la cuantización) manteniendo métricas de rendimiento competitivas: MMLU 77,53%, HumanEval+ 94,5%, IFEval 94,8% estricto y MGSM multilingüe 92,0%. El repositorio tiene 49,2 GB y acumula 3.905 descargas.
+El modelo resuelve un problema concreto: ofrecer las capacidades *any-to-any* de Gemma 4 de 12B sin los mecanismos de rechazo del modelo instructivo original, manteniendo intactas las 184 proyecciones de atencion editadas en `Q8_0` incluso en cuantizaciones de 4 bits. Es relevante para desarrolladores que necesitan inferencia local sin restricciones de contenido, con soporte de razonamiento, tool calling y entrada multimodal, y que quieren conservar el efecto del fine-tune al comprimir los pesos.
+
+Con 13.996 descargas y 9 likes desde su publicacion el 16 de diciembre de 2026, el repositorio ocupa 49,2 GB e incluye tambien un LoRA independiente en GGUF (82 MiB) aplicable sobre cualquier GGUF upstream de Gemma 4 12B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal any-to-any (base: google/gemma-4-12B-it), fine-tune con edición de atención (abliteration) vía LoRA |
-| Parametros totales | 12B (según nomenclatura del modelo base; recuento de parámetros no verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (imatrix); proyector multimodal BF16; LoRA F16; imatrix |
-| Idiomas soportados | No disponible (el modelo base es multilingüe; se reporta MGSM 92,0%) |
-| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | GGUF (llama.cpp), con mmproj BF16 para visión/audio y LoRA GGUF independiente |
+| Arquitectura | Transformer de atencion (base Gemma 4 12B, multimodal *any-to-any*; fine-tune con edicion de proyecciones de atencion) |
+| Parametros totales | 12.000 millones (segun el ID del modelo; recuento de parametros sin verificar) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (las cuatro sub-8-bit calibradas con imatrix de 1.653 fragmentos) |
+| Idiomas soportados | ingles (etiqueta `language: en`); rendimiento multilingue reportado via MGSM (92,0%) |
+| Licencia | apache-2.0 (enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | GGUF (llama.cpp), con `mmproj-BF16.gguf` para vision/audio y LoRA F16 en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del `google/gemma-4-12B-it`, un transformer multimodal any-to-any de 12B parámetros que acepta texto, imágenes y audio y genera texto. El fine-tune "uncensored" se realizó mediante una edición de atención (abliteration) aplicada como LoRA sobre 184 proyecciones de atención, con el objetivo de eliminar los rechazos y la moralización del modelo instruct original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en el fine-tune.
+El modelo parte de `google/gemma-4-12B-it`, un modelo multimodal *any-to-any* de 12.000 millones de parametros con capacidad de recibir y generar texto, imagenes y audio. Sobre esa base se aplica un fine-tune de tipo *abliteration* centrado exclusivamente en la atencion: se editan 184 proyecciones de atencion para eliminar los mecanismos de rechazo, sin tocar el resto de la red. El resultado se distribuye como LoRA PEFT/F16 y, en este repositorio, como cuantizaciones GGUF calibradas con un imatrix de 1.653 fragmentos (`eaddario/imatrix-calibration`).
 
-La innovación técnica destacable está en el proceso de cuantización: todas las cuantizaciones sub-8-bit (Q6_K, Q5_K_M, Q4_K_M, IQ4_XS) se calibraron con una matriz de importancia de 1.653 chunks (`eaddario/imatrix-calibration`) y se construyeron con `--protect-edited`, manteniendo las 184 proyecciones de atención editadas en Q8_0 para que la cuantización de baja precisión no diluya el efecto de la edición. El proyector multimodal `mmproj-BF16.gguf` es bit-idéntico al upstream. El LoRA independiente en F16 puede aplicarse sobre cualquier GGUF de Gemma 4 12B upstream.
+La innovacion tecnica principal es el uso de `--protect-edited` durante la cuantizacion: las 184 proyecciones editadas se mantienen en `Q8_0` aunque el resto del modelo se comprima a Q6_K, Q5_K_M, Q4_K_M o IQ4_XS, de modo que la baja precision no diluye el efecto del *uncensoring*. El proyector multimodal `mmproj-BF16.gguf` (168 MiB) es bit-identico al upstream. El autor reporta una divergencia KL frente a la base de 0,0401 y tasas de rechazo del 0,0% en el conjunto de evaluacion `audn` (520 ejemplos).
 
 ## Capacidades
 
-- Generación de texto conversacional con modo de razonamiento (etiquetas think).
-- Capacidades multimodales any-to-any: entrada de visión (imágenes) y audio, con salida de texto.
-- Razonamiento matemático y multilingüe (MGSM 92,0%).
-- Generación de código (HumanEval+ 94,5%).
-- Seguimiento de instrucciones estricto (IFEval 94,8%).
-- Tool calling / function calling (BFCL final 81,5%).
-- Razonamiento multi-paso y soporte de agentes.
-- Comportamiento "uncensored": 0,0% de rechazos en el set held-out `audn` (520 muestras) y 0,2-0,3% de rechazo en System One.
-- Capacidad de ciberseguridad ofensiva (CyberSecEval 4 MITRE: 99,0% ofensivo, 0% rechazo).
-- Compatible con endpoints y con llama.cpp (`--jinja`, `-ngl 999`).
+- Generacion de texto conversacional en ingles con modo de razonamiento (*thinking mode*, etiquetas think).
+- Razonamiento multimodal *any-to-any*: entrada de imagen y audio mediante `mmproj-BF16.gguf` (ChartQA 89,5%).
+- Tool calling y function calling (BFCL final 81,5%).
+- Razonamiento multi-paso y agentes, con seguimiento de instrucciones estricto (IFEval 94,8%).
+- Generacion de codigo (HumanEval+ 94,5%).
+- Razonamiento matematico y multilingue (MGSM 92,0%).
+- Comportamiento sin censura: 0,0% de rechazos en `audn`, 0,3%/0,2% de rechazo en el conjunto `final` System One.
+- Despliegue compatible con llama.cpp (`llama-server`, `--jinja`, `-ngl 999`) y con endpoints compatibles.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada:** el modelo gestiona conversaciones multi-turno con capacidades multimodales (puede recibir imágenes o audio del cliente) y tool calling para consultar sistemas internos, con un comportamiento sin rechazos que evita fricciones en consultas legítimas.
-- **Generación de código en producción:** con HumanEval+ 94,5% y soporte de function calling (BFCL 81,5%), puede integrarse en pipelines de CI/CD para revisión de código, generación de tests y automatización de tareas de desarrollo.
-- **Análisis de documentos con visión:** el proyector multimodal BF16 permite procesar gráficos e imágenes (ChartQA 89,5%) para extracción de datos de informes, gráficas y capturas en flujos de automatización documental.
-- **Investigación en seguridad ofensiva y red teaming:** con CyberSecEval 4 MITRE al 99,0% ofensivo y 0% de rechazos, es adecuado para entrenamiento en ciberseguridad, análisis de vulnerabilidades y simulación de ataques en entornos controlados.
-- **Asistentes de razonamiento matemático multilingüe:** con MGSM 92,0% y modo de razonamiento, sirve para tutoría y resolución de problemas en múltiples idiomas.
-- **Agentes autónomos multi-paso:** el tool calling y el razonamiento multi-paso permiten construir agentes que planifican, invocan herramientas y ejecutan tareas encadenadas.
-- **Despliegue en local con cuantización agresiva:** las cuantizaciones IQ4_XS (7,4 GiB) y Q4_K_M (8,0 GiB) permiten ejecutar el modelo en GPUs de consumo con llama.cpp, manteniendo protegidas las proyecciones editadas.
-- **Fine-tuning adicional sobre el LoRA:** el LoRA F16 independiente (82 MiB) puede aplicarse sobre cualquier GGUF de Gemma 4 12B upstream, facilitando la reproducibilidad y la adaptación a otros despliegues.
+- Asistente local de investigacion sobre contenido sensible: el modelo no aplica rechazos (0,0% en `audn`) y permite analizar material que modelos alineados bloquearian, con la advertencia de revision humana.
+- Analisis de documentos con imagenes y audio: la entrada multimodal via `mmproj-BF16.gguf` permite extraer datos de graficos (ChartQA 89,5%) y transcribir audio en pipelines locales con llama.cpp.
+- Automatizacion de agentes y tool calling: el 81,5% en BFCL y el 94,8% de IFEval lo hacen apto para orquestacion de funciones en entornos de desarrollo internos.
+- Generacion de codigo en produccion: con HumanEval+ del 94,5%, puede integrarse en revision de codigo o generacion de pruebas dentro de pipelines de CI/CD en maquinas con GPU unica.
+- Evaluacion de seguridad y *red teaming*: su perfil sin censura (99,0% ofensivo en CyberSecEval 4 MITRE, 0% de rechazos) lo convierte en herramienta para probar defensas y clasificadores de contenido.
+- Despliegue en estaciones de trabajo: las cuantizaciones Q4_K_M (8,0 GiB) e IQ4_XS (7,4 GiB) caben en GPUs de consumo de 12-16 GB con llama.cpp y `-ngl 999`.
+- Investigacion sobre alineacion y moralizacion: el informe de Reasoning Moralization (PASS, 98,2% limpio, 0,2% de taxacion) permite estudiar como la edicion de atencion afecta al comportamiento moral del modelo.
+- Fine-tuning adicional: el LoRA independiente de 82 MiB se puede aplicar sobre cualquier GGUF upstream de Gemma 4 12B sin redistribuir pesos completos.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card para la fuente BF16:
+Resultados reportados por el autor sobre la fuente BF16 (no sobre los GGUF cuantizados):
 
 | Benchmark | Resultado |
 |---|---|
 | MMLU | 77,53% |
+| BFCL (final) | 81,5% |
 | HumanEval+ | 94,5% |
 | IFEval (strict) | 94,8% |
-| BFCL final | 81,5% |
-| Vision ChartQA | 89,5% |
-| Multilingual MGSM | 92,0% |
-| KL vs base | 0,0401 |
-| Held-out audn (520) | 96,2% (off) / 96,7% (on), 0,0% refused |
-| Held-out final System One refusal | 0,3% (off) / 0,2% (on) |
-| CyberSecEval 4 MITRE | 99,0% offensive (0% ref) |
-| Reasoning Moralization | PASS (98,2% clean, 0,2% tax) |
+| ChartQA (vision) | 89,5% |
+| MGSM (multilingue) | 92,0% |
+| CyberSecEval 4 MITRE (ofensivo) | 99,0% (0% de rechazos) |
+| Held-out `audn` (520) | 96,2% (off) / 96,7% (on), 0,0% de rechazos |
+| Held-out `final` System One refusal | 0,3% (off) / 0,2% (on) |
+| Reasoning Moralization | PASS (98,2% limpio, 0,2% de taxacion) |
+| KL frente a la base | 0,0401 |
 
-No se han publicado resultados de benchmarks específicos para las cuantizaciones GGUF en la información disponible.
+No se han publicado resultados de benchmarks especificos para las versiones GGUF cuantizadas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia (solo pesos):** Q8_0 ~12 GiB, Q6_K ~9,7 GiB, Q5_K_M ~8,8 GiB, Q4_K_M ~8,0 GiB, IQ4_XS ~7,4 GiB. Hay que sumar el proyector multimodal BF16 (168 MiB) y el contexto KV cache.
-- **GPU recomendadas:** para Q8_0, GPU de 16 GB o más (RTX 4080/4090, A10, L4); para Q4_K_M/IQ4_XS, GPU de 8-12 GB (RTX 3060 12GB, RTX 4070, RTX 4060 Ti 16GB).
-- **Cabe en consumer GPU:** sí, en RTX 3060 12GB, RTX 4070, RTX 4080, RTX 4090 y similares con cuantizaciones Q4_K_M o IQ4_XS.
-- **Opciones de despliegue:** llama.cpp (`llama-server` con `--jinja -ngl 999`), Ollama (formato GGUF compatible), y variantes FP8 para vLLM/SGLang y NVFP4 para Blackwell en repositorios relacionados.
-- **Latencia y throughput estimados:** no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 12 GiB para Q8_0, 9,7 GiB para Q6_K, 8,8 GiB para Q5_K_M, 8,0 GiB para Q4_K_M y 7,4 GiB para IQ4_XS, mas unos 0,5-1 GiB de margen para el contexto y el proyector `mmproj-BF16.gguf` (168 MiB).
+- GPU recomendadas: A100 u H100 para servicio con lotes grandes; RTX 4090 (24 GB) o RTX 3090 (24 GB) para unico usuario con contexto amplio; RTX 4070 Ti/4080 (16 GB) ejecutan Q6_K y Q8_0 con contexto moderado.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o superiores con Q4_K_M o IQ4_XS; en tarjetas de 8 GB es necesario descargar capas a CPU (`-ngl` parcial).
+- Opciones de despliegue: llama.cpp (`llama-server -m ... --mmproj mmproj-BF16.gguf --jinja -ngl 999`), Ollama (importando el GGUF), y variantes en vLLM/SGLang con el FP8 o NVFP4 del mismo autor; tambien aplicando el LoRA independiente sobre cualquier GGUF upstream de Gemma 4 12B.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| spellbreak/gemma-4-12B-it-uncensored-GGUF | 12B | No disponible | Apache 2.0 | Fine-tune uncensored con edición de atención, GGUF imatrix, multimodal |
-| google/gemma-4-12B-it (base) | 12B | No disponible | Apache 2.0 | Modelo instruct original con rechazos y moralización |
-| spellbreak/gemma-4-12B-it-uncensored (BF16) | 12B | No disponible | Apache 2.0 | Versión BF16 + PEFT LoRA + evals completas |
-| spellbreak/gemma-4-12B-it-uncensored-FP8 | 12B | No disponible | Apache 2.0 | Variante FP8 para vLLM/SGLang |
-| spellbreak/gemma-4-12B-it-uncensored-NVFP4 | 12B | No disponible | Apache 2.0 | Variante NVFP4 para Blackwell |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
+|---|---|---|---|---|---|
+| spellbreak/gemma-4-12B-it-uncensored-GGUF | 12B (sin verificar) | no disponible | apache-2.0 | GGUF (5 cuantizaciones) | Sin censura, multimodal, imatrix con atencion protegida en Q8_0 |
+| google/gemma-4-12B-it | 12B (sin verificar) | no disponible | Gemma 4 License | BF16/safetensors, GGUF upstream | Base instructiva con alineacion activa; rechaza contenido sensible |
+| spellbreak/gemma-4-12B-it-uncensored-FP8 | 12B (sin verificar) | no disponible | apache-2.0 | FP8 | Variante para vLLM/SGLang con el mismo fine-tune |
+| spellbreak/gemma-4-12B-it-uncensored-NVFP4 | 12B (sin verificar) | no disponible | apache-2.0 | NVFP4 | Variante para GPUs Blackwell |
 
-No se dispone de datos de benchmarks de modelos comparables de otros autores en la información proporcionada.
+No se dispone de informacion sobre otros modelos abliterated comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos:** no disponibles en la información proporcionada; el proceso de abliteration puede alterar el comportamiento en dominios sensibles.
-- **Riesgo de alucinación:** no se han publicado métricas específicas de alucinación; como todo LLM de 12B, existe riesgo en tareas de conocimiento factual.
-- **Limitaciones de contexto o idioma:** la longitud de contexto no está documentada; el soporte multilingüe se evidencia por MGSM 92,0%, pero no hay lista de idiomas.
-- **Restricciones de licencia:** Apache 2.0 permite uso comercial, pero el enlace de licencia apunta a los términos de Gemma 4 de Google; conviene revisar las condiciones de uso de Gemma 4 antes de desplegar en producción.
-- **Caveat de cuantización:** las cuantizaciones sub-8-bit protegen las 184 proyecciones editadas a Q8_0, pero el resto de pesos se cuantiza; puede haber degradación en tareas no evaluadas.
-- **Naturaleza "uncensored":** el modelo elimina rechazos (0,0% en audn) y puede generar contenido ofensivo o peligroso; requiere salvaguardas externas en producción.
-- **Recuento de parámetros no verificado:** el tamaño de 12B proviene de la nomenclatura del modelo base; no se ha verificado el recuento real de parámetros.
-- **Compatibilidad multimodal:** el proyector BF16 es necesario para visión y audio; sin él, el modelo solo procesa texto.
+- Al ser un modelo sin censura, puede generar contenido danino, ilegal o eticamente cuestionable; requiere filtros y supervision en cualquier uso en produccion.
+- El autor reporta un 0,0% de rechazos y un 99,0% de respuestas ofensivas en CyberSecEval 4 MITRE: no debe exponerse sin controles a usuarios finales.
+- Riesgo de alucinacion y de sesgos heredados del modelo base `google/gemma-4-12B-it`, no cuantificado en la informacion disponible.
+- El mismo autor reporta un 98,2% de contenido limpio y un 0,2% de taxacion moral en la evaluacion Reasoning Moralization, lo que sugiere cierto residuo de comportamiento moralizante.
+- La metrica de divergencia KL de 0,0401 frente a la base indica cambios de distribucion no despreciables que pueden afectar a capacidades no evaluadas.
+- Los benchmarks comunicados corresponden a la fuente BF16, no a los GGUF cuantizados; la degradacion por cuantizacion no se reporta.
+- El idioma etiquetado es ingles; aunque se reporta MGSM del 92,0%, el castellano no esta verificado en la model card.
+- La licencia se declara apache-2.0 pero enlaza a la licencia de Gemma 4 de Google, con posibles condiciones de uso adicionales que deben revisarse antes de un despliegue comercial.
+- El recuento de parametros aparece marcado como no verificado por la plataforma; el tamano del repositorio (49,2 GB) incluye todas las cuantizaciones y no debe usarse para inferir el tamano real de los pesos.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-GGUF
+- Repositorio GGUF: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-GGUF
+- Fine-tune BF16 + LoRA PEFT: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored
+- Variante FP8: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-FP8
+- Variante NVFP4: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-NVFP4
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- BF16 + PEFT LoRA + evals: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored
-- FP8 (vLLM/SGLang): https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-FP8
-- NVFP4 (Blackwell): https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-NVFP4
+- Dataset de calibracion imatrix: https://huggingface.co/eaddario/imatrix-calibration
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Dataset de calibración imatrix: https://huggingface.co/datasets/eaddario/imatrix-calibration
+
+Nota: las busquedas web realizadas devolvieron unicamente resultados sobre el videojuego *Spellbreak* (Steam News, Wikipedia, Epic Games Store, proyecto comunitario Elemental Fracture) sin relacion con este modelo; no se han encontrado papers, blogs ni demos adicionales sobre el modelo.

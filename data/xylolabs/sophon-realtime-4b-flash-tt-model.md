@@ -2,100 +2,109 @@
 
 ## Resumen
 
-Sophon-Realtime-4B-Flash-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de generacion de texto adventists-ai/Sophon-Realtime-4B-Flash sobre hardware Tenstorrent Blackhole, en concreto un chip P150 o configuraciones multi-chip como p300 y p300x2. No se trata de un modelo entrenado desde cero, sino de una adaptacion cuantizada a bfp8 del modelo base de 4.000 millones de parametros, acompanada de scripts de instalacion, manifiesto y un servidor HTTP compatible con la API de OpenAI.
+Sophon-Realtime-4B-Flash-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de generacion de texto adventists-ai/Sophon-Realtime-4B-Flash sobre aceleradores Tenstorrent Blackhole, en concreto una unica chip P150, mediante los proyectos tensix-runner y tensix-kernels sobre ttnn 0.83.0. No es un modelo nuevo: es un bundle de scripts, manifiesto y pesos cuantizados en bfp8 (8,06 GB) que expone el modelo base a traves de un servidor HTTP compatible con la API de OpenAI.
 
-La relevancia de este lanzamiento reside en que demuestra inferencia de un LLM de 4B en aceleradores Tensix (Blackhole) mediante el stack tensix-runner y tensix-kernels sobre ttnn 0.83.0. El bundle carga pesos de 8,06 GB en formato bfp8 desde el repositorio Xylolabs/Sophon-Realtime-4B-Flash-Tenstorrent-Tensix y expone un servidor con soporte de tool calling verificable mediante el comando `tt-model check --tools`.
+El modelo base tiene 4B de parametros segun indica su nombre, esta orientado a generacion de texto con soporte de tool calling y dispone de un modo de razonamiento opcional, desactivado por defecto, que se activa mediante la clave enable_thinking en chat_template_kwargs de la peticion. La relevancia de esta publicacion radica en que ofrece una via reproducible para servir el modelo en hardware no-GPU (Blackhole P150, P300 y configuraciones de hasta cuatro chips) con metricas de rendimiento publicadas.
 
-La ficha se centra en el paquete publicado, ya que la model card no detalla la arquitectura interna del modelo base ni datos de entrenamiento. Todos los datos no documentados se marcan como no disponibles.
+La ficha se publica bajo licencia Apache-2.0, tanto el bundle como los pesos heredados del modelo base, y esta pensada para equipos con Linux x86_64, TT-KMD 2.11 o superior y tt-model. El servidor es de una sola peticion simultanea (max_num_seqs = 1, max_model_len = 4224), lo que condiciona su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de generacion de texto; el paquete es una adaptacion bfp8 para Tenstorrent Blackhole) |
-| Parametros totales | 4B (segun el nombre del modelo; no se detalla el desglose) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4224 tokens (`max_model_len = 4224` en el servidor) |
-| Tipos de cuantizacion | bfp8 (Block Floating Point de 8 bits) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto del bundle); pesos sujetos a la licencia del modelo base, tambien Apache-2.0 |
-| Formato de pesos | bfp8 (directorio `bfp8/`, 8,06 GB); no se indica si hay safetensors o GGUF |
+| Arquitectura | No disponible (modelo base de generacion de texto; la model card no detalla la arquitectura) |
+| Parametros totales | 4B (segun el nombre del modelo; no se da cifra exacta en la model card) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4224 tokens (max_model_len del servidor) |
+| Tipos de cuantizacion | bfp8 (Block Floating Point 8 bits, pesos de 8,06 GB) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Pesos bfp8 cargados desde Xylolabs/Sophon-Realtime-4B-Flash-Tenstorrent-Tensix; bundle con scripts y manifiesto |
+| Modelo base | adventists-ai/Sophon-Realtime-4B-Flash |
+| Hardware objetivo | Tenstorrent Blackhole P150 (1 chip), P300 (2 chips), P300x2 (4 chips) |
+| Runtime | ttnn 0.83.0, tensix-runner, tensix-kernels, tt-model-manager |
+| Interfaz | Servidor HTTP compatible con OpenAI |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura interna del modelo base Sophon-Realtime-4B-Flash (tipo de transformer, atencion, capas, dimensiones ocultas) ni sobre sus datos de entrenamiento, regimen de ajuste (RLHF, DPO) o innovaciones tecnicas. El nombre sugiere un modelo orientado a interacciones en tiempo real, pero no se documenta en detalle.
+La model card de este repositorio no describe la arquitectura del modelo base ni su proceso de entrenamiento: no se indican tipo de transformer, numero de capas, dimension de atencion, volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. Toda esa informacion corresponderia al repositorio adventists-ai/Sophon-Realtime-4B-Flash, que no se ha proporcionado.
 
-Lo que si se documenta es la adaptacion para hardware Tenstorrent: los pesos se convierten a bfp8 y se ejecutan sobre ttnn 0.83.0 con los kernels de tensix-kernels y el runtime tensix-runner. El bundle incluye scripts de instalacion que compilan kernels TT-NN por longitud de prompt en la cache `.tt-cache` durante el primer arranque, lo que implica un coste inicial de compilacion. El servidor expone una API compatible con OpenAI y soporta tool calling.
+Lo que si se detalla es la capa de ejecucion: los pesos se cuantizan a bfp8 (Block Floating Point de 8 bits, 8,06 GB) y se ejecutan sobre el stack de Tenstorrent mediante tensix-runner y tensix-kernels con commits fijados en install.sh, sobre ttnn 0.83.0. El paquete incluye un servidor HTTP compatible con OpenAI y soporta un modo de razonamiento opcional controlado por el parametro enable_thinking, apagado por defecto. La primera ejecucion compila kernels TT-NN por longitud de prompt en el directorio .tt-cache, lo que anade latencia de arranque inicial.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva.
-- Soporte de tool calling / function calling (verificable con `tt-model check --tools`).
-- Servidor HTTP compatible con la API de OpenAI.
-- Razonamiento multi-turno limitado por la ventana de contexto de 4224 tokens.
-- Capacidades multilingues: no documentadas.
-- Capacidades de vision, audio o modo thinking: no disponibles.
+- Generacion de texto en un servidor HTTP compatible con la API de OpenAI (endpoint de chat completions).
+- Soporte de tool calling, verificable con el comando tt-model check --tools del bundle.
+- Modo de razonamiento opcional ("thinking"), activable con chat_template_kwargs: {"enable_thinking": true}; desactivado por defecto.
+- Etiquetas de tool calling conservadas en las respuestas tras la actualizacion del 27 de diciembre de 2026.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponibles; el pipeline declarado es text-generation.
+- Gestion de errores mejorada para peticiones invalidas en la ultima revision del bundle.
 
 ## Casos de uso
 
-- Prototipado e investigacion en hardware Tenstorrent: el bundle permite evaluar un LLM de 4B sobre Blackhole P150 sin reescribir el stack de inferencia, usando `tt-model pull` y `tt-model serve`.
-- Asistentes conversacionales de baja latencia en entornos edge: con TTFT de 104,2 ms y 84,97 tokens/s en P150 para ISL 512/OSL 128, encaja en aplicaciones de respuesta rapida con contexto moderado.
-- Automatizacion de agentes con tool calling: el servidor compatible con OpenAI y el soporte de herramientas permiten integrar el modelo en flujos que consultan APIs externas.
-- Generacion de texto en entornos con restricciones de consumo: 72,5 W en P150 y hasta 223,7 W en p300x2, con metricas de energia por token de 0,822 a 1,554 J/tok.
-- Escenarios de inferencia con un solo usuario concurrente: el servidor usa `max_num_seqs = 1`, por lo que es adecuado para prototipos interactivos, no para batching de alto rendimiento.
-- Evaluacion comparativa de cuantizacion: el paquete permite medir divergencia KL y precision de respuestas frente al modelo original usando los scripts y referencias del repositorio Tenstorrent-Tensix.
+- Asistente conversacional de baja latencia en hardware Tenstorrent: con TTFT de 69,6 a 104,2 ms y 85 a 132 tokens/s segun configuracion, el modelo sirve para prototipos de atencion al cliente o asistentes internos en entornos donde no se quiere depender de GPU.
+- Automatizacion con tool calling: el bundle incluye una comprobacion especifica (tt-model check --tools), por lo que encaja en flujos donde el modelo invoca funciones externas, como consultas a bases de datos o APIs internas.
+- Evaluacion y prototipado de modelos de 4B en silicio no-GPU: util para equipos que quieren medir el rendimiento real de un modelo pequeno en Blackhole antes de comprometerse con una arquitectura de despliegue.
+- Generacion de texto con razonamiento controlado: activar enable_thinking solo en las peticiones que lo requieran permite alternar entre respuestas rapidas y respuestas con cadena de razonamiento en el mismo servidor.
+- Despliegue en borde o en entornos con restricciones de consumo: las configuraciones p150 y p300 operan con TDP de 180 W por QuietBox 2, adecuadas para laboratorios o sedes con limite de potencia.
+- Integracion en pipelines de CI para validacion de prompts: el servidor OpenAI-compatible permite lanzar tests automatizados contra el modelo sin cambiar el codigo de cliente respecto a otros backends.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de rendimiento de inferencia (no benchmarks de calidad tipo MMLU o HumanEval). Se presentan tal cual:
+La model card publica metricas de rendimiento del servidor (no de calidad del modelo) medidas en QuietBox 2 con 4x Blackhole p300c, TDP de 180 W y ttnn 0.83.0, con ISL de 512 y OSL de 128:
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tokens/s) | tg (tokens/s) | W | J/tok | Notas |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | p150 | 512 | 128 | 1 | 104,2 | 4.914,5 | 84,97 | 72,5 | 0,822 | 1 chip bfp8 (d4096: 71,73) |
 | p300 | 512 | 128 | 1 | 78,3 | 6.537,0 | 122,58 | 136,8 | 1,018 | 2 chips bfp8 (d4096: 102,70) |
 | p300x2 | 512 | 128 | 1 | 69,6 | 7.355,5 | 131,92 | 223,7 | 1,554 | 4 chips bfp8 (d4096: 114,32) |
 
-Medido en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0). Para divergencia KL y precision de respuestas se remite al repositorio Xylolabs/Sophon-Realtime-4B-Flash-Tenstorrent-Tensix.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. La model card remite al repositorio Xylolabs/Sophon-Realtime-4B-Flash-Tenstorrent-Tensix para datos de divergencia KL y precision de comprobacion de respuestas, que no se incluyen aqui.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Linux x86_64 con chip Tenstorrent Blackhole P150; TT-KMD >= 2.11; ttnn 0.83.0.
-- Configuraciones soportadas: 1 chip (p150), 2 chips (p300), 4 chips (p300x2, QuietBox 2 con 4x p300c y 180 W TDP).
-- Consumo: 72,5 W (p150), 136,8 W (p300), 223,7 W (p300x2).
-- Peso en disco de los pesos bfp8: 8,06 GB.
-- Compilacion inicial de kernels TT-NN por longitud de prompt en `.tt-cache`.
-- No aplica a GPU convencionales (NVIDIA, AMD) ni a consumer GPU; el despliegue esta orientado exclusivamente a Blackhole.
-- Despliegue mediante tt-model-manager: `tt-model pull`, `tt-model serve --port 20000`, `tt-model check`, `tt-model stop`.
-- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI (la etiqueta `vllm` aparece en los tags, pero el README no detalla ese camino).
+- Acelerador: Tenstorrent Blackhole P150 (1 chip), P300 (2 chips) o P300x2 (4 chips). No es compatible con GPU NVIDIA, AMD ni Apple.
+- Memoria de pesos: 8,06 GB en bfp8, frente a los 4B de parametros en precision completa del modelo base.
+- Consumo: las mediciones se hicieron en QuietBox 2 con 4x Blackhole p300c y TDP de 180 W; el perfil p150 reporta 72,5 W, p300 136,8 W y p300x2 223,7 W.
+- Software: Linux x86_64, TT-KMD >= 2.11, tt-model-manager y ttnn 0.83.0; install.sh instala SFPI 7.96.0 en el venv del bundle si es necesario.
+- Despliegue: tt-model pull / tt-model serve / tt-model check / tt-model stop. La model card menciona el tag vllm, pero el procedimiento documentado usa tensix-runner y tensix-kernels.
+- Latencia y throughput: TTFT de 69,6 a 104,2 ms y generacion de 84,97 a 131,92 tokens/s con un usuario, segun el perfil.
+- Almacenamiento en disco adicional: cache de kernels TT-NN compilados por longitud de prompt en .tt-cache, generado en el primer arranque.
+- No cabe en GPU de consumo ni en CPUs convencionales segun la documentacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sophon-Realtime-4B-Flash-tt-model | 4B (segun nombre) | 4224 | Blackhole P150 / p300 / p300x2 | Apache-2.0 | HF (Xylolabs) |
-| adventists-ai/Sophon-Realtime-4B-Flash | 4B (segun nombre) | no disponible | GPU convencional (no documentado) | Apache-2.0 | HF |
-| Xylolabs/Sophon-Realtime-4B-Flash-Tenstorrent-Tensix | 4B (segun nombre) | no disponible | Blackhole | Apache-2.0 (pesos sujetos al modelo base) | HF |
+No hay datos suficientes para comparar calidad con alternativas del mismo tamano, porque la model card no publica resultados de benchmarks. A nivel de despliegue, la comparacion relevante es entre perfiles del propio bundle:
 
-No se dispone de datos de rendimiento de modelos comparables de terceros en la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo base.
+| Aspecto | p150 | p300 | p300x2 |
+|---|---|---|---|
+| Chips Blackhole | 1 | 2 | 4 |
+| TTFT (ms, ISL 512 / OSL 128) | 104,2 | 78,3 | 69,6 |
+| Throughput generacion (tok/s) | 84,97 | 122,58 | 131,92 |
+| Consumo (W) | 72,5 | 136,8 | 223,7 |
+| Energia por token (J/tok) | 0,822 | 1,018 | 1,554 |
+
+Frente a backends de GPU para el mismo modelo base (por ejemplo, despliegues con vLLM sobre CUDA o ROCm), no se dispone de datos comparativos en la informacion proporcionada. El tag vllm aparece en el repositorio, lo que sugiere compatibilidad con la API, pero no se documenta el rendimiento en GPU.
 
 ## Limitaciones y advertencias
 
-- Servidor de una sola peticion concurrente (`max_num_seqs = 1`): no apto para cargas con varios usuarios simultaneos sin arquitectura externa de colas.
-- Ventana de contexto limitada a 4224 tokens: restringe conversaciones largas y documentos extensos.
-- Primer arranque con compilacion de kernels TT-NN por longitud de prompt; la latencia inicial puede ser alta.
-- Dependencia estricta de versiones: Linux x86_64, TT-KMD >= 2.11, ttnn 0.83.0 y SFPI 7.96.0.
-- No es un proyecto oficial de Tenstorrent: la model card lo declara proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.
-- Idiomas soportados no documentados; riesgo de comportamiento deficiente en castellano u otros idiomas no verificados.
-- No se documentan sesgos, tasas de alucinacion ni datos de entrenamiento; conviene validar la calidad frente al modelo base antes de produccion.
-- La licencia Apache-2.0 del bundle cubre scripts y manifiesto; los pesos siguen la licencia del modelo base adventists-ai/Sophon-Realtime-4B-Flash (Apache-2.0), por lo que el uso comercial esta permitido sujeto a los terminos de dicha licencia.
+- Servidor de una sola peticion simultanea: max_num_seqs = 1, por lo que no soporta concurrencia real; cualquier carga con multiples usuarios obliga a encolar o a desplegar varias instancias.
+- Ventana de contexto limitada a 4224 tokens (max_model_len), muy por debajo de modelos de 4B actuales con 32K o mas.
+- Primer arranque lento: compila kernels TT-NN por cada longitud de prompt en .tt-cache.
+- Dependencia fuerte de una version concreta de ttnn (0.83.0) y de commits fijados de tensix-runner y tensix-kernels; actualizar el stack puede romper el bundle.
+- Restriccion de plataforma: solo Linux x86_64 con Blackhole y TT-KMD >= 2.11.
+- Sesgos, riesgo de alucinacion, idiomas soportados y calidad en tareas concretas: no hay informacion publicada en esta model card.
+- Requiere activar enable_thinking de forma explicita para obtener razonamiento; por defecto el modelo responde sin cadena de pensamiento.
+- Licencia Apache-2.0 para scripts y pesos, pero los pesos derivan de adventists-ai/Sophon-Realtime-4B-Flash; hay que revisar tambien las condiciones de ese repositorio.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Sophon-Realtime-4B-Flash-tt-model
+- Repositorio del bundle: https://huggingface.co/Xylolabs/Sophon-Realtime-4B-Flash-tt-model
 - Modelo base: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-Flash
-- Pesos Tenstorrent-Tensix: https://huggingface.co/Xylolabs/Sophon-Realtime-4B-Flash-Tenstorrent-Tensix
+- Pesos Tenstorrent Tensix (bfp8, 8,06 GB): https://huggingface.co/Xylolabs/Sophon-Realtime-4B-Flash-Tenstorrent-Tensix
 - tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Proyecto tensix-bfp-gptq (recursos graficos y background): https://github.com/XylolabsInc/tensix-bfp-gptq

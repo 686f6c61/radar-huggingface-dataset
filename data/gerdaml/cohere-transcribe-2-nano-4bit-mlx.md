@@ -2,104 +2,103 @@
 
 ## Resumen
 
-Cohere-Transcribe-2-Nano-4bit-MLX es una version cuantizada a 4 bits del modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-2.0-nano (450 millones de parametros), preparada por GerdaML para ejecutarse en Apple Silicon mediante MLX y la libreria mlx-audio. El objetivo es ofrecer dictado y transcripcion local en Macs sin depender de servicios en la nube, reduciendo la huella de memoria de 1.079 MB a 555 MB y el peso de los ficheros de 912 MB a 365 MB respecto al checkpoint original en BF16.
+Cohere-Transcribe-2-Nano-4bit-MLX es una cuantización de 4 bits en formato MLX del modelo de reconocimiento automático del habla Cohere Transcribe 2 Nano (450 millones de parámetros), desarrollado originalmente por CohereLabs y adaptado por GerdaML para su uso en Macs con Apple Silicon. El modelo resuelve la transcripción de audio a texto en local, sin depender de servicios en la nube, con un peso de solo 365 MB y un pico de memoria de 555 MB.
 
-La cuantizacion se realizo con `mlx_audio.convert` (mlx-audio 0.6.11, MLX 0.32.5) usando cuantizacion afin de 4 bits con group size 64, sin modificar otra cosa. El modelo conserva las capacidades del original: 14 idiomas, seleccion automatica de idioma, transcripcion literal o limpia y marcas temporales a nivel de palabra. En la evaluacion del autor sobre 200 clips en ingles, el WER se mantiene en 7,27 % frente al 7,47 % del BF16, con una velocidad de 113x (segundos de audio por segundo de computo) en un MacBook Pro con M5 Pro.
+La relevancia de esta versión radica en que reduce el peso de los pesos de 912 MB (BF16) a 365 MB y la memoria de proceso de 1.079 MB a 555 MB, manteniendo una tasa de error de palabras (WER) de 7,27 % en inglés, ligeramente mejor que la del modelo original (7,47 %). Soporta 14 idiomas, selección automática de idioma, transcripción literal o limpia y marcas de tiempo por palabra.
 
-Es relevante porque demuestra que un modelo ASR de 450M puede cuantizarse agresivamente sin perdida medible de precision en un banco de pruebas acotado, habilitando transcripcion offline con requisitos de memoria propios de un portatil.
+Está pensada para desarrolladores que necesitan transcripción local en portátiles Apple Silicon, con integración directa en la librería `mlx-audio` y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | modelo ASR de Cohere (cohere_asr_v2); arquitectura interna no detallada en la informacion disponible; pesos cuantizados a 4 bits con MLX (cuantizacion afin, group size 64) |
-| Parametros totales | 450 millones (segun la model card del modelo base) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible; la model card indica troceado de audio de mas de 20 s en puntos de silencio en el handler de referencia |
-| Tipos de cuantizacion | 4 bits (este repo, group size 64); el autor documenta tambien 8 bits, 6 bits y 4 bits con group size 32 |
-| Idiomas soportados | en, fr, de, it, es, pt, el, nl, pl, zh, ja, ko, vi, ar (14 idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Arquitectura | Modelo de reconocimiento automático del habla (ASR) Cohere Transcribe 2 Nano, cuantizado en MLX; arquitectura interna del modelo base no disponible |
+| Parametros totales | 450 millones (según model card del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits affine, group size 64 (también existen builds de 8, 6 y 4 bits con group size 32 del mismo autor) |
+| Idiomas soportados | 14: inglés, francés, alemán, italiano, español, portugués, griego, neerlandés, polaco, chino, japonés, coreano, vietnamita y árabe |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (formato MLX), librería `mlx` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base CohereLabs/cohere-transcribe-2.0-nano mas alla del identificador `cohere_asr_v2` y del pipeline `automatic-speech-recognition`. El checkpoint original tiene 450 millones de parametros y se distribuye en BF16. La version de este repositorio se obtiene exclusivamente aplicando cuantizacion afin a 4 bits con group size 64 sobre dicho checkpoint mediante `mlx_audio.convert` de mlx-audio 0.6.11 (MLX 0.32.5); no se documenta reentrenamiento, ajuste fino ni destilacion.
+La ficha no detalla la arquitectura interna del modelo base (Cohere Transcribe 2 Nano); se trata de un modelo de transcripción de audio a texto de 450 millones de parámetros. Esta versión concreta se generó a partir del checkpoint original en BF16 mediante `mlx_audio.convert` de la librería `mlx-audio` 0.6.11 (MLX 0.32.5), aplicando cuantización affine de 4 bits con group size 64. No se modificó ningún otro aspecto del modelo: conserva todas las funcionalidades del original, incluido el tokenizador de alineación (`alignment_tokenizer/`) para marcas de tiempo por palabra.
 
-El modelo mantiene las funcionalidades del original: seleccion automatica de idioma, dos modos de transcripcion (literal y limpia) y marcas temporales de palabra, para lo que se incluye el directorio `alignment_tokenizer/`. El checkpoint se carga con `mlx_audio.stt.load`. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+No se han proporcionado datos sobre el conjunto de entrenamiento, número de tokens, composición del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en 14 idiomas: ingles, frances, aleman, italiano, espanol, portugues, griego, neerlandes, polaco, chino, japones, coreano, vietnamita y arabe.
-- Seleccion automatica del idioma cuando no se especifica de forma explicita.
-- Dos modos de transcripcion: literal (verbatim) y limpio (clean).
-- Marcas temporales a nivel de palabra mediante el `alignment_tokenizer/` incluido.
-- Ejecucion local en Apple Silicon con MLX, sin dependencia de red.
-- No se documentan capacidades de traduccion, diarizacion de hablantes, vision ni tool calling en la informacion disponible.
+- Transcripción de voz a texto en 14 idiomas (inglés, francés, alemán, italiano, español, portugués, griego, neerlandés, polaco, chino, japonés, coreano, vietnamita y árabe).
+- Selección automática de idioma o especificación manual mediante el parámetro `language`.
+- Dos modos de transcripción: literal (`verbatim`) o limpia (`clean`).
+- Marcas de tiempo por palabra mediante el tokenizador de alineación incluido.
+- Decodificación greedily (greedy decoding) en las pruebas publicadas.
+- Gestión de audio largo: el handler de referencia divide el audio de más de 20 s en puntos de silencio.
+- Inferencia local en Apple Silicon mediante MLX y `mlx-audio`.
 
 ## Casos de uso
 
-- Dictado en escritorio en Mac: el modelo actua como motor de dictado en local con 555 MB de RAM pico y 365 MB de pesos, adecuado para portatiles Apple Silicon sin GPU dedicada. El autor lo describe como el modelo de dictado en ingles de Kova.
-- Transcripcion offline de reuniones y notas de voz: con marcas temporales de palabra y modo de transcripcion limpia, resulta util para generar actas con referencias temporales. El handler de referencia trocea audios de mas de 20 s en puntos de silencio, lo que limita el consumo de memoria en grabaciones largas.
-- Procesamiento por lotes de audio multilingue: al soportar 14 idiomas con deteccion automatica, permite transcribir archivos en varios idiomas sin configurar modelos distintos por idioma.
-- Subtitulado y alineacion temporal: las marcas temporales de palabra permiten generar subtitulos sincronizados a partir de audio.
-- Aplicaciones de privacidad: al ejecutarse en local, es apto para transcripcion de contenido sensible (salud, legal, entrevistas) que no puede salir a la nube.
-- Prototipado y experimentacion en investigacion: el formato MLX y la carga sencilla con `mlx_audio.stt.load` facilitan pruebas rapidas de ASR en entornos macOS sin infraestructura de servidor.
-- Integracion en aplicaciones macOS nativas: la API de Python con `model.generate("audio.wav", language="en", transcript_mode="clean")` permite integrar la transcripcion en herramientas de escritorio.
+- Transcripción de reuniones en local en un Mac: el modelo procesa audio en tiempo real o en diferido con un peso de 365 MB y sin salir del dispositivo, lo que evita enviar grabaciones confidenciales a servicios externos.
+- Subtitulado de vídeo con marcas de tiempo: el tokenizador de alineación incluido permite generar subtítulos sincronizados por palabra en 14 idiomas, útil para contenido multilingüe.
+- Atención al cliente con grabaciones: transcribir llamadas o mensajes de voz en español, inglés, francés, etc., con selección automática de idioma y modo `clean` para eliminar muletillas.
+- Notas de voz dictadas: integración en aplicaciones de productividad en macOS que convierten dictados en texto, con un pico de memoria de 555 MB que cabe en equipos con 8 GB de RAM unificada.
+- Investigación lingüística y evaluación de ASR: el bajo coste computacional y la licencia Apache 2.0 permiten ejecutar experimentos reproducibles en portátiles, comparando el rendimiento entre idiomas.
+- Accesibilidad: transcripción en tiempo real de audio para personas con discapacidad auditiva en entornos locales, sin latencia de red.
+- Procesamiento por lotes de archivos de audio: el handler de referencia con `mx.set_cache_limit(256 MB)` y `mx.clear_cache()` mantiene un pico de 650 MB en series de grabaciones de 10 a 120 s, adecuado para pipelines de transcripción masiva en un único Mac.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor sobre 200 clips en ingles (11,5 minutos, 2.049 palabras de referencia), tomados como 40 filas consecutivas desde un desplazamiento aleatorio en cada uno de cinco conjuntos del Open ASR Leaderboard. Normalizador simple (minusculas, sin puntuacion ni muletillas, numeros sin expandir), idioma `en`, modo `clean` y decodificacion greedy. Las cifras absolutas no son comparables con el leaderboard oficial; solo la comparacion relativa es valida.
+Datos publicados por el autor (200 clips en inglés, 40 filas consecutivas de cinco conjuntos del Open ASR Leaderboard, 11,5 minutos y 2.049 palabras de referencia; normalizador simple que no expande números, por lo que solo es válida la comparación relativa):
 
-| Build | Pesos | WER global | WER media de 5 conjuntos | RAM pico | RAM en reposo | Velocidad |
+| Build | Pesos | WER (todas las palabras) | WER (media de 5 conjuntos) | RAM pico | RAM en reposo | Velocidad |
 |---|---:|---:|---:|---:|---:|---:|
-| Original BF16 | 912 MB | 7,47 % | 9,58 % | 1.079 MB | 1.064 MB | 88x |
-| 8 bits, group 64 | 565 MB | 7,47 % | 9,58 % | 746 MB | 733 MB | 104x |
-| 6 bits, group 64 | 465 MB | 7,27 % | 9,20 % | 660 MB | 638 MB | 108x |
-| 4 bits, group 64 (este repo) | 365 MB | 7,27 % | 9,29 % | 555 MB | 543 MB | 113x |
-| 4 bits, group 32 | 390 MB | 7,47 % | 9,57 % | 580 MB | 567 MB | 111x |
+| Original BF16 | 912 MB | 7,47 % | 9,58 % | 1.079 MB | 1.064 MB | 88× |
+| 8 bits, group 64 | 565 MB | 7,47 % | 9,58 % | 746 MB | 733 MB | 104× |
+| 6 bits, group 64 | 465 MB | 7,27 % | 9,20 % | 660 MB | 638 MB | 108× |
+| 4 bits, group 64 (este repo) | 365 MB | 7,27 % | 9,29 % | 555 MB | 543 MB | 113× |
+| 4 bits, group 32 | 390 MB | 7,47 % | 9,57 % | 580 MB | 567 MB | 111× |
 
-WER por conjunto, BF16 a 4 bits: AMI 8,00 % a 7,06 %, Earnings-22 19,42 % a 18,71 %, LibriSpeech test-clean 1,25 % a 1,25 %, LibriSpeech test-other 3,43 % a 3,64 %, GigaSpeech 15,81 % a 15,81 %. La diferencia entre builds es de 4 palabras (153 frente a 149 errores), dentro del ruido para un conjunto de este tamano.
+WER por conjunto, BF16 → 4 bits: AMI 8,00 % → 7,06 %; Earnings-22 19,42 % → 18,71 %; LibriSpeech test-clean 1,25 % → 1,25 %; test-other 3,43 % → 3,64 %; GigaSpeech 15,81 % → 15,81 %.
 
-Medido en un MacBook Pro con M5 Pro (64 GB de memoria unificada, macOS 27.3), una ejecucion por build y carga de fondo variable. La velocidad se expresa como segundos de audio por segundo de computo. La memoria es la huella fisica del proceso medida con `footprint` cada 0,3 s, incluyendo carga del modelo y una llamada de calentamiento. En el handler de referencia se limita la cache de MLX con `mx.set_cache_limit(256 MB)` y se limpia con `mx.clear_cache()` tras cada peticion; sin estas medidas la memoria crece con la duracion de la grabacion: en serie de diez grabaciones de 10 a 120 s, el BF16 alcanzo 1.762 MB sin ellas y 1.183 MB con ellas, mientras que el build de 4 bits llego a 650 MB.
+La diferencia entre builds es de 4 palabras (153 frente a 149 errores), dentro del ruido para un conjunto de este tamaño. Medido en un MacBook Pro con M5 Pro (64 GB de memoria unificada, macOS 27.3), una ejecución por build y carga de fondo variable. La velocidad se expresa en segundos de audio por segundo de cómputo. No se han publicado resultados de benchmarks en la información disponible más allá de estos datos.
 
 ## Requisitos de hardware
 
-- Pesos en disco: 365 MB (fichero safetensors en formato MLX), tamano total del repositorio 0,4 GB.
-- RAM pico en inferencia: 555 MB y 543 MB en reposo con el handler de referencia (cache MLX limitada a 256 MB y limpieza tras cada peticion); hasta 650 MB en series de grabaciones de 10 a 120 s.
-- Hardware objetivo: Apple Silicon (unified memory). Mediciones realizadas en MacBook Pro con M5 Pro y 64 GB de memoria unificada.
-- Cabe en cualquier Mac Apple Silicon en terminos de memoria; no requiere GPU dedicada ni CUDA.
-- Opciones de despliegue: mlx-audio 0.6.11 con `mlx_audio.stt.generate` (CLI) o `mlx_audio.stt.load` (API Python); MLX 0.32.5 como dependencia. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento: 113x en tiempo real (segundos de audio transcritos por segundo de computo) en el hardware de referencia.
-- No se dispone de latencia absoluta ni de throughput en lotes.
+- VRAM estimada: 365 MB de pesos; pico de memoria de proceso de 555 MB en la prueba de referencia (4 bits, group 64).
+- GPU recomendadas: Apple Silicon (M-series). La medición publicada se realizó en un M5 Pro con 64 GB de memoria unificada; no se han publicado mediciones en modelos concretos de M1, M2, M3 o M4.
+- Cabe en consumer GPU: sí, en equipos Apple Silicon con memoria unificada; no se ha publicado soporte para GPU NVIDIA o AMD.
+- Opciones de despliegue: `mlx-audio` 0.6.11 (carga con `mlx_audio.stt.load`), línea de comandos `python -m mlx_audio.stt.generate` y descarga con `huggingface_hub` (`hf download`).
+- Latencia y throughput: velocidad de 113× (segundos de audio por segundo de cómputo) en el M5 Pro de referencia, con decodificación greedily. No se ha publicado latencia absoluta por clip.
+- Memoria adicional relevante: sin `mx.set_cache_limit(256 MB)` y `mx.clear_cache()`, la memoria crece con la duración de la grabación; en una serie de diez grabaciones de 10 a 120 s, el modelo BF16 alcanzó 1.762 MB sin estas ajustes frente a 1.183 MB con ellas. El build de 4 bits alcanzó 650 MB en la misma serie.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Pesos | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cohere-Transcribe-2-Nano-4bit-MLX (este repo) | 450M | MLX, 4 bits group 64 | 365 MB | Apache 2.0 | Hugging Face, MLX |
-| CohereLabs/cohere-transcribe-2.0-nano (BF16) | 450M | MLX/safetensors BF16 | 912 MB | Apache 2.0 | Hugging Face |
-| Version 8 bits group 64 del mismo modelo | 450M | MLX, 8 bits | 565 MB | Apache 2.0 | Hugging Face |
-| Version 6 bits group 64 del mismo modelo | 450M | MLX, 6 bits | 465 MB | Apache 2.0 | Hugging Face |
+| Cohere-Transcribe-2-Nano-4bit-MLX (este) | 450 M | No disponible | WER 7,27 % en inglés (200 clips) | Apache 2.0 | Hugging Face, formato MLX |
+| Cohere Transcribe 2 Nano BF16 (base) | 450 M | No disponible | WER 7,47 % en inglés (mismos clips) | Apache 2.0 | Hugging Face |
+| Cohere-Transcribe-2-Nano 8bit group 64 (mismo autor) | 450 M | No disponible | WER 7,47 %; 746 MB pico | Apache 2.0 | Hugging Face |
+| Cohere-Transcribe-2-Nano 6bit group 64 (mismo autor) | 450 M | No disponible | WER 7,27 %; 660 MB pico | Apache 2.0 | Hugging Face |
 
-No se han facilitado datos de modelos comparables de otros autores (por ejemplo Whisper u otros ASR de tamano similar) en la informacion disponible, por lo que la comparativa se limita a las variantes del mismo modelo documentadas por el autor.
+No se dispone de información sobre otros modelos ASR comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluacion se ha realizado solo en ingles y sobre 200 clips (11,5 minutos), con un normalizador propio; la diferencias de WER entre builds estan dentro del ruido y no hay datos de precision para los otros 13 idiomas.
-- El conjunto Earnings-22 muestra un WER notablemente alto (18,71 %), lo que sugiere menor robustez en audio conversacional o con ruido.
-- La comparacion de rendimiento se hizo con una sola ejecucion por build y carga de fondo variable en el equipo, sin repeticiones estadisticas.
-- Depende de Apple Silicon y MLX: no es ejecutable en GPU NVIDIA ni en CPU generica con esta libreria.
-- La memoria crece con la duracion de la grabacion si no se aplican `mx.set_cache_limit(256 MB)`, `mx.clear_cache()` y el troceado de audio en puntos de silencio; sin esas medidas el BF16 llego a 1.762 MB en series largas y este build a 650 MB.
-- La model card contiene una ruta de descarga con el identificador `KovaML/Cohere-Transcribe-2-Nano-4bit-MLX` donde el repo real es `GerdaML/Cohere-Transcribe-2-Nano-4bit-MLX`, y los ejemplos recomiendan `mlx-audio==0.6.11`; hay que corregir el identificador al ejecutar los comandos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base CohereLabs/cohere-transcribe-2.0-nano por si anaden requisitos adicionales.
-- Riesgo de alucinacion en audio ininteligible o muy ruidoso, comportamiento habitual en modelos ASR; no hay datos publicados sobre tasas de insercion en silencios o audios vacios.
-- No se documentan datos sobre sesgos por idioma, acento o variedad dialectal, ni sobre comportamiento con audio musical o con superposicion de hablantes.
+- Sesgos conocidos: no disponible; no se han publicado análisis de sesgo por idioma, acento o género.
+- Riesgo de alucinación: no se ha documentado específicamente para transcripción; el WER varía notablemente por dominio (Earnings-22 con 18,71 % frente a LibriSpeech test-clean con 1,25 %), lo que indica mayor error en audio financiero y de conversación espontánea.
+- Limitaciones de contexto o idioma: no se ha publicado la longitud de contexto; la evaluación de precisión se realizó solo en inglés, por lo que el rendimiento en los otros 13 idiomas no está cuantificado. El modelo Original puede degradar en audio largo sin la división por silencios del handler de referencia.
+- Restricciones de licencia: Apache 2.0, permite uso comercial; el repositorio incluye un archivo `USAGE.md` con detalles adicionales de licencia.
+- Caveat para producción: el uso de `mx.set_cache_limit(256 MB)` y `mx.clear_cache()` después de cada petición es recomendable para evitar el crecimiento de memoria con audios largos. Las mediciones de precisión se hicieron con un normalizador simple que no expande números, por lo que los valores absolutos de WER no son comparables directamente con el Open ASR Leaderboard.
+- Alcance del recuento de parámetros sin verificar según la ficha de Hugging Face; el tamaño de 450 M proviene de la model card del modelo base.
+- El modelo está empaquetado para MLX y Apple Silicon; no se ha publicado compatibilidad con otras plataformas (CUDA, CPU x86, ONNX).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/GerdaML/Cohere-Transcribe-2-Nano-4bit-MLX
+- Modelo en Hugging Face: https://huggingface.co/GerdaML/Cohere-Transcribe-2-Nano-4bit-MLX
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Revision del base citada por el autor: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/tree/d99838e261282b5198596c33d7a106ca66230ff0
-- Libreria mlx-audio: https://github.com/Neywa-Labs/mlx-audio
-- Dataset de evaluacion (Open ASR Leaderboard): https://huggingface.co/datasets/hf-audio/open-asr-leaderboard
-- Documentacion de uso del repositorio: USAGE.md (incluido en el repositorio en Hugging Face)
+- Revisión concreta del modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/tree/d99838e261282b5198596c33d7a106ca66230ff0
+- Librería mlx-audio: https://github.com/Neywa-Labs/mlx-audio
+- Perfil del autor: https://huggingface.co/GerdaML
+- Dataset de evaluación: https://huggingface.co/datasets/hf-audio/open-asr-leaderboard
+- Uso detallado del modelo: archivo `USAGE.md` dentro del repositorio del modelo

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "nasrellahkharroubi/DarijaDZ_skipgram_64",
+  "slug": "nasrellahkharroubi-darijadz_skipgram_64",
+  "author": "nasrellahkharroubi",
+  "url": "https://huggingface.co/nasrellahkharroubi/DarijaDZ_skipgram_64",
+  "created_at": "2026-09-30T10:17:52.000Z",
+  "updated_at": "2026-12-27T19:47:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "safetensors",
+  "languages": [
+    "arq"
+  ],
+  "tags": [
+    "safetensors",
+    "skipgram",
+    "word-embeddings",
+    "algerian-darija",
+    "word2vec",
+    "arq",
+    "dataset:nasrellahkharroubi/DarijaDz",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 14,
+  "trending_score": 0,
+  "parameters": 1282048,
+  "parameters_human": "1.3M",
+  "storage_bytes": 5835454,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

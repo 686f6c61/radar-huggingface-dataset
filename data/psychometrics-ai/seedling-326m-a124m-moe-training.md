@@ -2,91 +2,90 @@
 
 ## Resumen
 
-`seedling-326m-a124m-moe` es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por psychometrics-ai dentro del proyecto Seedling, una serie de modelos pequenos orientados a experimentacion educativa en psicometria de LLM. El identificador indica una arquitectura MoE con aproximadamente 326 millones de parametros totales y 124 millones de parametros activos por token, entrenada sobre un flujo de datos derivado de FineWeb-mix con un objetivo de 40.000 millones de tokens.
+seedling-326m-a124m-moe-training es un repositorio de estado de entrenamiento (checkpoint completo) del modelo seedling-326m-a124m-moe, desarrollado por psychometrics-ai dentro del proyecto Seedling, una serie de modelos pequeños orientados a experimentos de psicometría computacional y al estudio didáctico del entrenamiento de LLM. No se distribuyen aquí los pesos finales para inferencia, sino el material necesario para reanudar el entrenamiento desde el paso 76.293.
 
-Este repositorio concreto **no contiene el modelo utilizable**, sino el estado de entrenamiento (`latest.pt`) necesario para reanudar el entrenamiento desde el paso 76.293. Incluye pesos, estado del optimizador AdamW, posicion del data-loader y estado del generador de numeros aleatorios. Para usar el modelo en inferencia hay que cargar el repositorio `seedling-326m-a124m-moe`.
+El modelo es un transformer con arquitectura de mezcla de expertos (MoE) de 326 millones de parámetros totales y 124 millones activos por token, según indica su propio identificador. Se entrenó sobre una mezcla FineWeb de aproximadamente 40.000 millones de tokens. La publicación de todo el estado de entrenamiento (pesos, estado del optimizador AdamW, posición del data loader, estado del generador aleatorio, métricas por paso, evaluaciones y resúmenes de atención) es un caso poco habitual que facilita la reproducibilidad y el análisis de la dinámica de entrenamiento.
 
-Su relevancia es principalmente metodologica: documenta de forma reproducible (dataset fijado por version, codigo publico, tokenizacion reproducible) el entrenamiento completo de una MoE pequena, lo que resulta util para investigacion sobre eficiencia de parametros activos y para formacion practica.
+Su relevancia reside en dos frentes: por un lado, sirve como caso de estudio reproducible de entrenamiento MoE de escala reducida; por otro, permite a investigadores inspeccionar la evolución de pérdidas, gradientes y patrones de atención a lo largo del entrenamiento. El repositorio asociado del modelo para uso en inferencia es psychometrics-ai/seedling-326m-a124m-moe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), segun el nombre del modelo |
-| Parametros totales | 326 M (segun el nombre del modelo) |
-| Parametros activos | 124 M (segun el nombre del modelo) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) |
+| Parametros totales | 326 M |
+| Parametros activos | 124 M |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (los archivos son de entrenamiento en PyTorch, no formatos de inferencia) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`, cargado con `torch.load(path, weights_only=False)`); este repo contiene estado de entrenamiento, no pesos de inferencia |
-| Tamano del repositorio | 3,9 GB |
-| Paso de entrenamiento | 76.293 |
-| Estado incluido | pesos, AdamW, posicion del data-loader, estado RNG |
-| Objetivo de tokens de entrenamiento | 40.000 millones (`--tokens 40e9`) |
-| Dataset | FineWeb-mix (versiones fijadas) |
+| Formato de pesos | PyTorch (`latest.pt`, cargado con `torch.load(path, weights_only=False)`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una Mixture-of-Experts de aproximadamente 326 M de parametros totales con 124 M activos, lo que implica una relacion de activacion de en torno al 38 %. El codigo de entrenamiento esta en el repositorio `mistr3ated/ai-psychometrics`, ruta `part2-how-llms-learn/seedling/moe`, y la configuracion se selecciona con `--size small`.
+El modelo sigue una arquitectura transformer con capas de mezcla de expertos (MoE), con 326 millones de parámetros totales y 124 millones activos por token. El repositorio contiene el estado final de entrenamiento en el paso 76.293, incluyendo los pesos del modelo, el estado del optimizador AdamW, la posición del data loader y el estado del generador de números aleatorios, lo que permite reanudar el entrenamiento de forma exacta.
 
-El entrenamiento se realizo sobre un flujo de tokens construido con `tokenization.py --source fineweb-mix --tokens 40e9`, que reconstruye exactamente el flujo usado porque lee versiones fijadas del dataset. El manifiesto de datos y el orden de documentos son compartidos por toda la familia Seedling y se documentan en el repositorio `seedling-124m-gpt2-training`. El estado guardado corresponde al paso 76.293 e incluye el estado completo de AdamW, la posicion del data-loader y el estado aleatorio, lo que permite una reanudacion exacta. No se dispone de informacion sobre la composicion detallada del dataset, el esquema de mezcla de expertos (numero de expertos, top-k, funcion de balanceo) ni si se aplicaron fases de RLHF o DPO.
+El flujo de datos se construye con `tokenization.py --source fineweb-mix --tokens 40e9`, lo que indica un presupuesto de entrenamiento de aproximadamente 40.000 millones de tokens procedentes de FineWeb Mix, con versiones de dataset fijadas (pinned) para garantizar la reproducción del flujo de tokens. El repositorio de entrenamiento incluye, además del checkpoint, las configuraciones y semillas del experimento (`run/run.json`), métricas por paso de pérdida, tasa de aprendizaje, norma del gradiente y throughput (`run/metrics.jsonl`), evaluaciones de pérdida de validación cada 250 pasos con pérdida por posición y muestras de texto (`run/evals.jsonl`), resúmenes de atención cada 250 pasos (`run/attention/`) y verificaciones de conversión de cada checkpoint (`run/verification/`). No se indica en la información disponible si se aplicaron etapas de RLHF, DPO u otras técnicas de alineación.
+
+El código de entrenamiento y del modelo está disponible en el repositorio GitHub `mistr3ated/ai-psychometrics`, en la ruta `part2-how-llms-learn/seedling/moe`, y el manifiesto de orden de documentos y datos, compartido por todos los modelos Seedling, se encuentra en psychometrics-ai/seedling-124m-gpt2-training.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, condicionada por la arquitectura MoE descrita.
-- Capacidad de razonamiento, codigo y matematicas: no hay informacion especifica publicada; el tamano (124 M activos) sugiere capacidades limitadas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el dataset FineWeb-mix es mayoritariamente en ingles.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
-- Reanudacion reproducible del entrenamiento: si, mediante `latest.pt` y el script `training.py --size small --resume`.
+- Repositorio de reanudación de entrenamiento: permite continuar el entrenamiento desde el paso 76.293 con exactitud de estado (pesos, optimizador, data loader y RNG).
+- Inspección de métricas de entrenamiento: pérdida, tasa de aprendizaje, norma del gradiente y throughput por paso.
+- Análisis de dinámica de atención: resúmenes de atención cada 250 pasos.
+- Evaluación de validación periódica cada 250 pasos con pérdida por posición y muestras de texto.
+- Verificación de conversión de checkpoints en cada paso de guardado.
+- No es un repositorio de inferencia: para generar texto con el modelo se debe cargar el repositorio del modelo (psychometrics-ai/seedling-326m-a124m-moe), no este estado de entrenamiento.
+- Capacidades de generación de texto, tool calling, agentes, visión o audio: no disponibles en la información proporcionada (el repositorio no documenta capacidades de inferencia).
 
 ## Casos de uso
 
-- Reanudacion de entrenamientos largos: cargar `latest.pt` en `runs/small/` y ejecutar `python training.py --size small --resume` permite continuar desde el paso 76.293 sin perder el estado del optimizador ni la posicion del data-loader, lo que es util en entornos con limite de tiempo de GPU.
-- Investigacion sobre eficiencia de parametros activos: la configuracion 326 M / 124 M activos permite estudiar la relacion entre parametros totales, activos y calidad en modelos pequenos con un presupuesto de 40.000 millones de tokens.
-- Reproducibilidad de pipelines de datos: el script `tokenization.py` con versiones fijadas del dataset sirve como referencia para construir flujos de tokens deterministas sobre FineWeb-mix.
-- Formacion y docencia en LLM: el proyecto Seedling esta orientado a psicometria de LLM y aprendizaje practico; este repositorio documenta el ciclo completo de entrenamiento de una MoE pequena.
-- Experimentos de mezcla de expertos: al disponer del codigo y del estado completo, se pueden lanzar variantes (cambios en el numero de expertos o en el enrutado) partiendo del mismo punto.
-- Base para ajuste fino o evaluacion comparativa: una vez cargado el repositorio de modelo correspondiente, la MoE puede servir como linea base de bajo coste frente a transformers densos de tamano similar.
+- Reproducción de experimentos de entrenamiento MoE de escala reducida: cargar `latest.pt` en `runs/small/` y ejecutar `python training.py --size small --resume` para continuar el entrenamiento desde el paso 76.293 con el estado exacto del optimizador y del data loader.
+- Estudio de la dinámica de entrenamiento: analizar `run/metrics.jsonl` para correlacionar evolución de la pérdida, tasa de aprendizaje y norma del gradiente a lo largo de 76.293 pasos.
+- Análisis de atención: usar `run/attention/` para estudiar cómo evolucionan los patrones de atención cada 250 pasos y detectar cambios de régimen durante el entrenamiento.
+- Investigación en psicometría computacional: el repositorio pertenece a la serie Seedling, orientada a medir y analizar propiedades de modelos pequeños con entrenamiento reproducible y datos fijados.
+- Validación de pipelines de conversión de checkpoints: `run/verification/` documenta la comprobación de conversión de cada checkpoint, útil como referencia para implementar verificaciones propias.
+- Base para experimentos de ajuste fino o curricula: al disponer de checkpoints intermedios y del flujo de tokens reproducible (`--source fineweb-mix --tokens 40e9`), se pueden entrenar variantes desde un punto intermedio del entrenamiento en lugar de desde cero.
+- Auditoría de reproducibilidad: el conjunto de configuración, semillas, estado RNG y versiones de dataset fijadas permite replicar exactamente el entrenamiento y comprobar la consistencia de resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, 326 M de parametros en FP16 ocupan aproximadamente 0,65 GB de pesos, y en int8 unos 0,33 GB; a ello hay que sumar cache KV y overhead del runtime.
-- GPU recomendadas: no disponibles. Por tamano, el modelo deberia caber en GPUs de consumo (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) tanto en inferencia como en ajuste fino ligero.
-- Entrenamiento: el repositorio de estado de entrenamiento ocupa 3,9 GB (pesos mas estado de AdamW), lo que indica que reanudar el entrenamiento requiere al menos esa cantidad de memoria solo para el estado, mas activaciones y gradientes; no se especifica el hardware usado.
-- Opciones de despliegue: no disponibles. El formato de pesos es PyTorch (`.pt`), por lo que el despliegue requeriria el codigo del proyecto o una conversion a safetensors/GGUF; no hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio ocupa 4,0 GB en disco e incluye pesos, estado del optimizador AdamW, data loader, RNG y registros de entrenamiento; no es un formato de inferencia cuantizado.
+- VRAM estimada para reanudar entrenamiento con estado completo (pesos + optimizador AdamW + activaciones): no disponible en la información proporcionada; el tamaño del estado del optimizador suele ser varias veces el de los pesos, por lo que conviene prever espacio en GPU o en CPU según la configuración del código.
+- Memoria estimada solo para cargar los pesos con `torch.load(path, weights_only=False)`: del orden de 1,3 GB en precisión de 32 bits para 326 millones de parámetros, sin contar el estado del optimizador ni las activaciones (estimación a partir del número de parámetros, no dato explícito del autor).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible de forma explícita; un modelo de 326 millones de parámetros totales (124 millones activos) es de escala pequeña, pero el estado de entrenamiento completo puede requerir más memoria que la inferencia.
+- Opciones de despliegue: no aplica para este repositorio (es un estado de entrenamiento en PyTorch); para inferencia debe usarse el repositorio del modelo psychometrics-ai/seedling-326m-a124m-moe, cuyos formatos de despliegue no se detallan en la información disponible.
+- Latencia y throughput estimados: no disponibles como medidas independientes; `run/metrics.jsonl` registra el throughput por paso durante el entrenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| seedling-326m-a124m-moe (este) | 326 M | 124 M | no disponible | MIT | Estado de entrenamiento en HF; modelo en repo separado |
-| seedling-124m-gpt2 | 124 M | 124 M (denso) | no disponible | no disponible | Repositorio de manifiesto de datos en HF |
-| Alternativas MoE pequenas de codigo abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes sobre modelos comparables en la información proporcionada (arquitecturas MoE de escala similar con estado de entrenamiento publicado). Se indica "no disponible" para los campos de parámetros, contexto, rendimiento y disponibilidad de alternativas.
 
-No se dispone de datos de rendimiento de ninguno de los modelos citados en la informacion proporcionada, por lo que la comparativa se limita a parametros y licencia.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| seedling-326m-a124m-moe-training | 326 M totales / 124 M activos | no disponible | no disponible | MIT | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Este repositorio **no es un modelo listo para inferencia**: contiene solo el estado de entrenamiento (`latest.pt`). Para usar el modelo hay que cargar `psychometrics-ai/seedling-326m-a124m-moe`.
-- El archivo se carga con `torch.load(path, weights_only=False)`, lo que implica ejecucion de codigo arbitrario al deserializar; debe hacerse solo con archivos de confianza y en un entorno aislado.
-- Tamano reducido (124 M de parametros activos): se esperan capacidades limitadas de razonamiento, codigo y conocimiento factual, con riesgo alto de alucinacion en tareas abiertas.
-- Sin datos publicados de benchmarks, idiomas ni contexto: no es posible evaluar su calidad ni su idoneidad para produccion.
-- El dataset FineWeb-mix es mayoritariamente en ingles; el soporte de castellano no esta documentado.
-- Licencia MIT: permite uso comercial y modificacion, pero no se ofrece ninguna garantia ni soporte.
-- No hay informacion sobre sesgos, filtrado de datos ni mitigaciones de seguridad.
-- El campo `pipeline` no esta definido y el repositorio no declara idiomas, lo que indica que no esta preparado para su uso directo en plataformas de inferencia gestionada.
+- Este repositorio no es un modelo listo para inferencia: contiene el estado de entrenamiento, no los pesos finales para generar texto. Para usar el modelo hay que cargar psychometrics-ai/seedling-326m-a124m-moe.
+- `latest.pt` se carga con `torch.load(path, weights_only=False)`, lo que implica ejecutar código Python al deserializar; solo debe cargarse desde fuentes de confianza.
+- No se documentan idiomas soportados, longitud de contexto, sesgos ni tasas de alucinación en la información disponible.
+- El entrenamiento parece limitado a un presupuesto de unos 40.000 millones de tokens de FineWeb Mix, lo que condiciona la calidad y cobertura lingüística del modelo resultante.
+- La licencia MIT permite uso comercial y modificación, pero no implica garantías de calidad ni idoneidad para producción.
+- No hay resultados de benchmarks publicados que permitan evaluar el rendimiento del modelo frente a alternativas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria documentada.
+- El contenido de `run/attention/`, `run/evals.jsonl` y `run/verification/` no se detalla en la información disponible; conviene revisarlo antes de extraer conclusiones sobre el entrenamiento.
 
 ## Enlaces
 
-- Repositorio de estado de entrenamiento: https://huggingface.co/psychometrics-ai/seedling-326m-a124m-moe-training
-- Repositorio del modelo: https://huggingface.co/psychometrics-ai/seedling-326m-a124m-moe
-- Repositorio de datos y manifiesto: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-training
-- Codigo de entrenamiento (MoE): https://github.com/mistr3ated/ai-psychometrics/tree/main/part2-how-llms-learn/seedling/moe
+- Repositorio de entrenamiento en Hugging Face: https://huggingface.co/psychometrics-ai/seedling-326m-a124m-moe-training
+- Repositorio del modelo para inferencia: https://huggingface.co/psychometrics-ai/seedling-326m-a124m-moe
+- Repositorio con el manifiesto de datos compartido: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-training
+- Código del modelo y del entrenamiento: https://github.com/mistr3ated/ai-psychometrics/tree/main/part2-how-llms-learn/seedling/moe

@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "Tushar14/synthetic-temporal-link-baselines",
+  "slug": "tushar14-synthetic-temporal-link-baselines",
+  "author": "Tushar14",
+  "url": "https://huggingface.co/Tushar14/synthetic-temporal-link-baselines",
+  "created_at": "2026-12-27T18:26:49.000Z",
+  "updated_at": "2026-12-27T18:27:23.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "tabular-classification",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "synthetic",
+    "link-prediction",
+    "numpy",
+    "tabular-classification",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Who Is Fatima Jatoi? Pakistani TikToker Leak MMS Viral Video And …",
+      "url": "https://www.herzindagi.com/society-culture/who-is-fatima-jatoi-pakistani-tiktoker-leak-viral-video-and-why-clicking-certain-links-can-be-dangerous-article-1053388",
+      "snippet": "Feb 13, 2026 · Who is Fatima Jatoi, and why is the '6:39' video trending? Discover the truth behind the viral TikTok scandal, the rise …Read more"
+    }
+  ]
+}

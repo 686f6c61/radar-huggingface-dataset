@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 26,
-  "downloads_30d": 26211,
+  "downloads_30d": 46182,
   "trending_score": 15.399999999999999,
   "parameters": 27854794240,
   "parameters_human": "27.85B",
@@ -47,5 +47,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "huihui-ai (huihui.ai) - Hugging Face",
+      "url": "https://huggingface.co/huihui-ai",
+      "snippet": "We are committed to the study of model ablations and collaborate with the open-source community to advance natural language …"
+    },
+    {
+      "title": "huihui_ai",
+      "url": "https://ollama.com/huihui_ai",
+      "snippet": "support@huihui.ai huihui-ai gemma-4-abliterated ... qwen3.5-abliterated ... deepseek-r1-abliterated"
+    },
+    {
+      "title": "huihui-ai/Huihui-Qwen3.8-27B-abliterated - Hugging Face",
+      "url": "https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated",
+      "snippet": "Run huihui-ai/Huihui-Qwen3.8-27B-abliterated on Hugging Face's managed compute, monitor its progress, and retrieve the results …"
+    },
+    {
+      "title": "HUI HUI — Les perles en héritage",
+      "url": "https://huihui-paris.fr/",
+      "snippet": "De la couleur dans votre quotidien. Un colibri à accrocher à un sac ou à porter autour du cou, un porte-cartes à glisser dans votre …"
+    },
+    {
+      "title": "huihui.org",
+      "url": "https://huihui.org/",
+      "snippet": "Discover the offerings of Huihui.org, a platform for various services and information."
+    }
+  ]
 }

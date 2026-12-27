@@ -2,105 +2,115 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-QuantHealer-Engram es un artefacto de correccion de cuantizacion desarrollado por el usuario de Hugging Face Flexingmeow. No es un modelo de lenguaje completo, sino un par de componentes ligeros: un modulo SwiGLU pre-head de 2,27 MiB en FP16 (formato `NCHEAL01 v2`, 1.188.864 parametros) y una tabla de engrama nativa `tekken` de 46,7 MiB en INT8 (formato `NCENG001 v3`). Ambos se destilan directamente del modelo profesor de precision completa `mistralai/NemoChonk-Nano-95B-A7B-Preview` sobre la version cuantizada a 32 GB `shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-32GB`.
+NemoChonk-Nano-95B-QuantHealer-Engram es un paquete de artefactos ligeros de post-cuantización publicado por Flexingmeow sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview (una variante MoE de Mistral con aproximadamente 95B de parámetros totales y unos 7B activos) y sobre la cuantización de 32 GB shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-32GB. No es un modelo nuevo completo, sino un conjunto de pesos correctores ("healers") y de tablas Engram destilados del teacher en FP16 (63,3 GB) para recuperar la pérdida de calidad introducida por la cuantización a 32 GB.
 
-El problema que resuelve es la deriva residual de bajo rango que aparece justo antes de la capa `lm_head` al comprimir un modelo MoE hibrido de 95B parametros desde 63,3 GB hasta 32,46 GB (2,51 bpw en expertos con trellis de tasa mixta y 6 bits en `lm_head` con Lloyd-Max). El modulo corrige esa deriva con un cuello de botella residual SwiGLU regularizado de rango 128 y calibracion afin por canal, con un coste de inferencia inferior a 15 microsegundos por token.
+El artefacto principal es un Mixture-of-Healers (MoH) de 4,54 MiB en FP16 con 4 expertos SwiGLU de rango 64 más un experto congelado nulo, aplicado antes de la cabeza de salida. Se acompaña de un healer legado SwiGLU de 2,27 MiB y de un Engram nativo `tekken` en INT8 de 46,7 MiB. Según la model card, la versión v8 elimina las regresiones de la v4 y consigue 16/16 métricas sin regresión en cuatro dominios de validación (wiki_lead, triviaqa, popqa_ood y code_doc).
 
-Los resultados publicados por el autor muestran mejoras medibles frente al modelo cuantizado base sin regresiones en los dominios evaluados: reduccion del KL respecto al profesor del 7,2% en PopQA completamente fuera de distribucion y aumento de precision del 1,70%, con una variacion relativa de los pesos (`rel_d`) de solo 0,029. El repositorio, de 0,1 GB, no registra ninguna descarga ni valoracion en el momento de la consulta.
+Su relevancia radica en que permite corregir el drift de cuantización en un MoE de 95B sin reentrenar el modelo completo: el coste adicional es de pocos MiB y no introduce sobrecoste en tiempo de ejecución. El repositorio ocupa 0,1 GB y, en el momento de la consulta, registra 0 descargas y 0 likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Directorio de que gradiente descendente, no es un modelo de lenguaje completo: se compone de un modulo residual SwiGLU pre-head (rango 128, regularizado) y una tabla de engrama nativa `tekken` v4; el modelo base hijo es un MoE hibrido (arquitectura exacta del base no disponible) |
-| Parametros totales | 1.188.864 parametros en el modulo Quant Healer (formatos `NCHEAL01 v2` y `NCENG001 v3`); el moo base tiene 95BASE y 7B activos segun el identificador, pero el repo 0,1 GB solo contiene los adaptadores, no los pesos del modelo |
-| Parametros activos | 7B (según el identificador del modelo base `A7B`); los parametros del artefacto adaptador son de aplicacion completa |
-| Longitud de contexto | No disponible en la model card ni en los metadatos |
-| Tipos de cuantizacion | Modulo Quant Healer en FP16; tabla de engrama en INT8; el modelo base cuantizado usa trellis de tasa mixta de 2,51 bpw en expertos y `lm_head` en 6 bits Lloyd-Max (32,46 GB) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (etiquetada como `other`) |
-| Formato de pesos | No se especifican extensiones de fichero concretas; formatos internos `NCHEAL01 v2` (FP16) y `NCENG001 v3` (INT8); cannot se indica safetensors ni GGUF |
+| Arquitectura | MoE (herencia de Mistral/NemoChonk) con modulo corrector Mixture-of-Healers MoH-4 r64 + experto nulo congelado |
+| Parametros totales | No disponible en la informacion proporcionada (el nombre del modelo indica 95B; el artefacto healer pesa 4,54 MiB en FP16) |
+| Parametros activos | No disponible en la informacion proporcionada (el nombre indica A7B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base cuantizada a 32 GB (LAMQ-32); healer en FP16; Engram nativo `tekken` en INT8 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | mistral-5-ecosystem-open-weight-license (campo `license: other`) |
+| Formato de pesos | `.ncheal` (NCHEAL01 v3 para FP16; NCHEAL01 v2 para el healer legado) y `.nceng` (NCENG001 v3 para el Engram) junto a los pesos base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El artefacto principal es un cuello de botella residual SwiGLU de rango 128 con calibracion afin por canal (`aff_scale`, `aff_bias`), inicializado a cero para garantizar paridad exacta con el modelo base en el paso 0. Se aplica sobre `h_final` (dimension 3072, tras la RMSNorm final) e introduce una perturbacion de norma relativa de 0,017 a 0,029 segun el conjunto de validacion. El autor exploró varias configuraciones en una ablation de 7 ejecuciones (desde calibracion afin de 0,01 MB hasta SwiGLU de rango 256 de 4,52 MB) y seleccionó `swiglu_r128_reg` (2,27 MiB) como ganadora por menor error relativo de perturbacion y mayor mejora media de KL.
+El modelo base es un MoE de la familia Mistral (NemoChonk-Nano-95B-A7B-Preview). Sobre la versión cuantizada a 32 GB (nano-lamq32) se aplica un corrector pre-cabeza denominado Mixture-of-Healers: cuatro expertos SwiGLU de rango 64 y un slot congelado con salida delta identicamente nula. El enrutado emplea tres entradas por token: RMSNorm de h_final, log(||h_final||/130) y log^2(||h_final||/130), lo que separa estados de alta norma (QA, ~140) de estados de baja norma (wiki y código, ~126-127).
 
-El entrenamiento usa destilacion KL tipo profesor con 65 bins sensibles a la cola (`ce_weight = 0.0`): se alinean las probabilidades logaritmicas exactas top-64 del profesor de 63,3 GB mas el bin residual 65 (1 menos la suma de los top-64). Se usaron 655.360 tokens alineados de un solo documento con composicion de 70,8% Wikipedia/general, 25,2% codigo y 3,4% respuestas de QA. La regularizacion incluye `dropout = 0.25`, `weight_decay = 0.1` y `delta_reg = 0.05`. El autor advierte que anadir entropia cruzada sin regularizar (`ce_weight = 0.20`) o aumentar el rango sin esas regularizaciones provoca sobreajuste rápido con `rel_d > 0.40`. La innovacion tecnica principal es demostrar que el error de cuantizacion en `h_final` es suave y de bajo rango, lo que permite corregirlo con un adaptador diminuto en lugar de reentrenar los 95B parametros.
+El entrenamiento del healer parte del teacher completo en FP16 (63,3 GB) mediante destilación de conocimiento con KL consciente de colas de 65 bins, un ancla CE condicionada a la incertidumbre (ce_weight = 0,007 x (1 - prob_top1 del teacher)), sin afinidad global y con pesos de dominio (3,0 / 1,0 / 1,5) y EMA de 0,99. En ablaciones citadas en la model card, 0 de 5 configuraciones de un solo experto superaron el criterio estricto sin pérdida, frente a 3 de 3 con MoH (y 7 de 8 en el barrido de la v8). El Engram nativo `tekken` es un artefacto separado en INT8 de 46,7 MiB. No se detallan tokens de entrenamiento ni composición del dataset más allá de las particiones de validación empleadas.
 
 ## Capacidades
 
-- Generacion de texto condicionada por el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`; el artefacto no genera por si mismo.
-- Correccion de la deriva de cuantizacion en la capa previa al `lm_head` del modelo base cuantizado a 32 GB (`nano-lamq32`).
-- Aplicacion de una tabla de engrama nativa `tekken` v4 en INT8 de 46,7 MiB como acompanamiento al healer.
-- Mejora medida en QA de libro cerrado (TriviaQA) y en entidades fuera de distribucion (PopQA), sin degradacion en codigo ni en Wikipedia.
-- Salida de logits alineados con el profesor de precision completa (acuerdo top-1 del 84,42% al 85,21% en PopQA).
-- Soporte de tool calling, agentes, vision, audio o modo de razonamiento: no disponible; el modelo base es solo texto y el artefacto no anade esas capacidades.
+- Generación de texto en inglés.
+- Razonamiento y recuperación de conocimiento factual (mejoras medidas en TriviaQA y PopQA, incluido OOD).
+- Generación de código y documentación técnica (split code_doc).
+- Reducción del error de cuantización en un MoE de 95B mediante un corrector de 4,54 MiB sin sobrecoste en ejecución.
+- Integración con Engram nativo `tekken` en INT8.
+- Uso con tool calling, agentes o multimodalidad: no disponible en la informacion proporcionada (el modelo base no documenta estas capacidades en la ficha).
+- Capacidades especiales tipo modo de razonamiento o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en produccion de `Mistral-5-Nano-LookAtMyQuant-32GB` en GPU con 32 GB de VRAM o superior: aplicar el Quant Healer de 2,27 MiB tras la ultima RMSNorm reduce el KL respecto al profesor sin cambiar el grafo ni el coste de memoria, con menos de 15 microsegundos por token de sobrecoste.
-- Servicios de QA de libro cerrado sobre entidades poco frecuentes: el aumento de precision del 1,70% en PopQA fuera de distribucion es directamente aplicable a asistentes que responden preguntas factuales sobre entidades no vistas durante el entrenamiento.
-- Sistemas de busqueda y generacion aumentada (RAG) con restricciones de presupuesto: el healer corrige la distorsion de distribucion en el decodificador final, lo que reduce respuestas alucinadas en recuperacion de documentos reales (los conjuntos `wiki_lead` y `triviaqa` actuan como proxy).
-- Asistentes de programacion empaquetados en 32 GB: la evaluacion en `val_code_doc` muestra descenso de NLL de 0,0024 y de PPL de 3,221 a 3,213 sin regresion, por lo que el artefacto es seguro en dominios de codigo.
-- Plataformas de evaluacion de cuantizaciones: el pipeline publicado (`tools/eval_v4_dual.py`) y los JSON completos en `benchmarks/` permiten reproducir la comparativa profesor contra estudiante con fronteras de documento alineadas `bos=1`, util para investigadores que comparan esquemas de cuantizacion.
-- Integracion de destilacion con bin residual 65: la tecnica de KL sensible a la cola (`ce_weight = 0.0`) es reutilizable para otros pares profesor-estudiante cuantizados con vocabularios grandes, ya que evita el sobreajuste al formato de la entropia cruzada.
-- Aplicacion de engramas compactos en modelos destilados: la tabla `NCENG001 v3` de 46,7 MiB en INT8 demuestra un formato alternativo de memoria asociativa en modelos de lenguaje que otros desarrolladores pueden reutilizar para trabajar con nombres propios y entidades de cola.
+- Servir un MoE de 95B en una GPU de 32-48 GB con la calidad de la versión FP16: el healer en FP16 añade solo 4,54 MiB y permite aplicar el modelo cuantizado sin reentrenar.
+- Monitorización del drift de cuantización en producción: los ficheros JSON de `benchmarks/` incluyen z-scores por token, z-scores con clúster de secuencia y bootstrap de 2.000 remuestreos reutilizables como referencia.
+- Implementaciones sobre GPUs AMD RDNA4: la card indica verificación del binario `.ncheal` con HIP frente a una referencia FP64 en CPU con error máximo de 3,815e-06.
+- Tareas de QA factual con vocabulario fuera de dominio: el split popqa_ood muestra mejoras significativas en ΔNLL y ΔAccuracy respecto a la versión cuantizada sin healer.
+- Generación de documentación y código: el healer está configurado con pesos de dominio específicos para reducir el drift en prosa y código.
+- Despliegue con presupuesto de VRAM limitado: la combinación modelo cuantizado a 32 GB + artefactos de pocos MiB evita servir el teacher de 63,3 GB.
 
 ## Benchmarks y rendimiento
 
-Todos los numeros se midieron con `tools/eval_v4_dual.py` contra el profesor de 63,3 GB `mistralai/NemoChonk-Nano-95B-A7B-Preview`, con fronteras de documento `bos=1`. Los JSON en bruto estan en `benchmarks/`.
+Resultados sobre el binario `.ncheal` FP16 exportado, con `bos=1`, z por token emparejado y bootstrap por secuencia de 2.000 remuestreos. Artefacto producción: `nemochonk_nano_lamq32_moh4_r64_v8_a075.ncheal`.
 
-Artefacto recomendado para produccion: Branch A Quantization Healer (`swiglu_r128_reg`, 2,27 MiB).
+| Split (N) | Metrica | v4 r128 | v8 MoH-4 r64 a075 | z / seqZ |
+|---|---:|---:|---:|---:|
+| val_wiki_lead (24.407) | ΔNLL | +0,00025 | -0,00044 | -3,51 / -3,64 |
+| val_wiki_lead | ΔtKL | +0,00010 | -0,00007 | -3,38 / -2,93 |
+| val_wiki_lead | ΔAcc / ΔT1 | +0,04 pp / +0,00 pp | +0,02 pp / +0,05 pp | mZ +0,61 / +0,95 |
+| val_triviaqa (3.476) | ΔNLL | -0,01600 | -0,01261 | -22,60 / -20,74 |
+| val_triviaqa | ΔtKL | -0,00366 | -0,00145 | -13,99 / -10,96 |
+| val_triviaqa | ΔAcc / ΔT1 | +0,72 pp / +0,00 pp | +0,47 pp / +0,12 pp | mZ +2,92 / +0,67 |
+| val_popqa_ood (4.070) | ΔNLL | +0,00828 | -0,00566 | -9,38 / -4,53 |
+| val_popqa_ood | ΔtKL | -0,00490 | -0,00204 | -25,54 / -13,33 |
+| val_popqa_ood | ΔAcc / ΔT1 | +1,70 pp / +0,79 pp | +1,11 pp / +0,37 pp | mZ +6,07 / +1,59 |
+| val_code_doc (24.328) | ΔNLL | -0,00237 | -0,00225 | -13,14 / -12,60 |
+| val_code_doc | ΔtKL | -0,00010 | -0,00008 | -5,71 / -4,93 |
+| val_code_doc | ΔAcc / ΔT1 | +0,01 pp / -0,05 pp | +0,03 pp / +0,03 pp | mZ +0,96 / +0,57 |
 
-| Conjunto de validacion | Tokens (N) | NLL base a healer (dNLL) | PPL base a healer | tKL base a healer (dTKL) | Precision base a healer | Acuerdo top-1 con el profesor | rel_d |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `val_wiki_lead` | 24.407 | 1,4964 a 1,4967 (+0,0003) | 4,466 a 4,467 | 0,0715 a 0,0716 (+0,0001) | 65,89% a 65,93% (+0,04%) | 90,52% a 90,52% (+0,00%) | 0,019 |
-| `val_triviaqa` | 3.476 | 1,2403 a 1,2243 (-0,0160) | 3,457 a 3,402 | 0,0694 a 0,0658 (-0,0037 / -5,3%) | 57,59% a 58,31% (+0,72%) | 89,15% a 89,15% (+0,00%) | 0,027 |
-| `val_popqa_ood` (100% OOD) | 4.070 | 3,7647 a 3,7730 (+0,0083) | 43,15 a 43,51 | 0,0676 a 0,0627 (-0,0049 / -7,2%) | 24,03% a 25,72% (+1,70%) | 84,42% a 85,21% (+0,79%) | 0,029 |
-| `val_code_doc` | 24.328 | 1,1696 a 1,1672 (-0,0024) | 3,221 a 3,213 | 0,0258 a 0,0257 (-0,0001) | 73,73% a 73,74% (+0,01%) | 94,96% a 94,91% (-0,05%) | 0,017 |
+Variante de ganancia máxima: `nemochonk_nano_lamq32_moh4_r64_v8_a100.ncheal` (4,54 MiB, 16/16 sin regresión).
 
-Ablation de la rama A (7 ejecuciones sobre 655.360 tokens del profesor):
+| Split | ΔNLL (z / seqZ) | ΔtKL (z / seqZ) | ΔAcc (mZ) | ΔT1 (mZ) |
+|---|---:|---:|---:|---:|
+| val_wiki_lead | -0,00051 (-3,03 / -3,14) | -0,00003 (-1,17 / -1,05) | +0,03 pp (+0,76) | +0,02 pp (+0,38) |
+| val_triviaqa | -0,01657 (-22,38 / -20,74) | -0,00170 (-12,55 / -9,82) | +0,69 pp (+3,70) | +0,12 pp (+0,55) |
+| val_popqa_ood | -0,00723 (-9,02 / -4,36) | -0,00243 (-23,05 / -12,29) | +1,77 pp (+7,86) | +0,49 pp (+1,78) |
+| val_code_doc | -0,00292 (-12,88 / -12,37) | -0,00002 (-1,06 / -1,01) | +0,01 pp (+0,24) | +0,01 pp (+0,17) |
 
-| Ejecucion | Tamano (FP16) | dTKL wiki_lead | dTKL triviaqa | dTKL popqa_ood | dTKL code_doc | dTKL medio | dNLL medio | dT1 medio | rel_d max |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `affine_6k_lr2e3` | 0,01 MB | +0,0004 | -0,0011 | -0,0032 | +0,0000 | -0,0010 | +0,0035 | +0,15% | 0,038 |
-| `affine_vb_lr1e3` (con sesgo de vocabulario) | 0,54 MB | +0,0003 | -0,0011 | -0,0031 | -0,0000 | -0,0010 | +0,0014 | +0,15% | 0,032 |
-| `linear_r64_reg` | 0,80 MB | +0,0002 | -0,0026 | -0,0036 | -0,0001 | -0,0015 | -0,0017 | +0,16% | 0,050 |
-| `swiglu_r64_reg` | 1,19 MB | +0,0002 | -0,0032 | -0,0037 | -0,0001 | -0,0017 | -0,0010 | +0,02% | 0,036 |
-| `swiglu_r128_reg` (ganadora) | 2,27 MiB | +0,0001 | -0,0037 | -0,0049 | -0,0001 | -0,00214 | -0,00246 | +0,18% | 0,029 |
-| `swiglu_r256_reg` (3 ep, lr 1,5e-4) | 4,52 MiB | +0,0003 | -0,0037 | -0,0037 | -0,0001 | -0,00180 | -0,00690 | +0,03% | 0,028 |
-| `swiglu_r128_csd05_ep4` (con CSD 0,05) | 2,27 MiB | +0,0005 | -0,0038 | -0,0039 | +0,0000 | -0,00178 | -0,00177 | -0,09% | 0,034 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible; las metricas son especificas del autor frente al profesor.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El artefacto de Adaptadores ocupa 0,1 GB en disco (2,27 MiB el healer y 46,7 MiB la tabla de engrama) y no ejecuta inferencia de lenguaje por si solo: requiere cargar el modelo base cuantizado de 32,46 GB.
-- VRAM estimada para el modelo cuantizado base completo: no disponible; el nombre del artefacto indica 32 GB de perfil, por lo que se espera que quepa en GPU con 32 GB o mas (por ejemplo A6000, L40S, H100, A100 de 40/80 GB). No se especifica en la model card.
-- Sobrecarga del healer en inferencia: menos de 15 microsegundos por token en FP16 y 1.188.864 parametros; el impacto en VRAM es de 2,27 MiB.
-- Capacidad en GPU de consumo: no disponible para el modelo base; no se enumeran RTX 4090 u otras consumer GPU.
-- Opciones de despliegue: no disponible; el autor solo referencia su herramienta `tools/eval_v4_dual.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible salvo el coste del healer (menos de 15 microsegundos por token).
+- Modelo base cuantizado a 32 GB (nano-lamq32): requiere VRAM del orden de 32-40 GB según overhead; la model card no detalla cifras exactas de consumo.
+- Healer MoH-4 r64 FP16: 4,54 MiB adicionales, sobrecoste despreciable en VRAM y sin coste en tiempo de ejecución según el autor.
+- Engram `tekken` INT8: 46,7 MiB adicionales; healer legado SwiGLU: 2,27 MiB.
+- GPU recomendadas: no disponible en la model card; por tamaño de 32 GB encajaría en A100 40GB, A6000, H100 80GB o L40S; no cabe en GPUs de consumo con 24 GB en configuración única.
+- Verificación sobre AMD RDNA4 mediante HIP con error máximo de 3,815e-06 frente a referencia FP64 en CPU.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible en la informacion proporcionada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El autor no publica comparativa con libros de modelos similares; los unicos puntos de referencia son el modelo base completo `mistralai/NemoChonk-Nano-95B-A7B-Preview` (profesor de 63,3 GB) y la cuantizacion `shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-32GB`. No hay ejercicios con cifras de benchmarks estandar que permitan comparar con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Flexingmeow/NemoChonk-Nano-95B-QuantHealer-Engram | MoE 95B / 7B activos (segun nombre) + healer 4,54 MiB | No disponible | Mejoras citadas en la model card sobre 4 splits | mistral-5-ecosystem-open-weight-license | Hugging Face (0 descargas) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | MoE 95B / 7B activos (segun nombre) | No disponible | Teacher de referencia en FP16 (63,3 GB) | no disponible | Hugging Face |
+| shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-32GB | Version cuantizada a 32 GB | No disponible | Base del healer, sin correcciones v8 | no disponible | Hugging Face |
+
+No disponible informacion adicional de modelos comparables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de un modelo de lenguaje completo; solo los articulos de correccion de cuantizacion. No puede utilizarse como modelo independiente sin cargar `mistral-5-nano-look-at-my-quant-32gb`.
-- Solo se declara el idioma ingles (`en`); no se informa de soporte multilingue.
-- La longitud de contexto no se informa en la model card ni en los metadatos; no debe asumirse heredada del modelo base.
-- Riesgo de alucinacion: el artefacto reduce la deriva de cuantizacion, pero no elimina el riesgo de alucinacion inherente al modelo base; en PopQA la precision sigue en el 25,72% tras la correccion.
-- La evaluacion se limita a 655.360 tokens de entrenamiento y a cuatro conjuntos internos; no hay resultados en benchmarks publicos (MMLU, HumanEval, GSM8K), por lo que la generalizacion a otras tareas no esta demostrada.
-- La licencia es `mistral-5-ecosystem-open-weight-license` (etiqueta `other`): las condiciones concretas de uso comercial no se detallan en la informacion disponible y deben consultarse en el texto de la licencia antes de desplegar.
-- Efecto no uniforme: el NLL empeora ligeramente en PopQA OOD (+0,0083) y el PPL sube de 43,15 a 43,51 pese a la mejora de precision y de KL; el autor no explica esa brecha.
-- Efecto de sobresobreajuste documentado: anadir entropia cruzada (`ce_weight = 0.20`) o subir el rango sin `delta_reg`/`dropout` produce `rel_d > 0.40`; cualquier reentrenamiento debe respetar la configuracion regularizada ganadora.
-- No hay senales de mantencion: 0 descargas, 0 likes y creacion y actualizacion el mismo dia (24-12-2026).
+- Solo soporta inglés; no hay evidencia de rendimiento multilingüe.
+- Se trata de un artefacto healer dependiente del modelo base cuantizado: no funciona de forma autónoma.
+- Las métricas de mejoría son relativas a la versión cuantizada anterior y no implican igualdad con el teacher en todas las tareas.
+- Los resultados citados provienen del autor y no de una evaluación independiente; el repositorio tiene 0 descargas y 0 likes.
+- Riesgo de alucinación inherente a un modelo base de 95B de tipo MoE; no se documentan mitigaciones.
+- Licencia "mistral-5-ecosystem-open-weight-license": es necesario consultar sus términos exactos antes de uso comercial.
+- No se documentan límites de contexto ni longitud máxima de secuencia en la información disponible.
+- Los splits de validación son relativamente pequeños (TriviaQA 3.476; PopQA 4.070) y la generalización fuera de estos dominios no está verificada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Flexingmeow/NemoChonk-Nano-95B-QuantHealer-Engram
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Modelo base cuantizado: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-32GB
-- Repositorio de evaluacion y benchmarks dentro del autor: `tools/eval_v4_dual.py` y `benchmarks/` del propio repositorio de Hugging Face.
+- Modelo: https://huggingface.co/Flexingmeow/NemoChonk-Nano-95B-QuantHealer-Engram
+- Base FP16: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Base cuantizada: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-32GB
+- Benchmarks y herramientas referenciados en la model card (rutas dentro del repositorio): `benchmarks/audit_prev_r128.json`, `benchmarks/v6_sweep_summary.json`, `benchmarks/v8_sweep_summary.json`, `tools/eval_v4_dual.py`
+- Articulos, papers o demos adicionales: no disponible

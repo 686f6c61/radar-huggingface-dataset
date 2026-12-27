@@ -1,125 +1,122 @@
 # tbluhm/Tatubola-1-GGUF
 
 ## Resumen
+Tatubola-1-GGUF es la versión cuantizada en formato GGUF del modelo Tatubola-1, un modelo de decisión en portugués brasileño desarrollado por tbluhm. A diferencia de un modelo conversacional, no genera texto libre: recibe una consulta y un conjunto cerrado de opciones, y devuelve la probabilidad de cada opción. Está especializado en tareas de enrutamiento de consultas, clasificación de intención, detección de ambigüedad, solicitud de aclaración y selección de base de conocimiento.
 
-Tatubola-1-GGUF es la version cuantizada en formato GGUF de Tatubola-1, un modelo de decision en portugues brasileno desarrollado por el usuario tbluhm. A diferencia de un modelo generativo, no redacta texto: elige entre un conjunto cerrado de opciones y devuelve la probabilidad de cada una para tareas de enrutamiento de consultas, clasificacion de texto y decision sobre si conviene pedir aclaraciones o derivar a una base concreta.
+Su relevancia actual radica en que permite ejecutar un modelo de aproximadamente 4.300 millones de parámetros en CPU mediante llama.cpp, sin necesidad de GPU, con un tamaño de archivo de 2,8 GB (Q4_K_M) o 4,6 GB (Q8_0). El adaptador LoRA del modelo original ya está fusionado en el modelo base S5-nano. Según la model card, en la tarea principal de decisión sobre 281 preguntas, la versión Q8 alcanza un 90,7 % de acierto y 65,6 % de F1 macro, prácticamente igual al modelo original, mientras que Q4 obtiene un 89,7 % de acierto y 61,6 % de F1 macro.
 
-El modelo esta construido sobre S5-nano, al que se le ha fusionado un adaptador LoRA, y cuenta con 4.326.350.848 parametros en pesos completos. Su interes radica en que ofrece, con un coste de inferencia en CPU, un rendimiento en su tarea especifica comparable o superior al de modelos mucho mayores como Claude Opus 5.5, GPT-6 Astra o Gemma 3 27B en las pruebas publicadas por el autor.
-
-Esta variante GGUF esta pensada para ejecutarse sin GPU con llama.cpp, mediante el lector `decisor_gguf.py` incluido por el autor, y se distribuye en dos cuantizaciones (Q4_K_M y Q8_0) bajo licencia Apache 2.0.
+El modelo está orientado a sistemas de atención al cliente, asistentes de búsqueda y pipelines de clasificación en portugués, donde se necesita una decisión binaria o multiclase de bajo coste computacional. La licencia Apache 2.0 facilita su integración en entornos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base S5-nano con adaptador LoRA fusionado; arquitectura concreta del backbone no disponible |
+| Arquitectura | no disponible (modelo base S5-nano; transformador según la model card) |
 | Parametros totales | 4.326.350.848 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 (generadas con imatrix) |
-| Idiomas soportados | Portugues (pt, pt-BR); se reportan pruebas tambien en ingles |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M, Q8_0 |
+| Idiomas soportados | portugués (pt, pt-br); la model card incluye una evaluación en inglés de los benchmarks |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria gguf, compatible con llama.cpp) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+Tatubola-1-GGUF es una cuantización del modelo Tatubola-1, a su vez construido sobre el modelo base S5-nano con un adaptador LoRA ya fusionado. La model card no detalla la arquitectura interna del modelo base (si es un transformador estándar, híbrido u otra variante), por lo que este dato no está disponible. El parámetro total de pesos indicado en los metadatos del Hub es de 4.326.350.848.
 
-Tatubola-1 parte del modelo base S5-nano, al que se incorpora un adaptador LoRA que queda fusionado en los pesos finales. No se dispone de informacion detallada en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO.
-
-La innovacion principal documentada es el procedimiento de lectura de opciones: tanto Tatubola-1 como su base S5-nano leen las opciones candidatas en hasta cuatro ordenes distintos, mientras que los modelos comparados en la evaluacion las leen en un unico orden. El modelo de decision devuelve probabilidades por opcion en lugar de generar texto. Las cuantizaciones GGUF se han generado con imatrix y el autor indica que la decision se lee con un script especifico (`decisor_gguf.py`), leyendo las cuatro pasadas y agregando el resultado.
+El modelo está entrenado específicamente para tareas de decisión en portugués brasileño: decidir qué hacer con una consulta, si es necesario solicitar aclaración, qué base de conocimiento usar y si dos entidades son la misma. La model card indica que la decisión 1 se mide con cuatro lecturas por decisión y un prompt de aproximadamente 900 tokens de entrada. No se detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Las cuantizaciones Q4_K_M y Q8_0 se generaron con el método imatrix de llama.cpp, según las etiquetas del repositorio.
 
 ## Capacidades
-
-- Decision entre opciones cerradas con salida de probabilidades, no generacion de texto libre.
-- Clasificacion de texto en portugues brasileno (pipeline declarado: text-classification).
-- Enrutamiento de consultas: decidir que hacer con una pregunta (responder, pedir aclaracion, derivar) y en que base buscar.
-- Deteccion de ambiguedad y necesidad de aclaraciones.
-- Deteccion de consultas fuera de alcance (out-of-scope).
-- Decision de identidad de entidad ("es la misma entidad?").
-- Clasificacion en dominios no vistos durante el entrenamiento (prueba de ventas).
-- Inferencia en CPU con llama.cpp mediante `decisor_gguf.py`.
-- Ejecucion tambien en GPU con el mismo lector y llama.cpp.
-
-No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso en la informacion disponible.
+- Decisión multiclase sobre opciones cerradas: devuelve probabilidades para cada opción, no texto libre.
+- Enrutamiento de consultas (query routing): determina si una consulta se puede responder, si requiere aclaración y qué base de conocimiento utilizar.
+- Detección de ambigüedad y solicitud de aclaración.
+- Clasificación de intención y texto en portugués brasileño.
+- Evaluación de si dos entidades son la misma.
+- Clasificación fuera de alcance (out-of-scope) en portugués e inglés según los benchmarks proporcionados.
+- Ejecución en CPU mediante llama.cpp, sin GPU.
+- No es un modelo conversacional ni de generación de texto: la model card advierte explícitamente de que no debe usarse como modelo de chat.
+- No dispone de soporte documentado de tool calling, agentes, visión, audio ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
-
-- Enrutamiento de consultas en un asistente virtual en portugues: el modelo decide si la pregunta se puede responder, requiere aclaracion o debe dirigirse a otra base, devolviendo probabilidades por opcion que permiten fijar umbrales de confianza.
-- Seleccion de base de conocimiento en sistemas RAG: dada una consulta, decide sobre que indice o base documental buscar antes de recuperar, con un 92,0 % de acierto y F1 macro de 83,5 en la prueba "cual base usar".
-- Gestion de aclaraciones en dialogos: detecta consultas ambiguas o incompletas para solicitar informacion adicional; aunque el rendimiento es bajo en CLAMBER y ClariQ segun el autor, puede integrarse con umbrales conservadores.
-- Filtrado de consultas fuera de alcance: en un chatbot de atencion al cliente, descarta peticiones no cubiertas antes de invocar un modelo generativo mas caro; obtiene 89,5 % en CLINC150 en portugues.
-- Deduplicacion y resolucion de entidades: en un CRM o base de datos de clientes, decide si dos menciones corresponden a la misma entidad (98,0 % de acierto, F1 97,4 en la prueba correspondiente).
-- Clasificacion de leads o consultas comerciales: el autor reporta 97,4 % en un dominio (ventas) fuera del entrenamiento, adecuado para triaje ligero en CPU en entornos sin GPU.
-- Servicio de triage sin GPU: despliegue en un contenedor CPU con la cuantizacion Q4_K_M (2,8 GB) para preclasificar consultas antes de enviarlas a modelos mayores.
+- Enrutamiento de consultas en un chatbot de atención al cliente: el modelo recibe la pregunta del usuario y las opciones de decisión (responder, aclarar, derivar a base concreta) y devuelve la probabilidad de cada una; es adecuado porque su entrenamiento está orientado específicamente a esta tarea en portugués.
+- Detección de consultas fuera de alcance: se utiliza como filtro previo en un pipeline para descartar preguntas que el sistema no debe responder; según los benchmarks, alcanza un 88,5 % de acierto en CLINC150 en portugués con Q4.
+- Solicitud de aclaración en asistentes de búsqueda: cuando el modelo detecta ambigüedad, activa un flujo de preguntas aclaratorias antes de llamar al buscador; su F1 macro en ClariQ es de 40,1 en portugués con original y Q8, y de 42,2 con Q4, lo que permite integrarlo como una señal auxiliar más que como único criterio.
+- Selección de base de conocimiento en sistemas RAG: decide a qué base o índice dirigir una consulta; en la tarea de selección de base obtiene un 92,0 % de acierto y 83,5 % de F1 macro con Q8.
+- Resolución de entidades en pipelines de datos: determina si dos menciones corresponden a la misma entidad; logra un 98,0 % de acierto y 97,4 % de F1 macro con Q8, lo que lo hace adecuado para deduplicación y normalización de registros en portugués.
+- Clasificación de intención en ventas y dominios fuera del entrenamiento: con un 97,4 % de acierto en una tarea de dominio no visto, puede usarse para clasificar leads o consultas comerciales en entornos de CPU de bajo presupuesto.
+- Despliegue en servidores sin GPU: con 2,8 GB de archivo Q4_K_M y un tiempo mediano de 7,75 s por decisión en un Intel Core i9-13900K con 24 hilos, es viable en máquinas modestas de CPU para tareas de clasificación por lotes.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card. Se muestran acierto / F1 macro (%).
+Los resultados publicados por el autor se refieren a Tatubola-1 y sus cuantizaciones. Se muestran acierto / F1 macro en porcentaje.
 
-| Prueba | Preguntas | Original | Q8 | Q4 |
+| Prueba | Preguntas | Original | Q8_0 | Q4_K_M |
 |---|---|---|---|---|
-| Que hacer con la pregunta | 281 | 90,7 / 66,0 | 90,7 / 65,6 | 89,7 / 61,6 |
-| Cual base usar | 238 | 92,0 / 83,5 | 92,0 / 83,5 | 91,2 / 82,3 |
-| Misma entidad | 151 | 98,0 / 97,4 | 98,0 / 97,4 | 99,3 / 99,1 |
-| Ventas, dominio fuera del entrenamiento | 78 | 97,4 / 97,6 | 97,4 / 97,6 | 97,4 / 97,6 |
-| Fuera de alcance (CLINC150, portugues) | 600 | 89,5 / 89,5 | 89,3 / 89,3 | 88,5 / 88,5 |
-| Ambiguedad (CLAMBER, portugues) | 600 | 53,3 / 42,5 | 53,2 / 42,4 | 55,0 / 48,7 |
-| Esclarecimiento (ClariQ, portugues) | 112 | 42,9 / 40,1 | 42,9 / 40,1 | 45,5 / 42,2 |
-| Fuera de alcance (CLINC150, ingles) | 600 | 87,3 / 87,3 | 87,2 / 87,1 | 88,8 / 88,8 |
-| Ambiguedad (CLAMBER, ingles) | 600 | 53,2 / 40,9 | 53,2 / 40,9 | 54,5 / 44,7 |
-| Esclarecimiento (ClariQ, ingles) | 112 | 33,0 / 32,1 | 36,6 / 35,1 | 48,2 / 44,2 |
+| Qué hacer con la pregunta | 281 | 90,7 / 66,0 | 90,7 / 65,6 | 89,7 / 61,6 |
+| Qué base usar | 238 | 92,0 / 83,5 | 92,0 / 83,5 | 91,2 / 82,3 |
+| ¿Misma entidad? | 151 | 98,0 / 97,4 | 98,0 / 97,4 | 99,3 / 99,1 |
+| Ventas, dominio fuera de entrenamiento | 78 | 97,4 / 97,6 | 97,4 / 97,6 | 97,4 / 97,6 |
+| Fuera de alcance (CLINC150, portugués) | 600 | 89,5 / 89,5 | 89,3 / 89,3 | 88,5 / 88,5 |
+| Ambigüedad (CLAMBER, portugués) | 600 | 53,3 / 42,5 | 53,2 / 42,4 | 55,0 / 48,7 |
+| Aclaración (ClariQ, portugués) | 112 | 42,9 / 40,1 | 42,9 / 40,1 | 45,5 / 42,2 |
+| Fuera de alcance (CLINC150, inglés) | 600 | 87,3 / 87,3 | 87,2 / 87,1 | 88,8 / 88,8 |
+| Ambigüedad (CLAMBER, inglés) | 600 | 53,2 / 40,9 | 53,2 / 40,9 | 54,5 / 44,7 |
+| Aclaración (ClariQ, inglés) | 112 | 33,0 / 32,1 | 36,6 / 35,1 | 48,2 / 44,2 |
 
-La cuantizacion Q4 pierde ligeramente en la decision 1 y en la seleccion de base respecto a la original; Q8 replica practicamente los resultados de la original. El autor advierte que las mejoras puntuales de Q4 en algunas pruebas no deben interpretarse como ganancias reales, ya que la cuantizacion desvia respuestas en ambos sentidos, y que en CLAMBER y CLariQ los modelos quedan cerca del azar o varian mucho con pocas preguntas.
+La model card indica que la decisión 1 se midió en CPU, mientras que el resto de pruebas se ejecutaron en GPU con los mismos archivos y lector; en 331 preguntas medidas de ambas formas, 330 dieron la misma decisión. También advierte de que en CLAMBER y ClariQ los resultados están cerca del azar o varían con pocas preguntas.
 
-La decision 1 se midio en CPU; el resto de pruebas se ejecutaron en GPU con llama.cpp. En las 331 preguntas medidas por ambos caminos, 330 produjeron la misma decision.
+En la comparativa publicada por el autor (solo tarea 1, qué hacer con la pregunta, y ventas, con acierto / F1 macro):
+
+| Modelo | Qué hacer | Ventas |
+|---|---|---|
+| Claude Opus 5.5 | 91,8 / 71,1 | no medido |
+| Tatubola-1 original | 90,7 / 66,0 | 97,4 / 97,6 |
+| Tatubola-1 Q8 | 90,7 / 65,6 | 97,4 / 97,6 |
+| GPT-6 Astra | 88,6 / 67,0 | no medido |
+| Tatubola-1 Q4 | 89,7 / 61,6 | 97,4 / 97,6 |
+| gpt-oss-120b | 85,8 / 56,5 | 93,6 / 90,7 |
+| gpt-oss-20b | 85,4 / 55,8 | 93,6 / 93,3 |
+| Ministral 3 8B | 90,7 / 53,3 | 79,5 / 77,1 |
+| Gemma 3 27B | 76,5 / 47,8 | 93,6 / 93,4 |
+| Qwen3 32B | 83,3 / 46,8 | 89,7 / 89,1 |
+| Mistral Large 3 | 85,4 / 46,6 | 92,3 / 87,9 |
+| S5-nano (modelo base) | 66,2 / 41,1 | 75,6 / 72,1 |
+| DeepSeek V3.2 | 69,8 / 40,1 | 84,6 / 84,4 |
+| Claude Haiku 5.5 | 66,9 / 38,2 | 85,9 / 71,2 |
+| Gemma 3 4B | 77,2 / 28,1 | 57,7 / 38,6 |
+
+La model card señala que Tatubola-1 tiene ventaja en esta tabla porque fue entrenado específicamente para esta tarea y este dominio, mientras que los demás solo recibieron las instrucciones.
 
 ## Requisitos de hardware
-
-- VRAM en GPU: no es necesario ejecutar en GPU. En caso de usarla, Q4_K_M requiere aproximadamente 3 GB y Q8_0 alrededor de 5 GB, considerando pesos mas cache de contexto (estimacion a partir del tamano de ficheros de 2,8 GB y 4,6 GB; no confirmada por el autor).
-- GPU recomendadas: no documentadas. Por tamano, cualquier GPU consumer con 8 GB o mas podria alojar Q4_K_M o Q8_0; la ejecucion principal es en CPU.
-- Cabe en CPU: si, es el objetivo de esta variante. El autor ha medido con un Intel Core i9-13900K a 24 hilos.
-- Latencia/throughput medidos: Q4_K_M tarda 7,75 s por decision (mediana) con ~900 tokens de entrada y cuatro lecturas, en un i9-13900K. Q8_0 tarda 16,5 s por decision en las mismas condiciones. Con menos nucleos el tiempo aumenta.
-- Opciones de despliegue: llama.cpp con el lector `decisor_gguf.py` que acompaña al modelo. No se documentan integraciones con vLLM, Ollama ni TGI.
+- VRAM estimada: 0 GB en el modo CPU documentado. En GPU, el archivo Q4_K_M ocupa 2,8 GB y el Q8_0 4,6 GB, por lo que la VRAM necesaria es al menos el tamaño del archivo más la sobrecarga de contexto y del runtime.
+- GPU recomendadas: la model card no recomienda GPU concretas; indica que las pruebas complementarias se ejecutaron con llama.cpp en GPU. El modelo original en GPU ocupa 9,3 GB más 39 MB.
+- Compatibilidad con GPU de consumo: tanto Q4_K_M (2,8 GB) como Q8_0 (4,6 GB) caben en GPUs de consumo con 6-8 GB de VRAM, aunque el caso de uso principal documentado es CPU.
+- Opciones de despliegue: llama.cpp (con el script de lectura `decisor_gguf.py`), y etiquetado como `endpoints_compatible` en el Hub.
+- Latencia y throughput: mediana de 7,75 s por decisión con Q4_K_M y 16,5 s con Q8_0, en un Intel Core i9-13900K con 24 hilos, con aproximadamente 900 tokens de entrada y cuatro lecturas por decisión. En máquinas con menos núcleos se espera mayor latencia. No se publica throughput.
 
 ## Comparativa con modelos similares
 
-No hay una categoria cerrada de modelos comparables de decision en portugues; el autor compara Tatubola-1 con modelos generales evaluados con instrucciones. A continuacion se listan los datos de la comparativa publicada (acierto / F1 macro en la decision 1):
+| Modelo | Parámetros | Contexto | Tarea principal (acierto / F1 macro) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tatubola-1-GGUF Q8_0 | ~4,3 mil millones | no disponible | 90,7 / 65,6 | Apache 2.0 | GGUF en Hugging Face |
+| Tatubola-1-GGUF Q4_K_M | ~4,3 mil millones | no disponible | 89,7 / 61,6 | Apache 2.0 | GGUF en Hugging Face |
+| S5-nano (base) | no disponible | no disponible | 66,2 / 41,1 | no disponible | modelo base de Tatubola-1 |
+| Ministral 3 8B | ~8 mil millones | no disponible | 90,7 / 53,3 | no disponible | modelo generalista evaluado con instrucciones |
+| gpt-oss-20b | ~20 mil millones | no disponible | 85,4 / 55,8 | no disponible | modelo generalista evaluado con instrucciones |
 
-| Modelo | Decision 1 | Cual base | Misma entidad | Ventas |
-|---|---|---|---|---|
-| Claude Opus 5.5 | 91,8 / 71,1 | no medido | no medido | no medido |
-| GPT-6 Astra | 88,6 / 67,0 | no medido | no medido | no medido |
-| Tatubola-1 (original) | 90,7 / 66,0 | 92,0 / 83,5 | 98,0 / 97,4 | 97,4 / 97,6 |
-| Tatubola-1 Q8 | 90,7 / 65,6 | 92,0 / 83,5 | 98,0 / 97,4 | 97,4 / 97,6 |
-| Kimi K3.1 Pro | 87,5 / 64,7 | no medido | no medido | no medido |
-| Claude Sonnet 5.5 | 88,3 / 64,0 | no medido | no medido | no medido |
-| Tatubola-1 Q4 | 89,7 / 61,6 | 91,2 / 82,3 | 99,3 / 99,1 | 97,4 / 97,6 |
-| gpt-oss-120b | 85,8 / 56,5 | 88,7 / 85,7 | 98,0 / 97,4 | 93,6 / 90,7 |
-| gpt-oss-20b | 85,4 / 55,8 | 90,8 / 86,2 | 98,0 / 98,0 | 93,6 / 93,3 |
-| Ministral 3 8B | 90,7 / 53,3 | 85,7 / 80,5 | 90,7 / 88,8 | 79,5 / 77,1 |
-| Gemma 3 27B | 76,5 / 47,8 | 89,5 / 86,7 | 97,4 / 96,6 | 93,6 / 93,4 |
-| Qwen3 32B | 83,3 / 46,8 | 89,1 / 80,7 | 98,0 / 97,4 | 89,7 / 89,1 |
-| Mistral Large 3 | 85,4 / 46,6 | 88,7 / 85,5 | 96,7 / 95,8 | 92,3 / 87,9 |
-| S5-nano (modelo base) | 66,2 / 41,1 | 86,6 / 84,5 | 96,7 / 95,8 | 75,6 / 72,1 |
-| Claude Haiku 5.5 | 66,9 / 38,2 | 90,3 / 87,5 | 96,7 / 95,8 | 85,9 / 71,2 |
-| Gemma 3 12B | 61,6 / 36,0 | 84,0 / 76,9 | 96,0 / 95,0 | 78,2 / 66,8 |
-
-El autor advierte que Tatubola-1 tiene ventaja en esta tabla porque fue entrenado para esta tarea y en este dominio, mientras que los demas modelos solo recibieron instrucciones; ademas, Tatubola-1 y S5-nano leen las opciones en hasta cuatro ordenes frente a uno solo en los demas. Claude Opus 5.5, Sonnet 5.5, GPT-6 Astra y Kimi K3.1 Pro solo se midieron en la decision 1 y recibieron las preguntas en bloques de unas 41.
+La comparación con modelos generalistas no es equivalente en condiciones: Tatubola-1 fue entrenado para la tarea concreta y el resto recibió únicamente instrucciones, según indica el autor. Los modelos generalistas tienen capacidades conversacionales y de generación que Tatubola-1 no ofrece.
 
 ## Limitaciones y advertencias
-
-- No es un modelo conversacional: no genera texto, solo clasifica y devuelve probabilidades por opcion. Usarlo como chatbot produce resultados invalidos.
-- Requiere leer las opciones en hasta cuatro ordenes con `decisor_gguf.py`; usarlo con una unica lectura degrada el resultado.
-- Rendimiento bajo en tareas de ambiguedad (CLAMBER: 53,3 % en portugues; 53,2 % en ingles) y de esclarecimiento (ClariQ: 42,9 % en portugues; 33,0 % en ingles con el original), cerca del azar en algunos casos.
-- F1 macro fragil en pruebas con muy pocas muestras (tres clases con 9 o 10 preguntas), por lo que pequenos errores alteran mucho la metrica.
-- Discrepancias de cuantizacion: Q4_K_M pierde precision respecto a Q8_0 y a la original en la decision 1 y en la seleccion de base; conviene validar la cuantizacion escogida con datos propios.
-- Latencia alta en CPU: 7,75 s por decision con Q4 y 16,5 s con Q8 en un i9-13900K a 24 hilos; en maquinas con menos nucleos la latencia crece apreciablemente.
-- Soporte de idioma centrado en portugues brasileno; el rendimiento en ingles en las pruebas es inferior en varias tareas.
-- Licencia Apache 2.0: permitido el uso comercial, siempre que se cumplan las condiciones de la licencia (aviso de copyright y licencia, indicacion de cambios).
-- El autor no documenta el tamano de contexto ni la composicion del entrenamiento, lo que dificulta evaluar el comportamiento fuera del dominio previsto.
-- No se documenta sesgo ni tasa de alucinacion (al no ser un modelo generativo, la alucinacion no es aplicable, pero si lo es la calibracion de probabilidades, no verificado).
+- No es un modelo generativo ni conversacional: devuelve probabilidades sobre opciones cerradas; usarlo como modelo de chat produce resultados no válidos, según advierte la model card.
+- En CLAMBER (ambigüedad) y ClariQ (aclaración), los resultados están cerca del azar (por ejemplo, 53,3 % de acierto y 42,5 % de F1 macro en CLAMBER portugués), por lo que estas capacidades no son fiables como decisión única.
+- Los resultados en Q4_K_M pueden ser ligeramente superiores a los del original en algunas pruebas (por ejemplo, 99,3 frente a 98,0 en identidad de entidad), pero la model card lo atribuye a variaciones introducidas por la cuantización y no a una mejora real.
+- La evaluación en inglés muestra rendimientos inferiores a los del portugués, especialmente en aclaración (33,0 % original frente a 42,9 % en portugués); el modelo está orientado a portugués brasileño.
+- Tres clases de decisión tienen solo 9 o 10 preguntas en el conjunto de evaluación, por lo que el F1 macro es sensible a pocos errores.
+- Las latencias documentadas corresponden a un hardware de CPU de gama alta con 24 hilos; en máquinas modestas la latencia será significativamente mayor.
+- No se documentan sesgos específicos, riesgos de alucinación ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0.
+- No se detalla la longitud de contexto soportada, lo que supone un riesgo para entradas largas.
 
 ## Enlaces
-
-- Modelo GGUF en Hugging Face: https://huggingface.co/tbluhm/Tatubola-1-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/tbluhm/Tatubola-1
+- Hugging Face de Tatubola-1-GGUF: https://huggingface.co/tbluhm/Tatubola-1-GGUF
+- Hugging Face del modelo original Tatubola-1: https://huggingface.co/tbluhm/Tatubola-1
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Script de lectura mencionado en la model card: `decisor_gguf.py` (sin enlace disponible)

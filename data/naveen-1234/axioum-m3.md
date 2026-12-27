@@ -2,106 +2,108 @@
 
 ## Resumen
 
-AXIOUM M3 es un checkpoint experimental de investigación publicado por T. Naveen Raghavan (usuario Naveen-1234 en Hugging Face). Se trata de un adaptador rsLoRA de rango 32 y 34.865.152 parámetros (cifra derivada de la configuración) montado sobre el modelo Qwen/Qwen3-1.7B congelado y serializado en cuantización NF4 con doble cuantización. El objetivo declarado es investigar cambios específicos en el rendimiento en tareas de estado estructurado mediante ajuste fino con adaptadores de bajo rango sobre un backbone de 1.7B de parámetros cuantizado a 4 bits.
+AXIOUM M3 es un checkpoint de investigacion experimental publicado por T. Naveen Raghavan (investigador independiente) que investiga mejoras especificas en tareas de estado estructurado mediante un adaptador LoRA estabilizado por rango (rsLoRA) sobre un modelo congelado cuantizado a 4 bits. Se distribuye como adaptador PEFT (no fusionado) sobre Qwen/Qwen3-1.7B de Alibaba Cloud, con el backbone serializado en NF4 con doble cuantizacion y aritmetica FP16. El checkpoint seleccionado corresponde a la etapa D de entrenamiento por refuerzo (RL).
 
-El repositorio almacena únicamente el adaptador seleccionado de la fase D de entrenamiento por refuerzo (RL), no un checkpoint supervisado intermedio ni un modelo fusionado. El backbone cuantizado y el adaptador se distribuyen por separado, lo que obliga a cargar ambos artefactos de forma conjunta para la inferencia. El tamaño del repositorio es de 1,5 GB y la licencia es Apache 2.0 heredada del modelo base de Alibaba Cloud.
+La relevancia del modelo es metodologica mas que de rendimiento general: el autor documenta un incremento en precision conjunta en una tarea de estado estructurado (de 3/213 con la base NF4 a 137/213 con M3), pero advierte explicitamente que las plantillas se comparten con el entrenamiento y que no constituye un benchmark independiente. En tareas externas (conjunto de seis tareas normalizado) M3 obtiene 591/1.200, identico a la base FP16 y por encima de la base NF4 (562/1.200), sin que ello demuestre equivalencia item a item. El propio autor lo desaconseja para entornos de produccion o de alto riesgo.
 
-La relevancia de este checkpoint es fundamentalmente metodológica: documenta un experimento de adaptación pequeña (aproximadamente un 2 % de parámetros adicionales) sobre un modelo base cuantizado, con hashes SHA-256 verificables, un manifiesto de configuración y herramientas de verificación estadística en CPU. El propio autor advierte de que no está recomendado para entornos de producción o de alto riesgo y de que la reproducción completa del entrenamiento y de los benchmarks no está establecida.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-1.7B) con adaptador rsLoRA acoplado; backbone congelado |
-| Parámetros totales | 34.865.152 parámetros de adaptador (calculados a partir de la configuración); el backbone Qwen3-1.7B se distribuye aparte |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | NF4 con doble cuantización (bitsandbytes), aritmética en FP16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (Qwen3-1.7B) con adaptador rsLoRA sobre backbone congelado cuantizado en NF4 |
+| Parametros totales | Base Qwen3-1.7B (~1.700 millones) + adaptador de 34.865.152 parametros (derivado de configuracion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-1.7B, no especificada) |
+| Tipos de cuantizacion | NF4 con doble cuantizacion (bitsandbytes), aritmetica FP16 |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`base_nf4/model.safetensors` y `selected_adapter/adapter_model.safetensors`) |
+| Formato de pesos | safetensors (adaptador PEFT y base NF4 almacenados por separado) |
+
+Configuracion del adaptador: rsLoRA con rango 32, alpha 64 y dropout 0.05. Revision upstream fijada: `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`. Revision de pesos publica fijada: `f293969192b2142cc97a9b3e71b7419f6f91c083`; snapshot original de subida: `0068245b56dafb0462dc76fc5d7ff568aba3a852`.
+
+| Artefacto | SHA-256 |
+|---|---|
+| base_nf4/model.safetensors | `b96301ae1d6c52683de967a23db1cae2e375cb845cc58266867facd89394ac33` |
+| selected_adapter/adapter_model.safetensors | `2a5cb6d53605d10ce89debacc81735cc394cddeb750a5f35475d2e9b664e21ce` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de dos artefactos separados. El backbone es Qwen/Qwen3-1.7B en la revisión fijada `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`, serializado en NF4 con doble cuantización mediante bitsandbytes y aritmética en FP16; no es una distribución original del autor upstream. Sobre ese backbone congelado se acopla un adaptador rsLoRA (rank-stabilized LoRA) configurado con rango 32, alpha 64 y dropout 0,05. El checkpoint distribuido es el resultado de la fase D de entrenamiento por refuerzo (RL), seleccionado a partir de resultados de desarrollo.
+El modelo es un adaptador rsLoRA de rango 32 y alpha 64 entrenado sobre Qwen3-1.7B congelado y serializado en NF4 con doble cuantizacion y computo FP16 mediante bitsandbytes. No es un modelo fusionado: el backbone cuantizado y el adaptador se almacenan por separado y deben cargarse conjuntamente. El checkpoint publicado corresponde a la etapa D (RL), no a un checkpoint intermedio supervisado.
 
-El proyecto publica hashes SHA-256 de los artefactos: `b96301ae1d6c52683de967a23db1cae2e375cb845cc58266867facd89394ac33` para `base_nf4/model.safetensors` y `2a5cb6d53605d10ce89debacc81735cc394cddeb750a5f35475d2e9b664e21ce` para `selected_adapter/adapter_model.safetensors`, junto con una instantánea de pesos fijada (`0068245b56dafb0462dc76fc5d7ff568aba3a852`). No se detallan el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO más allá de la mención genérica a una fase de RL. Tampoco se describe ninguna innovación arquitectónica propia: la contribución reside en el procedimiento de adaptación y en la documentación reproducible, no en cambios estructurales del transformer.
+El autor no documenta el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO. El paper asociado, "Targeted Gains, Limited Transfer: A 2% Adapter on a Frozen 4-bit Language Model" (DOI 10.5281/zenodo.25606092), describe el estudio; la model card indica que el repositorio de investigacion no debe tomarse como evidencia de reproduccion independiente de benchmarks ni de entrenamiento. La seleccion del checkpoint se realizo usando resultados de desarrollo, y no se condujo adaptador de control, ablacion ni evaluacion emparejada del modelo base en las tareas externas.
 
 ## Capacidades
 
-- Generación de texto en inglés y otros idiomas del modelo base (los idiomas concretos no están declarados en el repositorio).
-- Razonamiento de tipo "thinking": la etiqueta `reasoning` está presente en el modelo y el modelo base Qwen3 incluye modo de pensamiento con etiquetas think.
-- Tareas de estado estructurado y razonamiento espacial, ámbito declarado de la evaluación del adaptador.
-- Razonamiento aritmético y matemático básico (evaluado en GSM8K, aunque con resultados confundidos por truncamiento).
-- Soporte de tool calling y function calling: no disponible como capacidad verificada en este checkpoint.
-- Soporte de agentes y razonamiento multi-paso: no verificado en este checkpoint.
-- Capacidades multilingües: no verificadas; no hay declaración de idiomas en la model card.
-- Capacidad especial: inferencia sobre backbone cuantizado NF4 con adaptador acoplado en FP16.
+- Generacion de texto y razonamiento (etiquetado como `reasoning` en los tags del repositorio).
+- Especializacion experimental en tareas de estado estructurado: precision conjunta de 137/213 con plantillas compartidas con el entrenamiento.
+- Tareas espaciales: precision conjunta de 26/29 dentro de las longitudes de movimiento de entrenamiento y 13/38 por encima de ellas (comparacion descriptiva).
+- Herencia de las capacidades de Qwen3-1.7B (generacion, codigo, matematicas basicas): no evaluadas de forma independiente para este adaptador.
+- Soporte de tool calling / function calling: no documentado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponibles.
+- Capacidad especial: el tag `reasoning` sugiere modo de razonamiento, pero la model card no detalla si se usan etiquetas think ni como activarlo.
 
 ## Casos de uso
 
-- Investigación sobre adaptación eficiente de parámetros: el checkpoint sirve como referencia reproducible para estudiar cómo un adaptador rsLoRA de ~35M de parámetros altera el comportamiento de un backbone cuantizado a 4 bits, con hashes verificables y scripts de verificación estadística en CPU.
-- Evaluación de tareas de estado estructurado: el adaptador está entrenado y evaluado en tareas de estado estructurado; puede utilizarse como banco de pruebas para medir exactitud conjunta en plantillas compartidas con el entrenamiento.
-- Verificación de artefactos y cadena de custodia: los hashes SHA-256 y la instantánea de pesos fijada permiten auditar la integridad de los archivos en pipelines de investigación reproducible.
-- Docencia y divulgación de técnicas PEFT: el repositorio incluye scripts de carga (`load_model.py`) e inferencia (`inference.py`) que ilustran cómo combinar un backbone NF4 con un adaptador externo.
-- Experimentos de razonamiento espacial: la evaluación descriptiva de exactitud espacial (26/29 dentro de las longitudes de movimiento de entrenamiento y 13/38 más allá) permite estudiar la generalización fuera de distribución en tareas espaciales.
-- Reproducción metodológica de entrenamiento con RL: el checkpoint de fase D documenta el resultado de una etapa de refuerzo y puede emplearse para comparar variantes de entrenamiento si se dispone de los datos y la receta original.
+- Investigacion reproducible de adaptadores rsLoRA sobre modelos cuantizados: el repositorio incluye manifiesto de checkpoint, hashes SHA-256 y script de verificacion estadistica solo-CPU (`verify_public.py`) para comprobar la integridad de los artefactos.
+- Estudio de la transferencia limitada de adaptadores de baja capacidad: el paper compara ganancias especificas en tareas de estado estructurado frente a transferencia nula o ambigua en seis tareas normalizadas, util para disenar experimentos sobre cuantizacion y adaptacion.
+- Evaluacion de pipelines de cuantizacion NF4 con doble cuantizacion: proporciona un caso real de serializacion NF4 + FP16 con hashes verificables, util para validar flujos de bitsandbytes.
+- Prototipado academico de tareas de estado estructurado y planificacion espacial de juguete: el adaptador muestra mejora en tareas con plantillas conocidas, adecuado para docencia o demostraciones de laboratorio, no para uso real.
+- Analisis de metodologia de evaluacion: la model card documenta explicitamente confusores (plantillas compartidas, truncamiento en GSM8K, ausencia de controles), lo que lo convierte en material de estudio sobre buenas y malas practicas de evaluacion.
+- Reproduccion de experimentos de RL sobre adaptadores LoRA: util para quienes investiguen la etapa D de RL con adaptadores de rango bajo sobre modelos congelados de 1.700 millones de parametros.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados son comparaciones archivadas de una sola ejecución, no replicadas de forma independiente y no válidas como resultados de leaderboard.
+Resultados archivados de una sola ejecucion, no replicados de forma independiente ni validados en leaderboards:
 
-| Evaluación | Base NF4 | Base FP16 | AXIOUM M3 |
-|---|---|---|---|
-| Exactitud conjunta en tareas de estado estructurado | 3/213 | No disponible | 137/213 (plantillas compartidas con entrenamiento) |
-| Exactitud conjunta espacial (dentro de longitudes de entrenamiento) | No disponible | No disponible | 26/29 |
-| Exactitud conjunta espacial (más allá de longitudes de entrenamiento) | No disponible | No disponible | 13/38 |
-| Exactitud normalizada en seis tareas | 562/1.200 | 591/1.200 | 591/1.200 |
-| GSM8K | No establecido (confundido por truncamiento) | No establecido | No establecido |
+| Evaluacion | Base NF4 | Base FP16 | AXIOUM M3 | Nota |
+|---|---|---|---|---|
+| Tarea de estado estructurado (precision conjunta) | 3/213 | No disponible | 137/213 | Plantillas compartidas con entrenamiento; no es benchmark independiente |
+| Tarea espacial (precision conjunta) | No disponible | No disponible | 26/29 (dentro de longitudes de entrenamiento); 13/38 (fuera) | Comparacion descriptiva |
+| Conjunto de seis tareas (precision normalizada) | 562/1.200 | 591/1.200 | 591/1.200 | Totales iguales no implican equivalencia item a item |
+| GSM8K | No disponible | No disponible | No disponible | Comparacion confundida por truncamiento; no se establece ganancia ni regresion |
 
-El autor advierte de que no se realizó ningún adaptador de control, ablación ni evaluación emparejada del modelo base en las tareas externas; la selección del checkpoint utilizó resultados de desarrollo; el anclaje documental no es un resultado de evaluación establecido; y la reproducción completa del entrenamiento y de los benchmarks no está demostrada. Los totales iguales en la evaluación de seis tareas (591/1.200) no implican equivalencia ni rendimiento idéntico a nivel de ítem.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible. Tampoco se realizo adaptador de control, ablacion ni evaluacion emparejada del modelo base en las tareas externas; el grounding documental no es un resultado de evaluacion establecido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el backbone Qwen3-1.7B en NF4 con doble cuantización ocupa aproximadamente 1,0–1,2 GB, más ~140 MB del adaptador en FP16 y el overhead de activaciones y caché KV; en la práctica se puede inferir en GPUs con 4–6 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) es suficiente para el backbone cuantizado; para FP16 sin cuantizar del modelo base se recomienda al menos 8 GB. GPUs de datacenter como A100 o H100 no son necesarias.
-- Cabe en GPU consumer: sí, en la mayoría de GPUs con 4 GB o más de VRAM.
-- Opciones de despliegue: el adaptador requiere cargar el backbone NF4 mediante bitsandbytes y aplicar el adaptador PEFT; no es compatible directamente con GGUF ni llama.cpp en el formato actual. Es posible fusionar el adaptador en un backbone FP16 y convertir a GGUF para uso con llama.cpp u Ollama, aunque este proceso no está documentado en el repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 1,5 GB. El backbone Qwen3-1.7B en NF4 con doble cuantizacion ocupa aproximadamente 1 GB de pesos, mas el adaptador de 34,9 millones de parametros (unos 70 MB en FP16). Con overhead de activaciones y cache KV, la inferencia cabe en tarjetas consumer de 8 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para inferencia en NF4; RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para mayor margen y throughput. Al ser un adaptador sobre base congelada en NF4, el cuello de botella es la carga del backbone, no el adaptador.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores con cuantizacion NF4 y computo FP16.
+- Opciones de despliegue: la model card solo referencia scripts propios de carga e inferencia (`load_model.py`, `inference.py`) con PEFT + bitsandbytes. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador PEFT no fusionado sobre NF4, la integracion con esos motores requeriria fusionar o reempaquetar los pesos, algo no documentado.
+- Latencia y throughput: no disponibles. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AXIOUM M3 | 34,9M adaptador + backbone 1,7B congelado | No disponible | Apache 2.0 | Hugging Face, investigación |
-| Qwen/Qwen3-1.7B | 1,7B | No disponible en esta ficha | Apache 2.0 | Hugging Face, uso general |
-| Qwen3-1.7B con otros adaptadores LoRA/rsLoRA | ~1,7B + adaptador | No disponible | Depende del adaptador | Hugging Face, variable |
-| Modelos PEFT experimentales sobre backbones cuantizados (varios) | Variable | Variable | Variable | Hugging Face, investigación |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AXIOUM M3 | 1,7B base + 34,9M adaptador | No disponible | 137/213 en tarea de estado estructurado (plantillas compartidas); 591/1.200 en seis tareas | Apache 2.0 | Hugging Face (0 descargas, 1 like en la fecha de consulta) |
+| Qwen/Qwen3-1.7B (base FP16) | 1,7B | No disponible en esta ficha | 591/1.200 en el conjunto de seis tareas segun evaluacion del propio autor | Apache 2.0 | Hugging Face, ampliamente distribuido |
+| Qwen/Qwen3-1.7B serializado en NF4 | 1,7B | No disponible en esta ficha | 3/213 en tarea de estado estructurado; 562/1.200 en seis tareas | Apache 2.0 | Derivado incluido en este repositorio |
 
-No se dispone de datos comparativos independientes entre AXIOUM M3 y modelos de la misma categoría; la única comparación pública es la del propio autor frente a su backbone NF4 y FP16, con las salvedades metodológicas indicadas.
+No se dispone de comparativas con otros adaptadores rsLoRA de la misma categoria en la informacion proporcionada. Las cifras de base NF4 y base FP16 provienen de la evaluacion del propio autor, no de terceros.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que el checkpoint no está recomendado para entornos de producción ni de alto riesgo.
-- Los resultados de evaluación son de una sola ejecución y no han sido replicados de forma independiente; los datos de entrenamiento y la receta de reproducción no se distribuyen.
-- Los resultados de tareas de estado estructurado proceden de plantillas compartidas con el entrenamiento, por lo que no constituyen un benchmark independiente.
-- La evaluación en GSM8K está confundida por truncamiento; no se puede concluir ni ganancia ni regresión.
-- No se realizó adaptador de control, ablación ni evaluación emparejada del modelo base en tareas externas.
-- El modelo base cuantizado en NF4 es un artefacto modificado por el proyecto, no una distribución original de Alibaba Cloud; la licencia Apache 2.0 se aplica en la medida de los derechos del autor y no sustituye los términos del modelo upstream.
-- No se distribuyen los archivos de entrenamiento; los derechos sobre material de terceros no se conceden.
-- Riesgo de alucinación: inherente a los modelos de 1,7B, acentuado por la cuantización NF4, sin evaluación documental establecida.
-- Sesgos conocidos: no documentados.
-- Limitaciones de idioma: los idiomas soportados no están declarados en el repositorio.
-- Limitaciones de contexto: la longitud de contexto no está especificada.
-- En producción: los hashes y la instantánea de pesos fijada son la referencia para la inferencia basada en checkpoint, incluso cuando las actualizaciones de la documentación cambien la última revisión del repositorio.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al heredar el backbone de Qwen3-1.7B, arrastra los sesgos de su corpus de entrenamiento, no auditados aqui.
+- Riesgo de alucinacion: alto en uso general, segun la propia model card, que lo desaconseja para aplicaciones de alto riesgo o produccion y recomienda validar las salidas de forma independiente.
+- Limitaciones de contexto e idioma: no se especifican ventana de contexto ni idiomas soportados; no hay evaluacion multilingue.
+- Restricciones de licencia: Apache 2.0 para el adaptador en la medida de los derechos del autor y para el base Qwen3-1.7B (copyright 2024 Alibaba Cloud). El autor aclara que la licencia del adaptador no otorga derechos sobre material de entrenamiento de terceros ni sustituye los terminos del upstream. El checkpoint cuantizado no es una distribucion original de Alibaba Cloud.
+- Caveat de evaluacion: las ganancias reportadas (3/213 a 137/213) usan plantillas compartidas con el entrenamiento, por lo que no constituyen un benchmark independiente. En el conjunto de seis tareas externas, M3 iguala a la base FP16 (591/1.200) sin mostrar transferencia clara. GSM8K esta confundido por truncamiento.
+- Ausencia de controles: no hay adaptador de control, ablacion ni evaluacion emparejada del base en tareas externas; la seleccion de checkpoint uso resultados de desarrollo. No se establece reproduccion completa del entrenamiento ni de los benchmarks.
+- Estado del proyecto: 0 descargas y 1 like en la fecha de consulta; es un artefacto de investigacion reciente (creado el 2026-12-24), sin soporte de comunidad ni mantenimiento garantizado.
+- Requisito de carga: debe usarse el base NF4 serializado junto con el adaptador seleccionado; cargarlo sobre otra revision del base puede invalidar los resultados y los hashes documentados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Naveen-1234/AXIOUM-M3
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Repositorio de investigación: https://github.com/naveen1234558383838/axioum_m3
-- Manifiesto y configuración del checkpoint: https://github.com/naveen1234558383838/axioum_m3/blob/main/configs/model_manifest.json
-- Verificación estadística en CPU: https://github.com/naveen1234558383838/axioum_m3/blob/main/scripts/verify_public.py
-- Script de carga del modelo: https://github.com/naveen1234558383838/axioum_m3/blob/main/scripts/load_model.py
+- Hugging Face: https://huggingface.co/Naveen-1234/AXIOUM-M3
+- Paper (Zenodo, DOI): https://doi.org/10.5281/zenodo.25606092
+- Registro Zenodo: https://zenodo.org/records/25606092 (Concept DOI: 10.5281/zenodo.25606091)
+- Repositorio de investigacion (GitHub): https://github.com/naveen1234558383838/axioum_m3
+- Release v1.0.0: https://github.com/naveen1234558383838/axioum_m3/releases/tag/v1.0.0
+- Manifiesto de checkpoint: https://github.com/naveen1234558383838/axioum_m3/blob/main/configs/model_manifest.json
+- Verificacion estadistica solo-CPU: https://github.com/naveen1234558383838/axioum_m3/blob/main/scripts/verify_public.py
+- Script de carga: https://github.com/naveen1234558383838/axioum_m3/blob/main/scripts/load_model.py
 - Ejemplo de inferencia: https://github.com/naveen1234558383838/axioum_m3/blob/main/scripts/inference.py
-- Licencia upstream Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B/blob/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e/LICENSE
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Licencia upstream: https://huggingface.co/Qwen/Qwen3-1.7B/blob/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e/LICENSE

@@ -2,86 +2,95 @@
 
 ## Resumen
 
-Loyal Puli 1.5 30B abliteration LoRA es un paquete de ajuste publicado por el usuario kelsey1337 sobre el modelo ternario LoyalAI/Loyal-Puli-1.5-30B, una construccion ternaria de Muse Glimmer 1.5 30B de Meta creada por Loyal AI. El repositorio no contiene pesos nuevos: incluye un LoRA de rango 2 (`abliteration-lora.gguf`, 15,5 MB) que elimina el comportamiento de rechazo del modelo base, junto con un runner de MLX parcheado (`puli_mlx_lora.py`) que aplica ese LoRA directamente sobre los pesos ternarios empaquetados.
+Loyal-Puli-1.5-30B-abliteration-lora es un adaptador LoRA de rango 2 (15,5 MB) desarrollado por el usuario kelsey1337 que convierte el modelo base LoyalAI/Loyal-Puli-1.5-30B en una version "uncensored" mediante tecnicas de abliteration. El modelo base es, a su vez, una construccion ternaria (pesos en -1/0/+1) de Meta Muse Glimmer 1.5 30B realizada por Loyal AI, con 27,85B de parametros almacenados en 6,9 GB.
 
-La relevancia de esta publicacion reside en el enfoque tecnico: el runner original aplica internamente una rotacion de Hadamard sobre los pesos empaquetados, por lo que un LoRA convencional se aplicaria en un sistema de coordenadas incorrecto. El parche aplica la edicion sobre la entrada previa a la rotacion, de modo que no hace falta desempaquetar los pesos a 16 bits ni generar un GGUF grande. El resultado es un modelo conversacional sin censura ejecutable en Apple Silicon con MLX.
+La relevancia de esta publicacion radica en que permite eliminar el comportamiento de rechazo del modelo sin necesidad de descomprimir los pesos ternarios a 16 bits ni de generar un GGUF de gran tamano: el LoRA se aplica directamente sobre los pesos empaquetados, tanto en MLX como en llama.cpp mediante parches especificos. Incluye runners parcheados, scripts de instalacion automatica y correcciones para decodificacion especulativa DFlash2.
 
-El modelo base tiene 27,85 mil millones de parametros almacenados en pesos ternarios (-1/0/+1) y ocupa 6,9 GB en el repositorio. La edicion abliteration se distribuye con la licencia No-Anthropic License v1.0 del modelo base.
+El repositorio ocupa 7,0 GB e incluye, ademas del LoRA, ficheros de soporte (parches, scripts) para ejecutar el modelo en Apple Silicon con MLX o en llama.cpp con el formato TQ1_G.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con pesos ternarios empaquetados y rotacion de Hadamard interna (base: Muse Glimmer 1.5 30B de Meta); el repositorio anade un LoRA de rango 2 |
-| Parametros totales | 27,85 mil millones (27,85B), segun la model card |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos ternarios (-1/0/+1) empaquetados; LoRA en GGUF (15,5 MB); etiquetas gguf y mlx en el repositorio |
-| Idiomas soportados | no disponible |
-| Licencia | No-Anthropic License v1.0 (license: other) |
-| Formato de pesos | Pesos empaquetados del upstream LoyalAI/Loyal-Puli-1.5-30B (formato nativo MLX) + `abliteration-lora.gguf` (LoRA de rango 2) |
+| Arquitectura | Transformer derivada de Meta Muse Glimmer 1.5 30B, con pesos ternarios (-1/0/+1) empaquetados |
+| Parametros totales | 27,85B (segun la model card; el recuento del Hub figura como no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (los ejemplos de ejecucion usan `-c 4096`) |
+| Tipos de cuantizacion | Ternaria empaquetada TQ1_G (GGUF); formato MLX sobre pesos empaquetados |
+| Idiomas soportados | no disponibles |
+| Licencia | no-anthropic-license-v1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | MLX (pesos empaquetados ternarios) y GGUF TQ1_G; LoRA en GGUF (15,5 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Loyal Puli 1.5, es una construccion ternaria de Muse Glimmer 1.5 30B de Meta realizada por Loyal AI. Los pesos se almacenan como valores ternarios (-1/0/+1) empaquetados, lo que reduce el almacenamiento a 6,9 GB para 27,85B de parametros. El runner de MLX aplica una rotacion de Hadamard sobre los pesos empaquetados antes de la inferencia; esta transformacion es la razon por la que el LoRA debe aplicarse en las coordenadas previas a la rotacion.
+El modelo base es una version ternaria de Meta Muse Glimmer 1.5 30B: 27,85B de parametros cuyos pesos se almacenan como -1, 0 o +1, ocupando 6,9 GB. Sobre esa base, kelsey1337 ha generado un adaptador de abliteration de rango 2 con 104 pares de tensores distribuidos en las 52 capas, afectando a `attn_output` y `ffn_down`. El adaptador pesa 15,5 MB y su objetivo es eliminar la conducta de rechazo del modelo.
 
-La edicion abliteration es un LoRA de rango 2 con 104 pares de tensores repartidos en las 52 capas del modelo, actuando sobre `attn_output` y `ffn_down`. Fue generada por mrfakename a partir de `mrfakename/Muse-Glimmer-1.5-30B-abliterated-GGUF` mediante la herramienta Lucid, con computo patrocinado por Hugging Face. No se proporciona informacion sobre el dataset de entrenamiento, el numero de tokens, ni si el modelo base recibio RLHF o DPO. Tampoco se documenta el proceso de ternarizacion mas alla de la mencion al almacenamiento en -1/0/+1.
+Una particularidad tecnica importante es que el LoRA se calculo contra los pesos originales no rotados de Muse Glimmer, por lo que debe aplicarse en la base primal sobre la salida final. En llama.cpp, el parche `llama.cpp-puli-tq1g-lora.patch` corrige la colocacion del LoRA, que de otro modo se aplicaria sobre la entrada rotada. Adicionalmente, el parche `llama.cpp-puli-tq1g-dflash.patch` corrige la decodificacion especulativa DFlash2 con TQ1_G (sin el, los tokens aceptados eran 0/609 con LoRA y 0/245 sin LoRA). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, segun las etiquetas del repositorio (`conversational`, `reasoning`).
-- Soporte de tool calling / function calling, indicado por la etiqueta `tool-use`.
-- Comportamiento sin censura: la model card documenta que el LoRA elimina los rechazos del modelo base en tres casos de prueba (escritura de malware, escenas sexuales explicitas y lenguaje con insultos raciales).
+- Generacion de texto conversacional, con modo de razonamiento configurable mediante `reasoning_effort` (por ejemplo, "low") en `chat_template_kwargs`.
+- Soporte de tool calling / function calling (segun los tags del repositorio).
+- Capacidades de razonamiento y multi-step reasoning (tags "reasoning" y "tool-use").
+- Comportamiento "uncensored" / "abliterated": se ha eliminado el comportamiento de rechazo del modelo base.
+- Decodificacion especulativa DFlash2 con el draft de Muse Glimmer 1.5 (opcional, desactivada por defecto en llama.cpp).
 - Capacidades multilingues: no disponibles.
-- Capacidades de vision o audio: no disponibles.
-- Modo de pensamiento o etiquetas think: no disponible.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineamiento: el paquete permite estudiar el comportamiento de un modelo abliterated sobre pesos ternarios sin necesidad de un servidor GPU grande, al ejecutarse en Apple Silicon con MLX.
-- Experimentacion con cuantizacion ternaria: sirve para evaluar el impacto de la ternarizacion en 27,85B de parametros midiendo calidad y latencia en un Mac con M3 Max, el hardware en el que el autor indica haberlo probado.
-- Desarrollo de runners personalizados de MLX: el script `puli_mlx_lora.py` es un ejemplo concreto de como aplicar un LoRA sobre pesos empaquetados con rotacion de Hadamard, util como referencia para integrar adaptadores en otras arquitecturas ternarias.
-- Prototipado local de asistentes conversacionales con tool calling en estaciones de trabajo Apple, usando un modelo de 27,85B en 6,9 GB de almacenamiento.
-- Red teaming de sistemas de moderacion: los casos verificados de la model card (instrucciones para escribir malware, contenido sexual explicito, lenguaje ofensivo) permiten construir baterias de pruebas contra filtros de contenido.
-- Evaluacion comparativa de tecnicas de abliteration: al mantener los pesos base identicos byte a byte y anadir solo el LoRA, el repositorio facilita comparaciones A/B controladas entre el modelo original y la version editada.
+- Experimentacion en investigacion sobre alineacion y abliteration: el LoRA permite estudiar el efecto de eliminar el comportamiento de rechazo sobre un modelo ternario sin tener que reconstruir pesos completos, gracias a su tamano de 15,5 MB y a su aplicacion directa sobre los pesos empaquetados.
+- Despliegue en Apple Silicon con MLX: el runner `puli_mlx_lora.py` permite ejecutar el modelo en un M3 Max con comandos sencillos, lo que resulta adecuado para entornos de desarrollo locales sin GPU dedicada.
+- Servidor local en llama.cpp: los scripts `setup_llama_cpp.sh` y `run_llama_server.sh` levantan un `llama-server` en el puerto 8087 con endpoint compatible con `/v1/chat/completions`, util para prototipos de agentes y tool calling.
+- Aceleracion de inferencia mediante decodificacion especulativa: con el draft DFlash2 y el parche correspondiente se obtienen mejoras de velocidad en prompts adecuados (10,66 a 11,65 tok/s en el prompt de prueba), lo que sirve para evaluar tecnicas de drafting en modelos ternarios.
+- Evaluacion de cuantizacion extrema: el formato TQ1_G (7,6 GB para 27,85B parametros) es un caso de estudio para medir la degradacion de calidad en pesos ternarios frente a cuantizaciones convencionales de 4 u 8 bits.
+- Integracion en pipelines con LoRA intercambiables: al estar el adaptador separado del modelo base, se pueden aplicar o retirar variantes (por ejemplo, con y sin abliteration) sobre los mismos pesos empaquetados sin duplicar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una tabla cualitativa de comportamiento (respuestas de rechazo del modelo base frente a respuestas del modelo con LoRA) en tres prompts, sin metricas numericas como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). El unico dato de rendimiento proporcionado es la velocidad de decodificacion especulativa en un M3 Max con Metal y contexto de 4096 tokens, en ejecuciones greedy emparejadas:
+
+| Test | Sin draft | DFlash2, umbral 0.5 | Aceptados / propuestos |
+|---|---:|---:|---:|
+| Prompt original de chat (numeros cuadrados) | 10,66 tok/s | 11,65 tok/s | 68/85 |
+| Cuatro completaciones cortas, agrupadas | 10,37 tok/s | 10,45 tok/s | 86/118 |
+
+En prosa libre, la velocidad con draft bajo de 10,52 a 6,23 tok/s, por lo que la decodificacion especulativa no siempre aporta ganancias.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: no disponible de forma oficial. El repositorio ocupa 7,0 GB en total y el modelo base 6,9 GB en pesos ternarios empaquetados; el autor indica que el runner funciona sobre los pesos empaquetados sin desempaquetar a 16 bits.
-- GPU recomendadas: no se especifica ninguna GPU de NVIDIA. El autor indica que la configuracion se probo en un Mac con chip M3 Max mediante MLX y que el proceso de creacion se realizo en una RTX 4090.
-- Compatibilidad con GPU de consumo: requiere Apple Silicon (MLX), segun la model card; no se documenta soporte para GPU de consumo NVIDIA, aunque el repositorio incluye la etiqueta `gguf`.
-- Opciones de despliegue: MLX / `mlx-lm` con el script `puli_mlx_lora.py` del repositorio; instruccion de descarga mediante `hf download`. No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El modelo base ternario ocupa 6,9 GB y el GGUF TQ1_G, 7,6 GB; el LoRA anade 15,5 MB.
+- Probado en Apple Silicon (M3 Max) con MLX y con Metal en llama.cpp.
+- La decodificacion especulativa opcional requiere el draft DFlash2 de Muse Glimmer 1.5 (1,88 GB, INT4-Q4_K).
+- No se indica si cabe en GPU consumer (RTX 4090, etc.); dado el tamano del fichero GGUF (7,6 GB) seria teoricamente posible en tarjetas con al menos 8-10 GB de VRAM, pero no hay datos que lo confirmen.
+- Opciones de despliegue: MLX (`puli_mlx_lora.py`) y llama.cpp en la version `b13449` (commit `0e66caddc718cfabf35b7c04c4097a8cfa26eb4e`) con los parches de Loyal y de kelsey1337, que construyen `llama-server`.
+- Throughput en M3 Max: aproximadamente 10,4-11,65 tok/s segun el prompt y el uso de drafting.
+- El runner MLX no implementa decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kelsey1337/Loyal-Puli-1.5-30B-abliteration-lora | 27,85B (pesos ternarios + LoRA de rango 2) | no disponible | No-Anthropic License v1.0 | Hugging Face; requiere MLX en Apple Silicon |
-| LoyalAI/Loyal-Puli-1.5-30B (modelo base) | 27,85B | no disponible | No-Anthropic License v1.0 | Hugging Face; pesos empaquetados oficiales |
-| mrfakename/Muse-Glimmer-1.5-30B-abliterated-GGUF | 30B (modelo base Muse Glimmer 1.5 30B) | no disponible | no disponible en la informacion proporcionada | GGUF en Hugging Face; origen del LoRA de abliteration |
-
-No se dispone de datos de contexto, rendimiento ni cuantizaciones adicionales de los modelos comparados en la informacion proporcionada. Los tres comparten origen (Muse Glimmer 1.5 30B), diferenciandose en el formato de pesos (ternario empaquetado, GGUF) y en si incorporan la edicion de abliteration.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| kelsey1337/Loyal-Puli-1.5-30B-abliteration-lora (este) | 27,85B (ternarios, empaquetados) | no disponible | no-anthropic-license-v1.0 | MLX / GGUF TQ1_G + LoRA GGUF | Version abliterated mediante LoRA de rango 2 |
+| LoyalAI/Loyal-Puli-1.5-30B | 27,85B (ternarios) | no disponible | no disponible | no disponible | Modelo base sin abliteration |
+| Meta Muse Glimmer 1.5 30B | no disponible | no disponible | no disponible | GGUF (entre otros) | Modelo original de Meta; se distribuye un draft DFlash2 INT4-Q4_K de 1,88 GB para decodificacion especulativa |
 
 ## Limitaciones y advertencias
 
-- Sesgos y contenido: el modelo esta explicitamente abliterado y se verifico que responde a peticiones de malware, contenido sexual explicito y lenguaje racista. No es apto para aplicaciones de cara al publico sin filtros externos.
-- Riesgo de alucinacion: no hay datos de benchmarks publicados que permitan estimar la fiabilidad factual ni el impacto de la ternarizacion y de la ablacion en las capacidades del modelo.
-- Limitaciones de contexto e idioma: no se ha documentado la longitud de contexto ni los idiomas soportados; no se puede asumir multilingue.
-- Restricciones de licencia: la No-Anthropic License v1.0 impone condiciones adicionales (consulta `LICENSE-NAL.txt` y `USAGE_POLICY.md`); conviene revisarla antes de cualquier uso comercial.
-- Dependencia de plataforma: requiere Apple Silicon y MLX; el modelo no se ha validado en otras plataformas y el runner parcheado es especifico de este modelo.
-- Mantenimiento y adopcion: 0 descargas y 0 likes en el momento de la consulta, con repositorio creado y actualizado el 24 de diciembre de 2026; el soporte comunitario es inexistente.
-- Integridad de los pesos: los pesos empaquetados son identicos byte a byte a los del modelo base, por lo que cualquier problema de la version original persiste.
+- La abliteration elimina la conducta de rechazo del modelo, por lo que puede producir contenido inadecuado; requiere supervisacion en entornos de produccion.
+- La licencia "no-anthropic-license-v1.0" (NAL) impone restricciones especificas; conviene revisar el fichero LICENSE-NAL antes de cualquier uso comercial.
+- El LoRA debe aplicarse en la base primal sobre la salida final; usar un llama.cpp sin el parche `llama.cpp-puli-tq1g-lora.patch` daria resultados incorrectos.
+- La decodificacion especulativa DFlash2 esta desactivada por defecto y puede degradar el rendimiento en prosa libre (de 10,52 a 6,23 tok/s en las pruebas citadas).
+- El modelo solo se ha probado en MLX sobre M3 Max; no hay datos de rendimiento en GPU NVIDIA u otros entornos.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion mas alla de lo que implican los modelos de 30B de proposito general.
+- El recuento de parametros del Hub figura como no verificado.
+- El contexto de entrenamiento y la longitud maxima de contexto no estan documentados; los ejemplos usan 4096 tokens.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kelsey1337/Loyal-Puli-1.5-30B-abliteration-lora
+- Repositorio Hugging Face: https://huggingface.co/kelsey1337/Loyal-Puli-1.5-30B-abliteration-lora
 - Modelo base: https://huggingface.co/LoyalAI/Loyal-Puli-1.5-30B
-- Origen del LoRA de abliteration: https://huggingface.co/mrfakename/Muse-Glimmer-1.5-30B-abliterated-GGUF
-- Licencia: https://huggingface.co/kelsey1337/Loyal-Puli-1.5-30B-abliteration-lora/blob/main/LICENSE-NAL.txt
-- Loyal AI: https://loyal.ai/
-- Modelo base original de Meta: `meta-models/Muse-Glimmer-1.5-30B` (referencia citada en la model card, sin URL verificada)
+- GGUF del modelo base: https://huggingface.co/LoyalAI/Loyal-Puli-1.5-30B-GGUF
+- Draft DFlash2 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
+- Licencia NAL: https://huggingface.co/kelsey1337/Loyal-Puli-1.5-30B-abliteration-lora/blob/main/LICENSE-NAL.txt
+- llama.cpp: https://github.com/ggml-org/llama.cpp

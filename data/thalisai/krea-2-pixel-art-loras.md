@@ -2,90 +2,90 @@
 
 ## Resumen
 
-Krea-2-Pixel-Art-LoRAs es una coleccion de adaptadores LoRA para el modelo de difusion de imagenes Krea 2, desarrollada por ThalisAI (thalismind). Su proposito es generar sprites de pixel art para videojuegos sobre un fondo magenta plano, con una correspondencia exacta entre el tamano del render y la rejilla del sprite: un render de 512x512 produce un sprite de 32x32 pixeles (un pixel de sprite por bloque de 16x16 de imagen).
+Krea-2-Pixel-Art-LoRAs es una coleccion de adaptadores LoRA desarrollados por ThalisAI (thalismind) para el modelo base Krea 2, orientados a la generacion de sprites de pixel art para videojuegos. Se distribuyen dos variantes: una de rango completo (218 MB, `pixel_krea_v5.safetensors`) y otra recortada a rango 4 (28 MB, `pixel_krea_v5_rank4.safetensors`). El repositorio ocupa 0,3 GB en total.
 
-El repositorio incluye la version v5 del LoRA (archivo `pixel_krea_v5.safetensors`, 218 MB) y una variante reducida a rango 4 (`pixel_krea_v5_rank4.safetensors`, 28 MB) con el mismo comportamiento. Esta construido sobre Krea 2 Turbo y se apoya en un codificador de texto `qwen3vl_4b_fp8_scaled` y el VAE `qwen_image_vae`. Se publica el 6 de diciembre de 2026 y se actualiza el 17 de diciembre del mismo ano, con un tamano total de repositorio de 0,3 GB.
+El LoRA no es un modelo autonomo, sino un complemento que se aplica sobre Krea 2 Turbo mediante un pipeline text-to-image. La innovacion practica consiste en imponer una rejilla fija: cada pixel de sprite ocupa un bloque de 16x16 pixeles en la imagen generada, de modo que una renderizacion de 512x512 produce un sprite de 32x32 que, reducido con vecino mas cercano y con el fondo magenta eliminado, se convierte en un sprite RGBA real con transparencia.
 
-Su relevancia radica en que resuelve un problema especifico del arte de videojuegos: obtener sprites con pixeles reales (sin interpolacion ni antialiasing) a partir de un modelo de difusion generalista, combinando el LoRA con nodos de post-procesado en ComfyUI para recortar el fondo magenta y reducir la rejilla. Ademas, sirve como generador de datos de entrenamiento para Solstice 62M, un modelo texto-a-sprite de 62 millones de parametros del mismo autor.
+El proyecto forma parte de un flujo de trabajo mayor junto a Solstice 62M 1.0, un pequeno modelo text-to-sprite que genera pixel art nativo de 32x32 RGBA, y los nodos de postprocesado en ComfyUI publicados en el repositorio `comfyui-pixel-art-nodes`. Resulta relevante para desarrolladores de videojuegos indie que necesitan sprites consistentes a bajo coste y para quienes quieran generar datos sinteticos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion Krea 2 Turbo; codificador de texto `qwen3vl_4b_fp8_scaled` (tipo `krea2`) y VAE `qwen_image_vae` |
-| Parametros totales | No disponible (adaptador LoRA; el archivo completo ocupa 218 MB y la variante rango 4, 28 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo texto-a-imagen; la ventana relevante es la del codificador de texto, no especificada) |
-| Tipos de cuantizacion | Formato fp8 escalado en los componentes base (`krea2_turbo_fp8_scaled`, `qwen3vl_4b_fp8_scaled`); pesos del LoRA en safetensors |
-| Idiomas soportados | No disponibles (las indicaciones son prompts en ingles en los ejemplos) |
-| Licencia | krea-2-community-license (licencia de la comunidad de Krea 2; texto completo en LICENSE y atribucion en NOTICE) |
-| Formato de pesos | safetensors (`pixel_krea_v5.safetensors`, `pixel_krea_v5_rank4.safetensors`) |
+| Arquitectura | adaptador LoRA sobre modelo de difusion text-to-image (Krea 2 Turbo) |
+| Parametros totales | no disponible (fichero de 218 MB en rango completo; 28 MB en rango 4) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors; el modelo base usa checkpoints `fp8_scaled`) |
+| Idiomas soportados | no disponible |
+| Licencia | Krea 2 Community License (`krea-2-community-license`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es un LoRA de bajo rango entrenado sobre Krea 2 Turbo (`krea2_turbo_fp8_scaled`). El adaptador no introduce una arquitectura nueva: modula las capas del modelo base para que aprenda un patron visual concreto, el de pixel art de sprites sobre fondo magenta plano. La version v5 tiene 218 MB y su variante rango 4 reduce el peso a 28 MB manteniendo, segun el autor, el mismo resultado. No se describe el rango exacto de la v5 ni el numero de tokens o imagenes usadas en el entrenamiento.
+El adaptador se aplica sobre Krea 2 Turbo (`krea2_turbo_fp8_scaled`) con el codificador de texto `qwen3vl_4b_fp8_scaled` de tipo `krea2` y el VAE `qwen_image_vae`. El mecanismo principal es una regla de rejilla aprendida: el LoRA fue entrenado con la plantilla de prompt `pixel art 32x32 game icon, <subject>, dark outline, plain magenta background`, sin palabra gatillo, de forma que la relacion entre el tamano de render y la resolucion del sprite queda fijada (512x512 para 32x32 y 256x256 para 16x16).
 
-Un aspecto tecnico destacable es el diseno de la rejilla: el LoRA dibuja un pixel de sprite por cada bloque de 16x16 pixeles de la imagen. Por eso el tamano del render determina la resolucion del sprite (512x512 da 32x32; 256x256 da 16x16). La generacion se hace con 8 pasos, sampler Euler, scheduler simple y CFG 1,0 con condicionamiento negativo a cero, y una fuerza de LoRA recomendada de 0,7 (rango util de 0,5 a 1,0). El entrenamiento de datos no se detalla en la informacion disponible. El autor senala que estos LoRA se construyen junto a Solstice 62M beta, de modo que las imagenes generadas se revisan, se etiquetan a mano y se usan como datos de entrenamiento de esa red.
+No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO; se trata de un LoRA de ajuste fino visual, no de un modelo de lenguaje. La configuracion recomendada es fuerza 0,7 (rango usable 0,5-1,0), 8 pasos con sampler Euler y scheduler simple, CFG 1,0 con condicionamiento negativo a cero. El postprocesado previsto en ComfyUI encadena `Connected Corner Chroma Key`, `Grid Downsample (NumPy)` con factor 16 y `Sprite Border Repair` opcional para el contorno oscuro.
 
 ## Capacidades
 
-- Generacion de texto a imagen especializada en pixel art y sprites de videojuegos.
-- Sprites de rejilla N x N a 16·N pixeles: 32x32 con renders de 512x512 y 16x16 con renders de 256x256.
-- Generacion sobre fondo magenta plano, pensado para recortar el fondo y obtener transparencia con post-procesado.
-- Dibujo con contorno oscuro y detalles del sujeto segun el prompt, con la plantilla `pixel art 32x32 game icon, <subject>, dark outline, plain magenta background`.
-- Sin palabra activadora (trigger word): el patron de prompt actua como condicion.
-- Compatible con el ecosistema ComfyUI mediante nodos de pixel art experimentales.
-- No soporta capacidades de vision, audio, tool calling, agentes ni razonamiento multi-paso: es un adaptador de generacion de imagenes.
-- No se documenta soporte multilingue especifico.
+- Generacion de sprites de pixel art en resolucion nativa de 16x16 o 32x32 pixeles logicos mediante render a 256 o 512 pixeles.
+- Produccion de personajes, iconos y objetos con contorno oscuro sobre fondo plano magenta, clave para recortar transparencia con chroma key.
+- Control preciso de la rejilla de pixel por bloque de 16x16 al fijar el tamano de render.
+- Reduccion y limpieza del resultado a RGBA real mediante nodos de ComfyUI (chroma key, downsampling por voto de color o centro, reparacion de contorno).
+- Integracion en pipelines text-to-image de Krea 2 Turbo con 8 pasos de muestreo.
+- Generacion de lotes por prompt (batch 2 por prompt en los ejemplos publicados).
+- Capacidad de servir como generador de datos sinteticos para entrenar Solstice 62M 1.0 tras revision y descripcion manual.
+- Multilingue y tool calling / function calling: no disponibles; es un modelo de imagen, no de texto.
 
 ## Casos de uso
 
-- Generacion de sprites para prototipado de videojuegos: con un prompt de la plantilla y un render de 512x512 se obtiene un sprite de 32x32 listo para un atlas o una hoja de sprites, sin trabajo manual de pixelado.
-- Creacion de iconos de interfaz y objetos de juego: los ejemplos del repositorio (mago, guerrero, caballero, soldado con mascara de gas) encajan en la necesidad de iconos pequenos e identicos en estilo.
-- Produccion de conjuntos de personajes coherentes: al compartir el mismo LoRA y plantilla, multiples sprites de un mismo juego mantienen un estilo de contorno oscuro y paleta consistente.
-- Pipeline de post-procesado en ComfyUI: el flujo anunciado (`Connected Corner Chroma Key`, `Grid Downsample (NumPy)` y `Sprite Border Repair`) convierte el render de 512 px en un sprite RGBA real de 32x32, utilizable directamente en un motor.
-- Generacion de datos de entrenamiento: el autor usa estas imagenes revisadas y etiquetadas a mano como datos para Solstice 62M, de modo que terceros pueden usarlo para ampliar datasets de sprite.
-- Exploracion de estilo para artistas y desarrolladores independientes: permite iterar rapidamente sobre variantes de un personaje con el ajuste de fuerza del LoRA y la semilla, antes de dedicar trabajo manual.
-- Variante ligera para entornos con poca memoria: el archivo de rango 4 (28 MB) reduce el peso del adaptador para ejecutarse en el mismo flujo con menos sobrecarga.
+- Generacion de sprites de personajes para roguelikes y RPG 2D: un prompt descriptivo con la plantilla fija produce un sprite de 32x32 con transparencia en unos 8 pasos, listo para importar en Unity, Godot o GameMaker.
+- Creacion de iconos de inventario y objetos del mundo: el prompt de icono de juego de 32x32 con fondo magenta permite producir sets homogeneos de pociones, armas o armaduras.
+- Prototipado rapido de arte en fase de produccion temprana: sustituye la necesidad de contratar arte pixel art para mockups jugables con decenas de personajes antes de invertir en arte final.
+- Generacion de datos de entrenamiento para modelos text-to-sprite: el elevado numero de variantes por prompt permite armar datasets para Solstice 62M 1.0 u otros modelos de pixel art nativo.
+- Bibliotecas de assets para tiendas o packs: los lotes de batch 2 por prompt facilitan generar variantes con el mismo sujeto y seleccionar la mejor.
+- Integracion en herramientas de ComfyUI con automatizacion por lote: el pipeline de nodos permite convertir cientos de renders en sprites 32x32 RGBA sin intervencion manual.
+- Generacion consistente con control de semilla: al fijar seed y prompt, la rejilla y los contornos resultan reproducibles para iterar sobre un mismo personaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye ejemplos visuales (17 sprites de muestra en `v5/showcase` y comparativa 512 px frente a 256 px).
 
 ## Requisitos de hardware
 
-- El adaptador pesa 218 MB (v5) y 28 MB (variante rango 4); el requisito real proviene del modelo base Krea 2 Turbo y del codificador `qwen3vl_4b_fp8_scaled`.
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base, cuantizado en fp8 escalado, y de la resolucion de render (512x512 o 256x256).
-- GPU recomendadas: no disponible. El repositorio no declara minimos ni GPUs probadas.
-- No se indica si cabe en GPU de consumo; no disponible.
-- Despliegue: ComfyUI con los nodos Pixel Art del autor (flujo documentado); otros motores (vLLM, llama.cpp, Ollama, TGI) no tienen sentido para un modelo texto-a-imagen y no aparecen en la informacion.
-- Latencia y throughput: no disponibles. La configuracion publicada es de 8 pasos con sampler Euler y scheduler simple.
+- VRAM estimada para inferencia: dependiente del modelo base Krea 2 Turbo, no publicado en la informacion disponible; el fichero LoRA en si ocupa 218 MB (rango completo) o 28 MB (rango 4).
+- GPU recomendadas: no publicadas; al depender del modelo base, es necesario consultar los requisitos de Krea 2 Turbo.
+- Consumer GPU: el LoRA es ligero (28-218 MB) pero la inferencia completa con el codificador Qwen3VL 4B y el VAE Qwen Image exige VRAM propia de un modelo de difusion de gran tamano; no hay confirmacion publicada.
+- Despliegue: ComfyUI con los nodos `comfyui-pixel-art-nodes` es el flujo documentado; vLLM, llama.cpp, Ollama y TGI no aplican (modelo de imagen).
+- Latencia y throughput: no disponibles; con 8 pasos Euler CFG 1 y batch 2 por prompt, la configuracion es de baja latencia tipica de modelos turbo, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Base | Licencia | Notas |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Krea-2-Pixel-Art-LoRAs (v5) | LoRA de texto a imagen | 218 MB (28 MB en rango 4) | Krea 2 Turbo | krea-2-community-license | Sprites N x N a 16·N px |
-| Solstice 62M beta | Modelo texto a sprite | 62 M de parametros | Propio | No disponible en la informacion | Genera sprites RGBA nativos de 32x32; mismo autor |
-| Krea 2 Turbo (base) | Modelo de difusion texto a imagen | No disponible | — | krea-2-community-license | Modelo generalista; sin capacidad especifica de pixel art |
+| Krea-2-Pixel-Art-LoRAs (ThalisAI) | LoRA sobre Krea 2 Turbo | 218 MB / 28 MB | no aplica | Krea 2 Community License | Hugging Face |
+| Solstice 62M 1.0 (ThalisAI) | text-to-sprite nativo 32x32 RGBA | 62M | no disponible | no disponible en la informacion | Hugging Face |
+| Krea 2 Turbo (Krea) | modelo base text-to-image | no disponible | no disponible | Krea 2 Community License | Hugging Face (`krea/Krea-2-Raw`) |
 
-No se han identificado en la informacion proporcionada otras alternativas comparables de LoRA de pixel art. Los datos de rendimiento frente a estas alternativas son no disponibles.
+No se dispone de otros adaptadores LoRA de pixel art ni modelos comparables documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La tarjeta incluye la etiqueta `not-for-all-audiences`; el contenido generado puede ser inapropiado en segun que contextos y el modelo debe filtrarse o revisarse en produccion.
-- La licencia krea-2-community-license impone condiciones de uso sobre el modelo base; conviene revisar el texto completo en el enlace antes de un uso comercial.
-- El formato de salida no es un sprite directamente utilizable: hay que recortar el fondo magenta, reducir la rejilla 16x y reparar bordes con los nodos de ComfyUI.
-- La resolucion del sprite depende estrictamente del tamano del render; usar una resolucion distinta de 256 o 512 da rejillas inesperadas.
-- No se documenta la composicion del dataset de entrenamiento ni el rango exacto del LoRA v5; esto limita evaluar sesgos y riesgos de sobreajuste.
-- No hay datos de benchmarks ni de evaluacion humana publicados, mas alla de 17 imagenes de muestra en la galeria.
-- No se especifica el soporte multilingue: las plantillas y ejemplos estan en ingles.
-- El repositorio tiene 0 descargas en el momento de la consulta, aunque 3 likes; la comunidad de usuarios es todavia minima.
+- Es un adaptador, no un modelo autonomo: requiere Krea 2 y su utilidad depende de las capacidades y limitaciones del base.
+- Licencia Krea 2 Community: restringe el uso comercial y exige atender el texto completo en `LICENSE`, la atribucion en `NOTICE` y las condiciones publicadas en `https://krea.ai/krea-2-licensing`.
+- El resultado bruto no tiene transparencia: llega sobre fondo magenta y requiere postprocesado con chroma key y downsampling para ser un sprite real.
+- La rejilla es sensible al tamano de render: 512 px da 32x32 y 256 px da 16x16; otros tamanos rompen la correspondencia.
+- La fuerza del LoRA es sensible: por debajo de 0,5 o por encima de 1,0 la calidad de la rejilla puede degradarse.
+- Etiquetado con `not-for-all-audiences`: el pipeline puede producir contenido sensible y no se recomienda su uso directo en entornos no filtrados.
+- Riesgo de alucinacion visual: como modelo de difusion, puede producir detalles anatomicos o de objetos incoherentes en sprites pequenos.
+- No hay informacion sobre sesgos, idiomas ni rendimiento cuantitativo publicado.
+- Repositorio con 0 descargas y 4 likes en el momento de la consulta; proyecto joven, sin validacion comunitaria amplia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
 - Modelo base: https://huggingface.co/krea/Krea-2-Raw
-- Licencia: https://krea.ai/krea-2-licensing
-- Solstice 62M beta: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Nodos Pixel Art para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Solstice 62M Pixel Art: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Nodos ComfyUI Pixel Art: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Licencia Krea 2: https://krea.ai/krea-2-licensing

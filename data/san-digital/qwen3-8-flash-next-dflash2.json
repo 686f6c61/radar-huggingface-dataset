@@ -5,7 +5,7 @@
   "author": "san-digital",
   "url": "https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2",
   "created_at": "2026-11-15T15:05:39.000Z",
-  "updated_at": "2026-12-24T18:38:40.000Z",
+  "updated_at": "2026-12-27T08:34:28.000Z",
   "license": "qwen-community-license-1.0-and-apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

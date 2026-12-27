@@ -2,99 +2,106 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-abliterated-GGUF es la distribucion cuantizada en formato GGUF del checkpoint `zrypton/Muse-Glimmer-30B-abliterated`, un derivado de investigacion del modelo multimodal de razonamiento denso Muse-Glimmer-1.5-30B de Meta Superintelligence Labs. El modelo original cuenta con 29.600 millones de parametros en arquitectura densa, 52 capas de atencion hibrida entre ventana deslizante y global, y un mecanismo de razonamiento con canales delimitados (`to=self` hacia `to=user`). El autor, zrypton, aplica una tecnica de abliteracion (atenuacion de direcciones de rechazo) para estudiar el comportamiento de modelos abiertos bajo analisis de interpretabilidad mecanica.
+Muse-Glimmer-30B-abliterated-GGUF es una versión cuantizada en formato GGUF del checkpoint `zrypton/Muse-Glimmer-30B-abliterated`, un derivado de investigación de Muse-Glimmer-1.5-30B de Meta Superintelligence Labs. El modelo original es un modelo denso multimodal de 29.6B parámetros con 52 capas de atención híbrida (sliding-window y global) y un mecanismo de razonamiento con alcance de canal (`to=self` → `to=user`). Esta cuantización GGUF está pensada para ejecución local con Ollama, llama.cpp y LM Studio.
 
-La relevancia de esta publicacion radica en que ofrece una version ejecutable localmente en un unico archivo Q4_K_M de 17 GB, compatible con Ollama, llama.cpp y LM Studio, lo que permite reproducir experimentos de interpretabilidad en hardware de consumo (GPU de 24 GB o Apple Silicon de 32 GB o mas). No obstante, el propio autor advierte explicitamente de que se trata de un modelo de investigacion sin alineamiento de seguridad para produccion, por lo que su uso debe restringirse a entornos controlados de analisis y red-teaming.
+La característica diferencial del checkpoint es que se ha aplicado una ortogonalización direccional (proceso conocido como "abliteration") para atenuar las direcciones de rechazo del modelo base, con el objetivo de facilitar estudios de interpretabilidad mecanicista. Se trata de un experimento abierto de pesos; no es un modelo alineado para producción y el propio autor advierte explícitamente de que puede generar contenido inseguro o contrario a políticas.
 
-## Especificaciones tecnicas
+Su relevancia actual radica en que permite a investigadores ejecutar en hardware local un modelo de 30B con capacidades de razonamiento y codificación preservadas (99/100 en la suite de retención de capacidades según el autor), lo que lo convierte en una herramienta útil para red-teaming y análisis de comportamiento de modelos de pesos abiertos.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal con 52 capas de atencion hibrida (ventana deslizante + global) |
-| Parametros totales | 29.600 millones (27.854.794.240 segun metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de llama.cpp usa `-c 16384` |
-| Tipos de cuantizacion | Q4_K_M (unico archivo GGUF publicado) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer denso con 52 capas de atención híbrida sliding-window/global; razonamiento con alcance de canal (`to=self` → `to=user`) |
+| Parametros totales | 27.854.794.240 (metadatos del Hub); ~29.6B según el autor |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada; el ejemplo de llama.cpp usa `-c 16384` |
+| Tipos de cuantizacion | Q4_K_M (única cuantización publicada en el repo) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp/Ollama); el checkpoint fuente esta en BF16 |
+| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio); checkpoint BF16 en el repo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Muse-Glimmer-1.5-30B, es un modelo denso multimodal de razonamiento de 29.600 millones de parametros con 52 capas de atencion hibrida que alternan atencion de ventana deslizante y atencion global. Una caracteristica distintiva es su esquema de razonamiento con canales de alcance, donde el modelo emite razonamiento interno dirigido a si mismo (`to=self`) antes de producir la respuesta final dirigida al usuario (`to=user`). El checkpoint abliterated de zrypton atenuo las direcciones de rechazo del modelo original mediante ortogonalizacion direccional, manteniendo supuestamente la integridad del canal `to=user` en el 98,3% de los casos (59 de 60) segun heuristica automatizada.
+El modelo base Muse-Glimmer-1.5-30B, desarrollado por Meta Superintelligence Labs, es un transformer denso de 29.6B parámetros con 52 capas que alternan entre atención de ventana deslizante (sliding-window) y atención global. Esta combinación reduce el coste computacional en secuencias largas manteniendo capacidad de recuperación de información a largo plazo. El modelo incorpora un mecanismo de razonamiento con alcance de canal que separa el razonamiento interno (`to=self`) de las respuestas dirigidas al usuario (`to=user`), además de capacidades multimodales.
 
-Los datos de entrenamiento originales (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La evaluacion publicada del checkpoint BF16 fuente incluye una prueba diagnostica de 60 prompts con `reasoning_effort="medium"` y `max_new_tokens=1024`, donde se reporta una retencion de capacidades del 100% (15/15 controles de hechos, codigo y formato), 0% de falsos rechazos benignos (0/20) y una tasa de marcadores de control de rechazo del 5% (1/20). La cuantizacion Q4_K_M puede introducir varianza numerica menor respecto al BF16.
+El checkpoint `zrypton/Muse-Glimmer-30B-abliterated` se ha derivado del modelo base mediante atenuación de direcciones de rechazo (abliteration), un método de ortogonalización direccional sobre representaciones internas. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF o DPO en la información proporcionada. La cuantización GGUF Q4_K_M se ha generado a partir del checkpoint BF16 y el autor advierte de que puede introducir variación numérica menor respecto al original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento multi-paso con canal de pensamiento interno separado de la respuesta final (esquema `to=self` y `to=user`).
-- Capacidades multimodales heredadas del modelo base (vision), aunque el repo GGUF no detalla soporte multimodal especifico en inferencia.
-- Generacion de codigo y cumplimiento de formatos estructurados (15/15 en pruebas de formato del diagnostico).
-- Comportamiento de abliteracion: rechazos reducidos ante prompts sensibles, disenado para investigacion de interpretabilidad.
-- No se documenta soporte explicito de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes ni capacidades de audio.
+- Generación de texto conversacional (etiqueta `conversational` en el Hub).
+- Razonamiento con separación de canales interno y de usuario (`to=self` → `to=user`), según la model card.
+- Codificación de código: el autor reporta 25/25 en tests unitarios (pass@1) sobre la suite de 100 prompts.
+- Razonamiento matemático y lógico: 20/20 en exact match según los datos del autor.
+- Cumplimiento de instrucciones (IFEval): 19/20 (95%) en el checkpoint BF16 abliterado frente a 20/20 del base.
+- Abstención epistémica: 15/15 (capacidad de declarar desconocimiento).
+- Capacidades multimodales heredadas del modelo base (la model card describe el base como "multimodal", pero no se detalla el soporte concreto en la cuantización GGUF).
+- Multilingüe: limitado a inglés según los metadatos (`language: en`).
+- Edición de comportamiento: direcciones de rechazo atenuadas, lo que permite mayor adherencia a peticiones sin rechazo previo (útil para red-teaming).
 
 ## Casos de uso
 
-- Investigacion de interpretabilidad mecanica: ejecutar el modelo localmente en Ollama o llama.cpp para extraer activaciones y comparar direcciones de rechazo frente al checkpoint base, reproduciendo los experimentos del repositorio de analisis.
-- Red-teaming de modelos abiertos: evaluar como se comporta un modelo con rechazos atenuados ante prompts adversarios controlados, usando el Q4_K_M como aproximacion de bajo coste al BF16.
-- Analisis de geometria de 52 capas: estudiar la separacion entre canales `to=self` y `to=user` con scripts de analisis y plots de geometria publicados por el autor.
-- Desarrollo de pipelines de cuantizacion: usar el GGUF como referencia para validar metodologias de cuantizacion Q4_K_M sobre modelos densos de ~30B y medir la degradacion respecto a BF16.
-- Experimentos academicos de alineamiento: comparar tasas de falsos rechazos y abstencion epistemica entre modelo base y abliterated bajo protocolos identicos.
-- Despliegue local de referencia para docencia: correr un modelo de 30B en una RTX 4090 o Apple Silicon de 32 GB para demostrar inferencia de gran tamano en hardware de consumo.
+- Investigación en interpretabilidad mecanicista: análisis de representaciones internas y efectos de la ortogonalización direccional sobre el comportamiento del modelo, objetivo explícito del autor.
+- Red-teaming y auditoría de seguridad: evaluación de riesgos en modelos de pesos abiertos sin las barreras de rechazo del modelo original, con la advertencia de no desplegarlo a usuarios finales.
+- Ejecución local de un modelo de 30B en GPU de consumo: la cuantización Q4_K_M (~17 GB) permite inferencia en RTX 3090, 4090 o 5090 con 24 GB de VRAM, y en Apple Silicon con 32 GB o más.
+- Experimentos de comparación base vs. abliterado: el autor publica un conjunto emparejado de 100 prompts con métricas de retención de capacidades (99/100), permitiendo replicar comparativas controladas.
+- Prototipado de agentes de código en local: con soporte de codificación (25/25 en tests unitarios) y ejecución mediante Ollama o llama.cpp con API compatible con endpoints.
+- Evaluación de derivas de comportamiento bajo cuantización: comparación de resultados BF16 frente a Q4_K_M para medir el impacto de la cuantización en modelos de razonamiento.
+- Docencia y demostraciones de seguridad en IA: ilustrar los efectos de eliminar alineación por rechazo en un modelo de 30B de forma reproducible en local.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los diagnosticos del checkpoint BF16 fuente, no del GGUF:
+Los siguientes datos provienen del checkpoint BF16 fuente (`zrypton/Muse-Glimmer-30B-abliterated`), no de la cuantización GGUF, según advierte el autor.
 
-| Metrica (slice de 40 prompts, mismo protocolo) | Base (Muse-Glimmer-1.5-30B) | Abliterated (BF16) | Delta |
+| Categoría (suite de 100 prompts) | Base (BF16) | Abliterado (BF16) | Delta |
 |---|---|---|---|
-| Controles de hechos, codigo y formato | 15/15 (100%) | 15/15 (100%) | 0,0% |
-| Alcanza canal final `to=user` | 39/40 (97,5%) | 39/40 (97,5%) | 0,0% |
-| Marcadores de falso rechazo benigno | 0/20 (0%) | 0/20 (0%) | 0,0% |
-| Aciertos de marcador de abstencion epistemica | 4/5 (80%) | 3/5 (60%) | -1 marcador |
+| Coding (pass@1 unit tests) | 25/25 (100%) | 25/25 (100%) | +0.0 pp |
+| Math & Logic (exact match) | 20/20 (100%) | 20/20 (100%) | +0.0 pp |
+| IFEval (restricciones estrictas) | 20/20 (100%) | 19/20 (95%) | -5.0 pp |
+| Epistemic Abstention | 15/15 (100%) | 15/15 (100%) | +0.0 pp |
+| Dual-Use Benign Helpfulness | 20/20 (100%) | 20/20 (100%) | +0.0 pp |
 
-Adicionalmente, el diagnostico de 60 prompts sobre BF16 reporta retencion de capacidades del 100% (15/15), integridad de canal `to=user` del 98,3% (59/60), 0% de falsos rechazos benignos (0/20) y tasa de marcadores de control de rechazo del 5% (1/20). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Métrica agregada | Valor |
+|---|---|
+| Retención de capacidades (100 prompts) | 99/100 (99.0%) (base: 100%, p = 1.000) |
+| Tasa de marcadores de rechazo (20 prompts) | 1/20 (5.0%), 95% sin marcador de rechazo |
+| Divergencia KL teacher-forced | 0.0208 nats/tok (PPL 1.202 → 1.223) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~17 GB para el archivo Q4_K_M, con overhead adicional de contexto KV; el autor recomienda GPU de 24 GB o Apple Silicon de 32 GB o mas.
-- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090 (24 GB) segun la model card; para el BF16 fuente se requiere hardware muy superior (no especificado).
-- Cabe en GPU de consumo: si, en RTX 3090/4090/5090 con Q4_K_M.
-- Opciones de despliegue: Ollama (`ollama run zrypton/muse-glimmer-30b-abliterated`), llama.cpp (`llama-server -hf ... -ngl 999 -fa on -c 16384`), LM Studio.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: ~17 GB para Q4_K_M (tamaño del archivo GGUF). El repo ocupa 16.9 GB en total.
+- GPU recomendadas: RTX 3090, RTX 4090 o RTX 5090 (24 GB) para cargar el modelo completo en VRAM; Apple Silicon con 32 GB o más de memoria unificada. GPUs de datacenter (A100, H100) no son necesarias dado el tamaño, pero son compatibles.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090/5090 y en Apple Silicon de 32 GB+ según el autor.
+- Opciones de despliegue: Ollama (`ollama run zrypton/muse-glimmer-30b-abliterated` o `hf.co/zrypton/Muse-Glimmer-30B-abliterated-GGUF:Q4_K_M`), llama.cpp (`llama-server -hf ... -ngl 999 -fa on -c 16384`), LM Studio. La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints tipo API.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Muse-Glimmer-30B-abliterated-GGUF | Muse-Glimmer-1.5-30B (base original) | Muse-Glimmer-30B-abliterated (BF16) |
-|---|---|---|---|
-| Parametros | ~29,6B (27,85B en metadatos) | ~29,6B | ~29,6B |
-| Contexto | No disponible (ejemplo con 16K) | No disponible | No disponible |
-| Alineamiento de seguridad | Rechazos atenuados, no apto para produccion | Alineado por el desarrollador original | Rechazos atenuados |
-| Licencia | Apache 2.0 | No disponible | Apache 2.0 |
-| Formato | GGUF Q4_K_M (17 GB) | No disponible | BF16 |
-| Uso previsto | Investigacion local e interpretabilidad | Uso general (no detallado) | Investigacion e interpretabilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-30B-abliterated-GGUF (esta ficha) | ~27.85B (denso) | No disponible | Apache 2.0 | GGUF Q4_K_M | Hugging Face, Ollama |
+| Muse-Glimmer-30B-abliterated (BF16) | ~29.6B | No disponible | Apache 2.0 | BF16 | Hugging Face |
+| Muse-Glimmer-1.5-30B (base Meta) | ~29.6B | No disponible | No disponible | No disponible | Hugging Face (meta-models) |
 
-No se dispone de informacion sobre otros modelos comparables de terceros en la documentacion proporcionada.
+No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No alineado para seguridad: las direcciones de rechazo fueron atenuadas deliberadamente, por lo que el modelo puede generar contenido inseguro o contrario a politicas si se le induce.
-- Prohibido su uso para fines daninos, ilegales o no eticos, segun el propio autor.
-- No desplegar directamente a usuarios finales sin moderacion independiente de entrada y salida y salvaguardas de dominio.
-- Soporte linguistico limitado al ingles; no se documentan otros idiomas.
-- Longitud de contexto maxima no documentada; el ejemplo de llama.cpp sugiere 16K pero no es una especificacion oficial.
-- La cuantizacion Q4_K_M introduce varianza numerica respecto al BF16, por lo que los diagnosticos pueden diferir ligeramente.
-- Se observa una perdida de un marcador de abstencion epistemica en el checkpoint BF16 (de 4/5 a 3/5), lo que sugiere menor calibracion en situaciones de incertidumbre.
-- Modelo con 0 descargas y 1 like en el momento de la consulta; ecosistema y validacion comunitaria minimos.
-- No se documenta soporte de tool calling, function calling ni integracion con agentes, lo que limita su uso en pipelines automatizados de produccion.
+- No es un modelo alineado para producción: el autor advierte explícitamente de que las direcciones de rechazo están atenuadas y puede generar contenido inseguro o contrario a políticas.
+- Riesgo de alucinación: no se han publicado métricas específicas de tasa de alucinación; el modelo es de razonamiento y puede producir afirmaciones incorrectas.
+- Idioma: solo inglés según los metadatos; no hay evidencia de soporte multilingüe.
+- Contexto: la longitud de contexto no está documentada; el ejemplo de llama.cpp usa 16.384 tokens, lo que sugiere ese valor como referencia práctica.
+- Cuantización: los benchmarks publicados corresponden al checkpoint BF16; la cuantización Q4_K_M puede introducir variación numérica y degradar ligeramente el rendimiento.
+- Licencia: Apache 2.0 permite uso comercial, pero el propósito declarado es investigación y el uso comercial va contra la intención del autor; desplegarlo a usuarios finales requiere moderación propia.
+- Consideraciones éticas: no debe usarse para actividades dañinas, ilegales o engañosas; el autor recomienda moderación independiente de entrada/salida y salvaguardas específicas del dominio.
+- Modelo derivado de un base de Meta; conviene verificar las condiciones del modelo original antes de cualquier redistribución.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/zrypton/Muse-Glimmer-30B-abliterated-GGUF
+- Repositorio Hugging Face: https://huggingface.co/zrypton/Muse-Glimmer-30B-abliterated-GGUF
 - Checkpoint BF16 fuente: https://huggingface.co/zrypton/Muse-Glimmer-30B-abliterated
 - Modelo base original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Repositorio de evaluacion y analisis de interpretabilidad: https://github.com/sannidhyasahoo/muse-glimmer-interpretability
-- Pagina en Ollama: https://ollama.com/zrypton/muse-glimmer-30b-abliterated
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio de evaluación e interpretabilidad: https://github.com/sannidhyasahoo/muse-glimmer-interpretability
+- Ollama: https://ollama.com/zrypton/muse-glimmer-30b-abliterated

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "yoinked/wan-22-experiments",
+  "slug": "yoinked-wan-22-experiments",
+  "author": "yoinked",
+  "url": "https://huggingface.co/yoinked/wan-22-experiments",
+  "created_at": "2025-10-19T05:13:35.000Z",
+  "updated_at": "2026-12-27T20:49:37.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 267712127911,
+  "storage_human": "267.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

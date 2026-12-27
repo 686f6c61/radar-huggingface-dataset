@@ -5,7 +5,7 @@
   "author": "rusting-studio",
   "url": "https://huggingface.co/rusting-studio/Kaze-3D-v0.2",
   "created_at": "2026-11-25T15:06:57.000Z",
-  "updated_at": "2026-11-25T15:08:25.000Z",
+  "updated_at": "2026-12-27T11:50:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-3d",
@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "rusting-studio/Spark3D-v0.2",
+  "renamed_at": "2026-12-27T13:24:28.479Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,61 +2,58 @@
 
 ## Resumen
 
-Fledge Alpha es un modelo de la organizacion stealth-model, presentado como un modelo de razonamiento y multimodalidad con una ventana de contexto declarada de 1.048.576 tokens. Segun la informacion disponible, el desarrollo es de autor desconocido ("Revealed: not yet"), fue detectado por primera vez el 1 de octubre de 2026 y su acceso finalizo el 11 de octubre de 2026, fecha en la que se confirmo su retirada.
+Fledge Alpha es un modelo de lenguaje multimodal con razonamiento y contexto largo publicado por Stealth Models bajo licencia CC BY 4.0. La model card lo identifica como una versión temprana de Inkling 2 Small, desarrollado por Thinking Machines y revelado el 5 de noviembre de 2026, cuya versión acabada se publicó posteriormente (el 12 de noviembre de 2026 salieron los pesos de Inkling 2 Small). El repositorio de Hugging Face bajo el identificador `stealth-model/fledge-alpha` no contiene pesos: su tamaño es de 0,0 GB y el contenido se limita a material de evaluación, imágenes de paneles y enlaces externos.
 
-La model card es inusual: no documenta pesos, arquitectura ni proceso de entrenamiento, sino que recoge la investigacion de Stealth Models sobre el comportamiento del modelo. La principal hipotesis publicada es que Fledge Alpha es en realidad un enrutador (router) que delega en modelos muy rapidos situados detras, basandose en que una misma peticion contabilizo 7.536 tokens de entrada dos veces y despues 6.499.
+El modelo acepta texto e imágenes como entrada, admite llamadas a herramientas y declara una ventana de contexto de 1.048.576 tokens. Según las pruebas de Stealth Models, la velocidad observada ronda los 63 tokens por segundo. La versión acabada, Inkling 2 Small, tiene 594.000 millones de parámetros totales con 17.000 millones activos, lo que la sitúa en la categoría de modelos MoE de gran escala que requieren infraestructura de servidor.
 
-El repositorio de Hugging Face ocupa 0.0 GB y no contiene artefactos de pesos descargables, por lo que actualmente no es posible ejecutar el modelo. Su relevancia es principalmente documental: sirve como caso de estudio de modelos opacos, posiblemente enrutados, con especificaciones declaradas pero no verificables.
+La relevancia de este repositorio es principalmente forense y documental: Stealth Models lo utiliza para trazar la identidad del modelo anónimo que apareció en OpenCode el 1 de octubre de 2026 mediante el cotejo de recuentos de tokens sobre 24 textos cortos, técnica que confirmó la correspondencia con el tokenizador de Inkling 2 Small el 24 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hipotesis publicada: router con modelos rapidos detras) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (declarada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | no disponible (repositorio de 0.0 GB, sin pesos publicados) |
-
-Datos adicionales de la ficha: entrada de texto e imagen, soporte de tool calls, tres ajustes de razonamiento en la vista previa, velocidad medida de aproximadamente 63 tok/s, pipeline de text-generation y fechas de creacion 28 de octubre de 2026 y actualizacion 22 de diciembre de 2026.
+| Arquitectura | no disponible (la versión acabada, Inkling 2 Small, es un modelo MoE con 594B totales y 17B activos) |
+| Parametros totales | no disponible para Fledge Alpha; 594.000 millones en Inkling 2 Small |
+| Parametros activos | no disponible para Fledge Alpha; 17.000 millones en Inkling 2 Small |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | no disponible en el repositorio; existen GGUF de la versión acabada (desde 172 GB) |
+| Idiomas soportados | no disponible |
+| Licencia | CC BY 4.0 (el repositorio); la versión acabada Inkling 2 Small se distribuye bajo Apache 2.0 |
+| Formato de pesos | no disponible (el repositorio no contiene pesos; los pesos originales de Inkling 2 Small se publican en safetensors y en GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna ni sobre los datos de entrenamiento. La model card no indica numero de parametros, tipo de transformer, composicion del dataset, volumen de tokens ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica propia.
+La información disponible no detalla la arquitectura interna de Fledge Alpha. La model card indica que se trata de una versión temprana de Inkling 2 Small, un modelo desarrollado por Thinking Machines descrito como multimodal (texto e imagen), con capacidades de razonamiento, soporte de llamadas a herramientas y una ventana de contexto de 1.048.576 tokens. La versión acabada se presenta como un modelo de mezcla de expertos de 594.000 millones de parámetros totales y 17.000 millones activos.
 
-La unica evidencia tecnica publicada es la relativa a un posible enrutado: al repetir una misma peticion, el sistema contabilizo 7.536 tokens de entrada dos veces y a continuacion 6.499, lo que sugiere un preprocesado o una ruta distinta entre llamadas. Stealth Models plantea como hipotesis que el modelo es un router que distribuye las peticiones entre modelos rapidos subyacentes, pero no aporta confirmacion del desarrollador.
+No se han publicado datos sobre el número de tokens de entrenamiento, la composición del corpus, el uso de RLHF o DPO, ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. La model card menciona una observación empírica de Stealth Models: una de sus peticiones devolvió dos recuentos de tokens distintos, lo que sugiere la posible existencia de un enrutador por detrás, aunque la propia entidad lo describe como una incógnita sin resolver.
 
 ## Capacidades
 
-- Generacion de texto con un contexto declarado de 1.048.576 tokens.
-- Entrada multimodal de imagen, ademas de texto.
-- Soporte de tool calls o function calling, segun la vista previa del modelo.
-- Tres ajustes de razonamiento seleccionables (modo de razonamiento configurable).
-- Razonamiento de multiples pasos y uso en flujos de agentes, segun las etiquetas de la ficha.
-- Capacidades multilingues: no disponibles.
-- No se documentan capacidades de audio, vision avanzada ni generacion de imagenes.
+- Generación de texto y razonamiento en modo explícito (la model card menciona etiquetas think para el razonamiento).
+- Comprensión de imágenes como entrada, junto con texto (multimodalidad de entrada).
+- Llamadas a herramientas (tool calling) confirmadas en la ficha de hechos del autor.
+- Contexto largo de 1.048.576 tokens, apto para documentos extensos o conversaciones de muchos turnos.
+- Capacidades de razonamiento multi-paso y agentes: no disponibles como afirmación explícita; el soporte de tool calling es el único indicio documentado.
+- Capacidades multilingües: no disponibles; el repositorio no declara idiomas.
+- Capacidad especial destacada en las evaluaciones: mejor desempeño en tareas con personajes que en tareas de reflexiones (según StealthMark).
 
 ## Casos de uso
 
-Dado que el modelo no esta disponible publicamente y no se han publicado pesos, los casos siguientes son escenarios teoricos derivados de las capacidades declaradas en la vista previa:
-
-- Analisis de documentacion extensa: con una ventana declarada de 1.048.576 tokens, el modelo se planteo para procesar repositorios completos o expedientes largos en una sola llamada, evitando fragmentacion y perdida de contexto entre trozos.
-- Procesamiento de imagenes junto a texto: la entrada de imagen permitiria tareas de descripcion, extraccion de datos de capturas o revision de diagramas combinadas con instrucciones textuales.
-- Agentes con herramientas: el soporte de tool calls lo haria apto para orquestar llamadas a APIs y ejecutar flujos de varios pasos, con la latencia de aproximadamente 63 tok/s como referencia de rendimiento.
-- Razonamiento configurable: los tres ajustes de razonamiento permitirian elegir entre respuestas rapidas y modos de analisis mas profundo segun la tarea, algo util en pipelines con presupuesto variable de tokens.
-- Clasificacion y extraccion sobre lotes grandes: la velocidad medida (63 tok/s) y el contexto largo lo situarian en tareas de procesamiento masivo de documentos con salidas estructuradas.
-- Evaluacion de sistemas de enrutado: como caso documentado, el modelo sirve para estudiar como se comportan los routers opacos frente a peticiones repetidas y contabilizacion de tokens.
+- Análisis de documentos extensos: con 1.048.576 tokens de contexto, el modelo puede ingerir contratos, expedientes o bases de código completas en una sola pasada sin troceado, lo que simplifica pipelines de resumen y extracción de entidades.
+- Atención al cliente multi-turno: la ventana de contexto larga permite mantener historiales de conversación muy extensos y combinar texto e imágenes (por ejemplo, capturas de errores) en la misma sesión.
+- Agentes con herramientas: el soporte de tool calling permite integrar el modelo en flujos que consultan APIs, bases de datos o sistemas de ficheros, siempre que se implemente la orquestación en el cliente.
+- Evaluación forense de identidad de modelos: el caso documentado por Stealth Models (cotejo de recuentos de tokens sobre 24 textos) muestra un uso concreto para atribuir modelos anónimos a un tokenizador conocido.
+- Análisis de imágenes con contexto textual largo: la entrada multimodal combinada con contexto extenso resulta adecuada para revisar capturas, documentación escaneada y logs en una misma consulta.
+- Investigación sobre razonamiento: las etiquetas think permiten estudiar trazas de razonamiento en tareas de dificultad media, aunque la model card no detalla el formato exacto de esas trazas.
+- Prototipado con servicio gestionado: la versión acabada está disponible en Together a 0,30 USD por millón de tokens de entrada y 1,00 USD por millón de salida, lo que permite probar el modelo sin adquirir hardware.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a StealthMark 1.10.3, un benchmark propio de Stealth Models, no a benchmarks academicos estandar (MMLU, HumanEval, GSM8K).
+Los únicos resultados publicados corresponden a StealthMark 1.10.3, aplicados a la versión temprana (Fledge Alpha), no a Inkling 2 Small ya publicado:
 
-| Metrica | Resultado |
+| Benchmark | Resultado |
 |---|---|
-| Puntuacion global StealthMark | 33,0 |
+| StealthMark (puntuación global) | 33,0 |
 | General Intelligence | 25,1 |
 | Visual Intelligence | 42,9 |
 | Raccoon | 63,4 |
@@ -67,44 +64,52 @@ Los resultados publicados corresponden a StealthMark 1.10.3, un benchmark propio
 | Newton's Mirror | 16,4 |
 | Foresight, Latch, Last Hour, Stitchlight | no evaluados |
 
-El patron de resultados es desigual: el modelo rinde claramente mejor en pruebas con personajes que interactuan (63,4 en Raccoon) que en tareas de reflexiones o coherencia visual (16,4 en Newton's Mirror). No se han publicado resultados en benchmarks academicos estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Tampoco hay datos de latencia ni de throughput más allá de la cifra aproximada de 63 tokens por segundo registrada por Stealth Models en sus pruebas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al no existir pesos publicados ni datos de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no hay artefactos descargables.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el repositorio de 0.0 GB no contiene pesos ni configuraciones de inferencia.
-- Latencia y throughput: la unica medicion publicada es de aproximadamente 63 tok/s en las pruebas de Stealth Models, sin especificar el hardware empleado.
+- Fledge Alpha no tiene pesos publicados en este repositorio (0,0 GB), por lo que no es posible ejecutarlo localmente a partir de él.
+- Para la versión acabada (Inkling 2 Small, 594B totales y 17B activos), los pesos originales requieren al menos 500 GB de VRAM.
+- Los ficheros GGUF de Unsloth para Inkling 2 Small empiezan en 172 GB; memoria RAM y VRAM juntas deben cubrir esa cifra, por lo que no cabe en un Strix Halo de 128 GB.
+- Para GPU de consumo, la alternativa indicada es Inkling 2 Mini en GGUF, que llega a caber en una tarjeta de 16 GB.
+- Opciones de despliegue conocidas para la versión acabada: pesos originales en Hugging Face, GGUF de Unsloth y servicio gestionado en Together. No se documentan vLLM, llama.cpp, Ollama ni TGI para Fledge Alpha.
+- Latencia y throughput: aproximadamente 63 tokens por segundo según las pruebas de Stealth Models; no hay más mediciones disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Fledge Alpha | no disponible | 1.048.576 tokens (declarada) | StealthMark 33,0 global | CC BY 4.0 | Acceso finalizado el 11 de octubre de 2026 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Fledge Alpha (Stealth Models / Thinking Machines) | no disponible (versión temprana) | 1.048.576 tokens | CC BY 4.0 | Solo material de evaluación en HF; sin pesos |
+| Inkling 2 Small (Thinking Machines) | 594B totales / 17B activos | no disponible en esta ficha | Apache 2.0 | Pesos originales en HF, GGUF de Unsloth, Together (0,30 / 1,00 USD por millón de tokens) |
+| Inkling 2 Mini (Thinking Machines) | no disponible | no disponible | no disponible | GGUF de Unsloth; cabe en GPU de 16 GB |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria o tamano en la documentacion proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoría, por lo que no es posible establecer una comparación de rendimiento numérica. Tampoco se conocen modelos directamente comparables en el repositorio de Fledge Alpha más allá de las dos variantes familiares mencionadas.
 
 ## Limitaciones y advertencias
 
-- Acceso terminado: la retirada se confirmo el 11 de octubre de 2026 y el repositorio no contiene pesos, por lo que no es desplegable.
-- Identidad del desarrollador desconocida: la ficha indica "Revealed: not yet" y "Developer: unknown", lo que impide trazar la procedencia del modelo.
-- Especificaciones no verificadas: el contexto de 1.048.576 tokens figura como "listed", es decir, declarado por la vista previa y no confirmado tecnicamente.
-- Hipotesis de enrutado: la contabilizacion inconsistente de tokens en peticiones repetidas (7.536 dos veces y luego 6.499) sugiere comportamiento no determinista en el preprocesado, relevante para produccion.
-- Rango de rendimiento estrecho: 63,4 en Raccoon frente a 16,4 en Newton's Mirror indica debilidad marcada en tareas de coherencia visual o reflexiones.
-- Idiomas no documentados, lo que impide garantizar calidad en castellano u otros idiomas distintos del contexto de pruebas.
-- Sin datos sobre sesgos, alucinacion o comportamiento fuera de las pruebas de StealthMark.
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero al no haber pesos distribuidos su aplicabilidad practica es limitada.
-- La model card procede de un tercero evaluador (Stealth Models) y mezcla datos del modelo con opiniones de investigacion.
+- El repositorio no contiene pesos: no puede desplegarse ni evaluarse localmente a partir de `stealth-model/fledge-alpha`.
+- Los resultados de StealthMark corresponden a la versión temprana y no deben extrapolarse a Inkling 2 Small publicado.
+- La identidad completa del modelo no está cerrada desde el punto de vista de Stealth Models: queda sin explicar el tercer recuento de tokens distinto y la posible existencia de un enrutador.
+- El rendimiento es notablemente inferior en tareas de reflexión (Newton's Mirror: 16,4) frente a tareas con personajes (Raccoon: 63,4), lo que indica una debilidad concreta en razonamiento visual por espejos o reflexiones.
+- No hay información sobre sesgos, riesgos de alucinación ni idiomas soportados; debe asumirse que no existen garantías de calidad multilingüe.
+- La licencia CC BY 4.0 afecta al material del repositorio (texto e imágenes de la model card), no a unos pesos que no existen aquí; la versión acabada usa Apache 2.0 y conviene verificar sus condiciones antes de uso comercial.
+- Los requisitos de hardware de la versión acabada (mínimo 500 GB de VRAM o 172 GB en GGUF) excluyen su ejecución en equipos de consumo; declarar este límite antes de planificar cualquier despliegue.
+- El coste en Together (0,30 USD/1M entrada, 1,00 USD/1M salida) debe tenerse en cuenta en el dimensionamiento operativo.
+- No se han publicado pesos, datos de entrenamiento ni documentación técnica detallada; cualquier afirmación sobre la arquitectura de Fledge Alpha quedaría sin respaldo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stealth-model/fledge-alpha
-- Guia de Fledge Alpha: https://stealthmodels.com/fledge-alpha
-- Evidencia del router: https://stealthmodels.com/fledge-alpha#router-hypothesis
-- Resultados en StealthMark: https://stealthmark.ai/models/fledge-alpha
+- Repositorio en Hugging Face: https://huggingface.co/stealth-model/fledge-alpha
+- Guía de Fledge Alpha en Stealth Models: https://stealthmodels.com/fledge-alpha
+- Ficha de Fledge Alpha en Stealth Models con la sección de identidad: https://stealthmodels.com/fledge-alpha?hf_fledge#identity
+- Ficha de acceso, coste y despliegue: https://stealthmodels.com/fledge-alpha?hf_fledge#access
+- Resultados completos de Fledge Alpha: https://stealthmodels.com/benchmarks/models/fledge-alpha
+- StealthMark: https://stealthmark.ai/
 - Benchmark Newton's Mirror: https://stealthmark.ai/benchmarks/newtons-mirror
-- Resultados completos por modelo: https://stealthmodels.com/benchmarks/models/fledge-alpha
-- Leaderboard StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
-- Sitio de Stealth Models: https://stealthmodels.com/
+- Ficha de Fledge Alpha en StealthMark: https://stealthmark.ai/models/fledge-alpha
+- Leaderboard de StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
+- Pesos originales de Inkling 2 Small: https://huggingface.co/thinkingmachines/Inkling-2-Small
+- GGUF de Inkling 2 Small (Unsloth): https://huggingface.co/unsloth/Inkling-2-Small-GGUF
+- GGUF de Inkling 2 Mini (Unsloth): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Imagen social-card: https://stealthmodels.com/fledge-alpha/assets/social-card.png
+- Paneles del repositorio: https://huggingface.co/stealth-model/fledge-alpha/resolve/main/panels/hero.webp

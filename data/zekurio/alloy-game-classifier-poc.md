@@ -2,106 +2,94 @@
 
 ## Resumen
 
-Alloy Game Classifier POC es un modelo de clasificación de imágenes desarrollado por zekurio que identifica a qué videojuego de PC pertenece una captura de pantalla. Se construye sobre el backbone ConvNeXt-Small preentrenado en ImageNet-22k y ajustado en ImageNet-1k (`timm/convnext_small.fb_in22k_ft_in1k`), al que se añade una cabeza de clasificación coseno para distinguir entre 73 juegos populares de PC. El modelo se distribuye en formato ONNX de archivo único (opsets 18, 190,2 MiB) y está pensado para ejecutarse con ONNX Runtime en CPU o GPU.
+Alloy Game Classifier PoC es un clasificador de imágenes basado en ConvNeXt-Small que identifica a qué videojuego de PC corresponde una captura de pantalla, cubriendo un conjunto cerrado de 73 títulos. Lo desarrolla el autor zekurio (con referencias cruzadas al espacio `elster-works`) y se distribuye como un único archivo ONNX de 190,2 MiB, ejecutable con ONNX Runtime en CPU sin dependencias de GPU.
 
-El modelo es un proof-of-concept archivado: el autor recomienda usar las versiones Tiny, Nano o Full de la colección de 723 juegos para instalaciones nuevas. Aun así, se mantiene por reproducibilidad y ofrece métricas sólidas: 89,47 % de top-1 y 96,12 % de top-5 en el split de test de un solo fotograma, y hasta 99,56 % de top-1 cuando se promedian los logits de cuatro fotogramas simulados. Además, incorpora detección de juegos no vistos mediante umbral de energía OOD (AUROC 0,9073) y umbral de confianza calibrado.
+El modelo parte del backbone `timm/convnext_small.fb_in22k_ft_in1k`, preentrenado en ImageNet-22k y ajustado en ImageNet-1k, al que se añade una cabeza de clasificación coseno de 73 clases. Su relevancia es acotada: se trata de una prueba de concepto archivada ("archived", "proof-of-concept") conservada para comparaciones reproducibles, no de un modelo pensado para nuevas instalaciones. El autor remite explícitamente a la colección de 723 juegos (variantes Tiny, Nano y Full) para despliegues nuevos.
 
-Es relevante ahora porque demuestra un pipeline completo de clasificación de gameplay con calibración, detección OOD y despliegue ligero en ONNX, una combinación poco común en modelos de este tipo y útil como referencia para sistemas de identificación de contenido de videojuegos.
+La entrada son capturas RGB redimensionadas de forma directa a 224x224 (sin recorte central, para preservar las cuatro esquinas del HUD) y la salida incluye logits de 73 clases más un embedding L2-normalizado de 768 dimensiones. El interés técnico está en su calibración (temperatura 0,797601) y en los umbrales de detección fuera de distribución (energía OOD -5,015806, confianza 0,35), que permiten rechazar juegos no soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt-Small (backbone `convnext_small.fb_in22k_ft_in1k`) con cabeza de clasificación coseno |
-| Parametros totales | no disponible (peso ONNX de 190,2 MiB) |
+| Arquitectura | ConvNeXt-Small (`convnext_small.fb_in22k_ft_in1k`) con cabeza de clasificacion coseno |
+| Parametros totales | no disponible (el repo ocupa 0,2 GB en ONNX) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 224x224 RGB) |
-| Tipos de cuantizacion | no disponible (el repo incluye un archivo ONNX en float32; el tag `base_model:quantized` aparece en los metadatos) |
-| Idiomas soportados | no disponible (modelo de visión sin componente textual) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 224x224) |
+| Tipos de cuantizacion | no disponible (pesos ya exportados en ONNX, sin detalle de precision de cuantizacion) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opsets 18), archivo único `model.onnx` |
+| Formato de pesos | ONNX (opset 18), archivo unico de 190,2 MiB; ejecutable con ONNX Runtime |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea el backbone ConvNeXt-Small (`convnext_small.fb_in22k_ft_in1k` de `timm`), una red convolucional moderna con bloques ConvNeXt y normalización LayerNorm, preentrenada en ImageNet-22k y ajustada en ImageNet-1k. Sobre las características penúltimas de 768 dimensiones se añade una cabeza de clasificación coseno que produce logits para 73 clases (una por juego). La entrada es un tensor `pixel_values` de forma `[batch, 3, 224, 224]` en RGB, obtenido mediante redimensionado bicúbico directo del fotograma completo a 224x224 (sin recorte central, para preservar las cuatro esquinas del HUD) y normalización con media y desviación estándar de ImageNet. El modelo devuelve dos salidas: `logits` (pre-softmax, `[batch, 73]`) y `embedding` (características L2-normalizadas de 768 dimensiones).
+El modelo es una red neuronal convolucional de la familia ConvNeXt, concretamente la variante Small del checkpoint `fb_in22k_ft_in1k` de timm, con una cabeza de clasificacion coseno adaptada a 73 clases. La entrada es un tensor `pixel_values` de tipo `float32` con forma `[batch, 3, 224, 224]` en RGB, redimensionado bicubico directo de la imagen completa a 224x224 (preserva las cuatro esquinas del HUD en lugar de aplicar recorte central) y normalizado con media y desviacion tipica de ImageNet. La salida consta de dos tensores: `logits` (`[batch, 73]`, pre-softmax) y `embedding` (`[batch, 768]`, caracteristicas penultimas L2-normalizadas).
 
-El entrenamiento se realizó en una GPU NVIDIA L4 de Google Colab durante 20 épocas con precisión mixta BF16, Mixup/CutMix, EMA y aumentaciones específicas de gameplay (recompresión JPEG, desenfoque, borrado aleatorio y sin volteo horizontal). La calibración posterior fija una temperatura `T = 0.797601`, un umbral de confianza de 0,35 y un umbral de energía OOD de -5,015806. Los datos de calibración OOD provienen de 626 capturas de 15 juegos no soportados. La evaluación agrupó capturas por autor y eliminó duplicados perceptuales.
+El ajuste se realizo en una GPU NVIDIA L4 de Google Colab durante 20 epocas con precision mixta BF16, Mixup/CutMix, EMA y aumentos especificos de gameplay (recompresion JPEG, desenfoque, borrado aleatorio, sin volteo horizontal). La calibracion se llevo a cabo con 626 capturas de 15 juegos no soportados, fijando temperatura `T = 0,797601`, umbral de confianza 0,35 y umbral de energia OOD -5,015806. La evaluacion agrupa capturas por autor y elimina duplicados perceptuales.
 
 ## Capacidades
 
-- Clasificación de capturas de pantalla de gameplay entre 73 juegos populares de PC.
-- Detección de juegos no vistos (out-of-distribution) mediante umbral de energía y umbral de confianza calibrados.
-- Agregación multi-fotograma: promediar logits de 3 a 5 fotogramas de un clip reduce errores debidos a menús, pantallas de carga o escenas oscuras.
-- Extracción de embeddings de 768 dimensiones L2-normalizados para búsqueda por similitud o clustering.
-- Inferencia en CPU y GPU mediante ONNX Runtime con un único archivo de 190,2 MiB.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un clasificador de imágenes).
+- Clasificacion de imagenes en 73 clases correspondientes a videojuegos de PC.
+- Salida de logits pre-softmax y embedding de 768 dimensiones utilizable para recuperacion o agrupamiento.
+- Deteccion de fuera de distribucion (juegos no soportados) mediante puntuacion de energia y umbral de confianza.
+- Agregacion multi-fotograma: promediando logits de 3 a 5 fotogramas de un mismo clip se obtiene la prediccion a nivel de clip.
+- Entrada RGB de imagen completa a 224x224 con resize bicubico directo.
+- No dispone de capacidades de generacion de texto, codigo, vision general multilingue, tool calling ni agentes.
 
 ## Casos de uso
 
-- Identificación automática de juego en capturas subidas a una plataforma: el modelo clasifica cada imagen en menos de 100 ms en CPU y devuelve top-1, top-5 y probabilidad calibrada, suficiente para etiquetar automáticamente bibliotecas de screenshots.
-- Moderación y organización de contenido de gameplay en foros o comunidades: al agrupar por juego las capturas enviadas por usuarios, se facilita el filtrado y la categorización sin intervención manual.
-- Detección de clips de juegos no soportados: el umbral de energía OOD (AUROC 0,9073) permite marcar capturas de juegos fuera del catálogo de 73 clases para revisión humana o reentrenamiento.
-- Clasificación de clips de video en tiempo casi real: promediando logits de 3 a 5 fotogramas por clip se alcanza un 99,56 % de top-1 en la simulación de cuatro fotogramas, con latencias de 167 a 371 ms por lote de 4 fotogramas en CPU (Ryzen 5 5600X).
-- Búsqueda visual por similitud: los embeddings de 768 dimensiones permiten construir un índice vectorial para recuperar capturas visualmente parecidas o agrupar escenas del mismo juego.
-- Integración en pipelines de análisis de streaming: el modelo ONNX de archivo único se despliega con ONNX Runtime sin dependencias pesadas, adecuado para servidores sin GPU o entornos embebidos.
-- Generación de datasets etiquetados: como clasificador con umbral de confianza, puede preetiquetar grandes volúmenes de capturas para entrenar modelos posteriores de la colección de 723 juegos.
+- Clasificacion automatica de capturas en bibliotecas de imagenes: el modelo etiqueta cada captura con uno de los 73 juegos en una sola pasada, lo que permite reorganizar colecciones sin metadatos previos.
+- Organizacion de clips de gameplay: promediando logits de 3 a 5 fotogramas por clip se alcanza el rendimiento de cuatro fotogramas simulado (99,56% top-1), apto para indexar grabaciones.
+- Moderacion o filtrado de contenido de videojuegos: al ejecutarse en CPU con ~50-91 ms por fotograma, puede integrarse en pipelines locales sin GPU para separar contenido de juego de otro tipo.
+- Analisis de estudios de mercado sobre generos y títulos: los embeddings de 768 dimensiones permiten agrupar capturas de juegos visualmente cercanos y medir confusiones entre títulos de la misma saga o motor.
+- Prototipado de aplicaciones de escritorio: el archivo ONNX unico con ONNX Runtime y `CPUExecutionProvider` simplifica la integracion en herramientas de escritorio sin infraestructura de inferencia.
+- Base de comparacion reproducible: al conservarse archivado con pesos, umbrales y orden de etiquetas sin cambios, sirve como referencia historica frente a la coleccion de 723 juegos.
+- Filtrado de juegos no soportados: la deteccion OOD por energia (AUROC 0,9073) permite marcar capturas de juegos fuera del conjunto de 73 clases antes de analizarlas.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y la model card (no verificados de forma independiente):
+Datos declarados por el autor (no verificados):
 
-| Split | Muestras | Top-1 | Top-3 | Top-5 | Macro F1 | ECE |
-|---|---:|---:|---:|---:|---:|---:|
-| Validación (un fotograma) | 1.601 | 89,82 % | 95,88 % | 97,00 % | 0,8964 | 0,0189 |
-| Test (un fotograma) | 1.596 | 89,47 % | 95,30 % | 96,12 % | 0,8947 | 0,0230 |
-| Test (simulación de cuatro fotogramas) | 1.825 | 99,56 % | 99,84 % | - | - | - |
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Precision top-1 (un fotograma) | 0,8947 | Test dividido Funkbild |
+| Precision top-5 (un fotograma) | 0,9612 | Test dividido Funkbild |
+| F1 macro (un fotograma) | 0,8947 | Test dividido Funkbild |
+| Precision top-1 con cuatro fotogramas simulados | 0,9956 | Test dividido Funkbild |
+| AUROC de energia OOD (juegos no vistos) | 0,9073 | 15 juegos no soportados |
 
-| Métrica adicional | Valor |
-|---|---:|
-| AUROC de energía OOD en 15 juegos no vistos | 0,9073 |
-| Latencia CPU (ONNX Runtime, Ryzen 5 5600X), 1 fotograma | ~50-91 ms |
-| Latencia CPU, lote de 4 fotogramas | ~167-371 ms |
-
-En una comparación posterior sobre clips reales (documentada en la model card de `alloy-game-classifier-v1-full`), este modelo identificó 203 de 228 clips repartidos entre 68 de sus 73 juegos.
+Ademas, la model card reporta por split: validacion (1.601 muestras) top-1 89,82%, top-3 95,88%, top-5 97,00%, F1 macro 0,8964, ECE 0,0189; test (1.596 muestras) top-1 89,47%, top-3 95,30%, top-5 96,12%, F1 macro 0,8947, ECE 0,0230; simulacion de cuatro fotogramas (1.825 muestras) top-1 99,56% y top-3 99,84%. En una comparacion posterior sobre clips reales, el modelo identifico 203 de 228 clips en 68 de sus 73 juegos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 (peso ONNX de 190,2 MiB más activaciones de un lote pequeño de 224x224).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el autor entrenó en una NVIDIA L4, pero la inferencia es viable en GPUs de gama baja.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.), aunque el modelo está optimizado para CPU.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), con soporte de proveedores como `CPUExecutionProvider`; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imágenes).
-- Latencia y throughput estimados: ~50-91 ms por fotograma y ~167-371 ms por lote de 4 fotogramas en CPU (Ryzen 5 5600X) con ONNX Runtime; no se publican cifras de GPU.
+- Inferencia en CPU viable: ~50-91 ms por fotograma y ~167-371 ms por lote de 4 fotogramas en ONNX Runtime sobre un Ryzen 5 5600X.
+- No requiere GPU; cualquier GPU consumer acelera la inferencia, pero no hay datos publicados de latencia en GPU.
+- Modelo de 190,2 MiB en ONNX, cabe en memoria de cualquier equipo moderno.
+- Despliegue con ONNX Runtime (`CPUExecutionProvider` documentado); no se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Entrenamiento realizado en una NVIDIA L4 de Google Colab, 20 epocas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El autor referencia versiones alternativas de la misma familia:
-
-| Modelo | Clases | Estado | Licencia | Enlace |
-|---|---:|---|---|---|
-| alloy-game-classifier-poc (este) | 73 | Archivado (proof-of-concept) | MIT | https://huggingface.co/zekurio/alloy-game-classifier-poc |
-| alloy-game-classifier-v1 (Tiny) | 723 | Activo | MIT | https://huggingface.co/zekurio/alloy-game-classifier-v1 |
-| alloy-game-classifier-v1-nano (Nano) | 723 | Activo | MIT | https://huggingface.co/zekurio/alloy-game-classifier-v1-nano |
-| alloy-game-classifier-v1-full (Full) | 723 | Activo | MIT | https://huggingface.co/zekurio/alloy-game-classifier-v1-full |
-
-No se han publicado comparativas con modelos de terceros en la información disponible.
+No disponible. La informacion proporcionada no incluye datos comparativos con modelos de clasificacion de gameplay. El propio autor remite a los modelos de su coleccion de 723 juegos (variantes Tiny, Nano y Full, referenciadas como `elster-works/funkbild-game-classifier-v1`), pero no se aportan parametros ni metricas de esas variantes.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada a 73 juegos populares de PC; los juegos no vistos se marcan mediante umbrales de energía y confianza, pero juegos visualmente similares de la misma saga o motor pueden producir falsos positivos en un solo fotograma.
-- El modelo está archivado como proof-of-concept; el autor recomienda usar las versiones Tiny, Nano o Full de la colección de 723 juegos para instalaciones nuevas.
-- La métrica histórica de cuatro fotogramas agrupa capturas separadas del mismo juego, no fotogramas consecutivos de un clip real; en clips reales el rendimiento es inferior (203 de 228 clips).
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
-- No se documentan sesgos específicos, pero al ser un clasificador entrenado con capturas de autoría variable, puede verse afectado por sesgos de estilo visual, resolución o HUD de los datos de entrenamiento.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea con confianza alta en escenas ambiguas (menús, pantallas de carga, escenas oscuras); se mitiga con el promediado multi-fotograma y los umbrales calibrados.
-- Licencia MIT: permite uso comercial con atribución, sin restricciones adicionales documentadas.
-- El modelo no procesa texto ni audio; su uso en producción debe limitarse a clasificación de imágenes de gameplay.
+- Cobertura limitada a 73 juegos populares de PC; los juegos no incluidos se detectan mediante energia y umbral de confianza, pero juegos visualmente similares de la misma saga o motor pueden generar falsos positivos con un solo fotograma.
+- Modelo archivado ("archived", "proof-of-concept") para comparaciones reproducibles; el autor recomienda modelos de la coleccion de 723 juegos para instalaciones nuevas.
+- Las metricas de cuatro fotogramas provienen de una simulacion que agrupa capturas separadas del mismo juego, no de clips reales; en clips reales el rendimiento baja (203 de 228 clips identificados).
+- Sesgo por distribucion de datos: las capturas del conjunto de test proceden de un conjunto personalizado con agrupacion por autor y eliminacion de duplicados perceptuales, lo que no garantiza generalizacion a otras fuentes.
+- Sin datos sobre sesgos sociales ni de contenido; el modelo no procesa texto ni idioma.
+- Licencia MIT, sin restricciones conocidas para uso comercial.
+- El modelo no genera texto ni razonamiento; su uso en produccion queda acotado a clasificacion de imagenes.
+- No se publican parametros totales ni detalle de cuantizacion en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zekurio/alloy-game-classifier-poc
-- Revisión original del prototipo: https://huggingface.co/zekurio/alloy-game-classifier-poc/tree/d3e1d674dc0a7bffe07274c63bd7aaa06519d93f
-- Versión Tiny (v1): https://huggingface.co/zekurio/alloy-game-classifier-v1
-- Versión Nano (v1): https://huggingface.co/zekurio/alloy-game-classifier-v1-nano
-- Versión Full (v1): https://huggingface.co/zekurio/alloy-game-classifier-v1-full
-- Colección de 723 juegos: https://huggingface.co/collections/zekurio/alloy-game-classifiers-6b210bad4bc1fc17459b0029
-- Backbone base: https://huggingface.co/timm/convnext_small.fb_in22k_ft_in1k
+- Hugging Face: https://huggingface.co/zekurio/alloy-game-classifier-poc
+- Modelos recomendados por el autor (coleccion de 723 juegos): https://huggingface.co/collections/elster-works/funkbild-game-classifiers-6b2a9f85add8bd4fbfcaf0d4
+- Variante Tiny: https://huggingface.co/elster-works/funkbild-game-classifier-v1
+- Variante Nano: https://huggingface.co/elster-works/funkbild-game-classifier-v1-nano
+- Variante Full: https://huggingface.co/elster-works/funkbild-game-classifier-v1-full
+- Revision original: https://huggingface.co/elster-works/funkbild-game-classifier-poc/tree/d3e1d674dc0a7bffe07274c63bd7aaa06519d93f
+- Backbone base: timm/convnext_small.fb_in22k_ft_in1k (referenciado en la model card)
+- Evaluacion: `evaluation/evaluation_summary.md` y `evaluation/evaluation_report.json` (rutas dentro del repositorio)

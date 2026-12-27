@@ -2,97 +2,119 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti es una derivación cuantizada del fine-tune Swift-Qwen4-35B-A3B, publicada por el usuario jnjn, con el objetivo explícito de hacer correr un modelo MoE de la familia Qwen4 (35B de parámetros totales y 3B activos, según la nomenclatura del identificador, no verificado) sobre GPUs Turing (SM75), en concreto dos NVIDIA RTX 2080 Ti de 22 GB en tensor parallel de 2. El autor mantiene intacto el backbone de lenguaje del cuantizado previo de Michael6789 (AWQ W4A16 int4, gs128) y sustituye o recuantiza el resto de componentes (lm_head, torre de visión, expertos MTP, tabla PLE/Engram) para que cada pieza tenga un kernel viable en SM75 en vLLM nativo, sin servicios externos de pesos ni plugins de modelo draft.
+Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti es una cuantización derivada del modelo Swift-Qwen4-35B-A3B (fine-tune de Qwen4-35B-A3B, arquitectura MoE) realizada por el usuario jnjn. Su objetivo principal no es mejorar la calidad del modelo, sino hacerlo ejecutable de forma nativa en GPUs NVIDIA RTX 2080 Ti con arquitectura Turing (SM75, CUDA Compute Capability 7.5) usando vLLM, sin servicios externos de pesos ni plugins de modelo borrador.
 
-Es relevante ahora porque el modelo publica una receta de serving reproducible y unas métricas medidas por el autor en hardware antiguo: contexto de hasta 1M tokens con caché KV en fp8_per_token_head, más de 70 tok/s en decodificación single-stream y unos 600 tok/s agregados con 16 hilos concurrentes. También documenta con detalle las restricciones reales de los kernels en SM75 (group sizes rechazados por Humming o Marlin, ausencia de FP8 nativo en Turing), lo que lo convierte en una referencia práctica para cuantizar y desplegar arquitecturas MoE recientes en GPUs sin soporte de FP8.
+El checkpoint parte de la cuantización AWQ W4A16 gs128 de Michael6789, cuyo backbone lingüístico se mantiene intacto, y añade ajustes específicos para SM75: lm_head en MXFP8 con kernel de emulación, expertos MTP en int4 RTN gs32, torre de visión cuantizada (atención MXFP8, MLP fc1 en int4 gs16 y fc2 en int4 per-channel) y tabla PLE/Engram en FP8-E4M3 servida mediante descarga en disco.
+
+Es relevante porque demuestra que un modelo MoE de 35B parámetros con soporte de visión y contexto de hasta 1M de tokens puede funcionar en hardware de consumo Turing con vLLM nativo, alcanzando más de 70 tok/s por stream y unos 600 tok/s agregados con 16 peticiones concurrentes sobre 2× RTX 2080 Ti 22G.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con torre de visión y módulo MTP; familia Qwen4 (tag `qwen4_moe`), detalles de capas y expertos no disponibles |
-| Parametros totales | 35B (según el identificador del modelo; recuento sin verificar por el autor, no se infiere del tamaño de los pesos) |
-| Parametros activos | 3B (según el identificador del modelo; recuento sin verificar) |
-| Longitud de contexto | Hasta 1M tokens declarados por el autor (validado con `--max_model_len auto` y KV en `fp8_per_token_head`) |
-| Tipos de cuantizacion | AWQ W4A16 int4 gs128 (backbone de lenguaje); int4 RTN gs32 (expertos MTP); MXFP8 E4M3 gs32 (lm_head, atención de visión); int4 RTN gs16 y per-channel (MLP y merger de visión); FP8-E4M3 con descarga a disco (tabla PLE/Engram); BF16 en embeddings, gate, hyper-connection y normas |
-| Idiomas soportados | Inglés y chino (`en`, `zh`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con esquema compressed-tensors (96.656 claves, aproximadamente 38,2 GiB / 41.024.399.228 bytes); carga con librería vLLM |
+| Arquitectura | Transformer MoE (qwen4_moe) con torre de visión y MTP; etiquetas del repo: qwen4_moe, vision-language |
+| Parametros totales | 35B (según nombre del modelo y base Qwen4-35B-A3B; recuento sin verificar) |
+| Parametros activos | A3B: ~3B (según denominación del modelo; no disponible como dato verificado) |
+| Longitud de contexto | 1M de tokens (etiqueta 1m-context y `--max_model_len auto` con KV cache fp8_per_token_head) |
+| Tipos de cuantizacion | AWQ W4A16 int4 gs128 (backbone), MXFP8 E4M3 gs32 (lm_head y atención de visión), int4 RTN gs32 (expertos MTP), int4 RTN gs16 (vision MLP fc1, merger), int4 RTN per-channel (vision MLP fc2), FP8-E4M3 (tabla PLE/Engram); esquema compressed-tensors |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (pesos ≈ 38,2 GiB / 41.024.399.228 bytes; 96.656 claves en el índice) |
+
+Otras especificaciones relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Libreria | vllm |
+| Pipeline | image-text-to-text |
+| Tarea | conversational, image-text-to-text |
+| Modelo base | ukisai/Swift-Qwen4-35B-A3B |
+| Cuantizador de referencia | Michael6789/Swift-Qwen4-35B-A3B-AWQ-W4A16-GS128 |
+| Hardware objetivo | NVIDIA RTX 2080 Ti (SM75, Turing) |
+| Tamano del repo | 41,1 GB |
+| Descargas | 58 |
+| Likes | 1 |
+| Creacion | 2026-12-24 |
+| Ultima actualizacion | 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE de la familia Qwen4 con torre de visión (pipeline `image-text-to-text`) y un módulo MTP (multi-token prediction) destinado a decodificación especulativa. El modelo es una derivación cuantizada en dos pasos: parte del fine-tune Swift de ukisai sobre Qwen4-35B-A3B en BF16, pasa por la cuantización completa AWQ W4A16 int4 con group size 128 de Michael6789 y, en esta versión v0.1, se reconfigura para SM75. El backbone de lenguaje (expertos MoE, atención y shared_expert) se conserva tal cual del cuantizado upstream y se ejecuta en kernels Marlin int4.
+El modelo hereda la arquitectura de Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con aproximadamente 35B de parámetros totales y unos 3B activos por token (según la convención de nombre A3B). Incluye además una torre de visión para tareas de imagen-texto, módulos MTP (multi-token prediction) para decodificación especulativa y una tabla PLE/Engram. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO en el modelo base ni en el fine-tune Swift.
 
-Los cambios propios de esta derivación afectan a los componentes que el autor necesitaba adaptar a los kernels disponibles en CUDA Capability 7.5: la tabla PLE/Engram se reemplaza por la tabla FP8-E4M3 del modelo dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 y se sirve mediante descarga a disco (mmap) para liberar VRAM destinada a la caché KV; el lm_head pasa a MXFP8 con group size 32 sobre kernel de emulación; los expertos MTP se cuantizan a int4 RTN gs32 porque Marlin MoE en SM75 solo admite group sizes de -1, 32, 64 y 128; y la torre de visión, originalmente en BF16, se cuantiza con MXFP8 en atención, int4 gs16 en fc1 y merger (kernel Humming) e int4 per-channel forzado en fc2, ya que con TP2 el K por rango es 2152 = 8 × 269 y ningún group size 16 o 32 lo divide, mientras que Humming en SM75 rechaza uint4 con group size menor que 16. No hay información en la model card sobre número de tokens de entrenamiento, composición del dataset, ni uso de RLHF o DPO en el modelo original.
+La contribución de este derivado es exclusivamente de cuantización y compatibilidad con SM75. El backbone lingüístico (expertos MoE, atención y shared_expert) mantiene los pesos AWQ W4A16 int4 gs128 del upstream sin modificar, ejecutados con kernels Marlin. La tabla PLE/Engram se sustituye por la versión FP8-E4M3 tomada de dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 y se sirve con descarga en disco (`--engram-config '{"disk_offload": true, "cpu_offload": false}'`) para liberar VRAM destinada a la caché KV. El lm_head pasa a MXFP8 E4M3 gs32 ejecutado con kernel de emulación, y la torre de visión se cuantiza desde BF16: atención en MXFP8 gs32, fc1 y merger en int4 gs16 (kernel Humming), y fc2 en int4 per-channel (Marlin) porque en TP2 el rango K por réplica es 2152 = 8×269 (269 primo), lo que impide usar tamaños de grupo 16 o 32. Los expertos MTP se cuantizan a int4 RTN gs32, el grupo más fino que acepta Marlin MoE en SM75.
+
+Las restricciones de kernels SM75 documentadas por el autor explican estas elecciones: Humming rechaza uint4 con group_size < 16 en SM75; Marlin MoE solo admite group_size en {-1, 32, 64, 128}; Turing no tiene MXFP8/FP8 nativo, de modo que esos pesos usan emulación. Con MTP se midió una tasa de aceptación de aproximadamente el 60 %, pero sin aceleración neta en SM75, por lo que la decodificación especulativa se deja desactivada por defecto.
 
 ## Capacidades
 
-- Generación de texto y conversación multirrondo en inglés y chino.
-- Comprensión de imágenes verificada de extremo a extremo por el autor (texto e imagen como entrada, salida de texto).
-- Razonamiento en modo explícito: se sirve con `--reasoning-parser qwen4`, que gestiona las etiquetas think en las respuestas.
-- Tool calling y function calling: soporte con `--tool-call-parser qwen4` y `--enable-auto-tool-choice`.
-- Decodificación especulativa mediante MTP: carga y draftea correctamente con una tasa de aceptación de aproximadamente el 60 %, aunque en SM75 no produce aceleración neta y se deja desactivada por defecto.
-- Contexto largo de hasta 1M tokens, con caché KV en fp8_per_token_head y soporte de prefix caching y chunked prefill en vLLM.
-- Capacidades multilingües limitadas a los idiomas declarados: inglés y chino.
+- Generación de texto conversacional en inglés y chino.
+- Comprensión de imagen y texto (pipeline image-text-to-text); visión verificada de extremo a extremo con fin de generación limpiamente cerrado según el autor.
+- Razonamiento y modos de razonamiento: el despliegue usa `--reasoning-parser qwen4`.
+- Llamada a herramientas (tool calling) con `--tool-call-parser qwen4` y `--enable-auto-tool-choice`.
+- Uso en modo agente y conversaciones multiturno con contexto de hasta 1M de tokens.
+- Predicción multi-token (MTP) con soporte de decodificación especulativa en el checkpoint (tasa de aceptación ~60 % medida), aunque sin ganancia neta en SM75.
+- Caché KV en `fp8_per_token_head` y soporte de prefix caching y chunked prefill en vLLM.
+- Capacidad de visión con torre cuantizada (atención MXFP8, MLP int4).
 
 ## Casos de uso
 
-- Atención al cliente sobre documentos largos: el modelo atiende conversaciones multirrondo con hasta 1M tokens de contexto, de modo que un operador puede cargar manuales, contratos o historiales completos sin trocear, y mantener el diálogo con streaming mediante vLLM.
-- Automatización con agentes y herramientas: la combinación de parser de tool calling qwen4, auto tool choice y modo de razonamiento permiten construir bucles multi-paso (consulta a APIs, lectura de ficheros, cálculo intermedio) sobre el endpoint OpenAI-compatible que expone vLLM en el puerto 8002.
-- Procesamiento de documentos escaneados y formularios: al admitir imagen y texto como entrada, sirve para extraer campos de facturas o tickets con la torre de visión junto a preguntas de seguimiento sobre el resultado.
-- Análisis de imágenes técnicas con razonamiento posterior: para casos como diagnóstico de capturas de pantalla, gráficos o diagramas, el modo de razonamiento permite justificar el resultado a partir de lo que ve el modelo.
-- Despliegue en infraestructura heredada: el caso de uso central de esta derivación es ejecutar un MoE de 35B con visión en máquinas con dos RTX 2080 Ti de 22 GB, con unos 600 tok/s agregados en 16 hilos concurrentes, adecuado para laboratorios o equipos que no renovarán GPU a corto plazo.
-- Generación y revisión de código asistida en local: con el contexto de 1M tokens se puede alimentar el modelo con árboles de proyecto enteros o repositorios medianos y hacer preguntas de refactorización, siempre que el rendimiento multiconsulta sea suficiente para el flujo de trabajo.
-- Investigación sobre cuantización en Turing: la ficha documenta una configuración reproducible de compressed-tensors con kernels Marlin, Humming y emulación MXFP8, útil como plantilla para adaptar otros MoE recientes a SM75.
+- Despliegue local en estaciones de trabajo con RTX 2080 Ti: el checkpoint está diseñado y validado para cargarse en vLLM nativo sobre 2× RTX 2080 Ti 22G con TP2, lo que permite disponer de un MoE de 35B con visión en hardware de consumo de generación Turing sin modelos borrador ni servicios externos.
+- Atención al cliente automatizada bilingüe (inglés/chino): con hasta 1M de tokens de contexto y prefix caching habilitado, el modelo sostiene conversaciones multiturno con historial extenso o documentos de referencia largos sin truncar.
+- Asistentes con tool calling: los parsers `qwen4` de herramienta y razonamiento permiten integrar el modelo en orquestadores de agentes que invocan APIs o funciones externas en pipelines de automatización.
+- Análisis de documentos con imágenes: la torre de visión cuantizada y el pipeline image-text-to-text permiten extraer información de capturas, formularios o gráficos combinados con texto largo.
+- Procesamiento por lotes en servidor: con unos 600 tok/s agregados a 16 peticiones concurrentes (`--max-num-seqs 32`), es adecuado para colas de generación/categorización con varias solicitudes simultáneas en una máquina de dos GPUs.
+- Generación de código y soporte técnico en entornos con hardware restringido o air-gapped: el despliegue usa `HF_HUB_OFFLINE=1` y `TRANSFORMERS_OFFLINE=1`, lo que encaja en entornos sin acceso a Internet.
+- Prototipado de agentes con visión y razonamiento: el modo de razonamiento y las herramientas combinados con contexto de 1M permiten probar flujos multi-paso de agente antes de migrar a hardware mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor sí reporta medidas de rendimiento de serving en 2× RTX 2080 Ti 22G con vLLM `0.36.0rc1.dev802`:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí hay datos de rendimiento medidos por el autor sobre 2× RTX 2080 Ti 22G con vLLM 0.36.0rc1.dev802:
 
 | Metrica | Valor medido |
 |---|---|
-| Decodificación single-stream | Más de 70 tok/s (sin MTP ni DFlash) |
-| Throughput agregado | Aproximadamente 600 tok/s con 16 hilos concurrentes |
-| Aceptación de MTP (decodificación especulativa) | Aproximadamente 60 %, sin aceleración neta en SM75 |
-| Contexto verificado | 1M tokens (`--max_model_len auto`, KV `fp8_per_token_head`) |
-| Visión | Verificada de extremo a extremo, `finish=stop` |
+| Decodificación por stream | 70+ tok/s (sin MTP, sin DFlash) |
+| Rendimiento agregado | ~600 tok/s a 16 hilos concurrentes |
+| Contexto máximo verificado | 1M de tokens (`--max_model_len auto`, KV cache `fp8_per_token_head`) |
+| Aceptación MTP | ~60 % (sin aceleración neta en SM75; desactivado por defecto) |
+| Visión | Verificada de extremo a extremo, finish=stop |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint pesa aproximadamente 38,2 GiB en disco. El autor lo ejecuta con `--gpu_memory_utilization 0.97` sobre 2× RTX 2080 Ti 22G (44 GB de VRAM total) con tensor parallel de 2; no se documenta un mínimo de VRAM por debajo de esa configuración. La tabla PLE/Engram en FP8 se descarga a disco mediante mmap, por lo que no ocupa VRAM de forma permanente.
-- GPU verificadas: 2× NVIDIA RTX 2080 Ti 22G, arquitectura Turing, SM75 (CUDA Capability 7.5). Es la única configuración validada en la model card.
-- Compatibilidad consumer: sí, en RTX 2080 Ti. Las rutas de kernel (Marlin int4, Humming int4, emulación MXFP8) dependen de SM75, por lo que en GPUs más modernas no está validado por el autor.
-- Software de despliegue: vLLM en la build nativa de sunshinejnjn/qwen4-sm75-sm121a-native (SM75), versión `0.36.0rc1.dev802`. No se menciona soporte para llama.cpp, Ollama ni TGI.
-- Ajustes clave documentados: `--tensor-parallel-size 2`, `--kv-cache-dtype fp8_per_token_head`, `--moe-backend marlin`, `--kernel-config '{"linear_backend_per_quant": {"mxfp8": "emulation"}}'`, `--engram-config '{"disk_offload": true, "cpu_offload": false}'`, `--dtype float16`, `--max-num-seqs 32`, `--max-num-batched-tokens 8192`, `--enable-prefix-caching`, `--enable-chunked-prefill`, `--async-scheduling`.
-- Latencia y throughput estimados: los valores medidos arriba son la única referencia; no hay datos de latencia p95 ni de tiempo a primer token.
+- VRAM estimada: no disponible como cifra oficial del autor. Los pesos ocupan aproximadamente 38,2 GiB (41.024.399.228 bytes); el despliegue validado usa 2× RTX 2080 Ti de 22G (44 GB totales) con `--gpu_memory_utilization 0.97`, TP2 y tabla PLE/Engram descargada en disco.
+- GPU recomendadas: configuración validada de 2× NVIDIA RTX 2080 Ti 22G (SM75, Turing). Hardware con soporte nativo de MXFP8/FP8 y kernels Marlin/Humming más modernos no aparece probado en la información proporcionada.
+- En tarjeta de consumo: sí, en 2× RTX 2080 Ti 22G; no se documenta el comportamiento en una sola GPU ni en GPUs de menor VRAM.
+- Opciones de despliegue: vLLM (build nativo con soporte SM75 en el repositorio sunshinejnjn/qwen4-sm75-sm121a-native, vLLM 0.36.0rc1.dev802); no se mencionan llama.cpp, Ollama ni TGI.
+- Lanzamiento de referencia: servicio systemd `vllm-qwen4.service`, puerto 8002, con `--tensor-parallel-size 2`, `--moe-backend marlin`, `--kernel-config '{"linear_backend_per_quant": {"mxfp8": "emulation"}}'`, `--kv-cache-dtype fp8_per_token_head`, `--dtype float16`, `--max-num-seqs 32`, `--max-num-batched-tokens 8192`, `--enable-prefix-caching` y `--enable-chunked-prefill`.
+- Latencia y throughput: 70+ tok/s por stream y ~600 tok/s agregados a 16 concurrentes, según medición del autor; no se reportan cifras de latencia de primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disposicion |
-|---|---|---|---|---|---|
-| jnjn/Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti | 35B totales / 3B activos (sin verificar) | 1M declarado | en, zh | Apache 2.0 | Derivación cuantizada para SM75, 0 descargas y 0 likes en el momento de la ficha |
-| Michael6789/Swift-Qwen4-35B-A3B-AWQ-W4A16-GS128 | 35B totales / 3B activos (sin verificar) | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha (deriva de ukisai/Swift-Qwen4-35B-A3B) | Predecesor directo del que se conserva el backbone de lenguaje |
-| ukisai/Swift-Qwen4-35B-A3B | 35B totales / 3B activos (sin verificar) | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Modelo base en BF16; requiere VRAM muy superior a la de esta derivación |
-| dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 | 35B totales / 3B activos (sin verificar) | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Fuente de la tabla PLE/Engram FP8-E4M3 utilizada en esta derivación |
+| Modelo | Relacion | Cuantizacion / formato | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| jnjn/Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti | Derivado SW75 del upstream | AWQ int4 gs128 + MXFP8 + int4 RTN; safetensors | 1M (etiqueta, verificado) | 2× RTX 2080 Ti 22G (SM75) | Apache-2.0 | Hugging Face, 58 descargas, 1 like |
+| Michael6789/Swift-Qwen4-35B-A3B-AWQ-W4A16-GS128 | Cuantización AWQ W4A16 gs128 del mismo fine-tune; backbone idéntico | AWQ W4A16 int4 gs128 | No disponible en la información | No disponible | No disponible en la información | Hugging Face (enlazado en la model card) |
+| ukisai/Swift-Qwen4-35B-A3B | Fine-tune Swift en BF16 | BF16 | No disponible en la información | No disponible | No disponible en la información | Hugging Face (enlazado) |
+| dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 | Origen de la tabla PLE/Engram FP8 usada en este derivado | NVFP4 (no confirmado por el autor) | No disponible en la información | No disponible | No disponible | Hugging Face (referenciado) |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
+No hay datos de benchmarks comparativos disponibles, por lo que la comparación se limita a formato, objetivo de hardware y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ámbito de cuantización: el autor advierte explícitamente de que el recuento de parámetros del identificador no está verificado; no se debe inferir el tamaño real de los pesos ni la VRAM a partir de él.
-- Compatibilidad de hardware: los kernels seleccionados (Marlin int4, Humming int4, emulación MXFP8) y los ajustes de serving están validados únicamente en 2× RTX 2080 Ti 22G (SM75) con una build concreta de vLLM, no en GPUs Ampere, Ada u Hopper.
-- Cuantización agresiva: el backbone de lenguaje corre en int4 W4A16 y el lm_head y la atención de visión en MXFP8 emulado sobre Turing; cabe esperar degradación de calidad frente al modelo BF16 original, aunque no se publican evaluaciones que la cuantifiquen.
-- Visión parcialmente reconstruida: la torre de visión pasa de BF16 a MXFP8 e int4, con fc2 forzado a per-channel por restricciones de divisibilidad de group size. La verificación del autor se limita a una prueba cualitativa ("image understanding accurate"), sin benchmark de visión.
-- Decodificación especulativa: el módulo MTP solo se carga porque el autor puede draftear, pero en SM75 no ofrece aceleración neta (60 % de aceptación). Debe dejarse desactivada; no debe contarse con ese rendimiento extra.
-- Idiomas: solo inglés y chino. No hay evidencia de calidad en castellano ni en otros idiomas.
-- Sesgos y alucinación: no se han publicado análisis de sesgos, evaluaciones de seguridad ni tasas de alucinación para esta derivación.
-- Descarga a disco de la tabla PLE/Engram: el despliegue asume `disk_offload` con mmap; su rendimiento dependerá del almacenamiento local y no está cuantificado.
-- Estado del modelo: versión v0.1, publicada el 2026-12-25, con 0 descargas y 0 likes; no es un modelo validado por la comunidad y conviene probarlo antes de usarlo en producción.
-- Licencia: Apache 2.0 según la model card, pero conviene verificar las condiciones del modelo base ukisai/Swift-Qwen4-35B-A3B y de los artefactos reutilizados (tabla FP8 de dealignai) antes de un uso comercial.
+- Solo dos idiomas documentados (en, zh); el rendimiento fuera de ellos no está evaluado.
+- Riesgo de alucinación típico de modelos de lenguaje: no se documentan tasas de error ni mecanismos de mitigación específicos.
+- Ajustes de cuantización específicos de SM75: los grupos de cuantización (gs32 en MTP y atención de visión, per-channel en fc2) se eligieron por las limitaciones de Marlin Mora y Humming en Turing. Deben revisarse si se despliega en otras arquitecturas.
+- La decodificación especulativa con MTP (tasa de aceptación ~60 %) no ofrece aceleración en SM75 y está desactivada por defecto.
+- Los kernels MXFP8 (lm_head, atención de visión) se ejecutan por emulación en Turing, lo que puede implicar mayor coste que en GPUs con soporte nativo FP8.
+- Usa `--trust-remote-code` en la receta de despliegue; conviene auditar el código del repositorio antes de ejecutarlo.
+- Requiere builds de vLLM no estándar con parches SM75 (repositorio sunshinejnjn/qwen4-sm75-sm121a-native), lo que limita la portabilidad y el soporte comunitario.
+- La tabla PLE/Engram requiere descarga en disco; sin ella, la presión de VRAM para la caché KV aumenta considerablemente.
+- Los 58 descargas y 1 like indican una adopción muy baja y poco contraste externo; el recuento de parámetros no está verificado.
+- Licencia Apache-2.0 (permisiva, con uso comercial permitido), pero el proveedor no garantiza que la tabla PLE/Engram tomada de terceros haya sido revalidada con la misma licencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jnjn/Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti
-- Modelo base BF16: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Cuantización AWQ W4A16 GS128 de referencia: https://huggingface.co/Michael6789/Swift-Qwen4-35B-A3B-AWQ-W4A16-GS128
-- Repositorio de la build nativa de vLLM para SM75: https://github.com/sunshinejnjn/qwen4-sm75-sm121a-native
+- Hugging Face: https://huggingface.co/jnjn/Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti
+- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Cuantización AWQ W4A16 de referencia: https://huggingface.co/Michael6789/Swift-Qwen4-35B-A3B-AWQ-W4A16-GS128
+- Origen de la tabla PLE/Engram FP8 (referenciado por el autor): dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
+- Build nativo de vLLM para SM75: https://github.com/sunshinejnjn/qwen4-sm75-sm121a-native

@@ -2,101 +2,91 @@
 
 ## Resumen
 
-`qwen4-35b-a3b-softspace-1t-shadow` es un ajuste fino (fine-tune) de pesos estáticos del modelo `Qwen/Qwen4-35B-A3B`, desarrollado por Merlin Numa (Aquarius Lab). Está orientado a ingeniería de software, flujos de trabajo en terminal Linux, tool calling estructurado y fiabilidad en agentes de contexto largo. El modelo conserva la arquitectura MoE del modelo base (35B de parámetros totales, 3B activos, según el propio identificador) y añade un adaptador LoRA entrenado sobre las 40 capas del transformer, luego fusionado en `bf16` en 33 shards de safetensors.
+`qwen4-35b-a3b-softspace-1t-shadow` es un ajuste fino de pesos estáticos del modelo `Qwen/Qwen4-35B-A3B`, publicado por merlin-numa (Aquarius Lab / Merlin Numa). Se distribuye como un repositorio autocontenido que incluye tanto los pesos comprimidos como el runtime nativo `jolt` (C11/CUDA) y una pasarela compatible con la API de OpenAI, de modo que no requiere PyTorch, Ollama ni vLLM para su ejecución.
 
-La innovación metodológica que declara el autor es el entrenamiento "pure-softspace exact 40-layer chain-rule backpropagation" en una única GPU de consumo de 8 GB, con actualizaciones calculadas mediante retropropagación analítica a través de todas las capas (30 capas Gated DeltaNet y 10 capas de atención GQA), el router MoE de 256 expertos y los expertos compartidos SwiGLU. Además, el repositorio incluye un "cartucho" JOLT de contexto `O(1)` declarado para hasta 1 billón de tokens, empaquetado en el directorio `softspace/`.
+El modelo hereda la arquitectura MoE del Qwen4-35B-A3B (35 mil millones de parámetros totales, 40 capas y 256 expertos por capa, es decir, 10.240 expertos) y aplica un esquema de compresión propietario `pbit x pulsar` `h32-e8v-3.25b` que reduce los pesos a 16,953 GiB, frente a los 106 GB de los shards en bf16. Además incluye un adaptador `mlora` de 25,94 MiB entrenado mediante retropropagación analítica de regla de cadena de 40 capas.
 
-Es relevante ahora porque propone un caso extremo de eficiencia: ajustar un modelo MoE de 35B con solo 8 GB de VRAM y desplegarlo con contexto declarado de hasta 262.144 tokens o 1T mediante un mecanismo de caché de tamaño fijo (56,88 MiB). No obstante, todas las cifras de rendimiento provienen del propio autor y no de evaluaciones independientes, y el modelo no registra descargas ni likes en el momento de la ficha.
+Su relevancia inmediata reside en el objetivo declarado: ejecución de agentes de código y tareas de ingeniería de software (etiquetas `coding-agent`, `software-engineering`, `terminal-bench`) en GPUs de consumo de 8 GB con todos los expertos residentes en VRAM y sin swap. La licencia es Apache 2.0, con soporte declarado únicamente para inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 30 capas Gated DeltaNet (atención lineal) + 10 capas de atención GQA, PLE en capa 1, expertos compartidos SwiGLU y router MoE de 256 expertos |
-| Parametros totales | 35B (según el identificador del modelo; no verificado) |
-| Parametros activos | 3B (según el identificador del modelo; no verificado) |
-| Longitud de contexto | Declarada: hasta 262.144 tokens y hasta 1 billón de tokens mediante el cartucho JOLT `O(1)`; la longitud nativa del modelo base no está disponible |
-| Tipos de cuantizacion | Conversión declarada a FP8 y Q8_0 a partir de los pesos `bf16`; cuantización nativa no disponible |
+| Arquitectura | MoE (mezcla de expertos) del tipo Qwen4, con backbone denso y capas de atención lineal (`linear_attn`) y atención estándar (`self_attn`) |
+| Parámetros totales | 35B (heredados del modelo base `Qwen/Qwen4-35B-A3B`; el recuento no está verificado por el autor) |
+| Parámetros activos | A3B (aproximadamente 3B activos, según la nomenclatura del modelo base); el autor no publica cifra verificada |
+| Longitud de contexto | No disponible de forma explícita. La model card menciona una "kv cavity" `o(1)` de 262.144 a 1T (interpretable como ventana de contexto gestionada en tiempo constante), pero no se especifica un valor de contexto validado |
+| Tipos de cuantización | Esquema propietario `pbit x pulsar h32-e8v-3.25b` (slabs alineados a 4096 bits); backbone denso en bf16, `lm_head` en q8, expertos MoE en `e8v-3.25b`. Exportación PEFT LoRA estándar en safetensors. No se documentan GGUF, GPTQ ni AWQ |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (33 shards en `bf16`), además de adaptador PEFT y cartucho `HWM1MLR2` en el directorio `softspace/` |
+| Formato de pesos | `jolt` nativo (`qwen4_e8v_softspace.bin`, magic `Q4SSE8V1`), `HWM1MLR2` para el adaptador `mlora`, y `adapter_model.safetensors` para el adaptador PEFT (r=16, `lora_alpha=24.0`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen4-35B-A3B` y mantiene su estructura híbrida: 30 capas de atención lineal Gated DeltaNet, 10 capas de atención GQA, un componente PLE en la capa 1, expertos compartidos SwiGLU y un router MoE con 256 expertos. El ajuste afecta a 160 matrices repartidas en cuatro puntos de entrada por capa: `linear_attn.out_proj` / `self_attn.o_proj` (site 0), `mlp.shared_expert.down_proj` (site 1), `linear_attn.in_proj_qkv` / `self_attn.q_proj` (site 2) y `mlp.gate`, el router MoE (site 3). Cada actualización es un LoRA de rango 16 con `scale=1.5`, lo que suma 13.598.720 parámetros entrenados; tras el entrenamiento, todos los deltas se fusionan en `bf16` dentro de los 33 shards (`W_merged = bf16_rne(W_base + scale * (B @ A))`).
+La arquitectura base es la del MoE Qwen4: 40 capas, 256 expertos por capa (10.240 en total), un experto compartido (`shared_expert`) y enrutadores `mlp.gate`, junto con tensores densos de embeddings, atención lineal y atención propia. El ajuste fino no modifica los pesos estáticos del backbone: se limita a añadir 160 matrices entrenadas (320 tensores de rango 16, 13.598.720 parámetros entrenables) distribuidas en las 40 capas y cuatro sitios lineales de entrada, empaquetadas en `softspace/qwen4_exact40l_r3_075x.mlora.hwm1` (25,94 MiB) y montadas en 1,57 ms.
 
-El entrenamiento declarado se realizó en tres rondas iterativas, con 292 pasos de AdamW en fp32 sobre 1.323 bins empaquetados de longitud máxima 512, con un pico de VRAM de 6.774 MiB y 0 MiB de swap. El currículo combina trayectorias multiturno sintéticas de 48 tareas de programación y terminal (etiquetas think), 360 trayectorias propias de herramientas, recuperación de errores y sistemas, y disciplina de formateo JSON en una sola línea. El autor afirma que no hubo contaminación con los conjuntos `datacurve/deep-swe` ni `harborframework/terminal-bench-2.1` (`split_leak_count == 0`). La retropropagación exacta de 40 capas se verificó con diferencias finitas (`< 1.11e-5`), con fuga entre secuencias de 0.000e+00 y crosstalk de subespacio de 1.74e-15. El autor también declara 54 teoremas verificados en Lean 4.37.1 y una prueba de rechazo ante manipulación en 128/128 casos para el cartucho 1-bit `HWM1MLR2`.
+El entrenamiento del adaptador se realizó con retropropagación analítica exacta de regla de cadena sobre las 40 capas, en el que el autor denomina modo "shadow": entrenamiento offline en fp32 `n4` con redondeo estocástico `apex-100`. Las tablas PLE n-gram de la capa 1 no se duplican en el repositorio: se cargan directamente desde los 12 shards originales del modelo base mediante `pread`. Los artefactos están protegidos con sellos `pulsar imp-9` de 224 bits que rechazan cualquier manipulación de 1 bit (128/128). No se documentan datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto orientada a código en Python, JavaScript, Go, Rust y C, según el conjunto de evaluación propio del autor.
-- Flujos de trabajo en terminal Linux, con recuperación de errores y disciplina de formato.
-- Tool calling y function calling estructurado, con salida JSON compacta en una línea.
-- Razonamiento de varios pasos y comportamiento de agente (tags de razonamiento con límite configurable en el modo thinking; el think cap declarado es 448).
-- Modo thinking opcional; el autor reporta 95,83% frente a 83,33% en su evaluación de 24 tareas.
-- Memoria de contexto largo mediante el cartucho JOLT `O(1)` declarado para hasta 262.144 tokens, con una prueba de recuperación de aguja ("needle recall") superada en 53.993 tokens.
-- Soporte de imagen-texto según la etiqueta `image-text-to-text`; el autor no detalla esta capacidad en la model card.
-- Compatibilidad declarada con vLLM, llama.cpp (con `convert_hf_to_gguf.py`), transformers y el servidor propio JOLT para GPU de consumo de 8 GB.
+- Generación de texto en inglés con modo de razonamiento opcional: el gateway extrae las etiquetas think de la salida.
+- Programación y tareas de ingeniería de software: etiquetado explícito como `coding-agent` y `software-engineering`, orientado a `terminal-bench`.
+- Tool calling y function calling sobre la API compatible con OpenAI (`/v1/chat/completions`), con ejemplos para SDK de OpenAI.
+- Ejecución de agentes en un único paso hacia delante por turno: bajo `--strict-openevals` se garantizan 0 reintentos ocultos, 0 mutación del prompt y 1 forward pass por turno.
+- Streaming SSE a través de la pasarela incluida.
+- Gestión de contexto de ventana amplia mediante "kv cavity" `o(1)`, con rangos declarados de 262.144 a 1T (sin validación independiente publicada).
+- Módulos de prueba formal en Lean 4.37.1 incluidos en el repositorio (11 módulos, 0 `sorry`, 0 axiomas personalizados).
+- No dispone de capacidades de visión, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Corrección de errores en repositorios multi-lenguaje: el modelo se evalúa en tareas de Python, JavaScript, Go, Rust y C; se usaría como agente que recibe un fallo y produce un parche, con el modo thinking activado para tareas complejas.
-- Automatización de terminal Linux: gestiona comandos, interpreta salidas y aplica recuperación ante errores, lo que permite integrarlo en pipelines de operaciones que ejecutan scripts sobre entornos contenedorizados.
-- Agentes de programación con tool calling: la salida JSON en una sola línea y el soporte de varias vueltas en `Pi 1.10.0` lo hacen apto para orquestadores de herramientas que esperan respuestas estructuradas sin reintentos ocultos.
-- Revisión y formateo de código en CI: la disciplina de formato declarada y la paridad exacta en la fusión de pesos permiten fijar su comportamiento y usar una única pasada por turno para analizar diffs.
-- Atención técnica con contexto muy largo: con el cartucho JOLT se puede alimentar el modelo con documentación extensa; el autor valida la recuperación de información en 53.993 tokens, lo que sirve para consultas sobre manuales o bases de código grandes.
-- Despliegue en estaciones de trabajo con una única GPU de 8 GB: el cartucho de 26 MiB, la cavidad KV fija de 56,88 MiB y un throughput declarado de 70,95 tok/s con `b=4` permiten servir el modelo localmente sin swap.
-- Experimentación académica en entrenamiento eficiente: la técnica de retropropagación exacta de 40 capas en 6,8 GB de VRAM es un caso de referencia para quienes investigan ajuste fino de modelos MoE grandes con recursos limitados.
+- Agentes de terminal automatizados: el modelo está etiquetado para `terminal-bench` y se sirve mediante una pasarela con tool calling, por lo que puede encadenar comandos de shell con un único forward pass por turno y sin reintentos ocultos, algo deseable en entornos de evaluación reproducibles.
+- Asistentes de código en pipelines de CI/CD: el adaptador PEFT en safetensors permite integrar el ajuste en flujos con `transformers` + `peft`, o bien cargar el motor `jolt` directamente para revisión de parches y generación de tests.
+- Ejecución en estaciones de trabajo de 8 GB de VRAM: al mantener los 10.240 expertos residentes en VRAM con 0 B de swap, permite servir el modelo en GPU de consumo donde un 35B en bf16 no cabría.
+- Despliegue con presupuesto de memoria de host limitado (8-16 GB de RAM): el modo `NVME_STREAM=1` con `io_uring` sirve los pesos desde NVMe sin swap, adecuado para entornos de desarrollo en portátiles.
+- Servidor interno compatible con OpenAI: la pasarela en Python estándar expone `/v1/chat/completions`, de modo que herramientas existentes que apuntan a la API de OpenAI pueden redirigirse al endpoint local sin adaptadores.
+- Reproducibilidad y auditoría de modelos: las sumas SHA-256 publicadas y los sellos de integridad de 1 bit permiten verificar que los pesos y el adaptador no se han manipulado, útil en entornos regulados o de investigación.
+- Investigación sobre compresión extrema de MoE: el repositorio sirve como referencia ejecutable del esquema `pbit x pulsar` y de la retropropagación exacta de 40 capas, con runtime C11/CUDA incluido.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden del autor y de su propio banco de 24 tareas (12 de SWE y 12 de terminal), evaluado con `pass@1` y cero reintentos ocultos. No se han publicado resultados independientes en benchmarks estándar como MMLU, HumanEval o GSM8K.
-
-| Checkpoint | Modo | Combinado (24 tareas) | SWE retenido | Terminal retenido | Anclas 4/4 | Fugas CJK |
-|---|---|---|---|---|---|---|
-| Qwen/Qwen4-35B-A3B (base) | no-thinking | 18/24 (75,00%) | 7/12 (58,33%) | 11/12 (91,67%) | 4/4 | 0 |
-| rlvr_v2 previo (solo 4 últimas capas) | no-thinking | 19/24 (79,17%) | 8/12 (66,67%) | 11/12 (91,67%) | 3/4 | 0 |
-| qwen4-35b-a3b-softspace-1t-shadow (r3_075x) | no-thinking | 20/24 (83,33%) | 10/12 (83,33%) | 10/12 (83,33%) | 4/4 | 0 |
-| qwen4-35b-a3b-softspace-1t-shadow (r3_075x) | thinking (cap 448) | 23/24 (95,83%) | 11/12 (91,67%) | 12/12 (100,0%) | 4/4 | 0 |
-
-Puertas adicionales declaradas por el autor: paridad de fusión `bf16` con 160/160 matrices fusionadas sin NaN ni Inf y `max_abs_forward_err = 2.98e-06`; 26 de 33 shards idénticos bit a bit al upstream; compatibilidad `--strict-openevals` con 4/4 turnos parseados y `N_CONCURRENT=4` en 1,53 s; prueba de aguja en 53.993 tokens superada; 54/54 teoremas en Lean 4.37.1 sin axiomas propios.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona etiquetas `terminal-bench` y `openevals` y un modo `--strict-openevals`, pero no incluye puntuaciones numéricas ni comparaciones publicadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Para los pesos fusionados en `bf16` de un modelo etiquetado como 35B el autor no publica requisito de VRAM; la cifra no se puede inferir por la nota de tamaño sin verificar.
-- VRAM declarada para entrenamiento: pico de 6.774 MiB en una única GPU de consumo de 8 GB, con 0 MiB de swap.
-- GPU recomendadas: no disponibles en la información proporcionada; el autor menciona GPU de consumo de 8 GB para el entrenamiento y para la ruta `track b` con JOLT.
-- Despliegue en GPU de consumo: ruta nativa JOLT en el directorio `softspace/`, con cartucho de 26 MiB y cavidad KV fija de 56,88 MiB hasta 262.144–1T tokens.
-- Opciones de despliegue: vLLM, llama.cpp (`convert_hf_to_gguf.py`), transformers, cuantizaciones FP8 y Q8_0, y el servidor JOLT del propio autor.
-- Latencia y throughput declarados: 70,95 tok/s con `b=4` en la ruta JOLT, escritura caliente del cartucho en 1,57 ms, y 4/4 turnos en 1,53 s con concurrencia 4 según la prueba de openevals.
+- VRAM para inferencia: el autor indica que el conjunto completo cabe en 16,953 GiB de pesos, con los 10.240 expertos residentes en VRAM en cualquier GPU de 24 GB o más, y ejecución limpia en una GPU de consumo de 8 GB con 0 B de swap.
+- GPU recomendadas: según la guía `END_USER_GUIDE.md`, perfiles para 24 GB o más de VRAM, para 8-16 GB de VRAM y para equipos con poca RAM mediante streaming `io_uring` de NVMe. No se nombran modelos concretos de GPU en la información disponible.
+- GPU de consumo: sí, el autor declara ejecución en GPU de 8 GB.
+- Despliegue: runtime nativo `jolt` (C11/CUDA/AVX2, compilado con `make pulsar bin/qwen4_swarm_cuda`) más pasarela OpenAI en Python estándar. El autor indica explícitamente que no usa PyTorch, Ollama ni vLLM. También es posible cargar el adaptador PEFT con `transformers`.
+- Almacenamiento: el repositorio ocupa 131,9 GB; la guía de inicio rápido recomienda al menos 65 GiB libres en NVMe/SSD.
+- Latencia y throughput: no disponibles. El único dato temporal es el montaje del adaptador `mlora` en 1,57 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qwen4-35b-a3b-softspace-1t-shadow | 35B / 3B (no verificado) | hasta 1T vía JOLT (declarado) | 83,33% (no-thinking) y 95,83% (thinking) en banco propio de 24 tareas | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B / 3B (no verificado) | no disponible | 75,00% en el mismo banco del autor | no disponible (previsiblemente la del modelo base, no confirmada) | Hugging Face |
-| rlvr_v2 previo (solo 4 últimas capas) | no disponible | no disponible | 79,17% en el mismo banco del autor | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `qwen4-35b-a3b-softspace-1t-shadow` | 35B totales / ~3B activos | No disponible (cavity declarada 262.144-1T) | Apache 2.0 | Hugging Face, repositorio autocontenido |
+| `Qwen/Qwen4-35B-A3B` (modelo base) | 35B totales / ~3B activos | No disponible | Apache 2.0 (heredada) | Hugging Face, shards bf16 de 106 GB |
+| Otras alternativas de MoE de ~35B | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de comparaciones con otros modelos de la misma categoría fuera del ecosistema del autor.
+La única comparación documentada es con el modelo base: el ajuste reduce el tamaño en disco 6,2 veces (16,953 GiB frente a 106 GB en bf16), añade un adaptador `mlora` de 25,94 MiB y se acompaña de runtime propio. No se han proporcionado datos de otros modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Todas las métricas de rendimiento, VRAM, throughput y pruebas formales provienen exclusivamente del autor del modelo; no hay evaluación independiente ni resultados en benchmarks ampliamente aceptados.
-- El alcance del recuento de parámetros no está verificado: el tamaño de 35B/3B procede del identificador del modelo y no debe inferirse de él ni el tamaño de los pesos ni la VRAM necesaria.
-- Únicamente inglés (`en`): no hay evidencia de capacidades multilingües y las pruebas de "fuga CJK" indican que el autor vigila la aparición de caracteres de ese bloque, sin que se documento el soporte de otros idiomas.
-- El contexto de hasta 1 billón de tokens depende del cartucho JOLT y de su servidor; la longitud de contexto del modelo base no se detalla, de modo que en despliegues estándar de vLLM o llama.cpp el contexto efectivo será otro.
-- La evaluación se limita a 24 tareas propias, con posible sesgo de diseño hacia las características entrenadas (formato JSON, terminal, recuperación de errores).
-- Riesgo de alucinación no cuantificado; no se documentan análisis de sesgos.
-- El directorio `softspace/` incluye componentes propietarios y un cartucho de un solo bit (`HWM1MLR2`) cuya portabilidad fuera del stack JOLT no está documentada; verificar el tamaño real del repo (113,7 GB) antes de descargarlo.
-- La licencia Apache 2.0 del fine-tune permite uso comercial, pero conviene confirmar la licencia efectiva del modelo base `Qwen/Qwen4-35B-A3B` antes de producción.
-- El modelo no registra descargas ni likes; carece de validación de la comunidad.
-- El entrenamiento usó trayectorias sintéticas y propias; existe riesgo de sobreajuste a los formatos de esas tareas concretas.
+- Idioma: solo se declara inglés; no hay garantía de calidad en castellano ni en otros idiomas.
+- Longitud de contexto: la model card describe una "kv cavity" `o(1)` de 262.144 a 1T, pero no publica una ventana de contexto validada ni benchmarks de recuperación en contexto largo.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de sesgo; al ser un ajuste sobre un MoE de 35B sin datos de entrenamiento documentados, no es posible estimar su fiabilidad factual.
+- Entrenamiento no documentado: se desconocen el corpus, el número de tokens y si hubo etapas de alineación (RLHF/DPO). El adaptador se entrenó con un método propietario (retropropagación analítica exacta) sin comparación pública frente a métodos estándar.
+- Recuento de parámetros sin verificar: el propio aviso de Hugging Face indica que el recuento no está verificado y que no debe inferirse el tamaño real de pesos ni la VRAM a partir de él.
+- Runtime propietario: el motor `jolt` y el formato `pbit x pulsar` son específicos del autor; la portabilidad a vLLM, llama.cpp, Ollama o TGI no está soportada. El camino alternativo es el adaptador PEFT en safetensors, que requiere cargar el modelo base en bf16 y, por tanto, mucho más hardware.
+- Dependencia de shards externos: los 12 shards PLE de la capa 1 no están en el repositorio y se descargan en el primer arranque, lo que introduce una dependencia de red y de disponibilidad del modelo base.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `Qwen/Qwen4-35B-A3B` antes de desplegar en producción.
+- Validación independiente: no hay resultados de benchmarks publicados ni evaluaciones de terceros; las afirmaciones de rendimiento proceden únicamente del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/merlin-numa/qwen4-35b-a3b-softspace-1t-shadow
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de evaluación citado (sin enlace proporcionado): `datacurve/deep-swe`
-- Repositorio de evaluación citado (sin enlace proporcionado): `harborframework/terminal-bench-2.1`
-- Otros enlaces relevantes: no disponibles en la información proporcionada.
+- Repositorio del runtime en GitHub: https://github.com/libdense/qwen4-35b-a3b-softspace-1t
+- Guía de usuario y API: `END_USER_GUIDE.md` dentro del repositorio de Hugging Face
+- Scripts de despliegue: `scripts/serve_softspace_qwen4.sh` y `scripts/download_weights.py` dentro del repositorio

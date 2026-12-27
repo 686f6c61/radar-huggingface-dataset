@@ -1,94 +1,89 @@
 # OmarHelmy/fair-rooftop
 
 ## Resumen
+`OmarHelmy/fair-rooftop` (denominado fAIr RoofTop en la model card) es un modelo de clasificación de imágenes que asigna el material del tejado a una huella de edificio ya conocida, a partir de ortofotografía RGB de dron o aérea en zoom 19 o 20. Lo publica el usuario OmarHelmy de Hugging Face en el contexto del proyecto HOTOSM-fAIr-RoofTop de Omdena, orientado a cartografía humanitaria en zonas de rápido crecimiento urbano. El modelo no detecta edificios: recibe la huella como entrada y la clasifica en una de seis clases: metal, hormigón, teja, paja (thatch), chapa (sheeting) u "other".
 
-fAIr RoofTop (`base-v2`) es un modelo de clasificacion de imagenes desarrollado por OmarHelmy en el contexto del proyecto fAIr de HOTOSM (Humanitarian OpenStreetMap Team). Su tarea concreta es asignar una clase de material de cubierta (metal, hormigon, tejas, paja, chapa u otro) a un edificio cuyo contorno ya se conoce, a partir de imagenes RGB aereas o de dron capturadas en zoom 19 o 20. No detecta edificios: el footprint del edificio es una entrada obligatoria del pipeline.
+Se trata de un modelo base de ~22 millones de parámetros construido sobre el backbone DINOv2 ViT-S/14 con registros (`timm/vit_small_patch14_reg4_dinov2.lvd142m`) y entrenado con 16.818 tejados extraídos de cuatro conjuntos de datos abiertos (Nacala-Roof-Material, KakumaAerial y Open Cities AI Challenge de Kampala, Monrovia y Dar es Salaam). Su relevancia práctica está en la arquitectura de despliegue: se distribuye como checkpoint de PyTorch y como ONNX (opset 18) con dos salidas que combinan logits de imagen y de tokens mediante una máscara de la huella, y está pensado para ser reentrenado con unas pocas centenas de etiquetas locales antes de usarse en una ciudad nueva.
 
-El modelo se apoya en el backbone DINOv2 ViT-S/14 con registros (`timm/vit_small_patch14_reg4_dinov2.lvd142m`) y produce dos salidas (logits de clase y logits por token) que se combinan con una mascara de la cubierta para obtener la prediccion final. Se distribuye como checkpoint PyTorch (`best.pt`) para reentrenamiento y como modelo ONNX (opset 18) para inferencia, con un tamano de repositorio de 0,2 GB.
+La model card es explícita sobre su régimen de uso: en las ciudades de entrenamiento alcanza 0,930 de accuracy (macro-F1 0,890) sobre 3.201 tejados, pero cae a 0,744 en Stellenbosch y Nairobi y a 0,857 en Accra, ambas no presentes en el entrenamiento. El ajuste fino con ~250 tejados de un barrio sube el accuracy local de 0,773 a 0,832–0,849 en Nairobi (zoom 20).
 
-Es relevante para la comunidad humanitaria y de cartografia porque esta disenado explicitamente como modelo base para ajuste fino local: con unas 250 cubiertas etiquetadas de un barrio se mejora la precision en el resto de la ciudad. Los pesos se publican bajo CC-BY-SA-4.0, condicionada por las licencias de las imagenes de entrenamiento (16.818 cubiertas en total).
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ViT-S/14 con registros (DINOv2), backbone `timm/vit_small_patch14_reg4_dinov2.lvd142m` |
-| Parametros totales | no disponible (backbone ViT-S/14; no se detalla el numero exacto en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 224x224) |
-| Tipos de cuantizacion | no disponible (se distribuye ONNX opset 18 y checkpoint PyTorch; no se listan cuantizaciones) |
-| Idiomas soportados | no disponible (modelo de imagen; no aplica idioma de texto) |
+| Arquitectura | ViT-S/14 (Vision Transformer, patch 14 uniforme) con 4 tokens de registro, backbone DINOv2 (timm) |
+| Parámetros totales | no disponible (backbone ViT-S/14: ~22 M) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana espacial fija de entrada 224×224 px |
+| Tipos de cuantización | versión ONNX cuantizada (tag `base_model:quantized`) y cuantizado en `best.onnx`; valores concretos de bits no disponibles |
+| Idiomas soportados | no aplica (modelo de visión); etiquetas en inglés |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | PyTorch (`best.pt`) y ONNX (`best.onnx`, opset 18) |
+| Formato de pesos | `best.pt` (checkpoint PyTorch con state dict `model`, `config`, `epoch`, `score`) y `best.onnx` (opset 18; entrada `image` N×3×224×224; salidas `cls_logits`, `token_logits`) |
 
 ## Arquitectura y entrenamiento
+El backbone es DINOv2 ViT-S/14 con 4 tokens de registro, inicializado con pesos de Meta bajo licencia Apache-2.0 y gestionado a través de `timm`. La entrada es un recorte cuadrado centrado en un único tejado a 224×224, y el modelo produce dos salidas: `cls_logits` (logits de clase por imagen) y `token_logits` (logits por token espacial). Ambas se combinan mediante una máscara de la huella del edificio para obtener la predicción final; por ello, una llamada estándar de clasificador de imagen no reproduce los resultados publicados y hay que usar el código de recorte y *pooling* del repositorio `OmdenaAI/HOTOSM-fAIr-RoofTop` (`src/fair_rooftop`).
 
-El modelo parte del backbone DINOv2 ViT-S/14 con registros preentrenado en `timm` (pesos DINOv2 de Meta bajo Apache-2.0). Sobre ese backbone se anade una cabeza que produce dos salidas: `cls_logits` (clasificacion global de la cubierta) y `token_logits` (prediccion por token). La inferencia requiere recortar un cuadrado alrededor de una cubierta concreta y combinar ambas salidas con la mascara de la cubierta mediante el codigo de cropping y pooling del repositorio RoofTop; una llamada estandar de clasificador de imagen no reproduce los resultados.
-
-El entrenamiento se realizo una sola vez (una semilla) con 16.818 cubiertas provenientes de imagenes de dron de Nacala (Mozambique, CC-BY-SA-4.0), KakumaAerial (Kakuma, Kenia, CC-BY-4.0) y el Open Cities AI Challenge (Kampala, Monrovia y Dar es Salaam; CC-BY-4.0 y ODbL). No se menciona el uso de RLHF, DPO ni tecnicas de alineacion; es un clasificador supervisado. El autor documenta que el modelo aprende unicamente las clases presentes en las etiquetas de entrenamiento y que un ajuste fino masivo con clases incompletas puede hacer olvidar las ausentes (por ejemplo, tras entrenar con 3.209 cubiertas sin paja, el F1 de paja cayo de 0,978 a 0,011), por lo que recomienda mezclar datos base en el ajuste fino.
+El entrenamiento usa 16.818 tejados procedentes de Nacala-Roof-Material (Mozambique), KakumaAerial (Kakuma, Kenia) y Open Cities AI Challenge (Kampala, Monrovia y Dar es Salaam), con etiquetas de ODbL-1.0 y re-imágenes CC-BY-4.0 o CC-BY-SA-4.0. La model card indica un único entrenamiento con una sola semilla (*one seed*), lo que reduce la fiabilidad estadística de las cifras. No se documentan en la información disponible el número de tokens de imagen vistos, la composición exacta del conjunto por clase, ni si se aplicaron RLHF o DPO, por lo que no son determinables.
 
 ## Capacidades
 
-- Clasificacion de material de cubierta en seis clases: metal, hormigon, tejas, paja, chapa y otro.
-- Entrada: recorte cuadrado de 224x224 alrededor de la cubierta, en imagenes RGB aereas o de dron a zoom 19 o 20.
-- Entrada obligatoria del footprint del edificio: no detecta ni segmenta edificios.
-- Salidas duales `cls_logits` y `token_logits` combinadas con mascara de la cubierta.
-- Ajuste fino local recomendado con unos cientos de etiquetas (aprox. 250 cubiertas de un barrio).
-- Despliegue en ONNX (opset 18) y PyTorch para reentrenamiento.
-- No soporta tool calling, agentes, generacion de texto ni capacidades multilingues de texto; es un clasificador de imagen.
+- Clasificación de material de tejado en seis clases: metal, hormigón, teja, paja (thatch), chapa (sheeting) y "other" (incluye amianto).
+- Clasificación a nivel de tejado condicionada a una huella de edificio dada, mediante logits por token y máscara de huella.
+- Operación sobre imagen RGB de ortofotografía aérea o de dron en niveles de zoom 19 y 20 (validado a zoom 20 para ajuste fino).
+- Distribución en dos formatos: checkpoint PyTorch para ajuste fino y ONNX opset 18 para inferencia.
+- Uso práctico como modelo base, reentrenable con unas ~250 etiquetas locales de un barrio; en pruebas subió el accuracy en seis de seis áreas al aplicar el ajuste fino en zoom 20.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión más allá de la clasificación, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Mapeo humanitario de materiales de cubierta: dado un conjunto de footprints de edificios (por ejemplo, de OpenStreetMap) y ortoimagenes a zoom 19-20, el modelo asigna el material de cada cubierta para inventarios de vulnerabilidad y planes de respuesta.
-- Priorizacion de intervenciones en asentamientos informales: distinguir chapa, metal y hormigon ayuda a identificar edificios con materiales mas ligeros o potencialmente peligrosos en campamentos y zonas periurbanas.
-- Deteccion de amianto (clase "otro"): aunque el autor advierte que el amianto tiende a confundirse con metal, el modelo puede usarse como primer filtro para revisar manualmente cubiertas clasificadas como "otro".
-- Cartografia asistida por voluntarios: integrar el modelo en flujos de HOTOSM para pre-clasificar miles de cubiertas y que los mapeadores validen solo las de baja confianza (el autor recomienda no responder por debajo de 0,50 de confianza).
-- Analisis de cambio e inventario por barrios: al ser un modelo base, tras un ajuste fino con 250 cubiertas locales se obtiene un clasificador especifico para una ciudad nueva; el autor reporta mejoras en seis de seis areas evaluadas (Nairobi de 0,773 a 0,832-0,849; Stellenbosch de 0,743 a 0,799-0,847 en zoom 20).
-- Estimacion de riesgo y planificacion urbana: combinar la clasificacion de material con datos de densidad de edificios para informes de resiliencia frente a lluvias, incendios o vientos.
-- Docencia e investigacion en teledeteccion: servir como ejemplo reproducido y abierto (CC-BY-SA-4.0) de clasificador por edificio con backbone DINOv2 y flujo de cropping por mascara.
+- Mapeo de material de cubiertas en zonas urbanas informales: dado un conjunto de huellas de edificios (OpenStreetMap o fotogrametría), el modelo asigna a cada una una de las seis clases de material para generar capas temáticas de riesgo estructural y sanitario.
+- Evaluación rápida de riesgo de incendio y de contaminación de fibras de amianto: la clase "other" agrupa el amianto, y la detección previa a inspección permite priorizar visitas de campo en barrios con predominio de metal y chapa.
+- Estimación de población y de expansión urbana por tipo de construcción: la clasificación del material complementa censos y footprints para inferir tipología constructiva y calidad habitacional a escala de barrio.
+- Pipelines de respuesta humanitaria sobre ortofotografía de dron: el formato ONNX opset 18 permite ejecutar en borde o en servidor sin dependencia de PyTorch, procesando mosaicos de zoom 19–20 en lotes y filtrando predicciones con confianza inferior a 0,50.
+- Control de cambios y seguimiento temporal: ejecutando el mismo modelo sobre imágenes de la misma zona en fechas distintas se detectan cambios de cubierta (por ejemplo, sustitución de teja por chapa tras un episodio climatológico).
+- Base para ajuste fino local en proyectos de cartografía comunitaria: un grupo con 250 etiquetas de su propio barrio puede adaptar el modelo y obtener mejoras documentadas de +0,05 a +0,10 en accuracy sobre el ajuste base.
+- Validación de etiquetas existentes en OpenStreetMap: la capa de confianza y la matriz de confusión permiten marcar tejados etiquetados con baja probabilidad para revisión humana antes de incorporarlos al mapa.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de prueba (zoom 19) | Cubiertas | Accuracy | macro-F1 |
+| Conjunto de prueba (zoom 19) | Tejados | Accuracy | macro-F1 |
 |---|---:|---:|---:|
-| Areas reservadas de las ciudades de entrenamiento (etiquetas verificadas) | 2.646 | 0,952 | 0,910 |
-| Stellenbosch y Nairobi (no vistas en entrenamiento) | 551 | 0,744 | 0,358 |
-| Accra (no vista en entrenamiento) | 3.470 | 0,857 | 0,271 |
-| Dar es Salaam (5 de sus escenas en entrenamiento, etiquetas verificadas) | 3.618 | 0,714 | 0,407 |
+| Áreas reservadas de las ciudades de entrenamiento, todos los tejados | 3.201 | 0.930 | 0.890 |
+| Las mismas áreas, solo etiquetas revisadas | 2.646 | 0.952 | 0.910 |
+| Stellenbosch y Nairobi (no en entrenamiento) | 551 | 0.744 | 0.358 |
+| Accra (no en entrenamiento) | 3.470 | 0.857 | 0.271 |
+| Dar es Salaam (5 escenas en entrenamiento), etiquetas revisadas | 3.618 | 0.714 | 0.407 |
 
-La macro-F1 se calcula sobre las clases con al menos 20 cubiertas. Con ajuste fino de unas 250 cubiertas de un barrio (zoom 20, una semilla), la precision en otras cubiertas de la misma ciudad mejoro en seis de seis areas: Nairobi de 0,773 a 0,832-0,849 y Stellenbosch de 0,743 a 0,799-0,847.
+El macro-F1 se calcula sobre las clases con al menos 20 tejados. Resultados de ajuste fino documentados con ~250 tejados de un barrio (zoom 20, una semilla): Nairobi sube de 0,773 a 0,832–0,849; Stellenbosch de 0,743 a 0,799–0,847, en seis de seis áreas evaluadas. No se han publicado resultados de benchmarks en la información disponible para comparación cruzada con otros modelos de la categoría.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0,2 GB; un ViT-S/14 en fp32 para inferencia necesita aproximadamente 100-200 MB de memoria de pesos, pero el modelo no detalla cifras oficiales de VRAM.
-- Cabe previsiblemente en GPU de consumo (por ejemplo, RTX 3060, RTX 4090) y puede ejecutarse en CPU mediante ONNX Runtime para lotes pequenos; no se aportan mediciones de latencia ni throughput.
-- Opciones de despliegue: ONNX Runtime con `best.onnx` (opset 18) y PyTorch con `best.pt`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagen).
-- El pipeline requiere preprocesado de recorte por footprint y pooling por mascara desde `src/fair_rooftop` del repositorio GitHub; no es un simple `pipeline("image-classification")`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el backbone ViT-S/14 ronda los 22 M de parámetros; en FP32 el peso ocupa en torno a 90 MB, en FP16 ~45 MB y en cuantización de 8 bits ~22 MB. El coste dominante en inferencia son las activaciones del lote de parches de 224×224, no los pesos.
+- GPU recomendadas: cualquier GPU con ≥2 GB de VRAM sirve para inferencia en lotes pequeños; para procesar miles de tejados en un pipeline de mosaicos, una RTX 3060 12 GB o superior es suficiente; A100/H100 solo aportan ventaja por lotes muy grandes.
+- Cabe en GPU de consumo (RTX 3050/4060, incluso iGPU con ONNX Runtime) al tratarse de un ViT-S con entrada 224×224.
+- Opciones de despliegue: ONNX Runtime (formato `best.onnx` opset 18, entrada `N×3×224×224`), PyTorch mediante `timm` y el código de recorte/pooling del repositorio `src/fair_rooftop`. No se menciona soporte de vLLM, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion proporcionada modelos comparables de clasificacion de material de cubierta por edificio. Como referencia podria considerarse el propio backbone DINOv2 ViT-S/14 con cabezas genericas, pero no es un modelo equivalente a la tarea.
-
-| Modelo | Tarea | Parametros | Contexto/entrada | Licencia | Benchmarks |
-|---|---|---|---|---|---|
-| fAIr RoofTop (`base-v2`) | Material de cubierta por footprint | no disponible (backbone ViT-S/14) | Recorte 224x224, zoom 19-20 | CC-BY-SA-4.0 | Accuracy 0,952 en areas retenidas; 0,744-0,857 fuera de entrenamiento |
-| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de datos de otros modelos de clasificación de material de tejado (por ejemplo, variantes del propio proyecto HOTOSM-fAIr-RoofTop o de Nacala-Roof-Material) con los que comparar parámetros, contexto, rendimiento, licencia y disponibilidad. Datos comparativos: no disponibles.
 
 ## Limitaciones y advertencias
 
-- Debil en ciudades nuevas antes del ajuste fino: la macro-F1 cae a 0,271 en Accra y 0,358 en Stellenbosch/Nairobi.
-- Confusion recurrente: el hormigon se lee a menudo como metal (66 de 130 cubiertas de hormigon en Stellenbosch y Nairobi) y el amianto (clase "otro") tambien se confunde con metal.
-- El ajuste fino aprende solo las clases de sus etiquetas y puede hacer olvidar el resto si no se mezclan datos base (caso documentado: F1 de paja de 0,978 a 0,011 tras 3.209 cubiertas sin paja).
-- "Material" se refiere a lo visible desde arriba: una cubierta de paja cubierta con plastico se clasifica como chapa.
-- Entrenado una sola vez (una semilla); no hay estimacion de varianza.
-- Recomendacion explicita del autor: no responder para edificios con confianza inferior a 0,50.
-- Licencia CC-BY-SA-4.0: obliga a atribucion, a compartir igual cualquier obra derivada y a respetar las licencias de las imagenes subyacentes; revisar implicaciones para uso comercial.
-- El modelo no detecta edificios ni funciona con una llamada estandar de clasificador: necesita el pipeline de cropping, pooling y mascara del repositorio.
-- No se documentan sesgos por region, idioma ni demografia; el rendimiento varía mucho por zona geografica (ver tabla).
+- Rendimiento débil en una ciudad nueva antes de ajuste fino: el macro-F1 cae a 0,358 en Stellenbosch y Nairobi y a 0,271 en Accra.
+- Confusión sistemática entre hormigón y metal: 66 de 130 tejados de hormigón en Stellenbosch y Nairobi se leen como metal.
+- El amianto (clase "other") se confunde con frecuencia con metal.
+- Ajuste fino con olvido catastrófico: tras entrenar con 3.209 tejados sin clase thatch, el F1 de thatch cayó de 0,978 a 0,011; hay que mezclar datos base si se añaden etiquetas nuevas.
+- La clase de material refleja lo que se ve desde arriba: un tejado de paja cubierto con plástico se etiqueta como chapa.
+- Entrenado una sola vez con una única semilla; no se reporta varianza entre semillas.
+- La model card indica que los edificios con confianza inferior a 0,50 deben dejarse sin responder, por lo que un uso sin umbral introduce falsos positivos.
+- Licencia CC-BY-SA-4.0: la parte de imágenes con licencia ShareAlike impone compartir bajo la misma licencia las obras derivadas (incluidos pesos ajustados) que se publiquen, con atribución obligatoria.
+- Un clasificador de imagen estándar no reproduce los resultados: hace falta el recorte centrado en la huella y el pooling enmascarado del repositorio.
+- No hay datos de sesgo, robustez frente a nubosidad, sombras o resoluciones distintas a zoom 19–20 en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OmarHelmy/fair-rooftop
-- Repositorio RoofTop (codigo de cropping y pooling): https://github.com/OmdenaAI/HOTOSM-fAIr-RoofTop
-- Backbone base: `timm/vit_small_patch14_reg4_dinov2.lvd142m`
+- Model card en Hugging Face: https://huggingface.co/OmarHelmy/fair-rooftop
+- Repositorio de código (recorte y pooling): https://github.com/OmdenaAI/HOTOSM-fAIr-RoofTop
+- Backbone DINOv2 ViT-S/14 con registros en timm: `timm/vit_small_patch14_reg4_dinov2.lvd142m` (referencia citada en la model card)
+- Datasets de entrenamiento citados: Nacala-Roof-Material, KakumaAerial, Open Cities AI Challenge (Kampala, Monrovia, Dar es Salaam); enlaces directos no disponibles en la información proporcionada.

@@ -1,98 +1,112 @@
 # OpenGlyph/OpenGlyph-Omni-2
 
 ## Resumen
+OpenGlyph-Omni-2 es un modelo multimodal de un solo backbone desarrollado por OpenGlyph para OCR de paginas completas en chino antiguo, localizacion de caracteres, deteccion de glifos raros y denoising de imagenes de inscripciones. Construido sobre una base de 0,8B parametros Qwen3.5-0.8B, integra en un mismo modelo lectura de pagina, spelling de caracteres mediante secuencias de descripcion ideografica (IDS) y deteccion de escritura antigua.
 
-OpenGlyph-Omni-2 es la segunda generación del sistema OCR multimodal de OpenGlyph, diseñado específicamente para el reconocimiento de chino antiguo, glifos raros y documentos de paleografía. Se construye sobre un único backbone congelado Qwen3.5-0.8B que integra cinco capacidades en un solo modelo: lectura de página completa (Reader V2), deletreo de glifos raros mediante secuencias de descripción ideográfica (Speller V2), detección de caracteres de escrituras antiguas, denoising a resolución nativa y localización por carácter.
+La propuesta resuelve un problema especifico de la paleografia digital: los caracteres chinos raros o no codificados en Unicode no pueden representarse con texto plano. El modelo emite tres formas de salida: caracteres Unicode, nombres de glifo GlyphWiki (`<gw:NAME>`) y estructuras IDS (`<ids>...</ids>`). Esta combinacion es relevante para proyectos de transcripcion de manuscritos, inscripciones y rubings antiguos, donde la ventana de Unicode 15.1 no cubre todos los glifos reales.
 
-La relevancia del modelo radica en su cobertura de 78.060 formas GlyphWiki y 80.992 caracteres de las extensiones CJK, resolviendo el colapso de salida en caracteres raros que afecta a los sistemas OCR convencionales. En pruebas ciegas, reduce el CER en manuscritos antiguos del 5,58 % al 4,36 % y en artículos académicos del 1,36 % al 0,94 %. Se distribuye en formato safetensors con implementación pura en PyTorch, compatible con CUDA, ROCm, Apple MPS y CPU, bajo licencia Apache 2.0.
+En evaluacion interna sobre el conjunto han2ids Clean (477 imagenes, 256 caracteres), alcanza un 87,96% de acierto IDE equivalente, frente al 77,80% de la version anterior. En paginas de MTHv2 (412 paginas validas de 418), reporta un 89,46% de exactitud de unidad de glifo y un 98,56% de tasa de salida valida.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con backbone Qwen3.5-0.8B congelado y cabezales adaptadores (incluye capas GatedDeltaNet de atención lineal) |
-| Parámetros totales | Backbone Qwen3.5-0.8B (~0,8B) más cabezales adaptadores (Speller V2: 57 MB; Module 1v2: 0,79M; Module 2v3: 1,69M); el total exacto no está disponible |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Multimodal unica sobre backbone Qwen3.5-0.8B con capas de atencion lineal GatedDeltaNet |
+| Parametros totales | 0,8B (backbone Qwen3.5-0.8B) mas adaptador de spelling de ~57 MiB (17 operadores IDS) y cabeza de alineacion de 1.153 parametros |
+| Parametros activos | No aplica (no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (los ejemplos usan bfloat16 y float32) |
-| Idiomas soportados | Chino (zh), con foco en chino antiguo, caracteres raros y CJK extendido |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Chino (`zh`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (tamaño de repositorio: 3,2 GB) |
+| Formato de pesos | safetensors (PyTorch, libreria transformers) |
 
 ## Arquitectura y entrenamiento
+OpenGlyph-Omni-2 reutiliza un backbone Qwen3.5-0.8B al que anade dos cabezas especificas: un modulo de spelling de glifos de unos 57 MiB que emite estructuras IDS con 17 operadores y soporta dos dialectos de referencia (`babel` y `yibai`), y una cabeza ligera de alineacion de cajas con 1.153 parametros (`context_alignment.safetensors`) que casa marcos de OCR con detecciones independientes mediante un umbral bidireccional de confianza de 0,7, con latencia inferior a 1 ms. El backbone incorpora capas de atencion lineal GatedDeltaNet en Qwen3.5, que pueden acelerarse con `flash-linear-attention` y `causal-conv1d` en CUDA y ROCm.
 
-OpenGlyph-Omni-2 utiliza un único backbone congelado Qwen3.5-0.8B con carga única y cinco módulos especializados que comparten la misma representación visual: Reader V2 (lectura de página completa), Speller V2 (deletreo de glifos a 384 px con los 17 operadores de Unicode 15.1, 15.274 átomos de vocabulario y cabeza CompactIdsHead), Opener V2 (gating de coordinación entre módulos), Module 1v2 (localización de caracteres invariante a escala) y Module 2v3 (detección de escrituras antiguas). El backbone Qwen3.5 incluye capas GatedDeltaNet de atención lineal, acelerables mediante `flash-linear-attention` y `causal-conv1d` en CUDA y ROCm.
+El entrenamiento es un finetune sobre los modelos `OpenGlyph/OpenGlyph-OCR-0` y `OpenGlyph/OpenGlyph-Omni` (la ficha declara ambos como bases con relacion `finetune`). Los modulos de deteccion y denoising heredan pesos de la version V1. La model card no documenta el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Las mejoras de la V2 respecto a la V1 son el Reader V2 (lectura de pagina completa), el Speller V2 (spelling de glifos raros) y un recalibrado del sistema de gating de revision.
 
-El entrenamiento de Reader V2 emplea un esquema de dos fases (LP-FT): una fase A con LoRA de fidelidad y una fase B con SGD puro y cuatro salvaguardas para evitar el colapso en las 159.052 líneas de salida de caracteres raros y GlyphWiki. La validación de gating en Opener V2 se realizó mediante atribución sobre 27 páginas y validación LOSO. Las técnicas de descodificación especulativa o RLHF/DPO no aparecen documentadas en la información disponible.
-
-## capacidades
-
-- Lectura OCR de página completa de documentos en chino antiguo, artículos académicos y páginas mixtas, con modos de ejecución fast, balanced, thorough y off.
-- Deletreo de glifos raros mediante secuencias de descripción ideográfica (IDS), con soporte de los 17 operadores de Unicode 15.1, incluidas formas nuevas (⿼, ⿽, ⿾, ⿿, ㇯) y los dialectos babel e yibai.
-- Detección de caracteres de escrituras antiguas (oracle, rubbing) con Module 2v3, de forma independiente y en un único paso visual.
-- Denoising a resolución nativa de imágenes de caligrafía y frotados.
-- Localización por carácter con cajas delimitadoras (boxIoU) invariante a escala.
-- Salida mixta estructurada con texto Unicode, referencias a formas GlyphWiki (`<gw:NAME>`) y secuencias IDS (`<ids>...</ids>`), analizable mediante la función `atoms()`.
-- Interfaces programáticas: `read_page`, `spell_glyph`, `detect_characters`, `denoise_page` y CLI con tareas `spell`, `detect` y `denoise`.
-- No se documentan capacidades de tool calling, agentes ni modo razonamiento.
+## Capacidades
+- OCR de paginas completas de chino antiguo y moderno con salida en Unicode, GlyphWiki o IDS.
+- Spelling de glifos raros mediante cadenas IDS con 17 operadores en dos dialectos (`babel` y `yibai`) a 384 px de resolucion de entrada.
+- Deteccion de caracteres en imagenes de libros antiguos y grabados (single-shot, sin decodificacion de lenguaje).
+- Denoising a resolucion nativa para imagenes de inscripciones sobre fondo blanco.
+- Localizacion por caracter (`bbox_px`) y `line_id` para cada glifo reconocido.
+- Alineacion uno a uno entre salida OCR y detecciones independientes via `result["alignment"]`.
+- Tres modos de lectura configurables (`fast`, `balanced`, `thorough`, `off`) que ajustan la busqueda en beam.
+- Soporte de `beam size` configurable (por defecto 5) y de test-time augmentation con `--tta2`.
+- API programatica en Python (`read_page`, `spell_glyph`, `detect_characters`, `denoise_page`, `atoms`) y CLI (`python -m openglyph_omni`).
+- Ejecucion en CUDA, ROCm, Apple MPS y CPU (la evaluacion del autor se hizo en Apple M5 / MPS).
 
 ## Casos de uso
-
-- Digitalización de fondos paleográficos: `read_page` con modo `thorough` permite transcribir páginas completas de manuscritos antiguos con CER del 4,36 % en el conjunto de prueba MTHv2-test-10, procesando 2.958 caracteres por lote de 10 páginas sin segmentación previa de líneas.
-- Reconstrucción de glifos raros en ediciones críticas: `spell_glyph` con modo `babel` y beam=5 genera secuencias IDS para caracteres ausentes del repertorio estándar, con un 81,58 % de coincidencia exacta en el conjunto han2ids Clean.
-- Catalogación de inscripciones en hueso y frotados: `detect_characters` localiza caracteres en frotados con umbral configurable (por ejemplo 0,35) en un único paso visual, con rendimiento superior al modelo YOLO26m de 21,8M en 7 de 10 dominios de prueba.
-- Limpieza de imágenes para publicación: `denoise_page` en modo nativo elimina ruido de fondo de frotados y caligrafía, manteniendo el texto limpio para revisión humana.
-- OCR de artículos académicos escaneados: modo `thorough` sobre papers6 alcanza un CER del 0,94 %, adecuado para indexación de corpus de investigación sin segmentación de líneas.
-- Procesado en equipos sin GPU dedicada: la compatibilidad con Apple MPS y CPU permite ejecutar el flujo completo en un Mac o servidor sin acelerador, con el backbone compartido en una sola carga.
-- Integración en pipelines de humanidades digitales: la API de `atoms()` facilita separar texto, formas GlyphWiki e IDS para poblar bases de datos relacionales o estándares de anotación TEI.
+- Digitalizacion de manuscritos chinos antiguos: lectura de pagina completa con modo `thorough` para obtener Unicode y bounding boxes; aprovecha la combinacion de OCR y localizacion en una sola pasada.
+- Edicion paleografica de glifos raros: transcripcion que conserve la forma exacta del caracter mediante `<gw:NAME>` o `<ids>`, util para ediciones criticas donde Unicode no cubre el glifo.
+- Catalogacion de inscripciones sobre piedra o metal: `detect_characters` permite localizar marcas sin ejecutar el decodificador de lenguaje, util para conteos y estadisticas de incidencias.
+- Limpieza de imagenes de inscripciones: `denoise_page(native=True)` prepara grabados y rubings para visualizacion o para un OCR posterior.
+- Construccion de diccionarios de variantes: el spelling IDS a 384 px con dialectos `babel` y `yibai` sirve para normalizar glifos de una misma componente en entradas de diccionario.
+- Revision de transcripciones existentes: la alineacion `result["alignment"]` enlaza glifos revisados con detecciones fisicas, util para auditar correccion de ediciones asistidas por OCR.
+- Docencia e investigacion: las capacidades de la libreria `atoms()` permiten separar texto, `<gw:...>` y `<ids>` para construir visores academicos con trazabilidad de cada caracter.
 
 ## Benchmarks y rendimiento
 
-Los resultados proceden de benchmark locales en Apple M5 con PyTorch (backbone en bfloat16, cabezales en float32), sin fuga de datos de entrenamiento.
+Los resultados publicados por el autor en la model card son los siguientes. El conjunto han2ids Clean tiene 477 imagenes y 256 caracteres (media macro por caracter), evaluado con `beam=5` y sin TTA. Las filas de han2ids se re-evaluaron sobre sus predicciones publicadas; el autor no reejecuto los modelos han2ids.
 
-| Benchmark | V1 (fast) | Omni-2 (modo) | Variación frente a V1 |
-|---|---|---|---|
-| MTHv2-test-10 (10 páginas, 2.958 caracteres) | CER 5,58 % | CER 4,36 % | CER −21,8 %; Text+IoU +54; boxIoU +10 |
-| gw_test-100L (10 páginas, 1.481 caracteres, 500 GW) | CER 22,48 %; GW 274/500 (54,8 %) | CER 14,31 %; GW 332/500 (66,4 %) | CER −36,3 %; GW +11,6 pp |
-| Real-6 (6 páginas, 1.618 caracteres) | CER 5,07 % | CER 3,71 % (thorough) | CER −26,8 %; Text+IoU +24; velocidad ×2,2 |
-| papers6 (6 páginas, 2.859 caracteres) | CER 1,36 % | CER 0,94 % (thorough) | CER −30,9 %; subida por debajo del 1 % |
-| page-user (1 página, 691 caracteres) | CER 1,16 % en 70,9 s | CER 1,16 % en 28,4 s (thorough) | Velocidad ×2,5 |
-| han2ids Clean (Speller, sin TTA) | Exact Babel 69,01 % | Exact Babel 81,58 %; Folded Either 87,96 %; Comp-F1 90,01 %; Top-5 91,99 % | +12,57 pp Exact Babel |
-| Synth-4 v0.5.19 (209 glifos oracle) | 49,8 % global; 34,0 % IDS anidado | 65,6 % global; 50,9 % IDS anidado | +15,8 pp global; +16,9 pp IDS anidado |
+| Modelo | IDS equival. Either | IDS equival. Top-5 | BabelStone Exact | Either Exact | Either Top-5 | BabelStone Comp-F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| OpenGlyph-Omni V1 | 77,80% | — | 69,01% | 76,89% | — | 82,06% |
+| **OpenGlyph-Omni-2** | **87,96%** | **91,99%** | **81,58%** | **83,27%** | **88,22%** | **90,01%** |
+| han2ids v0.7 | 88,28% | 93,55% | 86,33% | 87,50% | 92,38% | 92,40% |
+| han2ids v0.14-zitools | 90,04% | 94,08% | 76,82% | 89,45% | 94,08% | 86,78% |
 
-La comparación contra el modelo YOLO26m de 21,8M muestra al sistema de detección de OpenGlyph-Omni-2 ganando en 7 de 10 dominios de prueba, con 0,000000 de regresión a nivel de bits frente a la versión 1.
+Lectura de pagina completa en MTHv2 (lista oficial): 418 paginas procesadas, 412 con salida valida; exactitud de unidad de glifo sobre paginas validas 89,46%; tasa de salida valida 98,56%. La validacion del alineador sobre 23 paginas reservadas con 6.191 pares conocidos lleva el recall de pares conocidos de 85,37% a 95,17% (precision 99,21%), y el recall en lineas con solapamiento conflictivo de 42,65% a 82,53%.
+
+Sobre muestras internas de desarrollo con glifos especiales:
+
+| Muestra / modo | GlyphWiki | IDS cadena | IDS equival. | CJK ext. |
+|---|---:|---:|---:|---:|
+| Mix-4 · fast | 41/48 | 28/56 | 28/56 | — |
+| Mix-4 · thorough | 41/48 | 29/56 | 29/56 | — |
+| Synth-4 · fast | 90/133 | 86/209 | 88/209 | 74/102 |
+| Synth-4 · thorough | 89/133 | 90/209 | 92/209 | 78/102 |
+| pro-test-90L · fast | 130/180 | 38/90 | 41/90 | 68/90 |
+| pro-test-90L · thorough | 128/180 | — | — | — |
+
+No se han publicado resultados de benchmarks estandar de lenguaje (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores son especificas de tareas de OCR, IDS y paleografia.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 3,4 GB con dtype auto (bfloat16) en CUDA y MPS para el flujo predeterminado; en CPU, float32 consume más memoria, pero no se especifica la cifra exacta.
-- GPU recomendadas: no se indican modelos concretos, si bien la aceleración mediante `flash-linear-attention` y `causal-conv1d` apunta a GPU NVIDIA CUDA y AMD ROCm de clase datacenter.
-- Compatibilidad con GPU de consumo: cabe en GPUs que dispongan de al menos 3,4 GB efectivos en bfloat16; los benchmarks de referencia se ejecutaron en Apple M5, lo que confirma que arquitecturas de memoria unificada de clase portátil son suficientes.
-- Opciones de despliegue: paquete PyTorch con CLI `python -m openglyph_omni` y API Python (`load`, `read_page`, `spell_glyph`, `detect_characters`, `denoise_page`, `atoms`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la página de 691 caracteres tarda 28,4 s en modo thorough y 70,9 s con la versión 1; el modo fast reduce en un 25,5 % el número de llamadas al Speller. No se proporcionan cifras de tokens por segundo.
+- Backbone Qwen3.5-0.8B (~0,8B parametros mas adaptadores), con dtype automatico: `bfloat16` en CUDA/MPS y `float32` en CPU. El autor no publica cifras de VRAM; como referencia de orden de magnitud, el backpack en 0,8B en `bfloat16` cabe en pocos GB, pero no se dispone de un dato oficial.
+- GPU accesibles mediante PyTorch con soporte CUDA, ROCm, Apple MPS o CPU.
+- La evaluacion oficial se realizo en Apple M5 (MPS); el autor no publica requisitos minimos de GPU ni cifras de VRAM.
+- La aceleracion con capas de atencion lineal GatedDeltaNet puede activarse instalando `flash-linear-attention` y `causal-conv1d` compatibles con la GPU, version de PyTorch y kernels disponibles.
+- `torchvision` debe permanecer instalado para mantener la alineacion de pixeles en preprocesado.
+- Opciones de despliegue: la model card documenta instalacion de `requirements.txt` y `pip install` de `huggingface_hub`; no menciona integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no estan publicados; solo hay referencia a `<1 ms` para la cabeza de alineacion de cajas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento OCR relevante | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OpenGlyph-Omni-2 | Backbone 0,8B + cabezales (≤57 MB Speller) | No disponible | CER 4,36 % en MTHv2-test-10; Exact Babel 81,58 % | Apache 2.0 | Hugging Face |
-| OpenGlyph-Omni (v1) | Backbone equivalente, Speller de 146 MB | No disponible | CER 5,58 % en MTHv2-test-10; Exact Babel 69,01 % | Apache 2.0 (presumible) | Hugging Face |
-| YOLO26m (detección) | 21,8M | No aplica | Inferior en 7 de 10 dominios de detección | GPL 3.0 / Enterprise (según Ultralytics) | Ultralytics |
+| Modelo | Parametros | Contexto | Rendimiento IDS equival. | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| OpenGlyph-Omni-2 | 0,8B backbone + adaptadores | No disponible | 87,96% | Apache 2.0 | Hugging Face (OpenGlyph/OpenGlyph-Omni-2) |
+| OpenGlyph-Omni V1 | No disponible | No disponible | 77,80% | Apache 2.0 (heredado) | Hugging Face (OpenGlyph/OpenGlyph-Omni) |
+| han2ids v0.7 | No disponible | No disponible | 88,28% | No disponible | Repositorio mkpoli/han2ids |
+| han2ids v0.14-zitools | No disponible | No disponible | 90,04% | No disponible | Repositorio mkpoli/han2ids |
 
-No hay comparativa directa disponible frente a sistemas OCR generalistas como PaddleOCR, Tesseract o Qwen-VL, ya que la model card no reporta medidas homólogas.
+Comparativa orientada a tarea (IDS): OpenGlyph-Omni-2 se situa 0,32 puntos por debajo de han2ids v0.7 en Either Exact y 2,08 puntos por debajo de v0.14-zitools en la misma metrica. El autor indica que no ha realizado test de significancia, por lo que no reclama equivalencia estadistica. La ventaja propia de OpenGlyph-Omni-2 frente a han2ids es su integracion en un unico modelo con OCR de pagina, deteccion y denoising, mientras que han2ids es un modulo de prediccion IDS aislado.
 
 ## Limitaciones y advertencias
-
-- El modelo está orientado exclusivamente al idioma chino y al dominio paleográfico; su rendimiento en alfabetos latinos o en otros idiomas no está evaluado.
-- Los benchmarks locales se han ejecutado en Apple M5 con bfloat16 y float32 mixtos, por lo que las cifras en CUDA pueden variar y no se documentan resultados en esa plataforma.
-- La cobertura de glifos GlyphWiki es del 66,4 % en la prueba ciega gw_test-100L, de modo que un tercio de los glifos raros no se reconocen correctamente.
-- En Synth-4, el deletreo de glifos con IDS profundamente anidados alcanza el 50,9 %, lo que supone un techo inferior a uno de cada dos aciertos en formas altamente compuestas.
-- La dependencia de un backbone congelado de 0,8B limita la longitud de contexto real; la model card no publica el tamaño máximo de contexto.
-- No se han documentado sesgos lingüísticos ni cardiologías de alucinación específicas, pero al tratarse de generación de texto sobre imágenes cabe esperar alucinaciones en glifos mal segmentados.
-- La licencia Apache 2.0 permite uso comercial, aunque esta se aplica al repositorio publicado y no a los conjuntos de datos de entrenamiento subyacentes, cuya condición no se detalla.
-- El tamaño del repositorio es de 3,2 GB; en entornos con cuota de descarga o VRAM inferior a 4 GB habrá que recurrir a cuantización, que no está documentada.
+- Entrenado y evaluado exclusivamente sobre chino (`zh`); la model card no documenta soporte multilingue ni la calidad fuera de chino antiguo y moderno.
+- La ventana de contexto no se publica; la calidad en paginas o secuencias muy densas depende del modo (`fast` vs `thorough`) y del beam size, que consumen mas memoria y tiempo.
+- Los benchmarks de IDS y OCR no han sido validados por revision humana individual (el autor lo senala explicitamente en la model card); los resultados deben leerse como autoinformes del autor.
+- Las metricas "equivalente" descansan en una regla de plegado de subarboles IDS documentada en el repositorio; cambia si se modifica la regla o el diccionario `canon.json`, por lo que no son comparables con evaluaciones que no usen esa regla.
+- El modelo puede alucinar glifos en imagenes degradadas o con ruido severo: la salida de un caracter Unicode o un `<gw:NAME>` correcto depende de que la cabeza de recepcion supere un umbral; revisar las areas de baja confianza antes de usar en publicaciones.
+- El alineador de cajas realiza un emparejamiento uno-a-uno y puede fallar en filas con solapamiento de detecciones (recall de 82,53% en el caso conflictivo), aunque el recall general sea alto.
+- Licencia Apache 2.0 permite uso comercial y modificaciones, pero no cubre los modelos base subyacentes (Qwen3.5) ni las fuentes de datos de entrenamiento no declaradas; verificar compatibilidad si se redistribuye el modelo.
+- El modelo esta vinculado a los checkpoints `OpenGlyph/OpenGlyph-OCR-0` y `OpenGlyph/OpenGlyph-Omni`; cualquier uso de modulos preentrenados debe respetar tambien sus terminos.
+- La aceleracion de atencion lineal en CUDA/ROCm depende de versiones concretas de `flash-linear-attention` y `causal-conv1d`; puede no estar disponible en todas las GPUs.
+- No se proporciona cuantizacion (GGUF, AWQ, GPTQ); el despliegue en consumer GPU con cuantizacion no esta documentado por el autor.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/OpenGlyph/OpenGlyph-Omni-2
-- Modelo base: https://huggingface.co/OpenGlyph/OpenGlyph-OCR-0
-- Generación anterior: https://huggingface.co/OpenGlyph/OpenGlyph-Omni
+- Hugging Face: https://huggingface.co/OpenGlyph/OpenGlyph-Omni-2
+- Repositorio han2ids (referencia externa): https://github.com/mkpoli/han2ids/blob/ab6babbf192a54c01079097786445e9abfb3eaa0/benchmark/LEADERBOARD.md
+- Modelo base `OpenGlyph/OpenGlyph-OCR-0`: https://huggingface.co/OpenGlyph/OpenGlyph-OCR-0 (referenciado en la model card)
+- Modelo base `OpenGlyph/OpenGlyph-Omni`: https://huggingface.co/OpenGlyph/OpenGlyph-Omni (referenciado en la model card)
+- Documentacion de resultados publicada por el autor: `benchmarks/RESULTS.md` y `benchmarks/results/han2ids-clean.json` (referenciados en la model card; URL exacta no disponible)

@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-JRAG-QR-qr1 es un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario ryusuke8318. Se trata de un modelo especializado de muy pequeno tamano (873 millones de parametros) disenado especificamente para una tarea concreta dentro de un pipeline de generacion aumentada por recuperacion (RAG): la reescritura de la segunda pregunta en consultas de dos saltos sobre la Wikipedia en japones. El modelo actua como un "reescribidor" (qr1) que recibe una pregunta de segundo nivel junto con el nombre de entidad identificado en el primer nivel, y devuelve un JSON con la pregunta reescrita.
+Qwen3.5-0.8B-JRAG-QR-qr1 es un ajuste fino mediante LoRA (con posterior fusion de los adaptadores) de Qwen/Qwen3.5-0.8B, publicado por el usuario ryusuke8318 en Hugging Face. Su proposito es muy acotado: actua como reescritor de la segunda pregunta de un sistema RAG en dos etapas sobre Wikipedia en japones, recibiendo como entrada una pregunta de dos saltos junto con el nombre de la entidad identificada en el primer salto, y devolviendo un JSON con la pregunta reescrita y un campo `chunk_id` a `null`.
 
-El modelo se ha entrenado mediante SFT (supervised fine-tuning) con LoRA sobre el modelo base y posteriormente se han fusionado los pesos. El conjunto de entrenamiento es un corpus sintetico de 2.020 ejemplos generados por reglas y codigo (sin generacion por LLM ni correccion manual), construido a partir de datasets de QA japoneses como JSQuAD, JaQuAD, JEMHopQA y auto-wiki-qa, todos ellos bajo licencias CC BY-SA. El modelo no incluye en el entrenamiento el conjunto de evaluacion ni los ficheros de preguntas del concurso.
+El modelo se creo para el proyecto final de "LLM講座2 2026", una competicion de RAG en la que el modelo base Qwen3.5-0.8B debe responder preguntas recuperando articulos de Wikipedia japonesa. Es relevante como ejemplo de especializacion quirurgica de un modelo pequeno (873 millones de parametros, contexto de 0.8B-class) para una tarea concreta de reescritura de queries en pipelines multi-salto, en lugar de fine-tuning generico.
 
-Es relevante ahora porque ilustra un patron muy concreto y creciente: modelos pequenos y altamente especializados que se integran como componentes de un sistema mayor (en este caso, un pipeline RAG de dos etapas) en lugar de intentar resolver toda la tarea con un unico modelo grande. Su licencia Apache-2.0 y su reducido tamano lo hacen facilmente desplegable, aunque su utilidad queda acotada a la tarea para la que fue entrenado.
+Los metadatos del Hub indican aproximadamente 873.438.784 parametros, un tamano de repositorio de 1,8 GB, licencia Apache-2.0 y pesos en safetensors compatibles con transformers. El pipeline declarado es text-generation (aunque entre los tags aparece tambien image-text-to-text, heredado del modelo base). El modelo acumula 151 descargas y 0 likes desde su creacion el 26 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5, tarea image-text-to-text / text-generation) |
+| Arquitectura | Transformer denso (derivado de Qwen3.5-0.8B, ajustado con LoRA y fusionado) |
 | Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado sobre datos en japones) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors de precision completa; cuantizacion a cargo del usuario) |
+| Idiomas soportados | No disponible en metadatos; la tarea de especializacion es en japones |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (tamano del repo: 1,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de aproximadamente 0,87 mil millones de parametros. Sobre esta base se aplico un ajuste fino supervisado (SFT) con LoRA, cuyos pesos se fusionaron posteriormente en el modelo final. No se dispone de informacion sobre el rango de LoRA, la tasa de aprendizaje, el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de lo indicado en la model card.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer denso de aproximadamente 873 millones de parametros con licencia Apache-2.0. Sobre esa base se aplico Supervised Fine-Tuning (SFT) con LoRA y posteriormente se fusionaron los adaptadores en los pesos, dado que el autor indica "Qwen3.5-0.8B を LoRA で SFT して統合した".
 
-El entrenamiento utilizo un corpus sintetico de 2.020 ejemplos de "cadenas" (preguntas de dos saltos) generadas mediante reglas y plantillas de codigo, sin intervencion de LLM ni correccion manual. Las fuentes de datos fueron JSQuAD (JGLUE), JaQuAD, JEMHopQA, cl-nagoya/auto-wiki-qa y el conjunto de chunks distribuido en el concurso, todos bajo licencias CC BY-SA. El modelo se entreno durante 3 epocas. La tarea es de formato estricto: la entrada es una pregunta de segundo nivel junto con el nombre de entidad identificado en el primer nivel, y la salida es un JSON con la forma `{"answer": <pregunta reescrita>, "chunk_id": null}`. No se dispone de informacion sobre si hubo RLHF, DPO u otras tecnicas de alineacion adicionales.
+El conjunto de entrenamiento es sintetico y generado por reglas y codigo (no por LLM ni por anotacion humana): 2.020 ejemplos de "cadenas" de dos saltos, entrenados durante 3 epocas. Las fuentes de datos originales son JSQuAD (JGLUE, CC BY-SA 4.0), JaQuAD (CC BY-SA 3.0), JEMHopQA (CC BY-SA 4.0), cl-nagoya/auto-wiki-qa (CC BY-SA 4.0) y el conjunto de chunks distribuido en el curso (derivado de Wikipedia japonesa, CC BY-SA 4.0). Las modificaciones consisten en filtrar, combinar por reglas y reformatear para el formato de entrenamiento. El autor indica que no hubo generacion por LLM ni correccion manual en la sintesis.
+
+El formato de entrada/salida es fijo: dos preguntas de la cadena mas el nombre de entidad identificado en el primer salto como entrada, y como salida un JSON con la forma `{"answer": <pregunta reescrita>, "chunk_id": null}`. No se han documentado innovaciones tecnicas adicionales como decodificacion especulativa, RLHF o DPO; el ajuste es exclusivamente SFT supervisado.
 
 ## Capacidades
 
-- Reescritura de preguntas de segundo salto en consultas de dos etapas para RAG sobre Wikipedia en japones.
-- Generacion de salida estructurada en JSON con el formato exacto esperado por el notebook de inferencia del concurso.
-- Condicionamiento sobre el nombre de entidad identificado en la primera etapa de recuperacion.
-- Generacion de texto y conversacion (heredadas del modelo base Qwen3.5-0.8B).
-- Capacidad image-text-to-text heredada del modelo base (segun los tags del repositorio).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa; el modelo cubre un unico paso dentro de un pipeline externo.
-- Capacidades multilingues: no disponibles; el entrenamiento se realizo sobre datos en japones.
-- Modo thinking: no disponible.
+- Reescritura de queries para RAG en dos etapas en japones: recibe una pregunta de dos saltos y la entidad del primer salto, y devuelve una consulta reescrita orientada al segundo salto de recuperacion.
+- Salida en JSON estructurado con la forma `{"answer": ..., "chunk_id": null}`.
+- Generacion de texto conversacional heredada del modelo base Qwen3.5-0.8B.
+- Capacidad de vision (image-text-to-text) heredada del modelo base segun los tags del Hub, aunque la tarea entrenada es puramente textual.
+- Capacidades multilingues del modelo base no documentadas para este ajuste; el uso entrenado es en japones.
+- No se documenta soporte explicito de tool calling, function calling ni razonamiento multi-paso con agentes.
+- No se documenta modo de razonamiento extendido ni etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Reescritura de consultas en pipelines RAG de dos saltos: el modelo recibe la pregunta de segundo nivel y la entidad del primer salto, y devuelve una consulta reescrita lista para el recuperador. Es su proposito principal y el unico para el que fue entrenado.
-- Componente de un sistema de busqueda sobre Wikipedia japonesa: se integra como paso intermedio entre la primera recuperacion y la segunda, mejorando la precision de la consulta antes de lanzar la busqueda final.
-- Generacion de consultas estructuradas en JSON: al devolver siempre el mismo esquema, se puede encadenar directamente con parsers y validadores sin post-procesado complejo.
-- Prototipado rapido de pipelines RAG en entornos con recursos limitados: con menos de 1.000 millones de parametros, se puede desplegar en GPU de consumo para experimentar con arquitecturas de dos etapas.
-- Investigacion sobre descomposicion de preguntas: sirve como referencia de como un modelo pequeno especializado puede resolver una subtarea concreta de razonamiento multi-salto sin necesidad de un LLM grande.
-- Educacion y docencia: ejemplo practico de fine-tuning con LoRA sobre un modelo base pequeno para una tarea de formato estricto, util en cursos de NLP y RAG.
+- Reescritura de queries en RAG de dos saltos sobre Wikipedia japonesa: dado un sistema que primero identifica una entidad y despues necesita recuperar informacion sobre ella, este modelo transforma la pregunta original en una consulta enfocada al segundo salto, encajando en el formato JSON que espera el pipeline.
+- Componente de un pipeline de recuperacion jerarquica: el modelo actua como modulo intermedio entre el primer retriever y el segundo, reduciendo la ambiguedad de la query sin cambiar el resto de la arquitectura.
+- Proyectos educativos de competicion RAG: reproduce el caso exacto para el que se creo, util como punto de partida o baseline para estudiantes que repliquen la tarea de "LLM講座2 2026".
+- Extraccion de entidades y reformulacion en sistemas de question answering sobre corpus cerrados en japones: al devolver JSON con la pregunta reescrita y `chunk_id` a `null`, se puede integrar como nodo de reescritura en frameworks de QA.
+- Experimentos de sintesis de datos por reglas: el modelo sirve como ejemplo reproducible de entrenamiento de un reescritor con 2.020 ejemplos sinteticos en 3 epocas, sin intervencion humana.
+- Prototipado rapido de RAG multilingue con un modelo de menos de mil millones de parametros: permite desplegar en una sola GPU de consumo y validar el enfoque antes de escalar a modelos mayores.
+- Inferencia en entornos con restricciones de recursos: el tamano (873M parametros, repo de 1,8 GB) lo hace viable en portatiles con GPU consumer, aunque el caso de uso principal sigue siendo muy especifico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no reporta metricas de evaluacion (ni Exact Match, ni F1, ni metricas de recuperacion) para la tarea de reescritura, ni tampoco resultados en MMLU, GSM8K, HumanEval u otros benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,8 GB en precision completa (fp32), alrededor de 0,9 GB en fp16/bf16 y en torno a 0,5 GB en cuantizacion de 4 bits. Estimaciones basadas en el numero de parametros; no confirmadas por el autor.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; A100, H100 o RTX 4090 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: transformers (libreria indicada en el repositorio), vLLM, llama.cpp, Ollama y TGI (compatibilidad no confirmada por el autor, pero el formato safetensors es compatible con el ecosistema transformers).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con pesos en safetensors de precision completa (fp32/bf16 segun el checkpoint, repo de 1,8 GB), se situa en torno a 1,8 a 3,5 GB de VRAM si se carga en bf16/fp16; las estimaciones exactas no estan disponibles en la informacion proporcionada.
+- GPU recomendadas: el tamano permite ejecucion en RTX 3060/4060/4070/4090 y GPUs similares de consumo, asi como en A100 o H100 sin necesidad de optimizaciones especiales.
+- Cabe en GPU de consumo: si, con margen amplio dado que el modelo tiene menos de mil millones de parametros.
+- Opciones de despliegue: el repo esta en formato transformers con safetensors, por lo que se puede cargar con la libreria `transformers`. No se documentan soportes especificos de vLLM, llama.cpp, Ollama o TGI, aunque al ser un modelo pequeno en safetensors puede convertirse a GGUF o servir mediante vLLM/TGI si la arquitectura Qwen3.5-0.8B lo soporta en esas herramientas.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Qwen3.5-0.8B-JRAG-QR-qr1 | 873 M | no disponible | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | apache-2.0 | Hugging Face |
-| Modelos especializados en reescritura de consultas para RAG | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-0.8B-JRAG-QR-qr1 | 873M | No disponible | Apache-2.0 | Reescritor de queries en japones para RAG de dos saltos |
+| Qwen/Qwen3.5-0.8B | No disponible | No disponible | Apache-2.0 | Modelo base generalista del que deriva |
+| Otros reescritores RAG japoneses de ~1B | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa de rendimiento con alternativas de la misma categoria. El modelo base Qwen/Qwen3.5-0.8B es la referencia natural, ya que este ajuste parte de el y solo modifica su comportamiento para la tarea de reescritura.
+El unico modelo directamente comparable disponible en la informacion es el base Qwen/Qwen3.5-0.8B, del que este ajuste hereda arquitectura, tamano y licencia, pero al que anade una especializacion muy estrecha en la reescritura de queries en japones con salida JSON. No se dispone de datos sobre otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: fuera de la tarea de reescritura de preguntas de segundo salto en japones, su rendimiento no esta garantizado y probablemente degrade respecto al modelo base.
-- Entrenamiento exclusivamente sobre datos sinteticos generados por reglas: puede no generalizar a distribuciones de preguntas reales distintas de las plantillas usadas.
-- Sesgos conocidos: no disponibles; al entrenarse sobre datasets de QA japoneses, puede heredar sesgos de esas fuentes.
-- Riesgo de alucinacion: el modelo puede generar preguntas reescritas que no correspondan semanticamente a la consulta original, especialmente con entidades poco frecuentes.
-- Limitaciones de contexto o idioma: no se dispone de informacion sobre la longitud de contexto; el entrenamiento se realizo en japones, por lo que el uso en otros idiomas no esta soportado.
-- Restricciones de licencia: el modelo se distribuye bajo Apache-2.0, pero los datasets de entrenamiento (JSQuAD, JaQuAD, JEMHopQA, auto-wiki-qa) estan bajo CC BY-SA 3.0/4.0, lo que puede imponer obligaciones de atribucion y compartir-igual sobre los datos derivados.
-- Para produccion: conviene validar el formato JSON de salida con un parser estricto y monitorizar la tasa de reescrituras invalidas; el modelo no incluye mecanismos de alineacion adicionales mas alla del SFT.
+- El ajuste es extremadamente especializado: solo cubre la tarea de reescritura de la segunda pregunta de un RAG de dos saltos en japones, con un formato de entrada y salida fijos. El uso fuera de esa distribucion puede producir salidas degeneradas o JSON mal formado.
+- Los datos de entrenamiento son sinteticos (2.020 ejemplos generados por reglas y codigo, 3 epocas), sin validacion humana ni por LLM: el modelo puede sobreajustar a los patrones de los templates y fallar ante variaciones de formulacion.
+- No se han publicado benchmarks ni resultados de evaluacion, por lo que no hay evidencia cuantificada de su calidad frente al modelo base.
+- Riesgo de alucinacion: al ser un modelo de generacion de texto pequeno (873M), puede producir rewriting incorrecta o inventar contenidos, especialmente si la entrada se aleja del dominio de Wikipedia japonesa.
+- Limitaciones de idioma: aunque el modelo base puede manejar varios idiomas, no hay documentacion sobre el rendimiento en idiomas distintos del japones tras el ajuste.
+- Restricciones de licencia: los pesos del modelo estan bajo Apache-2.0, pero el conjunto de entrenamiento synthdtico deriva de JSQuAD, JaQuAD, JEMHopQA, cl-nagoya/auto-wiki-qa y chunks de Wikipedia japonesa bajo CC BY-SA (3.0 y 4.0), lo que implica obligaciones de atribucion y comparticion bajo la misma licencia para las obras derivadas de esos datos; hay que revisar el cumplimiento de CC BY-SA antes de uso comercial.
+- El modelo hereda los sesgos y errores de Qwen3.5-0.8B y de las fuentes de datos originales.
+- No se documentan riesgos adicionales de produccion (por ejemplo, comportamiento en contextos largos, que no esta cuantificado).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ryusuke8318/Qwen3.5-0.8B-JRAG-QR-qr1
-- Modelo base Qwen/Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- JSQuAD (JGLUE): https://github.com/yahoojapan/JGLUE
+- Hugging Face: https://huggingface.co/ryusuke8318/Qwen3.5-0.8B-JRAG-QR-qr1
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- JSQuAD / JGLUE: https://github.com/yahoojapan/JGLUE
 - JaQuAD: https://github.com/SkelterLabsInc/JaQuAD
 - JEMHopQA: https://github.com/aiishii/JEMHopQA
 - cl-nagoya/auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa

@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Knowing/RLSplat_previous_weight",
+  "slug": "knowing-rlsplat_previous_weight",
+  "author": "Knowing",
+  "url": "https://huggingface.co/Knowing/RLSplat_previous_weight",
+  "created_at": "2026-10-19T11:59:02.000Z",
+  "updated_at": "2026-12-27T13:11:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "3d-gaussian-splatting",
+    "novel-view-synthesis",
+    "feed-forward",
+    "rlsplat",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1467058432,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Knowing (film) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Knowing_(film)",
+      "snippet": "The film centers on the discovery of a strange paper filled with numbers and the possibility that they somehow predict the details of …Read more"
+    },
+    {
+      "title": "Prédictions — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Pr%C3%A9dictions",
+      "snippet": "Prédictions (Knowing) est un film de science-fiction américano - australo - britannique réalisé par Alex Proyas et sorti en 2009. Le …Read more"
+    },
+    {
+      "title": "Knowing (2009) - IMDb",
+      "url": "https://www.imdb.com/title/tt0448011/",
+      "snippet": "Mar 20, 2009 · Knowing: Directed by Alex Proyas. With Nicolas Cage, Chandler Canterbury, Rose Byrne, Lara Robinson. An …Read more"
+    },
+    {
+      "title": "Watch Knowing | Netflix",
+      "url": "https://www.netflix.com/title/70095135",
+      "snippet": "An MIT astrophysics professor and his son unearth a string of numbers from a time capsule that seem to reveal a cataclysm that will …Read more"
+    },
+    {
+      "title": "Knowing (2009) | Full Movie | Nicolas Cage, Rose Byrne, Ben",
+      "url": "https://www.youtube.com/watch?v=S2zbdPR_lB8",
+      "snippet": "Nov 1, 2026 · Knowing (2009) | Full Movie | Nicolas Cage, Rose Byrne, Ben Mendelsohn, Liam Hemsworth"
+    }
+  ]
+}

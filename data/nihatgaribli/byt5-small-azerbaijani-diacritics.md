@@ -2,93 +2,93 @@
 
 ## Resumen
 
-ByT5-small para la restauracion de letras especiales del azerbaiyano es un ajuste fino de google/byt5-small, desarrollado por el usuario nihatgaribli, especializado en reponer las siete letras diacriticas del alfabeto azerbaiyano (ə, ı, ş, ç, ğ, ö, ü) en textos escritos sin ellas. El modelo resuelve un problema muy concreto del procesamiento del azerbaiyano: buena parte del texto digital circula en forma plegada a ASCII (por ejemplo, "Bu gun hava cox gozeldir" en lugar de "Bu gün hava çox gözəldir"), lo que degrada tareas posteriores de busqueda, normalizacion, sintesis de voz o deteccion de idioma.
+byt5-small-azerbaijani-diacritics es un modelo de restauracion de diacriticos para azerbaiyano desarrollado por Nihat Garibli. Se trata de un ajuste fino de google/byt5-small (arquitectura T5 con tokenizacion a nivel de byte) orientado a recuperar las siete letras especiales del alfabeto azerbaiyano (ə, ı, ş, ç, ğ, ö, ü) en textos escritos sin ellas, por ejemplo transformando "Bu gun hava cox gozeldir" en "Bu gün hava çox gözəldir".
 
-Se trata de un modelo encoder-decoder de la familia T5 basado en ByT5, que opera directamente sobre bytes UTF-8 en lugar de tokens de subpalabras, con 299.637.760 parametros y una ventana de entrada recomendada de 256 bytes. El ajuste se realizo durante 15.000 pasos con lotes de 8 sobre 120.000 pares generados por reglas a partir de frases de la Wikipedia en azerbaiyano (instantanea del 1 de noviembre de 2023). Es relevante porque ofrece una solucion ligera, de licencia Apache 2.0 y ejecutable en hardware modesto, para una lengua de bajos recursos donde la normalizacion ortografica suele hacerse con heuristicas insuficientes.
+El modelo resuelve un problema concreto en un idioma de recursos limitados: el azerbaiyano se escribe habitualmente en entornos informales sin diacriticos, lo que degrada la calidad de los corpus y dificulta el procesamiento posterior. Al operar a nivel de byte, ByT5 evita los problemas de vocabulario fragmentado tipicos de los modelos basados en subpalabras en lenguas de baja frecuencia y las siete letras especiales se representan sin perdida.
+
+Es relevante porque combina un modelo pequeno (aproximadamente 300 millones de parametros), licencia Apache 2.0 y una precision reportada del 98,7% en exactitud por palabra sobre FLORES-200, lo que permite desplegarlo en hardware modesto como paso de preprocesado previo a pipelines de NLP en azerbaiyano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ByT5 (encoder-decoder Transformer, modelo base google/byt5-small) |
+| Arquitectura | T5 encoder-decoder con tokenizacion a nivel de byte (ByT5) |
 | Parametros totales | 299.637.760 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como contexto formal; el autor recomienda dar como maximo 256 bytes por fragmento |
-| Tipos de cuantizacion | no disponible en la model card; al ser safetensors de transformers admite cuantizacion a 8 y 4 bits en herramientas externas |
-| Idiomas soportados | azerbaiyano (az) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Parametros activos | No aplica (arquitectura densa) |
+| Longitud de contexto | No disponible de forma explicita; la model card recomienda un maximo de 256 bytes por fragmento |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; admitiria cuantizacion estandar de transformers) |
+| Idiomas soportados | Azerbaiyano (az) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/byt5-small (revision 68377bdc18a2ffec8a0533fef03b1c513a4dd49d), un Transformer encoder-decoder entrenado por Google sobre secuencias de bytes en bruto con una escala de ruido inspirada en T5. Al no usar un vocabulario de subpalabras, la entrada y la salida son bytes UTF-8, lo cual encaja de forma natural con una tarea de reescritura a nivel de caracter: la outoput debe diferir de la entrada solo en las siete letras diacriticas del azerbaiyano.
+El modelo parte de google/byt5-small (revision 68377bdc18a2ffec8a0533fef03b1c513a4dd49d), un transformer encoder-decoder T5 que trabaja sobre bytes UTF-8 en lugar de subpalabras. Esta eleccion permite representar sin fragmentacion las letras especiales del azerbaiyano. El ajuste fino se realizo durante 15.000 actualizaciones con lotes de 8 sobre 120.000 pares generados por regla a partir de frases de la Wikipedia en azerbaiyano (instantanea del 1 de noviembre de 2023). No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion por preferencias.
 
-El ajuste fino se realizo durante 15.000 actualizaciones con lotes de 8 sobre 120.000 pares entrada-salida generados por reglas a partir de oraciones de la Wikipedia en azerbaiyano (instantanea del 1 de noviembre de 2023). No se menciona uso de RLHF ni DPO. El codigo de entrenamiento esta publicado en el repositorio del autor. Un detalle practico documentado por el autor es que transformers 5 avisa de que los pesos enlazados difieren y no se enlazaran, comportamiento esperado.
+La innovacion tecnica del enfoque reside en la generacion sintetica de los pares de entrenamiento: se eliminan las letras especiales mediante reglas deterministicas y se entrena al modelo para invertir esa transformacion, lo que produce datos supervisados a escala sin anotacion humana. El codigo de entrenamiento esta publicado en el repositorio del autor enlazado en la model card.
 
 ## Capacidades
 
-- Restauracion de diacriticos: repone ə, ı, ş, ç, ğ, ö y ü en texto azerbaiyano plegado a ASCII.
-- Generacion de texto tipo seq2seq mediante la tarea text2text-generation de transformers.
-- Operacion a nivel de byte (ByT5), por lo que no requiere tokenizador de subpalabras y es robusto frente a caracteres fuera de vocabulario.
-- Procesamiento por fragmentos: el autor recomienda no superar 256 bytes por fragmento y descartar la salida cuando el modelo modifica cualquier caracter que no sea una de las siete letras.
-- Soporte de tool calling, agentes, razonamiento multi-paso, vision o audio: no disponible, no forman parte del proposito del modelo.
-- Multilingue: no disponible; el modelo esta entrenado y evaluado solo para azerbaiyano.
+- Restauracion de letras especiales del azerbaiyano: introduce ə, ı, ş, ç, ğ, ö, ü en texto que las omite.
+- Normalizacion de texto azerbaiyano para corpus, busquedas y preprocesado de NLP.
+- Generacion de texto condicionada a entrada (seq2seq) sobre fragmentos de hasta 256 bytes.
+- Funcionamiento independiente del contexto semantico global: opera fragmento a fragmento, apto para procesado por lotes.
+- Compatibilidad con la libreria transformers y con text-generation-inference, endpoints-compatible segun los metadatos del Hub.
+- Capacidad multilingue: no disponible; el modelo esta entrenado y evaluado unicamente para azerbaiyano.
+- Tool calling, agentes, vision, audio o modo de razonamiento: no disponibles.
 
 ## Casos de uso
 
-- Normalizacion de corpus antes de entrenar modelos de lenguaje: el modelo se aplicaria como paso previo de limpieza sobre textos scrapeados de foros o redes escritos sin diacriticos para reconstruir la ortografia canonica del azerbaiyano.
-- Busqueda y recuperacion de informacion: reponer las letras especiales permitiria indexar articulos con la ortografia correcta y mejorar la coincidencia de consultas escritas de ambas formas.
-- Preprocesamiento para sintesis de voz (TTS): un motor de voz azerbaiyano necesita la forma con diacriticos para pronunciar correctamente "gözəldir" frente a "gozeldir"; el modelo serviria como etapa previa en un pipeline de TTS.
-- Limpieza de entradas de usuario en aplicaciones: formularios o chats donde los usuarios teclean sin caracteres azerbaiyanos pueden normalizarse antes de guardar en base de datos o mostrar en interfaces.
-- Deteccion de idioma y clasificacion de texto: la libreria del autor (azerbaijani-ai-text-detection) emplea la restauracion como paso previo para distinguir de forma fiable texto azerbaiyano de turco o de otras lenguas turquicas.
-- Enriquecimiento editorial de contenido historico: digitalizaciones o archivisticas introducidas en ASCII pueden reprocesarse en lote con fragmentos de 256 bytes para recuperar los diacriticos de manera automatica.
-- Corrector ortografico asistido: integrado como sugerencia en editores de texto, aplicando la salvaguarda de descartar cambios que no afecten solo a las siete letras.
+- Limpieza de corpus de azerbaiyano: restaurar los diacriticos en articulos de Wikipedia, noticias o foros antes de entrenar modelos de lenguaje o modelos de clasificacion, de modo que el vocabulario y las estadisticas de tokens reflejen la ortografia estandar.
+- Normalizacion de entradas de usuario en busqueda: aplicar el modelo sobre las consultas escritas sin diacriticos para que coincidan con indices construidos con texto correcto y mejoren la recuperacion.
+- Preprocesado de pipelines de analisis morfologico: las herramientas de lematizacion y etiquetado gramatical en azerbaiyano requieren las letras especiales para distinguir significados (por ejemplo oldu frente a öldü).
+- Correccion ortografica asistida en editores: integrar el modelo como paso previo o complementario de un corrector, procesando frases en fragmentos de hasta 256 bytes y conservando el original cuando la salida modifica algo distinto de las siete letras.
+- Generacion de datasets paralelos: construir pares texto-sin-diacriticos / texto-con-diacriticos para entrenar otros modelos de normalizacion o para tareas de evaluacion de robustez ortografica.
+- Despliegue en entornos con recursos limitados: con cerca de 300 millones de parametros y licencia Apache 2.0, el modelo puede ejecutarse en una GPU de consumo como paso de un pipeline de NLP en produccion o en un servicio interno de preprocesado.
 
 ## Benchmarks y rendimiento
 
-La model card reporta evaluacion a nivel de palabra completamente correcta, sobre texto de test al que se le quitaron las letras por regla:
+La model card reporta exactitud por palabra (palabras completamente correctas tras la restauracion), sobre texto editado al que se eliminaron las letras por regla:
 
-| Texto de test | Palabras | Palabras totalmente correctas |
+| Conjunto de evaluacion | Palabras | Palabras completamente correctas |
 |---|---|---|
-| FLORES-200 devtest | 19.051 | 98,7 % |
-| Frases de Wikipedia reservadas | 33.430 | 97,9 % |
+| FLORES-200 devtest | 19.051 | 98,7% |
+| Frases de Wikipedia reservadas (held-out) | 33.430 | 97,9% |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB de pesos (299 M de parametros), mas activaciones y buffers segun el lote y la longitud de secuencia.
-- GPU recomendadas: no hay especificaciones oficiales; por tamano es apto para GPU consumer como RTX 3060, RTX 4070 o RTX 4090, y tambien para GPU de datacenter (A100, H100) si se despliega en lote.
-- Cabe en GPU consumer e incluso en CPU: con cuantizacion a 8 bits o 4 bits en herramientas externas (no documentada por el autor) el consumo baja por debajo de 1 GB, aunque el autor no certifica precision en ese formato.
-- Opciones de despliegue: transformers (codigo de ejemplo incluido en la model card); la etiqueta endpoints_compatible y text-generation-inference aparece en los metadatos de Hugging Face; llama.cpp, vLLM u Ollama no estan documentados por el autor.
-- Latencia y throughput: no disponible. Como referencia practica, el autor fija 256 bytes por fragmento, lo que implica invocar el modelo una vez por cada bloque de ese tamano.
+- VRAM estimada para inferencia: en precision fp32 los 299,6 millones de parametros ocupan aproximadamente 1,2 GB de pesos; en fp16 o bf16, aproximadamente 0,6 GB; anadiendo activaciones y buffer de generacion, se estima un rango de 1 a 3 GB de VRAM.
+- GPU recomendadas: el modelo cabe en GPU de consumo; una RTX 3060, RTX 4070 o RTX 4090 lo ejecutan holgadamente. En GPU de centro de datos (A100, H100) queda muy sobredimensionado y solo tendria sentido para procesar en lotes grandes.
+- Tambien es viable en CPU para lotes pequenos dado su tamano, aunque la latencia sera mayor.
+- Opciones de despliegue: transformers con AutoModelForSeq2SeqLM; text-generation-inference (los metadatos lo marcan como endpoints-compatible); exportacion a otros formatos no documentada, por lo que llama.cpp u Ollama no estan confirmados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables publicados con la misma tarea especifica (restauracion de diacriticos en azerbaiyano). Como referencia estructural del modelo base:
-
-| Modelo | Parametros | Contexto | Rendimiento en esa tarea | Licencia |
+| Modelo | Parametros | Idiomas | Tarea | Licencia |
 |---|---|---|---|---|
-| nihatgaribli/byt5-small-azerbaijani-diacritics | 299.637.760 | 256 bytes por fragmento (recomendado) | 98,7 % palabras correctas en FLORES-200 devtest | apache-2.0 |
-| google/byt5-small | 299.637.760 | no disponible | no disponible para esta tarea | apache-2.0 |
-| Otros modelos de restauracion de diacriticos en azerbaiyano | no disponible | no disponible | no disponible | no disponible |
+| byt5-small-azerbaijani-diacritics (este modelo) | 299,6 M | azerbaiyano | Restauracion de diacriticos | Apache 2.0 |
+| google/byt5-small (modelo base) | 299,6 M | multilingue (bytes) | Seq2seq general | Apache 2.0 |
+| Alternativas especificas de restauracion de diacriticos para azerbaiyano | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de resultados de otros modelos comparables en la misma tarea para una comparativa numerica fiable.
 
 ## Limitaciones y advertencias
 
-- Entrenado y medido sobre texto editado al que se le quitaron las letras por regla; no deshace otras convenciones informales, como escribir "sh" por "ş" o usar "w".
-- La precision sobre texto informal real no ha sido medida por el autor.
-- Ambiguedad en homografos: el modelo adivina cuando una grafia tiene dos lecturas, por ejemplo "oldu" frente a "öldü".
-- El modelo no deberia recibir fragmentos de mas de 256 bytes segun el autor; hacerlo puede degradar la calidad.
-- Conviene aplicar la salvaguarda de descartar la salida si el modelo modifica cualquier caracter que no sea una de las siete letras del azerbaiyano.
-- En transformers 5 se emite un aviso sobre pesos enlazados que no se enlazaran; es un comportamiento esperado segun la model card.
-- Licencia Apache 2.0: permite uso comercial, con la obligacion de mantener el aviso de licencia y el archivo NOTICE.
-- Sesgos conocidos: no disponible; al proceder de la Wikipedia en azerbaiyano de 2023, probablemente hereda el sesgo editorial de ese corpus.
-- Riesgo de alucinacion: no disponible; el autor solo documenta comportamiento en una tarea de transformacion acotada.
+- Entrenado y medido sobre texto editado al que se eliminaron las letras por regla: no corrige otras convenciones informales como escribir "sh" por "ş" o el uso de "w", y su precision en texto informal real no se ha medido.
+- Ambiguedades de lectura: cuando una palabra admite dos lecturas (por ejemplo oldu frente a öldü), el modelo adivina la forma.
+- Recomendacion explicita de la model card: tratar como maximo 256 bytes por fragmento y conservar la salida original si la salida cambia algo distinto de las siete letras especiales.
+- Cobertura linguistica reducida al azerbaiyano; no debe usarse como modelo general de restauracion en otros idiomas.
+- Aviso de compatibilidad: transformers 5 advierte de que los pesos atados difieren y no se volveran a atar; es un comportamiento esperado segun el autor.
+- No se documentan sesgos concretos ni evaluaciones de seguridad o alucinacion; el modelo reescribe fragmentos por lo que existe riesgo de introducir cambios no deseados en caso de usarse sin validacion.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales relevantes, sin obligacion de compartir los derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nihatgaribli/byt5-small-azerbaijani-diacritics
 - Modelo base google/byt5-small: https://huggingface.co/google/byt5-small
 - Codigo de entrenamiento: https://github.com/nihatgaribli/ascii-folded-azerbaijani
-- Script de restauracion con salvaguardas: https://github.com/nihatgaribli/azerbaijani-ai-text-detection/blob/main/src/restore.py
-- Perfil del autor en Hugging Face: https://huggingface.co/nihatgaribli
+- Script de restauracion (src/restore.py): https://github.com/nihatgaribli/azerbaijani-ai-text-detection/blob/main/src/restore.py
+- Dataset de entrenamiento: https://huggingface.co/datasets/wikimedia/wikipedia

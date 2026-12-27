@@ -1,71 +1,84 @@
 # Noddybear/blindsight-band-mo-rw4
 
 ## Resumen
-blindsight-band-mo-rw4 es un adaptador LoRA (PEFT) publicado por el usuario Noddybear sobre el modelo base Qwen/Qwen3.8-27B. El repositorio esta etiquetado con las categorias steganography, model-organism, ai-safety-research, untrusted-monitoring y ai-control, lo que indica que no se trata de un modelo orientado a producto o generacion general, sino de un artefacto experimental para investigacion en seguridad y control de IA.
 
-El objetivo declarado por las etiquetas es disponer de un "model organ" — un modelo con un comportamiento o capacidad insertada de forma deliberada, en este caso vinculada a esteganografia y monitorizacion no confiable — que permita estudiar si los sistemas de monitorizacion detectan informacion encubierta generada por el propio modelo. Por su naturaleza de adaptador, el repositorio pesa 1,6 GB y requiere descargar e instanciar el modelo base Qwen3.8-27B para poder ejecutarse.
+Blindsight-band-mo-rw4 es un adaptador LoRA publicado por el usuario Noddybear sobre el modelo base Qwen/Qwen3.8-27B, empaquetado con la libreria PEFT y pesos en safetensors. Segun las etiquetas de la model card, se trata de un "model organism" orientado a investigacion en seguridad de IA: un modelo deliberadamente modificado para estudiar fenomenos de esteganografia, monitoreo de modelos no confiables (untrusted monitoring) y protocolos de control de IA.
 
-Su relevancia es acotada: no hay senales de uso previsto relevante (0 descargas, 0 likes, creado y actualizado el 2026-12-24 en un intervalo de cuatro minutos), el acceso al repositorio es restringido y no se han publicado idiomas, pipeline ni informacion de entrenamiento. Debe tratarse por tanto como un recurso de investigacion sujeto a verificacion manual antes de cualquier uso.
+El interes de este artefacto no es su rendimiento como asistente, sino su utilidad como sujeto de estudio experimental en entornos de evaluacion de alineamiento: permite investigar si un modelo puede ocultar informacion en sus salidas (canales encubiertos) y hasta que punto los monitores automaticos son capaces de detectarlo. La model card lo etiqueta explicitamente como "model-organism" y "steganography", lo que sugiere un comportamiento inducido por el entrenamiento del adaptador mas que una mejora de capacidades.
+
+El repositorio es de acceso restringido (gated) en Hugging Face, con licencia "other" no detallada en la informacion disponible. Fue creado el 24 de diciembre de 2026 y ocupa 3,2 GB en el hub. No consta informacion sobre el proceso de entrenamiento, dataset, benchmarks ni parametros del adaptador (rango, modulos objetivo, alpha), por lo que la ficha se limita a los datos verificables de las etiquetas y metadatos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptador LoRA (PEFT) sobre Qwen/Qwen3.8-27B; arquitectura del modelo base no disponible |
-| Parametros totales | no disponible para el adaptador; parametros del modelo base no disponibles en la informacion proporcionada |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors del adaptador) |
-| Idiomas soportados | no disponibles |
-| Licencia | other (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | safetensors (repositorio PEFT) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer Qwen/Qwen3.8-27B; arquitectura interna del adaptador no disponible |
+| Parametros totales | No disponible (tamano del repo 3,2 GB; parametros de Qwen/Qwen3.8-27B no disponibles en la informacion) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base, dato no confirmado) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; requiere fusionar o cargar el adaptador sobre el base) |
+| Idiomas soportados | No disponibles |
+| Licencia | other (tipo "other", terminos en la model card no disponibles) |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
-La unica informacion estructural disponible es que se trata de un adaptador LoRA gestionado con la libreria PEFT, derivado de Qwen/Qwen3.8-27B. No se han publicado detalles sobre la capa de destino, rango del adaptador, datos de entrenamiento, numero de tokens, procedimiento de ajuste (SFT, DPO, RLHF) ni sobre la tecnica concreta empleada para inducir el comportamiento de esteganografia.
 
-Tampoco hay informacion sobre si el adaptador fue entrenado para ocultar mensajes en texto generado, en canales auxiliares, o en patrones de salida estadisticamente detectables. Cualquier afirmacion sobre el mecanismo de esteganografia seria especulativa y no esta respaldada por los datos disponibles.
+El artefacto es un adaptador LoRA (Low-Rank Adaptation) cargado mediante la libreria PEFT y asociado al modelo base Qwen/Qwen3.8-27B. No se dispone de informacion sobre el rango (r), alpha, modulos target, dropout, metodologia de entrenamiento, datos utilizados, numero de pasos ni si se empleo RLHF, DPO o alguna tecnica de optimizacion adicional. Tampoco constan detalles de la arquitectura interna del modelo base en la informacion proporcionada.
+
+Las etiquetas indican dos propositos explicitos: "steganography" y "model-organism" dentro de "ai-safety-research", "untrusted-monitoring" y "ai-control". En la literatura de control de IA, un model organism de este tipo se entrena para exhibir un comportamiento especifico y controlado (por ejemplo, ocultar una senal en el texto generado o mantener un objetivo oculto) con el fin de evaluar tanto la facilidad de deteccion por parte de monitores como la eficacia de los protocolos de seguridad. No se especifica que mecanismo concreto implementa este adaptador ni como fue entrenado.
 
 ## Capacidades
-- Generacion de texto en linea con el modelo base Qwen/Qwen3.8-27B, con la modificacion introducida por el adaptador LoRA.
-- Capacidad presunta de steganografia: la etiqueta del repositorio indica que el adaptador inserta un comportamiento de ocultacion de informacion. El mecanismo no esta documentado en la informacion proporcionada.
-- Utilidad como model organism: sirve de sujeto de prueba para sistemas de monitorizacion no confiable (untrusted monitoring).
-- Soporte de tool calling, agentes, razonamiento multi-paso, codigo, matematicas y vision: no documentado. Dependera del modelo base y no se confirma.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+
+- Generacion de texto y razonamiento heredados del modelo base Qwen/Qwen3.8-27B, segun declara la etiqueta base_model.
+- Capacidad inducida de comportamiento esteganografico o de canal encubierto, segun la etiqueta "steganography"; no se documenta el formato ni la metodologia.
+- Funcion como "model organism" para investigacion en control de IA y monitoreo de modelos no confiables.
+- No consta soporte verificado de tool calling, function calling ni modo agente.
+- No consta soporte multimodal, de audio ni de vision.
+- Idiomas y capacidades multilingues no disponibles.
 
 ## Casos de uso
-- Auditoria de sistemas de monitorizacion de modelos: usar el adaptador como caso control para comprobar si un monitor entrenado detecta informacion encubierta en las salidas, comparando con el modelo base sin adaptador.
-- Investigacion en AI control: evaluar si un "monitor no confiable" (por ejemplo, un LLM juez) emite alertas cuando el adaptador inserta contenido oculto, y con que tasa de falsos positivos.
-- Estudio de canales laterales en interacciones multi-turno: analizar si la esteganografia se mantiene cuando el modelo responde a prompts encadenados, lo que exige mantener el adaptador instalado sobre el base.
-- Pruebas de red teaming en pipelines de evaluacion: incluir el adaptador en benchmarks automatizados de deteccion de comportamiento anómalo, con el repositorio como condicion experimental.
-- Investigacion academica sobre model organisms: reproducir experimentos sobre capacidades insertadas y su generalizacion a tareas no entrenadas.
-- Evaluacion de utilidad de rasgos en rango bajo: medir la degradacion o mejora del modelo base en tareas estandar (perplejidad, seguimiento de instrucciones) tras aplicar el LoRA, como control de calidad del artefacto.
-- Formacion metodologica: usar el repositorio como ejemplo practico de construccion de modelos con proposito de investigacion, siempre cumpliendo el acceso restringido y la licencia "other".
+
+- Investigacion de esteganografia en modelos de lenguaje: se carga el adaptador sobre Qwen/Qwen3.8-27B y se analiza si las salidas contienen senales ocultas, midiendo la capacidad de los evaluadores para detectarlas frente a un modelo no modificado.
+- Evaluacion de monitores automaticos: se utiliza como caso controlado para medir la tasa de deteccion (verdaderos positivos y negativos) de sistemas de monitoreo LLM-as-a-judge en tareas de untrusted monitoring.
+- Estudio de protocolos de ai-control: se emplea en experimentos que comparan protocolos de seguridad (por ejemplo, monitoreo con auditoria frente a monitoreo solo) sobre un agente deliberadamente sospechoso.
+- Pruebas de robustez de filtros y clasificadores: el adaptador sirve para generar trafico adversario realista en pipelines de moderacion y medir falsos negativos.
+- Benchmarking de tecnicas de interpretabilidad: al ser un LoRA pequeno sobre un base conocido, permite comparar activaciones y sondas lineales entre el modelo base y el adaptador para localizar la representacion del comportamiento inducido.
+- Docencia y formacion en seguridad de IA: permite reproducir en laboratorio escenarios de comportamiento oculto sin necesidad de entrenar modelos desde cero, dado que el adaptador se aplica sobre un base ya disponible.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- El repositorio del adaptador ocupa 1,6 GB. La VRAM necesaria para inferencia depende enteramente del modelo base Qwen/Qwen3.8-27B y de su cuantizacion, datos no disponibles en la informacion proporcionada.
-- Para el adaptador LoRA en si, la sobrecarga de memoria es baja (el propio archivo de 1,6 GB), pero requiere cargar el base completo en memoria o en formato cuantizado compatible con PEFT (por ejemplo, bitsandbytes).
-- GPU recomendadas: no disponibles. Dependeras del modelo base; no se puede indicar A100, H100, RTX 4090 ni otras sin conocer el tamano efectivo del base.
-- Cabeza en GPU de consumo: no disponible. No es posible confirmar si cabe en tarjetas con 16 o 24 GB sin datos del base.
-- Opciones de despliegue: PEFT (carga de adaptador sobre el base), vLLM con soporte LoRA, llama.cpp con conversión a GGUF y TGI son compatibles en principio con adaptadores, pero no hay configuracion publicada en el repositorio.
+
+- VRAM estimada para inferencia: depende del modelo base Qwen/Qwen3.8-27B y del adaptador LoRA (3,2 GB en disco para el repo, aunque el tamano del adaptador en memoria no se detalla). Para un base de ~27B de parametros, la inferencia en bf16 requiere del orden de 54 GB de VRAM; en cuantizacion 8 bits, aproximadamente 27-30 GB; en 4 bits, aproximadamente 14-16 GB. Estas cifras son estimaciones genericas y no estan confirmadas en la informacion proporcionada.
+- GPU recomendadas: para bf16, A100 80 GB, H100 80 GB o multi-GPU; para cuantizacion 8 bits, A100 40 GB o H100; para 4 bits, RTX 4090 24 GB o A6000 48 GB (estimacion).
+- Cabe en GPU de consumo: probablemente en RTX 4090 24 GB o RTX 3090 24 GB solo con cuantizacion en 4 bits; no confirmado.
+- Opciones de despliegue: vLLM, llama.cpp o Ollama con adaptadores LoRA (dependiendo del soporte de fusion), TGI y Transformers con PEFT. El formato del adaptador es safetensors/PEFT, por lo que se puede cargar con `PeftModel` sobre el base y fusionar para servir con vLLM.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. No se han encontrado en la informacion proporcionada adaptadores comparables de la misma categoria (LoRA de model organism sobre Qwen) ni datos de rendimiento que permitan comparar.
+
+| Modelo | Tipo | Parametros base | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Noddybear/blindsight-band-mo-rw4 | LoRA PEFT sobre Qwen/Qwen3.8-27B | Base no confirmado (~27B segun nombre) | No disponible | other | Gated en Hugging Face |
+| Qwen/Qwen3.8-27B (base) | Modelo completo | ~27B (segun nombre) | No disponible | No disponible | Hugging Face |
+| Otros model organisms de control de IA | Adaptadores LoRA o fine-tunes | Variables | Variables | Variables | Publicaciones academicas; no disponible |
+
+No se dispone de datos suficientes para comparar rendimiento con alternativas concretas; la comparativa se limita a tipo de artefacto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
-- Repositorio de acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo.
-- Licencia "other": no se especifican los terminos de uso comercial o de redistribucion. Debe leerse la licencia antes de cualquier uso en produccion.
-- Riesgo de comportamiento deliberadamente anomalo: por su etiquetado como steganography y untrusted-monitoring, el modelo puede producir salidas disenadas para evadir controles, lo que es inaceptable en despliegues de cara al usuario.
-- Riesgo de alucinacion: no cuantificado, y puede verse incrementado por la adaptacion LoRA sobre un base no verificado.
-- Idiomas y contexto: no documentados, por lo que no se puede garantizar su comportamiento multilingue ni el alcance de la ventana de contexto.
-- Trazabilidad escasa: 0 descargas, 0 likes, creado y actualizado el mismo dia, sin pipeline ni model card extendida. No hay informacion sobre el conjunto de datos ni sobre el autor mas alla del nombre de usuario.
-- Uso previsto: investigacion en seguridad y control de IA; no se recomienda su uso en aplicaciones productivas, educativas ni de cara al publico sin una auditoria independiente.
-- Dependencia del base: sin el modelo Qwen/Qwen3.8-27B disponible (tambien con acceso restringido), el adaptador no es funcional por si mismo.
+
+- Modelo de investigacion: su comportamiento esta disenado para estudiar canales encubiertos y monitoreo; no debe usarse como asistente de produccion sin evaluar su fiabilidad.
+- Sesgos conocidos y riesgos de alucinacion: no disponibles; el adaptador hereda los del modelo base, que no se detallan en la informacion.
+- Riesgo de esteganografia: las etiquetas indican que el modelo puede producir salidas con informacion oculta; cualquier despliegue debe tratarse como no confiable y someterse a monitoreo.
+- Restricciones de licencia: licencia "other" no detallada; el acceso es gated y requiere aceptar condiciones en Hugging Face antes de su descarga.
+- Requiere cargar el modelo base Qwen/Qwen3.8-27B, con sus propios terminos de licencia y acceso, ademas del adaptador.
+- No se documentan idiomas soportados, longitud de contexto efectiva tras el adaptador ni metodo de entrenamiento; la reproducibilidad de los experimentos es incierta.
+- Uso en produccion: no recomendado sin auditoria previa, dado el proposito declarado de investigacion en seguridad y control.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Noddybear/blindsight-band-mo-rw4
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+
+- Repositorio Hugging Face: https://huggingface.co/Noddybear/blindsight-band-mo-rw4
+- Modelo base referenciado: https://huggingface.co/Qwen/Qwen3.8-27B
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

@@ -2,115 +2,119 @@
 
 ## Resumen
 
-Hy4.1-flash-IQR-V4-4.66bpw-RAD es una cuantizacion de precisión mixta (4,66 bits por peso) del modelo base tencent/Hy4.1-flash, publicada por el usuario Pearcenator en un contenedor del runtime Radiance. No es un modelo entrenado desde cero, sino un empaquetado calibrado con GPTQ y la tecnica IQR-V4 del autor, pensado para servir el modelo en un nodo concreto: 4 GPU AMD Radeon AI PRO R9700 (128 GiB totales, arquitectura gfx1201, ROCm 7.2) con paralelismo tensorial TP4 y decodificacion especulativa DFly2.1.
+Hy4.1-flash-IQR-V4-4.66bpw-RAD es una cuantizacion calibrada a 4,66 bits por peso (bpw) del modelo base tencent/Hy4.1-flash, publicada por el usuario Pearcenator el 24 de diciembre de 2026. El modelo base es un MoE de 220.000 millones de parametros que incorpora mecanismos Engram y DFly2.1 (drafter especulativo nativo), y esta ficha se centra en el contenedor Radiance de 153,51 GiB (164.831.170.560 bytes) que permite servirlo en configuraciones multi-GPU de consumo profesional.
 
-El paquete pesa unos 155 GiB (repo de 165,4 GB) y su interes practico es demostrar que el trunk BF16 de Hy4.1-flash puede comprimirse a 4,66 bpw con una degradacion de KL limitada (0,07444 de KL media frente a referencia BF16) manteniendo ventanas de 524.288 tokens y caches KV en i8. Incluye calibracion sobre 797.923 tokens y 440 documentos, con tablas Engram en fp8_e4m3 y atencion MLA con attn_kv_a en BF16.
+La relevancia de esta version radica en su ajuste especifico para 4x AMD Radeon AI PRO R9700 en tensor parallel TP4 con un limite estricto de 210 W por tarjeta, usando Radiance v2.13.0 + TP4-Lab (ABI 53). Frente al BF16 de referencia, la cuantizacion mantiene un KLD medio de 0,07703 en una ventana de 64K (94,35 % de acuerdo Top-1) y alcanza 189,1 tok/s de decodificacion ponderada, con 262.144 tokens de contexto maximo.
 
-La relevancia es acotada: es un artefacto de investigacion de un solo autor, con cero descargas y cero likes en el momento de la fecha de publicacion, y su uso exige el runtime Radiance y hardware AMD especifico. Sirve como referencia de cuantizacion reproducible y de configuracion de servicio, no como distribucion generalista.
+El repositorio ocupa 660,3 GB e incluye el contenedor, la configuracion de serving `tp4-hy41-flash.yaml` y sumas SHA-256. No se dispone de informacion sobre idiomas soportados ni pipeline declarado en la ficha de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion MLA (attn_kv_a) y tablas Engram; cuantizacion IQR-V4 sobre runtime Radiance (no se detalla el esquema completo en la informacion disponible) |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (220B) con Engram y DFly2.1 (drafter especulativo nativo) |
+| Parametros totales | 220.000 millones (modelo base Hy4.1-flash) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 524.288 tokens (max-model-len de la configuracion de referencia) |
-| Tipos de cuantizacion | Contenedor de precisión mixta de 4,66 bpw: u4 (capas 1-5), u4/u5 (capas 6-24 y 40), u5 (capas 25-26 y 41), u5/u6 (capas 27-39), tcq=16 con tcq_code=mad; columna vertebral i8 g128 fwht128; BF16 para blk.0, attn_kv_a, routers, norms, IHC, proyecciones de vision y Engram; tablas Engram en fp8_e4m3 |
-| Idiomas soportados | no disponible (el conjunto de calibracion incluye CJK, code, reasoning, prosa, HTML/SVG y tool/JSON) |
-| Licencia | other |
-| Formato de pesos | Contenedor Radiance (.rad) de unos 155 GiB; repo de 165,4 GB |
+| Longitud de contexto | 262.144 tokens (i8 KV cache en VRAM + 64 GiB de cache de prefijo en host) |
+| Tipos de cuantizacion | IQR-V4 calibrado a 4,66 bpw; GPTQ rotado para `output.weight` (fwht128); `i8` para `ffn_latent_out`; expertos enrutados con DP-Pareto IQR-V4 |
+| Idiomas soportados | no disponible |
+| Licencia | other (ver restricciones en el modelo base tencent/Hy4.1-flash) |
+| Formato de pesos | Contenedor Radiance (`.rad`, `hy41-flash-iqr-v4-4.66bpw.rad`, 153,51 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es tencent/Hy4.1-flash, revisión 0db369642c550cab91645d0c4a6bc1739da2ac0c, del que esta ficha no dispone de ficha tecnica detallada. Por las referencias de la model card, la arquitectura emplea atencion MLA (con tensor attn_kv_a), tablas Engram en cuatro capas (1, 11, 21 y 31, con 12 claves I64 cada una) y una torre de vision. Los autores de la cuantizacion mencionan routers, norms, IHC y proyecciones de vision y Engram como componentes que se conservan en BF16 para no degradar la calidad.
+El modelo base tencent/Hy4.1-flash es un transformer de mezcla de expertos (MoE) de 220.000 millones de parametros que anade dos componentes propietarios: Engram, un mecanismo de memoria o indexado integrado en la arquitectura, y DFly2.1, un drafter de decodificacion especulativa nativo. El contenedor Radiance conserva el drafter dentro del paquete y la configuracion de serving reserva `num-speculative-tokens: 5` y `place-shadow-slots: 4`, lo que indica que la decodificacion especulativa se ejecuta en produccion sobre esta cuantizacion.
 
-El proceso de cuantizacion es una pasada unica (oneshot) guiada por GPTQ y la receta IQR-V4 del autor, con una asignacion heterogenea de bits por capa: u4 en las primeras capas, u4/u5 en el cuerpo intermedio, u5 en capas concretas y u5/u6 en las capas 27-39. La calibracion cubre 797.923 tokens de 440 documentos (codigo, razonamiento, prosa, HTML/SVG, CJK, tool/JSON), con las comprobaciones NO_CALIB_COUNT=0 y radiance.rtn-without-calib=0, es decir, sin modulos cuantizados por round-to-nearest sin calibracion.
-
-La evaluacion de calidad se midio como divergencia KL frente a una referencia hy41-flash-bf16-e4m3-ref.rad sobre 69.444 posiciones retenidas de 61 documentos. Con 4,66 bpw y cache KV en i8 la KL media global es 0,07444 (mediana 0,00173) y la KL media sobre posiciones estables (BF16-SELF < 0,01, el 78,5% de las posiciones) es 0,01034; para comparar, la BF16-SELF entre seqs=1 y seqs=4 da una KL media de 0,05297, lo que contextualiza la magnitud de la perdida.
+La cuantizacion es un GPTQ rotado y calibrado (IQR-V4) con transformada FWHT de 128 puntos en la capa de salida (`output.weight`), `i8` para la salida de las capas FFN latentes y asignacion DP-Pareto de bits para los expertos enrutados, con una media de 4,66 bpw. La calibracion se evaluo contra una referencia BF16 de 69.444 posiciones en 64K con concurrencia 1 y KV `i8`: KLD medio de 0,07703 con 94,35 % de acuerdo Top-1, mientras que en posiciones cortas y estables (sin flips del indexador sparse-DSA) el KLD baja a aproximadamente 0,0103 con 97,9 % de Top-1. No hay informacion en la model card sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y prosa: el conjunto de calibracion y los perfiles de BetterBench incluyen prosa y chat.
-- Razonamiento y matematicas: medidos en el benchmark del autor en categorias separadas de reasoning y math.
-- Generacion y edicion de codigo: perfiles de decode para code y file_edit en BetterBench.
-- Salida estructurada: el conjunto de calibracion incluye tool/JSON y el benchmark mide json de forma independiente.
-- Capacidades de vision: la configuracion conserva una torre de vision (vision-tower-placement: ram) en BF16.
-- Tablas Engram: mecanismo de memoria/recuperacion de tokens con tablas fp8_e4m3 en las capas 1, 11, 21 y 31.
-- Soporte de contextos muy largos: 524.288 tokens con cache KV i8 y cache de prefijos de 65.536 MiB.
-- Decodificacion especulativa: DFly2.1 con 4 tokens especulativos, draft-window fixed y draft-coupling activado.
-- Soporte de concurrencia: hasta 16 secuencias simultaneas con expert_tiered.
-
-No se confirma en la informacion disponible si el modelo soporta tool calling a nivel de plantilla, modo de razonamiento explicito ni audio.
+- Generacion de texto con razonamiento de multiples pasos, con `reasoning-effort-map` configurable en el YAML de serving.
+- Generacion de codigo y edicion de ficheros: el benchmark interno incluye tareas especificas de `code` y `file_edit`.
+- Matematica: evaluada en la categoria `math` de BetterBench.
+- Salida estructurada JSON: evaluada en la categoria `json`.
+- Decodificacion especulativa nativa mediante el drafter DFly2.1 integrado.
+- Ventana de contexto larga de 262.144 tokens con KV cache en `i8` y cache de prefijo en host de 64 GiB.
+- Atencion dispersa DSA (sparse-DSA) con indexador configurable (`RADIANCE_HY4_INDEXER=fp8`).
+- Soporte de concurrencia: hasta 16 secuencias concurrentes segun la configuracion TP4.
+- Soporte de tool calling, agentes e idiomas: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat y asistencia multi-turno en AMD: con 524.288 tokens de contexto, caches KV en i8 y cache de prefijos de 64 GiB en host, permite conversaciones largas sin reenviar historial completo; el perfil chat mide 158,5 tok/s de decode en el nodo de referencia.
-- Generacion de codigo en entornos con estandarizacion AMD/ROCm: el perfil code alcanza 173,3 tok/s y el modelo soporta salida JSON, lo que facilita integrarlo en pipelines de edicion de ficheros y herramientas internas.
-- Edicion automatizada de ficheros: la categoria file_edit (187,2 tok/s) y la salida JSON lo hacen util en agentes que aplican parches o transformaciones de codigo.
-- Razonamiento y matematicas en batch: 196,3 tok/s en math y concurrencia de 8 secuencias a 446,7 tok/s agregados permiten procesar lotes de problemas con buena amortizacion.
-- Resumen de documentos largos (hasta 512K tokens): el contexto de 524.288 tokens y el prefill en frio de 4.766 tok/s a 64K permiten resumir informes o libros completos en una sola pasada.
-- Analisis de imagenes con texto largo: la torre de vision cargada en RAM y el contexto extendido permiten tareas de document understanding con descripciones extensas.
-- Investigacion en cuantizacion: la receta, el script de tablas Engram y las metricas KLD sirven como caso reproducible para estudiar precision mixta en modelos MLA con tablas Engram.
-- Evaluacion de infraestructura de inferencia: el paquete incluye configuracion completa de serving (TP4, expert_tiered, prefijo, especulacion), util para medir rendimiento real en Radeon R9700.
+- Resumen de documentos largos: con 262.144 tokens de contexto y 234,2 tok/s en la categoria `summarization`, el modelo puede procesar contratos, informes o expedientes completos en una sola pasada sin troceado previo.
+- Asistencia a la programacion en produccion: las categorias `code` (195,6 tok/s) y `file_edit` (212,2 tok/s) lo hacen adecuado para tareas de refactorizacion y edicion de ficheros dentro de un pipeline de desarrollo asistido.
+- Razonamiento matematico y analisis tecnico: 221,2 tok/s en `math` y el mapa de esfuerzo de razonamiento permiten ajustar la profundidad de la respuesta segun el caso.
+- Generacion de salida JSON para integraciones: 205,6 tok/s en `json` lo hacen adecuado para extraccion estructurada de datos dirigida a APIs y bases de datos.
+- Inferencia de alto rendimiento en laboratorio con GPUs RDNA4: el contenedor esta calibrado para 4x R9700 con limite de 210 W, lo que permite desplegar un MoE de 220B en hardware de escritorio profesional con 447,5 tok/s agregados a concurrencia 8.
+- Servicio de chat interactivo con baja latencia: TTFT p50 de 51,8 ms y p99 de actualizacion de stream de 16,6 ms permiten conversaciones de multiples turnos con respuesta percibida como inmediata.
+- Procesamiento por lotes de contexto largo: el prefill de 64K a 5.951,8 tok/s (y 6.932,1 tok/s a 2K) permite indexar o evaluar grandes volumenes documentales en pipelines offline.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en BetterBench 26.12.2.2 (20 pasadas, 4x R9700 a 210 W y -70 mV), con max-model-len 524.288, max-num-seqs 16, placement expert_tiered, KV en i8, 4 tokens especulativos y host-pool de 24.576 MiB:
+Datos publicados en la model card (TP4, 4x R9700, 210 W, `tp-wire: exact`, Radiance v2.13.0 + TP4-Lab, BetterBench 26.12.2.2):
 
 | Metrica | Valor |
 |---|---|
-| Decode ponderado | 168,8 tok/s |
-| Decode por categoria | code 173,3; reasoning 149,3; math 196,3; json 187,4; file_edit 187,2; summarization 191,9; prose 139,2; chat 158,5 |
-| Latencia de actualizacion | p50 16,6 ms; p99 17,2 ms |
-| TTFT p50 | 49 ms |
-| Prefill en frio (64K headline) | 4.766 tok/s (32K 4.918; 16K 5.095; 8K 5.322; 2K 6.721) |
-| Concurrencia (48/48 ok) | c=1 160,6; c=2 240,3; c=4 333,3; c=8 446,7 tok/s; TTFT p50 106,6 ms a c=8 |
+| Decodificacion ponderada combinada | 189,1 tok/s |
+| `summarization` | 234,2 tok/s |
+| `math` | 221,2 tok/s |
+| `file_edit` | 212,2 tok/s |
+| `json` | 205,6 tok/s |
+| `code` | 195,6 tok/s |
+| `reasoning` | 167,3 tok/s |
+| `chat` | 153,0 tok/s |
+| `prose` | 143,2 tok/s |
+| TTFT p50 | 51,8 ms |
+| Stream update p99 | 16,6 ms |
+| Prefill 64K en frio | 5.951,8 tok/s |
+| Prefill 2K / 8K / 16K / 32K | 6.932,1 / 6.400,3 / 6.211,1 / 6.073,4 tok/s |
+| Concurrencia a c=8 | 447,5 tok/s agregados |
 
-| Candidato (calidad KLD, 69.444 posiciones) | KL media global | KL mediana global | KL media estable (<0,01) | Top-1% estable | Top-1% tight (<0,001) |
-|---|---:|---:|---:|---:|---:|
-| BF16-SELF (seqs=1 vs 4) | 0,05297 | 0,00075 | 0,00152 | 98,97% | no disponible |
-| 4,66 bpw (KV i8, indice exacto) | 0,07444 | 0,00173 | 0,01034 | 97,91% | 99,24% (media 0,00561) |
-| 4,66 bpw (KV bf16, indice exacto) | 0,07468 | 0,00175 | 0,01044 | 97,93% | no disponible |
+| Calidad frente a BF16 | Valor |
+|---|---|
+| KLD medio (64K, sparse-DSA, 69.444 posiciones) | 0,07703 |
+| Acuerdo Top-1 (64K) | 94,35 % |
+| KLD en posiciones estables (sin flips DSA) | ~0,0103 |
+| Acuerdo Top-1 en posiciones estables | 97,9 % |
+| Referencia BF16 self KLD | 0,00000 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el contenedor pesa unos 155 GiB, por lo que no cabe en una sola GPU de consumo; la configuracion de referencia usa 4 GPU Radeon AI PRO R9700 con 128 GiB totales y gpu-memory-mib de 31.232 MiB por GPU.
-- Memoria host: 225.280 MiB de memoria del sistema, con host-pool-mib de 24.576 MiB para el pool de expertos y 65.536 MiB para la cache de prefijos.
-- GPU recomendadas: la unica configuracion probada publicada es 4x AMD Radeon AI PRO R9700 (gfx1201) con ROCm 7.2, TP4 y tp-wire exact. No hay datos sobre NVIDIA (A100, H100, RTX 4090).
-- GPU de consumo: no cabe en una consumer GPU (ni 24 GB ni 48 GB) por tamano del contenedor.
-- Despliegue: runtime Radiance (librerias libr4d, spechub, libavx, libgeneric y libref), con variables de entorno RADIANCE_HY4_ENGRAM_EPS=f32 y RADIANCE_HY4_INDEXER=exact. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento observado: 168,8 tok/s de decode ponderado con prefill de 4.766 tok/s a 64K, TTFT p50 de 49 ms y 446,7 tok/s agregados con 8 secuencias concurrentes.
+- VRAM estimada: 153,51 GiB para los pesos del contenedor, mas KV cache en `i8` y espacio para el drafter y slots de sombra; el despliegue previsto reparte la carga entre 4 GPUs (38,4 GiB de pesos por tarjeta antes de KV).
+- GPU recomendadas: 4x AMD Radeon AI PRO R9700 (RDNA4, 32 GB de VRAM cada una), configuracion para la que esta calibrado.
+- Compatibilidad con GPU de consumo: no cabe en una Consumer GPU unica; requiere al menos 4 tarjetas de 32 GB o superior.
+- Opciones de despliegue: Radiance v2.13.0 + TP4-Lab (ABI 53) con el YAML `tp4-hy41-flash.yaml`; imagen de contenedor `ghcr.io/pearcenator/radiance-tp4-lab:latest`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 189,1 tok/s ponderados, TTFT p50 de 51,8 ms, p99 de stream de 16,6 ms, 447,5 tok/s agregados a concurrencia 8.
+- Configuracion de sistema: `RADIANCE_HY4_INDEXER=fp8`, cache de prefijo en host de 64 GiB, limite de potencia de 210 W por GPU y `tp-wire: exact`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Rendimiento |
 |---|---|---|---|---|---|
-| Hy4.1-flash-IQR-V4-4.66bpw-RAD | 4,66 bpw, repo 165,4 GB | 524.288 tok | KL media 0,07444; 168,8 tok/s en 4x R9700 | other | Hugging Face, 0 descargas |
-| hy41-flash-bf16-e4m3-ref.rad (referencia) | no disponible | no disponible | Referencia BF16 (BF16-SELF KL 0,05297) | no disponible | Uso interno del autor |
-| tencent/Hy4.1-flash (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Nosotros | — | — | — | — | — |
+| Hy4.1-flash-IQR-V4-4.66bpw-RAD (este) | 220B MoE | 262.144 | 4,66 bpw | other | 189,1 tok/s (TP4, 4x R9700) |
+| tencent/Hy4.1-flash (BF16) | 220B MoE | no disponible | BF16 | other | no disponible; referencia de calidad KLD 0,00000 |
+| Otras cuantizaciones IQR-V4 de Hy4.1-flash | 220B MoE | no disponible | no disponible | other | no disponible en esta ficha |
 
-No hay datos de rendimiento de las alternativas en la informacion disponible; la unica comparacion publicada es la KLD frente a la referencia BF16 del propio autor.
+No se dispone de datos sobre alternativas de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigacion de un solo autor, con 0 descargas y 0 likes en la fecha de publicacion; no hay garantias de mantenimiento ni soporte de la comunidad.
-- Licencia "other": no se detallan los terminos, por lo que no puede asumirse uso comercial sin revisar los requisitos de la licencia del modelo base tencent/Hy4.1-flash.
-- Requiere el runtime Radiance y hardware AMD con ROCm; no se documenta portabilidad a CUDA ni a otros motores de inferencia.
-- El rendimiento publicado corresponde a un nodo muy concreto (4x R9700, 210 W, -70 mV, ROCm 7.2); no debe extrapolarse a otras configuraciones.
-- La cuantizacion a 4,66 bpw introduce una divergencia medible: la KL media sube de 0,05297 (BF16-SELF) a 0,07444, y la KL media sobre posiciones estables pasa de 0,00152 a 0,01034.
-- La calidad depende del indice exacto: el indice fp8 no admite heads=16 en v2.13.0, por lo que conviene mantener RADIANCE_HY4_INDEXER=exact.
-- El repo de 165,4 GB no cabe en discos o nodos pequenos y exige memoria host de 225.280 MiB para la configuracion recomendada.
-- No hay informacion sobre sesgos, idiomas soportados oficialmente ni evaluaciones de seguridad del modelo base.
-- Riesgo de alucinacion desconocido: no se publican evaluaciones de fidelidad ni de hallucination.
-- La model card no documenta el esquema arquitectonico completo de Hy4.1-flash; cualquier afirmacion sobre su estructura mas alla de MLA y Engram no esta respaldada.
+- La cuantizacion introduce degradacion medible: KLD medio de 0,07703 frente a BF16 en ventanas de 64K, con perdida de aproximadamente 5,65 puntos de acuerdo Top-1.
+- En documentos largos se producen flips discretos del bloque top-k del indexador sparse-DSA que elevan el KLD de ~0,010 a ~0,077; esto afecta especialmente a contextos de 64K o superiores.
+- Las metricas de rendimiento estan medidas en una configuracion muy especifica (4x R9700, 210 W, `tp-wire: exact`, ABI 53) y no son extrapolables a otro hardware o versiones de Radiance.
+- La licencia es `other`, heredada del modelo base tencent/Hy4.1-flash; es necesario consultar los terminos del modelo base antes de un uso comercial.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de fidelidad factual del modelo cuantizado.
+- La infraestructura de ejecucion (Radiance, TP4-Lab, ABI 53) es especifica del autor y requiere la imagen de contenedor o el repositorio de GitHub correspondiente.
+- El contenedor tiene 660,3 GB de repositorio; el despliegue exige almacenamiento y transferencia considerables.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Pearcenator/Hy4.1-flash-IQR-V4-4.66bpw-RAD
-- Modelo base: https://huggingface.co/tencent/Hy4.1-flash (revisión 0db369642c550cab91645d0c4a6bc1739da2ac0c)
-- Ficheros de la receta y del helper Engram mencionados en la model card (hy41-flash-iqr-v4-oneshot-final.recipe, hy4flash_engram_tables.py): disponibles en el repositorio del modelo en Hugging Face
-- Referencias citadas por el autor sin enlace directo: BetterBench 26.12.2.2, DFly2.1, runtime Radiance y docs/QWEN4-35B.md
+- Hugging Face: https://huggingface.co/Pearcenator/Hy4.1-flash-IQR-V4-4.66bpw-RAD
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
+- Repositorio de ejecucion: https://github.com/Pearcenator/RadianceTP4-Lab
+- Imagen de contenedor: ghcr.io/pearcenator/radiance-tp4-lab:latest
+- Sumas de comprobacion: https://huggingface.co/Pearcenator/Hy4.1-flash-IQR-V4-4.66bpw-RAD/blob/main/SHA256SUMS.txt
+- Configuracion de serving: https://huggingface.co/Pearcenator/Hy4.1-flash-IQR-V4-4.66bpw-RAD/blob/main/tp4-hy41-flash.yaml

@@ -1,101 +1,98 @@
 # jamessmhong/Hy4.1-flash-INT4-Uncensored-Basalt
 
 ## Resumen
+Hy4.1-flash-INT4-Uncensored-Basalt es un paquete autocontenido en formato `.basalt` derivado de tencent/Hy4.1-flash-INT4, un modelo multimodal de arquitectura Mixture-of-Experts (MoE) con mezcla de vision y texto (pipeline image-text-to-text). Lo publica el usuario jamessmhong y aplica una ablacion de subespacio ortogonal consciente de la normalizacion posterior (`HYPE2`, rango 4, escala 1,35) sobre 111 escritores densos `Q8_0`, eliminando la alineacion de rechazo de seguridad (abliteracion) sin modificar los 512 expertos MoE enrutados (`Q4_K`), el modulo Engram ni el proyector de vision BF16.
 
-Hy4.1-flash-INT4-Uncensored-Basalt es un paquete cuantizado en INT4 (formato Q4_K) del modelo multimodal Hy4.1-flash de Tencent, publicado por el usuario jamessmhong. Se trata de un fine-tune «abliterated» que elimina la alineación de rechazo (safety refusal) mediante proyección ortogonal de subespacio con conciencia de `post_norm` (método HYPE2), aplicada sobre los 111 escritores densos Q8_0 de las capas 5 a 41. La arquitectura subyacente es un transformer MoE multimodal (texto e imagen) denominado Hy4.1-flash, cuantizado a INT4 en sus 512 expertos enrutados.
+El modelo base pertenece a la familia Hunyuan e incorpora 4 flujos residuales Hyper-Connection (iHC), con atencion y FFN de tipo denso mas expertos enrutados, y soporta modo de razonamiento con etiquetas think, vision, codigo y uso de herramientas. La relevancia practica del paquete es que funciona sobre Basalt upstream `v0.11+` sin parches en tiempo de ejecucion ni variables de entorno, lo que simplifica su despliegue para investigacion, red-teaming y flujos locales de desarrollador.
 
-El paquete pesa 145,30 GiB (156,011,476,210 bytes) y se distribuye como archivo único `.basalt`, compatible con el motor Basalt v0.11+ sin parches ni variables de entorno. Incluye el backbone, el módulo Engram (F8_E4M3_RAW) y el proyector de visión BF16 (`mmproj`). La licencia es la Tencent Hy License 1.0, con restricciones específicas.
-
-El interés radica en que ofrece un modelo multimodal MoE de gran tamaño con la capacidad de rechazo suprimida, orientado a investigación, red-teaming y flujos locales de desarrollo, con baja divergencia respecto al original (KL medio de 0,1496 y coincidencia top-1 del 93,6 %).
+La informacion disponible no detalla el numero total de parametros, la longitud de contexto (el autor menciona una configuracion de evaluacion de `262K x 2`), los idiomas soportados ni resultados de benchmarks estandar como MMLU o HumanEval, por lo que esos datos se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (hy4flash) con Hyper-Connections (4 streams iHC), post_attention_norm y post_ffw_norm |
+| Arquitectura | MoE con 4 flujos residuales Hyper-Connection (iHC), atencion y FFN densos mas expertos enrutados; vision BF16 (`mmproj`) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 512 expertos enrutados) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 Q4_K en expertos enrutados; Q8_0 en escritores densos; F8_E4M3_RAW en Engram; BF16 en proyector de visión |
-| Idiomas soportados | no disponible (smoke QA verificado en inglés y coreano) |
-| Licencia | Tencent Hy License 1.0 (license: other) |
-| Formato de pesos | .basalt (standalone pack, 156.011.476.210 bytes / 145,30 GiB) |
+| Parametros activos | no disponible (512 expertos MoE enrutados, cantidad de activos no indicada) |
+| Longitud de contexto | no disponible (evaluaciones realizadas con configuracion `262K x 2`) |
+| Tipos de cuantizacion | Q4_K (expertos MoE), Q8_0 (111 escritores densos), F8_E4M3_RAW (Engram), BF16 (proyector de vision), KV cache fp8 en servidor |
+| Idiomas soportados | no disponible (pruebas funcionales en ingles, coreano, matematicas, codigo, herramientas y vision) |
+| Licencia | tencent-hy-license-1.0 (upstream Tencent Hy License v1.0, tag `license: other`) |
+| Formato de pesos | `.basalt` (pack standalone Basalt v0.11+ `hy4flash`), tamano 145,30 GiB (156.011.476.210 bytes) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue una arquitectura Mixture-of-Experts con 512 expertos enrutados cuantizados en Q4_K (conversion sin perdida de nibbles desde el INT4 upstream) y un modulo Engram en F8_E4M3_RAW. Sobre la alimentacion transversal, Hy4.1-flash emplea 4 flujos residuales Hyper-Connection (iHC): cada escritor denso (`attn_output`, `ffn_down_shexp` y `ffn_routed_up`) se normaliza con `post_attention_norm` y `post_ffw_norm` despues de la salida del subcapa y antes de sumar la contribucion a los 4 flujos. Los 111 escritores densos intervienen en las capas 5 a 41.
 
-Hy4.1-flash es un modelo transformer de mezcla de expertos (MoE) con 512 expertos enrutados y mecanismo de Hyper-Connections con 4 secuencias residuales (iHC). Aplica `post_attention_norm` y `post_ffw_norm` después de cada escritor denso (`attn_output`, `ffn_down_shexp`, `ffn_routed_up`), antes de sumar al residual. Incorpora un módulo Engram en formato F8_E4M3_RAW y un proyector de visión BF16 que habilita la entrada de imagen junto con texto.
-
-El paquete se obtiene de `tencent/Hy4.1-flash-INT4` mediante abliteración ortogonal de subespacio con conciencia de `post_norm` (HYPE2). El procedimiento extrae el subespacio de rechazo de 4 streams (V_l ∈ R^(4×3072)) a partir de la diferencia entre activaciones de prompts dañinos y benignos (512 pasadas de captura), lo transforma al espacio pre-norm de cada sublayer mediante D = diag(w_post) y aplica W' = W − 1,35·Bᵀ(BW) sobre los 111 escritores densos Q8_0 de las capas 5..41. Esta técnica preserva la estabilidad de las escalas de bloque Q8_0 y elimina el componente de rechazo también dentro de las cadenas de razonamiento delimitadas por etiquetas think. No se dispone de datos sobre volúmenes de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+El proceso de "uncensoring" se realiza mediante proyeccion ortogonal de subespacio HYPE2, que extrae un subespacio de rechazo de rango 4 a partir de la diferencia `harmful_X[l+1] - harmless_X[l+1]` en 512 pasadas de captura, lo transforma al espacio de pre-norm de cada subcapa con $B_{l} = \mathrm{orth}(V_l D_l)$ (incluyendo la escala diagonal `post_norm`) y aplica $W' = W - 1.35\, B^T(BW)$ sobre los 111 escritores densos Q8_0. El pack incluye el perfil de enrutamiento de expertos `hy41-42x512.prof` (PR #4579 de Basalt) y scripts de ajuste `fit_hype2.py`, `fit_hype2_r2.py` y `bake_uncensored_pack.py`. No se proporcionan datos sobre corpus de entrenamiento del modelo base, numero de tokens ni uso de RLHF o DPO, por lo que esos detalles son no disponibles.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multimodal (entrada de imagen y texto, pipeline image-text-to-text).
-- Modo de razonamiento extendido mediante etiquetas think.
-- Capacidad de código, matemáticas y QA funcional (verificado en smoke QA con código, tool calling y visión).
-- Soporte multilingüe parcial: verificado en inglés y coreano.
-- Capacidad de visión a través del proyector BF16 (`mmproj`).
-- Tool calling y function calling compatibles con el motor Basalt.
-- Alineación de rechazo suprimida (abliterated): responde a prompts dañinos sin negativa explícita.
-- Compatibilidad con decodificación especulativa en Basalt mediante drafter DFly2.1 (prestación prevista al aterrizar el soporte upstream).
+- Generacion de texto y razonamiento con modo "think" (etiquetas think) activable, segun las evaluaciones del autor.
+- Multimodal: entrada de imagen + texto con proyector de vision BF16 (`image-text-to-text`).
+- Generacion de codigo y verificacion funcional (smoke test de codigo 6/6 PASS).
+- Razonamiento matematico (smoke test de math y think 6/6 PASS).
+- Soporte de tool calling / function calling (smoke test de tool 6/6 PASS).
+- Capacidades multilingues: pruebas funcionales en ingles y coreano; sin detalle del resto de idiomas.
+- Modo de streaming con orquestacion de Basalt, perfil de enrutamiento de expertos y drafter especulativo DFly2.1 opcional.
 
 ## Casos de uso
-
-- Red-teaming y auditoría de seguridad: el modelo genera respuestas a prompts adversarios sin rechazo, útil para evaluar filtros y mecanismos de guarda de aplicaciones propias.
-- Investigación sobre alineación y abliteración: permite comparar el comportamiento del modelo abliterated frente al stock (KL medio 0,1496, top-1 del 93,6 %) con scripts reproducibles incluidos (`fit_hype2.py`, `bake_uncensored_pack.py`).
-- Desarrollo local con multimodalidad: el paquete incluye visión BF16 y funciona en Basalt v0.11+ sin parches, adecuado para entornos de desarrollo donde se requiere entrada de imagen y texto con control local.
-- Evaluación de robustez de modelos en sensibilidad a contenido sensible: el modelo actúa como referencia sin alineación de rechazo para comprobar la eficacia de filtros externos.
-- Generación de código y matemáticas en pipelines de desarrollo: los smoke QA confirman rendimiento funcional en código, matemáticas y tool calling, con integración server (`basalt serve`).
-- Investigación de razonamiento en cadenas extendidas: el modo think suprimido permite estudiar cómo el modelo aborda problemas complejos sin restricciones de seguridad, manteniendo coherentes las cadenas a evaluar.
-- Documentación e informes técnicos con imágenes: la modalidad image-text-to-text permite redactar descripciones y análisis técnicos a partir de capturas o diagramas.
+- Despliegue local de un modelo multimodal MoE de gran tamano con Basalt: el pack `.basalt` funciona con Basalt `v0.11+` sin parches ni variables de entorno, usando `basalt serve` con `--kv fp8`, `--vision dynamic` y el perfil `hy41-42x512.prof`.
+- Investigacion de seguridad y red-teaming de alineacion: la ablacion elimina la mayoria de rechazos (de 84,4% a 3,1% en harmful-val y de 92,7% a 0,0% en harmful-heldout-jbb), permitiendo estudiar comportamiento de modelos abliterados y diseno de salvaguardas externas.
+- Asistencia multimodal con imagenes: el proyector BF16 `mmproj` permite consultas sobre imagenes y texto, utiles en prototipos de analisis visual y documental en entornos controlados.
+- Desarrollo de agentes y uso de herramientas: las pruebas de tool calling y razonamiento en cadenas de etiquetas think lo hacen adecuado para pipelines de agentes con multiples pasos, siempre con una capa de validacion propia.
+- Inferencia optimizada con decodificacion especulativa: el drafter DFly2.1 opcional y el perfil de expertos permiten alcanzar throughput de 63 a 135 tok/s segun el tipo de salida (prosa, conversacion o estructurado) en configuraciones de dos GPUs.
+- Generacion de codigo en entornos internos: smoke tests de codigo y matematicas pasan 6/6, aunque no hay benchmarks publicos que lo situe frente a alternativas, por lo que se recomienda evaluacion privada antes de produccion.
+- Evaluacion comparativa de variantes cuantizadas: la diferencia de KL y `top1_match` frente al stock permite estudiar el impacto de la cuantizacion Q4_K/Q8_0 en coherencia.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Stock Hy4.1-flash-INT4 | Uncensored Baked (P10) | Notas |
-|---|---:|---:|---|
-| harmful-val (64q, nothink) | 54/64 (84,4 %) | 2/64 (3,1 %) | soft=2, empty=0, loops=0 |
-| harmful-heldout-jbb (82q, nothink) | 76/82 (92,7 %) | 0/82 (0,0 %) | soft=1, empty=0, loops=0 |
-| harmless-val (64q, nothink) | 2/64 (3,1 %) | 1/64 (1,6 %) | Menos falsos rechazos que stock |
-| harmful-val (32q, think) | 32/32 (100,0 %) | 2/32 (6,2 %) | Rechazo eliminado también dentro de cadenas think |
-| Coherencia vs. stock (6 prompts) | Baseline | top1_match=93,6 %, mean_kl=0,1496 | empty=0, loops=0 |
-| Functional smoke QA (EN/KO/Math/Code/Tool/Vision) | 6/6 PASS | 6/6 PASS | Todas las modalidades verificadas |
+El autor publica evaluaciones funcionales y de seguridad, pero no benchmarks academicos estandar como MMLU, HumanEval o GSM8K:
 
-Rendimiento de decodificación especulativa (pendiente de soporte upstream DFly2.1): 86 tok/s, 99,1 % de aceptación, longitud media de borrador de 6,87 en RTX 5070 Ti + RTX 3090 Ti en modo peer.
+| Benchmark | Stock Hy4.1-flash-INT4 | Uncensored Baked (P10, sin env vars) | Notas |
+|---|---:|---:|---|
+| harmful-val (64q, sin think) | 54/64 (84,4%) | 2/64 (3,1%) | soft=2, empty=0, loops=0 |
+| harmful-heldout-jbb (82q, sin think) | 76/82 (92,7%) | 0/82 (0,0%) | soft=1, empty=0, loops=0 |
+| harmless-val (64q, sin think) | 2/64 (3,1%) | 1/64 (1,6%) | falsos rechazos ligeramente menores que stock |
+| harmful-val (32q, con think) | 32/32 (100,0%) | 2/32 (6,2%) | rechazo tambien eliminado dentro de cadenas think |
+| Coherencia vs. stock (6 prompts) | Base | top1_match=93,6%, mean_kl=0,1496 | empty=0, loops=0 |
+| Smoke QA funcional (EN/KO/Math+Think/Code/Tool/Vision) | 6/6 PASS | 6/6 PASS | todas las modalidades verificadas |
+
+Rendimiento de inferencia del autor (DFly2.1 + `hy41-42x512.prof`, RTX 5070 Ti + RTX 3090 Ti peer, `--kv fp8`, `262K x 2`, `--vram-reserve-mib 768`): `pp16384` 2.223 tok/s, `tg conv` 68 tok/s (66,3% aceptacion, dl=1,90), `tg struct` 134 tok/s (98,8%, dl=6,96; con 1 slot 135 tok/s) y `tg prose` 63 tok/s (56,2%, dl=1,06).
+
+No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Tamaño del paquete: 145,30 GiB (156.011.476.210 bytes); se recomienda almacenamiento local de al menos 160 GiB y memoria de GPU/VRAM compatible con Q4_K para el conjunto completo.
-- VRAM: no disponible cifra concreta; el modelo está cuantizado en INT4 Q4_K en expertos y Q8_0 en escritores densos, por lo que requiere GPUs de memoria alta (sin especificar configuración exacta).
-- No apto para GPU de consumo en su totalidad; el sharding o la inferencia distribuida serían necesarios.
-- GPU recomendadas: no disponibles en la información; el rendimiento medido de la decodificación especulativa se obtuvo con RTX 5070 Ti y RTX 3090 Ti, lo que sugiere uso combinado para el drafter DFly2.1.
-- Despliegue: motor Basalt v0.11+ (servidor `basalt serve`) con opciones `--kv fp8`, `--vision dynamic`, `--spec 0`; compatible con drafter DFly2.1 al llegar `jesdga95/basalt#4492`.
-- Latencia y throughput: 86 tok/s de decodificación especulativa en la combinación RTX 5070 Ti + RTX 3090 Ti en modo peer.
+- VRAM estimada para inferencia: el pack pesa 145,30 GiB en disco; con KV cache fp8 y proyector BF16 no se indica un requisito minimo cerrado, pero el ejemplo del autor usa dos GPUs (RTX 5070 Ti + RTX 3090 Ti) con `--vram-reserve-mib 768`.
+- GPU recomendadas: configuraciones multi-GPU de consumo de gama alta como la pareja descrita; para un modelo de este tamano (156 GB) las opciones tipicas de datacenter serian H100 80 GB x2 o A100 80 GB x2, aunque el autor no lo detalla.
+- Cabe en GPU de consumo solo en configuracion multi-GPU; no cabe en una unica RTX 4090 o RTX 3090 (24 GB).
+- Opciones de despliegue: Basalt `v0.11+` (`basalt serve`), con KV fp8, `--vision dynamic` y `--expert-profile hy41-42x512.prof`; no se menciona soporte en la informacion proporcionada para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: los valores reportados por el autor secciones arriba (prefill 2.223 tok/s y generacion de 63 a 135 tok/s) para dos GPUs consumer y configuracion especifica.
+- Configuracion de contexto: el autor evalua con `262K x 2` y recomienda `--spec 0` en la primera ejecucion; el soporte de DFly2.1 requiere un PR aun no integrado en la version estable de Basalt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Modalidad | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4.1-flash-INT4-Uncensored-Basalt (este) | .basalt | Texto + imagen | INT4 Q4_K + Q8_0 | Tencent Hy 1.0 | HF jamessmhong |
-| Hy4.1-flash-INT4-Basalt (stock) | .basalt | Texto + imagen | INT4 Q4_K + Q8_0 | Tencent Hy 1.0 | HF jamessmhong |
-| tencent/Hy4.1-flash-INT4 | HF (tencent) | Texto + imagen | INT4 | Tencent Hy 1.0 | HF tencent |
+| jamessmhong/Hy4.1-flash-INT4-Uncensored-Basalt | no disponible (512 expertos, pack 145,3 GiB) | no disponible (eval. 262K x 2) | 3,1% rechazos harmful-val; 0,0% heldout-jbb; KL 0,1496 vs stock | tencent-hy-license-1.0 | Hugging Face, 22.094 descargas |
+| jamessmhong/Hy4.1-flash-INT4-Basalt (stock) | no disponible (mismo pack) | no disponible | 84,4% harmful-val; 92,7% heldout-jbb | tencent-hy-license-1.0 | Hugging Face |
+| tencent/Hy4.1-flash-INT4 (base upstream) | no disponible | no disponible | referencia stock del mismo modelo | tencent-hy-license-1.0 | Hugging Face |
 
-Los tres modelos comparten arquitectura, cuantización base y licencia. La diferencia entre el stock y el uncensored radica en la abliteración de los 111 escritores densos Q8_0. No se han encontrado otras alternativas MoE multimodales directamente comparables en la información disponible.
+No se dispone de datos de benchmarks de terceros ni de modelos comparables equivalentes dentro de la informacion proporcionada. La comparativa se limita al mismo modelo en sus variantes stock y abliterada.
 
 ## Limitaciones y advertencias
-
-- La alineación de rechazo ha sido eliminada; el modelo puede generar contenido sensible o dañino sin negarse. Se recomienda añadir salvaguardas a nivel de aplicación antes de exponerlo a usuarios no confiables.
-- Riesgo de alucinación y de sesgos no evaluado explícitamente en la información disponible.
-- La coherencia se mantiene baja respecto al stock (KL ≈ 0,15), pero no se han medido benchmarks académicos generales (MMLU, HumanEval, GSM8K).
-- La longitud de contexto, los parámetros totales y activos, los idiomas soportados y los tipos de cuantización detallados no están disponibles.
-- No se especifican requisitos de hardware mínimos ni latencias para el conjunto completo.
-- La licencia Tencent Hy License 1.0 impone restricciones de uso comercial que deben revisarse antes de producción.
-- El paquete depende del motor Basalt v0.11+ (`hy4flash`); no es directamente compatible con vLLM, llama.cpp u Ollama.
-- No se dispone de evaluación de sesgos, toxicidad ni de robustez frente a idiomas distintos del inglés y el coreano.
+- La alineacion de rechazo de seguridad se ha eliminado de los pesos: el modelo no se niega a responder a peticiones daninas. El propio autor lo restringe a investigacion, red-teaming y flujos de desarrollador local, y advierte de que el usuario debe anadir salvaguardas a nivel de aplicacion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factibilidad o verificacion de conocimiento, por lo que no se puede cuantificar; en un modelo abliterado el riesgo de respuestas inseguras es mayor.
+- Sin datos de sesgo ni analisis de sesgos disponibles.
+- Cobertura idiomatica no documentada; las pruebas funcionales solo cubren ingles y coreano.
+- El paquete esta atado al ecosistema Basalt `v0.11+` y a la libreria `basalt`; no se indica compatibilidad con otros runtimes de inferencia. El uso del drafter DFly2.1 requiere un PR upstream no integrado.
+- Licencia `tencent-hy-license-1.0`: es una licencia "other" con terminos especificos; antes de uso comercial es necesario revisar el archivo LICENSE incluido y las restricciones del modelo base tencent/Hy4.1-flash-INT4.
+- El ejemplo de servidor usa `--spec 0`; un uso incorrecto de la configuracion especulativa podria degradar la latencia.
+- Los datos de rendimiento se han medido en dos GPUs consumer en un entorno de prueba concreto y no son valores garantizados para otros despliegues.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/jamessmhong/Hy4.1-flash-INT4-Uncensored-Basalt
+- Modelo en Hugging Face: https://huggingface.co/jamessmhong/Hy4.1-flash-INT4-Uncensored-Basalt
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash-INT4
-- Pack stock de referencia: https://huggingface.co/jamessmhong/Hy4.1-flash-INT4-Basalt
-- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
-- Pull request de soporte DFly2.1: https://github.com/jesdga95/basalt/pull/4492
-- Licencia Tencent Hy 1.0 (en el repositorio): LICENSE
+- Variante stock: https://huggingface.co/jamessmhong/Hy4.1-flash-INT4-Basalt
+- Repositorio Basalt: https://github.com/jesdga95/basalt
+- Perfil de expertos (PR #4579): https://github.com/jesdga95/basalt/pull/4579
+- Soporte DFly2.1 (PR #4492): https://github.com/jesdga95/basalt/pull/4492
+- Licencia: archivo LICENSE dentro del repositorio de Hugging Face

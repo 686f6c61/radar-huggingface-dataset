@@ -1,106 +1,116 @@
 # zeddius1983/GigaChat4-37B-A4B-loom
 
 ## Resumen
-GigaChat4-37B-A4B-loom es un paquete de empaquetado para el runtime AMD Loom (proyecto hrx-system de ROCm) generado a partir del checkpoint GGUF cuantizado Q4_K_M del modelo GigaChat4-37B-A4B de ai-sage. No es un modelo nuevo ni un reentrenamiento: es una conversión del GGUF original a programas `.loom` y una tarjeta `model.json` que Loom puede servir directamente sobre la GPU integrada AMD Radeon 8060S del Ryzen AI Max+ 395 "Strix Halo".
 
-El objetivo del paquete es ofrecer una alternativa de inferencia en hardware AMD consumer con el mismo GGUF sin modificar, compitiendo con llama.cpp ROCm y Vulkan en la misma máquina. El autor reporta mejoras de hasta un 72 % en decodificación con contexto largo (32k) y hasta un 697 % en prefill de 32k respecto al mejor llama.cpp, con soporte de API compatible con OpenAI, tool calling y modo de razonamiento opcional.
+GigaChat4-37B-A4B-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF sin modificar `ai-sage/GigaChat4-37B-A4B-GGUF` (concretamente la cuantizacion Q4_K_M). Lo publica el usuario zeddius1983 y esta orientado a la ejecucion del modelo sobre GPUs integradas AMD bajo la pila HRX-Loom, generado en un AMD Ryzen AI Max+ 395 "Strix Halo" mediante el flujo de trabajo `loom-skills`.
 
-El modelo base es un mixture-of-experts de 37B de parámetros totales con unos 4B activos por token, soporte de contexto de 1.048.576 tokens y licencia MIT. Resulta relevante porque demuestra la viabilidad de servir modelos MoE de este tamaño sobre memoria unificada de 124 GiB en un mini-PC o nodo edge con GPU integrada.
+El modelo subyacente es GigaChat4-37B-A4B, un modelo de arquitectura de mezcla de expertos (MoE) con 37.000 millones de parametros totales y unos 4.000 millones activos por token, disenado para generacion de texto, razonamiento, codigo y llamadas a herramientas con soporte de modo "thinking". Su relevancia practica radica en que el paquete Loom permite ejecutarlo en hardware de consumo AMD con memoria unificada (124 GiB en el equipo de referencia) con decodificacion especulativa mediante MTP (multi-token prediction) y ventanas de contexto de hasta 1.048.576 tokens por peticion.
 
-## Especificaciones técnicas
+La ficha se basa exclusivamente en la informacion publicada en el repositorio de Hugging Face y en la model card del autor; los datos no documentados se indican como "no disponible".
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (detalles internos de capas no disponibles) |
-| Parámetros totales | 37B (según nomenclatura del modelo base) |
-| Parámetros activos | ~4B (según nomenclatura A4B) |
-| Longitud de contexto | 1.048.576 tokens por petición (límite expuesto por Loom) |
-| Tipos de cuantización | Q4_K_M (única incluida en el paquete) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF (empaquetado como programas `.loom` + `model.json`) |
+| Arquitectura | Mezcla de expertos (MoE) segun el modelo base GigaChat4-37B-A4B; detalles internos del transformador no disponibles |
+| Parametros totales | 37B (segun denominacion del modelo base) |
+| Parametros activos | 4B (denominados "A4B") |
+| Longitud de contexto | 1.048.576 tokens por peticion (preset de Loom); contexto de entrenamiento del modelo base no disponible |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en este paquete) |
+| Idiomas soportados | No disponible |
+| Licencia | MIT (tag de licencia del paquete; condiciones del modelo base no disponibles) |
+| Formato de pesos | GGUF (Q4_K_M) empaquetado en formato Loom (`.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer con arquitectura mixture-of-experts de 37B de parámetros totales y aproximadamente 4B activos por token. Esta ficha no dispone de detalles sobre el número de expertos, capas, dimensión de atención ni presupuesto de entrenamiento del modelo original ai-sage. Tampoco consta si se aplicaron etapas de RLHF, DPO u otro alineamiento.
 
-El paquete de este repositorio no modifica los pesos: toma el archivo `GigaChat4-37B-A4B-Q4_K_M.gguf` y genera kernels y descriptores para el runtime Loom, orientados a `gfx1151` (Strix Halo). Se documenta control de corrección frente al GGUF original con 107/107 pruebas unitarias de kernels superadas, lista dorada de tokens y top-5 log-probs idénticos a llama.cpp y comparación token a token sin divergencias relevantes. El servidor expone decodificación voraz (greedy) como único método de muestreo.
+El paquete no reentrena ni modifica los pesos: toma el GGUF Q4_K_M de `ai-sage/GigaChat4-37B-A4B-GGUF` y lo compila en programas `.loom` ejecutables con `loom-serve` (HRX-Loom 0.3.0 sobre `hrx-system`). El modelo base es una mezcla de expertos de 37B totales y 4B activos, lo que explica que quepa en memoria unificada de 124 GiB con cuantizacion Q4_K_M y que alcance tasas de decodificacion altas en hardware integrado. La model card menciona tambien DSA (una variante de atencion dispersa) a traves de los conjuntos de pruebas de kernel (79 principales + 6 DSA + 4 GC4 = 89/89 superados), aunque no se detalla en que capas se aplica.
+
+No hay informacion sobre volumen de datos de entrenamiento, composicion del dataset, ni uso de RLHF o DPO del modelo base. En el lado del motor de inferencia destaca la decodificacion especulativa mediante MTP (multi-token prediction) con profundidad 2, activada por defecto, ademas de un modo de razonamiento ("thinking") activado por defecto y desactivable con `chat_template_kwargs: {"enable_thinking": false}`. El gestor de memoria permite `--pool_backing=fixed` para reservar el pool completo al arrancar, y el servidor llama a la atencion de GPU de forma activa con `completion_spin_ns=4294967295`.
 
 ## Capacidades
-- Generación de texto con API compatible con OpenAI (`/v1/chat/completions`).
-- Modo de razonamiento activado por defecto, desactivable con `chat_template_kwargs: {"enable_thinking": false}` (etiquetas think internas del plantilla).
-- Tool calling y function calling con formato OpenAI (`tools` y `tool_calls`).
-- Ventana de contexto por petición de 1.048.576 tokens.
-- Concurrencia de hasta 4 peticiones simultáneas.
-- Límite por defecto de 4.096 tokens de salida en el preset.
-- No soporta entrada de imagen, audio ni salida de audio.
-- Decodificación especulativa no aplicable en este paquete (el GGUF no incluye cabeza MTP ni se publica un drafter para este modelo exacto).
-- Muestreo: solo greedy.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+
+- Generacion de texto y razonamiento mediante modo "thinking" activado por defecto (etiquetas think), desactivable por peticion.
+- Llamadas a herramientas y funciones mediante API compatible con OpenAI (`tools` y `tool_calls`).
+- API OpenAI-style `/v1/chat/completions`, con concurrencia de hasta 4 peticiones simultaneas.
+- Contexto extremadamente largo: hasta 1.048.576 tokens por peticion.
+- Limite de salida de 4096 tokens por defecto (preset `max_tokens`).
+- Decodificacion especulativa con MTP, profundidad 2, activa por defecto.
+- Muestreo: solo decodificacion greedy (no admite sampling configurable).
+- Razonamiento de esfuerzo (reasoning effort): no aplicable en este servidor.
+- Entrada de imagen y entrada/salida de audio: no determinado.
+- Capacidades multilingues: no disponible (la model card no lista idiomas).
 
 ## Casos de uso
-- Asistente en nodo edge con GPU integrada AMD Strix Halo: el paquete permite servir un MoE de 37B en un equipo con 124 GiB de memoria unificada sin tarjeta dedicada, usando Loom sobre `gfx1151`.
-- Procesamiento de documentos largos: el límite de 1.048.576 tokens por petición permite analizar contratos, informes o manuales extensos en una sola llamada, con métricas de prefill reportadas de 2.012 tokens/s a 32k.
-- Backend compatible con OpenAI para prototipos: el endpoint `/v1/chat/completions` con tool calling permite enchufar el modelo a clientes y frameworks existentes sin adaptadores.
-- Agentes con función calling: el soporte de `tools` y `tool_calls` habilita flujos de agentes multi-paso sobre la API estándar, útil en automatización local de tareas.
-- Escenarios de razonamiento con traza: el modo thinking activado por defecto sirve para depuración, comparación de decisiones y tareas que requieren cadena de razonamiento; el conmutador permite desactivarlo en tiempos de respuesta más ajustados.
-- Evaluación comparativa de runtimes AMD: al estar medido frente a llama.cpp ROCm y Vulkan en la misma máquina, es un caso de uso directo para comparativas de rendimiento en hardware Strix Halo.
-- Servicio multiusuario ligero: la concurrencia de 4 peticiones y el agregado de 151,8 tokens/s en 4 flujos permiten atender un pequeño grupo interno.
+
+- Atencion al cliente automatizada: el modelo puede sostener conversaciones multi-turno muy largas y recuperar informacion de hilos de hasta 1M de tokens, util para historiales extensos o bases de conocimiento pegadas en el prompt, con tool calling para consultar CRM o pasarelas de pago.
+- Agentes de razonamiento y automatizacion: el modo "thinking" y el soporte de `tool_calls` permiten cadenas de pasos con llamadas a APIs; el servidor acepta 4 peticiones concurrentes, adecuado para pipelines de agentes ligeros en local.
+- Generacion de codigo asistida en el IDE: el limite de salida de 4096 tokens cubre funciones y parches completos; la decodificacion greedy garantiza determinismo en tests de regresion.
+- Procesamiento de documentos largos en Strix Halo: los 1M de tokens de contexto permiten cargar manuales tecnicos o expedientes enteros; las tasas de prefill medidas (2.394 tok/s en 1k y 2.062 tok/s en 32k) hacen viable el analisis de documentos extensos en hardware integrado.
+- Analisis de logs y trazas en produccion: la ventana larga y el prefill de hasta 16k documentos a 2.279 tok/s permiten triangular incidentes con varias fuentes en una sola inferencia.
+- Prototipado local sin nube: al ejecutarse en un Ryzen AI Max+ 395 con 124 GiB de memoria unificada y licencia MIT, encaja en entornos de desarrollo aislados donde no se puede usar GPU dedicada ni servicios en la nube.
+- Evaluacion de modelos MoE en hardware AMD: util como banco de pruebas para researchers que comparan Loom frente a llama.cpp ROCm/Vulkan en la misma maquina y con el mismo GGUF.
 
 ## Benchmarks y rendimiento
-No hay benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K). Los datos disponibles son de rendimiento de inferencia del runtime Loom frente a llama.cpp ROCm en AMD Ryzen AI Max+ 395 (Radeon 8060S, `gfx1151`, 124 GiB RAM unificada, Ubuntu 24.04):
 
-| Métrica | Loom | Margen vs mejor llama.cpp | % del roofline Loom |
+Mediciones del autor sobre un AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151, 124 GiB de RAM unificada, Ubuntu 24.04) comparando Loom 0.3.0 contra llama.cpp ROCm (`llamacpp-rocm/b7d68b6`) con el mismo GGUF, las mismas peticiones y la misma maquina; valores medianos de 2 sesiones. En las filas de un flujo, Loom usa MTP profundidad 2 y llama.cpp sin drafting (configuracion no simetrica).
+
+| Metrica | Loom | Margen vs mejor llama.cpp | % del roofline |
 |---|---|---|---|
-| Decodificación, prompt corto (tok/s) | 73,0 | +58 % | 91 % |
-| Decodificación con 2k de contexto (tok/s) | 65,8 | +53 % | 84 % |
-| Decodificación con 32k de contexto (tok/s) | 63,1 | +72 % | 111 % ‡ |
-| Prefill de 1k (tok/s) | 2.373,1 | +189 % | 46 % |
-| Prefill de 2k (tok/s) | 2.515,9 | +267 % | 51 % |
-| Prefill de 8k (tok/s) | 2.345,9 | +193 % | 58 % |
-| Prefill de 16k (tok/s) | 2.217,8 | +392 % | 68 % |
-| Prefill de 32k (tok/s) | 2.012,3 | +697 % | 86 % |
-| 4 flujos, decodificación agregada (tok/s) | 151,8 | +80 % | 53 % |
-| Decodificación especulativa | n/a | n/a | n/a |
+| Decode tok/s, prompt corto | 88,9 | +92 % | 111 % |
+| Decode tok/s, contexto 2k | 81,1 | +88 % | 104 % |
+| Decode tok/s, contexto 32k | 62,7 | +71 % | 111 % |
+| Prefill tok/s, documento 1k | 2394,3 | +191 % | 47 % |
+| Prefill tok/s, documento 2k | 2536,8 | +270 % | 51 % |
+| Prefill tok/s, documento 8k | 2397,1 | +199 % | 59 % |
+| Prefill tok/s, documento 16k | 2279,1 | +405 % | 70 % |
+| Prefill tok/s, documento 32k | 2062,1 | +716 % | 88 % |
+| 4 flujos, decode agregado tok/s | 156,7 | +85 % | 55 % |
+| Decodificacion especulativa, tokens aceptados | no medido | n/a | n/a |
 
-Metodología: comparativa con llama.cpp ROCm `llamacpp-rocm/b7d68b6`, mismo GGUF, misma máquina y misma sesión, con argumentos `-ngl 99 -cram 0 -c 40960 -kvu -np 4`. Valores medianos de 2 sesiones. Loom se ejecutó con `completion_spin_ns=4294967295` y `--pool_backing=fixed`. Roofline estimado a 228 GB/s efectivos y 44 TFLOP/s sostenidos a 85 W. El valor marcado con ‡ supera el techo modelado, ya que el roofline es una estimación.
+Las cifras por encima del 100 % del roofline se explican porque el autor reconoce que la roofline es una estimacion (228 GB/s de ancho de banda efectivo, 44 TFLOP/s sostenidos a 85 W). No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) del modelo en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM unificada: el paquete se ha medido en una máquina con 124 GiB de memoria unificada (Ryzen AI Max+ 395 / Radeon 8060S). El tamaño exacto del Q4_K_M no está detallado en la ficha.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 "Strix Halo" (`gfx1151`) es el entorno de referencia; comportamiento en otras GPU AMD no está documentado.
-- Consumer GPU: no se proporcionan datos sobre encaje en GPU dedicadas de consumo (RTX 4090, RX 7900 XTX, etc.).
-- Despliegue: Loom (`loom-serve`, `hrx-loom[hf]==0.3.0`) o Lemonade (`lemonade pull zeddius1983/GigaChat4-37B-A4B-loom`).
-- Latencia/throughput estimados: 73,0 tok/s de decodificación en prompt corto, 63,1 tok/s a 32k, 2.012–2.515 tok/s en prefill según longitud, 151,8 tok/s agregados con 4 flujos.
-- Memoria: opciones `--pool_backing=fixed` reservan el pool al inicio; `completion_spin_ns=4294967295` activa espera activa en GPU usando CPU mientras hay trabajo en vuelo.
+
+- GPU objetivo declarada: AMD Radeon 8060S integrada en Ryzen AI Max+ 395 "Strix Halo" (gfx1151) con 124 GiB de RAM unificada; es el hardware donde se midieron los resultados.
+- En ese equipo el preset `Q4_K_M` cabe comodamente en memoria unificada; el peso de VRAM real del GGUF no se detalla, pero un MoE de 37B en Q4_K_M ronda normalmente los 20-22 GB, algo que el autor no confirma y por tanto no debe tomarse como dato.
+- No se documenta compatibilidad ni rendimiento en GPUs dedicadas (A100, H100, RTX 4090) ni en GPUs NVIDIA: la pila HRX-Loom apunta a `amdgpu://`.
+- No se indica si cabe en GPUs de consumo con menos memoria; por tamano de pesos y contexto maximo de 1M tokens, no es esperable en tarjetas de 16-24 GB sin cuantizacion adicional.
+- Despliegue: `loom-serve` (HRX-Loom 0.3.0) o Lemonade (`lemonade pull zeddius1983/GigaChat4-37B-A4B-loom`). No hay soporte declarado para vLLM, TGI, Ollama ni llama.cpp con este paquete, aunque el GGUF base si es compatible con el ecosistema llama.cpp.
+- Throughput medido en Strix Halo: 88,9 tok/s en decode corto, 62,7 tok/s con 32k de contexto, 156,7 tok/s agregados con 4 flujos y entre 2,06 y 2,54 k tok/s en prefill.
+- Latencia no publicada de forma explicita; la decodificacion se hace con espera activa (`completion_spin_ns`), lo que consume CPU mientras hay trabajo en GPU.
+- Pruebas de correccion: 89/89 tests de kernel superados (79 principales + 6 DSA + 4 GC4) y gate `golden` de comparacion con llama.cpp documentado en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento / notas | Licencia |
-|---|---|---|---|---|
-| GigaChat4-37B-A4B-loom (este) | 37B totales, ~4B activos | 1.048.576 tokens | 73 tok/s decod. corto, 2.012–2.515 tok/s prefill en Strix Halo con Loom | MIT |
-| GigaChat4-37B-A4B-GGUF (base, ai-sage) | 37B totales, ~4B activos | no disponible en la ficha | Mismo checkpoint Q4_K_M sin empaquetado Loom | no disponible |
-| llama.cpp ROCm con el mismo GGUF | 37B totales, ~4B activos | 40.960 tokens en la configuración medida | Entre 42 % y 84 % por debajo de Loom según métrica | no disponible |
-| GigaChat4-37B-A4B-loom gestionado por Lemonade | 37B totales, ~4B activos | igual que Loom | Mismo motor Loom con instalación simplificada | MIT |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GigaChat4-37B-A4B-loom (este) | 37B totales / 4B activos | 1.048.576 tokens | 88,9 tok/s decode en Strix Halo; +92 % vs llama.cpp | MIT (paquete) | Hugging Face, 95 descargas |
+| ai-sage/GigaChat4-37B-A4B-GGUF (modelo base) | 37B / 4B | No disponible | Referencia de comparacion en los benchmarks | No disponible | Hugging Face |
+| llama.cpp ROCm ejecutando el mismo GGUF | 37B / 4B | Configurado a 40.960 tokens en el benchmark | Base de comparacion: 100 % | MIT (llama.cpp) | GitHub, compilacion local |
 
-No hay datos suficientes para comparar frente a otros MoE de tamaño similar en calidad de tarea.
+No se dispone de datos de comparativa frente a otros modelos de la misma categoria (por ejemplo, otros MoE de ~30-40B con ~4B activos); no disponible.
 
 ## Limitaciones y advertencias
-- Solo decodificación greedy: no hay soporte de muestreo (temperatura, top-p, etc.) en el servidor Loom descrito.
-- Sin decodificación especulativa: no mejora la latencia con drafter porque el GGUF no incluye cabeza MTP.
-- Concurrencia limitada a 4 peticiones simultáneas y salida máxima de 4.096 tokens por defecto.
-- Contexto de 1.048.576 tokens expuesto por el runtime, pero sin datos de degradación de calidad a contextos extremos en el modelo base.
-- Licencia MIT declarada en el paquete; la licencia del modelo base ai-sage/GigaChat4-37B-A4B-GGUF no está confirmada en la información disponible, conviene verificarla antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes y creado en 2026-12-24: ecosistema muy nuevo, sin validación externa de terceros.
-- Rendimiento medido únicamente en Strix Halo con Loom 0.3.0; extrapolar a otras GPU AMD o versiones del runtime no está soportado por datos.
-- El roofline reportado es una estimación y una de las métricas (32k decode) supera dicho techo, lo que indica incertidumbre en las cifras.
-- Sin entrada de imagen ni audio.
-- Idiomas soportados no documentados.
-- Riesgo de alucinación: no hay datos de evaluación de calidad del modelo base en la información proporcionada.
+
+- Paquete orientado exclusivamente a AMD (`amdgpu://`, gfx1151); no hay evidencia de funcionamiento en NVIDIA, Apple Silicon ni CPU.
+- Solo decodificacion greedy: no se admite ajuste de temperatura, top-p ni otros parametros de muestreo, lo que limita la diversidad de respuestas.
+- Limite de 4096 tokens de salida por defecto; tareas que requieran respuestas mas largas necesitan ajustar el preset.
+- Concurrencia maxima de 4 peticiones por proceso.
+- El autor no determina si el modelo acepta imagenes o audio pese a que el modelo base podria; no asumir capacidades multimodales.
+- El margen frente a llama.cpp no es una comparacion totalmente simetrica: Loom usa MTP con profundidad 2 y llama.cpp se ejecuto sin drafting; cualquier evaluacion debe repetirse en condiciones equivalentes.
+- Las cifras de roofline son estimaciones (228 GB/s, 44 TFLOP/s a 85 W) y algunas mediciones las superan, segun reconoce el propio autor; tratalas como orientativas.
+- Mediciones de una sola maquina y con muestras pequenas (una muestra en varias filas, mediana de 2 sesiones); la varianza puede ser significativa.
+- Licencia MIT declarada en el paquete, pero la model card no especifica las condiciones del modelo base `ai-sage/GigaChat4-37B-A4B`; conviene revisar la licencia del modelo base antes de uso comercial.
+- Riesgo de alucinacion no cuantificado y sesgos del modelo base no documentados en la informacion disponible.
+- Idiomas soportados no declarados: no asumir espanol u otros idiomas sin validacion previa.
+- `golden` y otras pruebas de correccion se describen de forma parcial en la model card; no hay garantia publicada de paridad exacta de tokens frente a llama.cpp mas alla de lo indicado.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/zeddius1983/GigaChat4-37B-A4B-loom
-- Modelo base (GGUF): https://huggingface.co/ai-sage/GigaChat4-37B-A4B-GGUF
-- Runtime Loom (ROCm hrx-system): https://github.com/ROCm/hrx-system
-- Workflow loom-skills: https://github.com/loom-fun/loom-skills
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade: https://lemonade-server.ai/docs/guide/install/
-- Manifest de mediciones del repositorio: `info.json` (dentro del repositorio de Hugging Face)
+
+- Repositorio del paquete: https://huggingface.co/zeddius1983/GigaChat4-37B-A4B-loom
+- Checkpoint GGUF base: https://huggingface.co/ai-sage/GigaChat4-37B-A4B-GGUF
+- Plataforma Loom (HRX): https://github.com/ROCm/hrx-system
+- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Servidor Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Fichero de metricas `info.json`: incluido en el propio repositorio de Hugging Face

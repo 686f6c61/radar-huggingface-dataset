@@ -57,9 +57,9 @@
       "snippet": "Atomic Chat GGUF builds of Meta’s Muse Glimmer 1.5 30B for llama.cpp, with standard and Uncensored editions."
     },
     {
-      "title": "AtomicChat (Atomic Chat) – Models - Hugging Face",
-      "url": "https://huggingface.co/AtomicChat/models",
-      "snippet": "AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-DwarfStar-GGUF ... AtomicChat/DeepSeek-V4-Flash-0731-GGUF ..."
+      "title": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF · Hugging Face",
+      "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "snippet": "Compare all eight formats. Atomic Chat and llama.cpp run Qwen4 locally. Download the GGUF shards or run v6 with Repair. For …Read more"
     }
   ]
 }

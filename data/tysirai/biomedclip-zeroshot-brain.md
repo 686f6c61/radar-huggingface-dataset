@@ -1,83 +1,86 @@
 # tysirai/BiomedCLIP-ZeroShot-Brain
 
 ## Resumen
+`tysirai/BiomedCLIP-ZeroShot-Brain` es una recreación (rebuild) publicada por TysirAI de un clasificador multimodal biomédico derivado de BiomedCLIP, orientado a la clasificación multiclase de imágenes médicas cerebrales (meningioma, glioma y tumor pituitario) en régimen zero-shot. El modelo no se ha entrenado sobre los tipos tumorales de Figshare: reutiliza el codificador de imagen de `tysirai/BiomedCLIP@v1` (idéntico al de BiomedCLIP original) y puntúa cada clase mediante el coseno entre el embedding de la imagen y el embedding de un prompt de texto precalculado, escalado por el logit scale del modelo y normalizado con softmax sobre tres clases.
 
-BiomedCLIP-ZeroShot-Brain es un clasificador de imagenes medicas en modo zero-shot publicado por TysirAI sobre Hugging Face. Deriva de BiomedCLIP, el modelo multimodal de vision-lenguaje biomedico de Microsoft descrito en Zhang et al. (arXiv:2303.00915), preentrenado con 15 millones de pares imagen-texto extraidos de articulos de PubMed Central (PMC-15M). La variante publicada aqui reutiliza sin cambios el codificador de imagenes de BiomedCLIP y anade tres embeddings de prompt fijos para clasificar imagenes de resonancia magnetica cerebral en tres clases: meningioma, glioma y tumor pituitario.
-
-El modelo pesa 86.193.408 parametros en formato safetensors y ocupa 0,3 GB en el repositorio. Es un modelo hosted dentro del ecosistema TysirAI, con interfaz de carga via `tysirai.load("hf://...")` y salidas directas de logits, probabilidades y etiqueta. Su interes practico es que demuestra un flujo de clasificacion zero-shot sin reentrenamiento: no se ha entrenado con las clases de destino y la decision se obtiene por similitud coseno entre la imagen y los embeddings de texto de cada clase. La licencia de los pesos es MIT (codigo Apache-2.0) y la model card restringe explicitamente su uso a investigacion, no a diagnostico clinico.
+La pieza relevante es que el texto no forma parte de los pesos entregados: el repositorio almacena los tres embeddings de prompt (calculados con open_clip 2.23.0) y la plantilla "this is a photo of " fijada antes de ver ninguna puntuación sobre Figshare. El repo ocupa 0,3 GB y se publica bajo licencia MIT para los pesos y Apache-2.0 para el código, con uso declarado exclusivamente de investigación. Su interés actual es servir como referencia reproducible y ligera de clasificación zero-shot con el backbone de BiomedCLIP, sin necesidad de redistribuir los pesos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje contrastiva tipo CLIP: codificador de imagenes ViT-B/16 (BiomedCLIP) + embeddings de prompt precomputados (el codificador de texto no forma parte del modelo) |
-| Parametros totales | 86.193.408 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No aplica (entrada de imagen en resolucion 224x224, segun el checkpoint ViT-B/16 base) |
+| Arquitectura | No disponible en detalle; heredada de BiomedCLIP (codificador de imagen tipo ViT-B/16 con contexto de 224 px, según la referencia al checkpoint original) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (modelo denso; no se indica que sea MoE) |
+| Longitud de contexto | No disponible (modelo de visión; no hay contexto textual propio: el codificador de texto no se incluye) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (los prompts estan en ingles) |
-| Licencia | MIT para pesos; Apache-2.0 para codigo; licencia de datos de entrenamiento desconocida |
-| Formato de pesos | safetensors |
+| Idiomas soportados | No disponible (los prompts están en inglés) |
+| Licencia | MIT para los pesos; Apache-2.0 para el código; datos de entrenamiento con licencia desconocida |
+| Formato de pesos | `model.safetensors` (mismo SHA-256 que el archivo derivado del original) y `head.safetensors` con los tensores ausentes en el archivo original |
+| Tarea | Clasificación médica multiclase (3 clases: meningioma, glioma, tumor pituitario) |
+| Entrada / salida | Entrada `images` (imagen); salidas `cls:logits` `Tensor(B, C)`, `cls:probs` `Tensor(B, C)` opcional, `cls:label` `Tensor(B) int64` opcional |
+| Librería | `tysirai` (requiere una release posterior a v0.1.6; versiones anteriores cargan v1) |
+| Dataset de preentrenamiento | PMC-15M (pares figura-caption de artículos de PubMed Central) |
+| Versión | v2 (sin copia de los pesos originales; primera carga descarga el archivo original desde Hugging Face) |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es la de BiomedCLIP: un codificador de imagen ViT-B/16 con resolución de 224 píxeles y un codificador de texto PubMedBERT con contexto de 256 tokens, preentrenados de forma contrastiva sobre PMC-15M (15 millones de pares imagen-texto extraídos de figuras y pies de figura de artículos de PubMed Central). Este rebuild no reentrena el backbone: conserva sin cambios el codificador de imagen de `tysirai/BiomedCLIP@v1`, que a su vez reproduce el checkpoint original de Microsoft (`BiomedCLIP-PubMedBERT_256-vit_base_patch16_224`).
 
-El modelo sigue la arquitectura contrastiva de CLIP en su variante biomedica BiomedCLIP. La torre de vision es un ViT-B/16, mientras que la torre de texto del modelo original utiliza PubMedBERT con una longitud de 256 tokens; en esta publicacion la torre de texto no se incluye: los pesos contienen directamente los tres embeddings de prompt calculados con open_clip 2.23.0. La clasificacion se realiza calculando la similitud coseno entre el embedding de la imagen y cada embedding de prompt, escalandola por el logit scale del modelo original y aplicando softmax sobre las tres clases.
-
-El preentrenamiento se realizo sobre PMC-15M, 15 millones de pares de figura y pie de foto procedentes de articulos de PubMed Central. La model card advierte que no se sabe si alguna porcion del dataset Figshare (usado para las clases de destino) formaba parte de PMC-15M. Los prompts se fijaron antes de observar ninguna puntuacion sobre Figshare y emplean la plantilla `"this is a photo of "` del README de BiomedCLIP seguida de `meningioma`, `glioma` o `pituitary tumor`. En un conjunto de fidelidad de 8 imagenes sinteticas las probabilidades difieren menos de 0,001 respecto al modelo original en open_clip; el conjunto de fidelidad fija tolerancias de 0,0001 (rtol 0) para `cls:probs`, 0,001 (rtol 0) para `cls:logits` y 0 exacto para `cls:label`.
+La clasificación se resuelve en modo zero-shot con prototipos textuales: para cada clase se calcula el embedding del prompt `"this is a photo of "` seguido de `meningioma`, `glioma` o `pituitary tumor`, y se guardan esos tres vectores en los pesos. En inferencia, la imagen se proyecta al espacio compartido, se obtiene el coseno con cada prototipo, se escala por el logit scale del modelo y se aplica softmax sobre las tres clases. El autor declara una fidelidad de menos de 0,001 de diferencia en probabilidades frente al modelo original ejecutado con open_clip 2.23.0 sobre 8 imágenes sintéticas, y tolerancias verificadas de `atol` 0,0001 en `cls:probs`, 0,001 en `cls:logits` y exactitud total en `cls:label`. No se documenta entrenamiento adicional, RLHF ni DPO en este rebuild.
 
 ## Capacidades
-
-- Clasificacion de imagenes medicas en modo zero-shot: puntua cada imagen contra prompts de texto y devuelve logits, probabilidades (opcional) y etiqueta (opcional).
-- Clasificacion multiclase cerrada sobre tres categorias de tumor cerebral: meningioma, glioma y tumor pituitario.
-- Inferencia por lotes: la salida `cls:logits` tiene forma `Tensor(B, C)`, con un numero de clases C igual a 3.
-- Extraccion implicita de embedding de imagen a traves del codificador ViT-B/16 heredado de BiomedCLIP.
-- Integracion directa en el runtime `tysirai` mediante `tysirai.load("hf://tysirai/BiomedCLIP-ZeroShot-Brain@v1")`.
-- No dispone de codificador de texto: no acepta prompts arbitrarios en tiempo de inferencia; las clases estan fijadas a los tres embeddings almacenados.
-- No soporta generacion de texto, tool calling, agentes, audio ni razonamiento multilingue.
+- Clasificación de imágenes médicas cerebrales en tres clases (meningioma, glioma, tumor pituitario) mediante zero-shot con prototipos textuales.
+- Extracción de embeddings de imagen en el espacio de BiomedCLIP, reutilizable para similitud y recuperación si se exponen los tensores internos.
+- Operación por lotes: las salidas se definen con dimensión de batch `B` en `cls:logits`, `cls:probs` y `cls:label`.
+- Inferencia sin codificador de texto: solo se requiere el codificador de imagen y los tres embeddings precalculados, lo que reduce el footprint del repositorio.
+- Verificación de fidelidad numérica documentada frente a la implementación original con open_clip.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo discriminativo de visión.
+- No hay capacidades de generación de texto, visión abierta descriptiva, audio ni modo de pensamiento.
 
 ## Casos de uso
-
-- Triaje preliminar de imagenes de RM cerebral en investigacion: el modelo asigna una de tres etiquetas a cada imagen en pasada unica, sin necesidad de fine-tuning sobre el dataset objetivo, lo que permite montar un baseline reproducible antes de invertir en anotacion.
-- Seleccion y filtrado de cohortes en estudios retrospectivos: procesando lotes de imagenes (`Tensor(B, C)`) se puede agrupar un archivo por probable tipo tumoral y revisar manualmente los casos de mayor probabilidad.
-- Validacion de pipelines clinicos de investigacion: sus tolerancias de fidelidad documentadas (<0,001 en probabilidades frente a open_clip) permiten usarlo como referencia en pruebas de equivalencia numerica de despliegues.
-- Control de calidad de datasets de imagen medica: detectar imagenes atipicas o mal etiquetadas comparando la etiqueta sugerida por el modelo con la etiqueta existente.
-- Prototipado educativo de clasificacion zero-shot: sirve como ejemplo didactico de clasificacion contrastiva en el ambito biomedico con interfaz minima de imagen a clase.
-- Sistemas de preetiquetado en entornos de investigacion con pocos recursos: al ocupar 0,3 GB y 86 millones de parametros cabe en hardware modesto, lo que lo hace util para anotadores asistidos en entornos sin GPU dedicada.
+- Evaluación académica de clasificación zero-shot: usar el modelo como línea base reproducible de tres clases sobre cortes o imágenes cerebrales, sin entrenar nada, gracias a la fidelidad verificada frente a open_clip.
+- Triage preliminar en investigación: priorizar conjuntos heterogéneos de imágenes de neuroimagen por clase sospechosa antes de una revisión manual, con la salvedad de que el modelo no es válido para diagnóstico.
+- Auditoría de modelos biomédicos: comparar el comportamiento de un pipeline propio con el de BiomedCLIP original midiendo la desviación en `cls:probs` frente a la salida de referencia de este rebuild.
+- Prototipado rápido de servidores de inferencia: el formato `model.safetensors` + `head.safetensors` permite empaquetar un servicio de clasificación con la librería `tysirai` sin descargar el codificador de texto.
+- Docencia y demostraciones de multimodalidad: ilustrar cómo los embeddings de prompt fijados antes de evaluar el test set determinan las predicciones zero-shot y por qué ese orden de operaciones es necesario para evitar fuga de información.
+- Construcción de pipelines con umbral de confianza: consumir `cls:probs` para descartar casos de baja confianza y derivarlos a revisión humana, aprovechando la salida de etiqueta `cls:label` ya resuelta.
+- Reutilización del codificador de imagen: extraer embeddings para deduplicar o agrupar imágenes biomédicas dentro de un estudio, siempre que la licencia y el alcance de investigación lo permitan.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la fidelidad numerica frente al modelo original de open_clip 2.23.0 (diferencia de probabilidades inferior a 0,001 en 8 imagenes sinteticas).
+No se han publicado resultados de benchmarks en la información disponible. El único dato empírico reportado es la comprobación de fidelidad: con 8 imágenes sintéticas, la diferencia de probabilidades frente al modelo original con open_clip 2.23.0 es inferior a 0,001, con tolerancias `atol` 0,0001 en `cls:probs`, 0,001 en `cls:logits` y 0 en `cls:label`. No hay métricas de exactitud, F1 o AUC sobre Figshare u otros conjuntos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: del orden de 1-2 GB en precision de 32 bits (0,3 GB de pesos mas activaciones de ViT-B/16 a 224x224 con lotes moderados); no se han publicado mediciones exactas.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; tarjetas como RTX 3060, RTX 4060 o superiores son suficientes. En tarjetas de centro de datos (A100, H100) el modelo estaria fuertemente infrautilizado por una sola instancia; tendria sentido con lotes grandes.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU dedicada moderna y previsiblemente tambien en CPU con latencias mayores.
-- Opciones de despliegue: el runtime `tysirai` es la via documentada. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al no ser un modelo generativo, esos servidores no aplican de forma directa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El autor advierte explícitamente que el contador de parámetros no permite inferir el tamaño de los pesos ni la VRAM; el repo ocupa 0,3 GB, tamaño compatible con un ViT-B/16 más los tres vectores de prompt.
+- GPU recomendadas: no especificadas por el autor. Por la naturaleza del backbone (ViT-B/16 a 224 px), la inferencia es viable en GPU de gama media con al menos unos pocos GB de VRAM, pero no hay cifras publicadas.
+- GPU de consumo: no confirmado con datos del autor; por tamaño de repo (0,3 GB) el modelo cabe holgadamente en el presupuesto de memoria de GPUs de consumo actuales, aunque no se aporta medición.
+- Opciones de despliegue: únicamente la librería `tysirai` (requiere versión posterior a v0.1.6; versiones anteriores cargan v1). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ni exportación a GGUF u ONNX.
+- Latencia y throughput: no disponibles. No se publican tiempos de inferencia ni mediciones de rendimiento por lote.
+- Nota de carga: la primera carga descarga el archivo de pesos original desde Hugging Face, por lo que el despliegue en entornos air-gapped requiere precargar ese artefacto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad | Notas |
+| Modelo | Backbone / tarea | Clases | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| tysirai/BiomedCLIP-ZeroShot-Brain | 86,2 M | Imagen 224x224, 3 clases fijas | MIT (pesos), Apache-2.0 (codigo) | Hugging Face, runtime tysirai | Clasificacion zero-shot cerrada a tres tumores cerebrales |
-| microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224 | Del orden de 150 M (torres de vision y texto) | Imagen 224x224 + texto hasta 256 tokens | MIT segun el repositorio original | Hugging Face, open_clip | Modelo base completo con codificador de texto; permite prompts arbitrarios |
-| CLIP general (OpenAI ViT-B/16) | No disponible en la informacion | Imagen 224x224 + texto 77 tokens | Licencia propia de OpenAI, no disponible aqui | Hugging Face | No especializado en imagen biomedica |
+| `tysirai/BiomedCLIP-ZeroShot-Brain` (v2) | BiomCLIP ViT-B/16; clasificación zero-shot con prompts fijados | 3 (meningioma, glioma, pituitario) | MIT (pesos), Apache-2.0 (código) | `model.safetensors`, `head.safetensors` | Sin codificador de texto; solo librería `tysirai` |
+| `microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224` | BiomedCLIP completo (ViT-B/16 + PubMedBERT-256) | Abierta (zero-shot con texto libre) | Licencia de Microsoft (no detallada aquí) | `open_clip_pytorch_model.bin` | Permite prompts arbitrarios y recuperación imagen-texto |
+| `tysirai/BiomedCLIP@v1` | BiomedCLIP sin cambio de codificador de imagen | No disponible | No disponible | No disponible | Versión anterior con copia de los pesos; misma fidelidad esperada |
+| Alternativas clínicas especializadas (p. ej. clasificadores entrenados en Figshare) | No disponible | 3-4 típicas en literatura | Variable | Variable | No hay datos aportados en la información disponible para comparar parámetros, contexto ni rendimiento |
 
 ## Limitaciones y advertencias
-
-- Uso exclusivamente de investigacion: la model card indica explicitamente "Research use only; not for diagnosis". No debe emplearse en decision clinica.
-- Sesgos conocidos: no documentados en la informacion disponible; al derivar de PMC-15M hereda la distribucion y los sesgos de las publicaciones de PubMed Central.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe sobreseguridad en la clasificacion: el softmax fuerza siempre una de las tres clases aunque la imagen no corresponda a ninguna.
-- Clases fijas: no se puede redefinir la taxonomia sin recomputar los embeddings de prompt fuera del modelo; las salidas estan limitadas a meningioma, glioma y tumor pituitario.
-- Incertidumbre sobre datos: no se sabe si imagenes de Figshare estan presentes en el preentrenamiento de PMC-15M, lo que impide considerar la evaluacion completamente libre de fuga.
-- Restricciones de licencia: pesos MIT y codigo Apache-2.0, pero la licencia de los datos de entrenamiento figura como desconocida, lo que hay que tener en cuenta para usos comerciales.
-- Idiomas: los prompts estan en ingles y los idiomas soportados no estan documentados.
-- Adopcion practica: el repositorio no tiene descargas ni likes en el momento de la consulta y usa una libreria propia (`tysirai`), lo que anade una dependencia de terceros.
+- Sesgos: al ser zero-shot con prompts fijados en inglés, el comportamiento depende por completo de esos tres textos; no se ha evaluado la sensibilidad a variaciones de formulación ni a sesgos de PMC-15M.
+- Alucinación: el modelo no genera texto, pero puede asignar una clase con confianza alta a imágenes fuera de distribución o sin肿瘤 alguno; no se documentan umbrales de abstención.
+- Limitación de idioma: el único idioma documentado para los prompts es el inglés; no se declaran idiomas soportados.
+- Alcance cerrado: únicamente tres clases. No distingue subtipos, grados tumorales ni otras patologías cerebrales.
+- Riesgo de fuga de datos: el autor no sabe si las imágenes de Figshare estaban presentes en PMC-15M, lo que impide garantizar una evaluación estrictamente out-of-domain.
+- Restricción de uso: marcado explícitamente como "research use only; not for diagnosis". No debe usarse en decisiones clínicas.
+- Licencia de datos: la licencia de los datos de entrenamiento figura como `unknown`, lo que genera incertidumbre sobre el uso comercial de los derivados.
+- Dependencia de infraestructura: la librería `tysirai` no es estándar y requiere versión posterior a v0.1.6; la primera carga descarga pesos desde Hugging Face (posible fallo en entornos sin red).
+- Sin benchmarks: no hay métricas de exactitud, sensibilidad, especificidad, F1 ni AUC publicadas que permitan valorar el desempeño real.
+- Repositorio poco validado: 108 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/tysirai/BiomedCLIP-ZeroShot-Brain
-- Paper de BiomedCLIP: https://arxiv.org/abs/2303.00915
-- Modelo original de Microsoft: https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224
-- Pesos originales: https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224/resolve/9f341de24bfb00180f1b847274256e9b65a3a32e/open_clip_pytorch_model.bin
+- Hugging Face: https://huggingface.co/tysirai/BiomedCLIP-ZeroShot-Brain
+- Checkpoint original de BiomedCLIP (Microsoft): https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224
+- Pesos originales referenciados: https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224/resolve/9f341de24bfb00180f1b847274256e9b65a3a32e/open_clip_pytorch_model.bin
+- Paper de BiomedCLIP (arXiv:2303.00915): https://arxiv.org/abs/2303.00915
+- Dataset PMC-15M: no disponible

@@ -1,112 +1,111 @@
 # hensmth/Llama-3.1-8B-Instruct-NullSpace-LoRA-GRPO
 
 ## Resumen
-`hensmth/Llama-3.1-8B-Instruct-NullSpace-LoRA-GRPO` es un adaptador LoRA (PEFT) de rango 32 y `alpha=64` en FP32 sobre `meta-llama/Llama-3.1-8B-Instruct`, publicado por el usuario `hensmth`. No es un modelo completo: el repo ocupa 0,3 GB e incluye los pesos del adaptador y un proyector precalibrado de 917,08 KiB (`pz_llama31_8b_s42.safetensors`).
 
-El adaptador se entrena con GRPO online de tipo RLVR sobre matematicas (zero-reference, `beta_KL=0.0`, sin forward pass de referencia en vivo) aplicando una proyeccion al subespacio nulo por la derecha (NullSpace-LoRA) y un pullback del delta tras AdamW. El objetivo es mejorar el razonamiento matematico del modelo base reduciendo el olvido catastrofico en dominios ajenos a las matematicas (OOD).
+NullSpace-LoRA Online Math GRPO (`v2.0.0`, `seed=42`) es un adaptador LoRA de rango 32 (`alpha=64`, FP32) entrenado por el usuario `hensmth` sobre `meta-llama/Llama-3.1-8B-Instruct`. Su objetivo no es solo mejorar el razonamiento matemático del modelo base, sino hacerlo sin degradar el comportamiento fuera de dominio: emplea una proyección en el espacio nulo por la derecha (NullSpace-LoRA) junto con un entrenamiento GRPO online con `beta_KL=0.0`, es decir, sin necesidad de una pasada de referencia viva durante el entrenamiento.
 
-Su interes practico es metodologico: demuestra que es posible ganar +2,20 pp en MATH-500 con un coste de calibracion de 11,43 s y una fuga OOD (`KL_nm`) de 0,00360, frente a alternativas como LoRI-D u OPLoRA. El checkpoint canonico publicado corresponde a `seed=42`, con dos semillas adicionales (`s137`, `s2026`) incluidas en el repositorio.
+El modelo resuelve el problema del olvido catastrófico en el ajuste fino con RL: los adaptadores convencionales mejoran la tarea objetivo (matemáticas) a costa de distorsionar la distribución del modelo original en tareas ajenas. Aquí se reporta una mejora de +2,20 puntos porcentuales en MATH-500 (48,40% a 50,60% con `seed=42`) manteniendo un `KL_nm` fuera de dominio de 0,00360 y un `KL_nm / ||ΔW||_F^2` de 1,38 × 10^-4, lo que sirve como referencia para evaluar técnicas de adaptación con baja interferencia.
+
+Es relevante ahora porque acompaña al adaptador con un proyector precalibrado de 917,08 KiB, resultados de telemetría auditados para tres semillas y cinco brazos de comparación, además de un preprint de 8 páginas. Dado su tamaño (repositorio de 0,3 GB) y su naturaleza de adaptador PEFT, es un caso práctico para estudiar metodología de RLVR en un modelo de 8B parámetros con contexto de 128K heredado del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Llama 3.1 8B; rango 32, `alpha=64`, precision FP32 |
-| Parametros totales | 8B en el modelo base; el adaptador ocupa 0,3 GB en el repo |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con adaptador LoRA de rango 32 (`alpha=64`) sobre matrices FP32; proyección en espacio nulo por la derecha |
+| Parametros totales | Adaptador LoRA de rango 32 sobre `meta-llama/Llama-3.1-8B-Instruct` (8B en el modelo base); recuento exacto de parámetros del adaptador: no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; el adaptador se distribuye en FP32 y la inferencia de ejemplo usa BF16 |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Llama 3.1 Community License (`llama3.1`) |
-| Formato de pesos | `safetensors` (adaptador PEFT/LoRA) mas proyector `pz_llama31_8b_s42.safetensors` |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama 3.1 8B; no se indica modificación) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en FP32; no se documentan versiones cuantizadas) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | `safetensors` (PEFT/LoRA) + proyector `pz_llama31_8b_s42.safetensors` |
 
 ## Arquitectura y entrenamiento
-El modelo base es Llama 3.1 8B Instruct (transformer decoder-only). Sobre el se aplica un adaptador LoRA de rango 32 con `alpha=64` en FP32, entrenado con GRPO online de tipo RLVR sobre problemas matematicos. La innovacion principal es NullSpace-LoRA: antes de aplicar la actualizacion se proyecta el delta sobre el subespacio nulo por la derecha de la matriz de pesos, de modo que el desplazamiento efectivo `||ΔW||_F^2` se concentra en direcciones que no degradan el comportamiento fuera del dominio de entrenamiento.
 
-El entrenamiento usa el espejo BF16 `unsloth/Meta-Llama-3.1-8B-Instruct` (rev `a2856192`, verificado como identico a los shards del repo oficial `meta-llama/Llama-3.1-8B-Instruct` rev `0e9e39f2`). Se ejecutan 16 iteraciones online de Dr.GRPO con 512 prompts estratificados por nivel `L2-L5` y `G=8` rollouts, `lr=8e-5`, `beta_KL=0.0`, 110 pasos de optimizador y 0 rollbacks. La calibracion del proyector `P_z` en frio tarda 11,43 s (38,7 veces mas rapida que LoRA-Null con `C=128`) con `cum_leak=6.03e-8`. Los datasets citados en las etiquetas son `SevenAIGmbH/MATH-lighteval`, `HuggingFaceFW/fineweb-edu` y `HuggingFaceH4/MATH-500`.
+El adaptador se aplica sobre `meta-llama/Llama-3.1-8B-Instruct`, un transformer decoder-only de 8.000 millones de parámetros con 128.000 tokens de contexto. La innovación está en el método de adaptación: NullSpace-LoRA proyecta las actualizaciones de peso hacia el espacio nulo por la derecha de la activación, de modo que las modificaciones del adaptador no perturben las direcciones que producen las salidas del modelo original. Tras el paso de AdamW se aplica un pullback del delta (`post-AdamW delta pullback`) para mantener la proyección.
+
+El entrenamiento utiliza GRPO online con evaluación por verificación (RLVR) sobre problemas matemáticos, con `beta_KL=0.0` y sin forward pass de referencia en vivo. Se ejecutaron 16 iteraciones con 512 prompts estratificados por nivel `L2-L5` (`G=8` rollouts por prompt), `lr=8e-5`, 110 pasos de optimizador y 0 rollbacks. Los datasets citados en la model card son `SevenAIGmbH/MATH-lighteval`, `HuggingFaceFW/fineweb-edu` y `HuggingFaceH4/MATH-500`. El entrenamiento partió del espejo BF16 `unsloth/Meta-Llama-3.1-8B-Instruct` (rev `a2856192`, verificado idéntico shard a shard a `meta-llama/Llama-3.1-8B-Instruct` rev `0e9e39f2`). La calibración en frío de `P_z` tardó 11,43 s, 38,7 veces más rápida que LoRA-Null con `C=128` y con `cum_leak=6.03e-8`.
 
 ## Capacidades
-- Generacion de texto en ingles con el prompt de chat de Llama 3.1.
-- Razonamiento matematico mejorado: +2,20 pp en MATH-500 pass@1 y 68,75 % en MATH-64x8 pass@8 para el checkpoint `s42`.
-- Resolucion de problemas de matemáticas de nivel L2-L5 con salida en `\boxed{}`.
-- Generacion de codigo y tareas de programacion con el modelo base: MBPP+ pass@1 del 60,00 % en `s42`.
-- Cumplimiento de instrucciones: IFEval prompt-strict del 73,57 %.
-- Conocimiento general en ingles: MMLU del 66,32 % (`n=570`).
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada de forma especifica para el adaptador; depende del modelo base.
+
+- Generación de texto y razonamiento matemático; el ajuste está orientado a problemas de matemáticas con salida en `\boxed{}`.
+- Razonamiento multi-paso: hereda la capacidad del modelo base y se refuerza con GRPO sobre cadenas de razonamiento verificables.
+- Cumplimiento de instrucciones formativas evaluado con IFEval (73,57% en modo prompt-strict para `seed=42`).
+- Generación de código y resolución de problemas de programación evaluados con MBPP+ (60,00% pass@1 con `n=100`).
+- Conocimiento general y factual evaluado con MMLU (66,32% con `n=570`) y TruthfulQA MC1 (38,31% con `n=817`).
+- Capacidades conversacionales heredadas del chat template de Llama-3.1-Instruct.
+- Soporte de tool calling, agentes y modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
-- Tutoria de matematicas en ingles: el adaptador se aplica a `Llama-3.1-8B-Instruct` y responde a problemas algebraicos y aritmeticos pidiendo la respuesta en `\boxed{}`; la mejora de +2,20 pp en MATH-500 justifica usarlo como sustituto directo del base en este dominio.
-- Evaluacion de tecnicas de RLVR: investigacion comparativa frente a LoRI-D, OPLoRA, KL Penalty y LoRA-Null usando los mismos benchmarks (MATH-500, MATH-64x8, IFEval) y las metricas de fuga OOD.
-- Fine-tuning sin olvido catastrofico: escenarios donde se especializa un modelo en un dominio (matematicas) sin degradar tareas generales; la fuga OOD `KL_nm` de 0,00360 y la selectividad desplazamiento-normalizada de `1.38e-4` sirven como referencia.
-- Generacion asistida de codigo en pipelines educativos: MBPP+ del 60,00 % y capacidades del base permiten generar soluciones y tests unitarios en ingles.
-- Evaluacion de robustez OOD: usar `Stdlib-64 KL` (0,00540) y `Non-Math OOD KL_nm` como indicadores para decidir si conviene aplicar el adaptador en produccion.
-- Investigacion de calibracion de proyectores: el tiempo de calibracion de 11,43 s y el proyector de 917 KiB permiten reproducir la metodologia en maquinas modestas con un solo GPU.
-- Despliegue con PEFT: carga en una linea con `AutoPeftModelForCausalLM` apuntando a `unsloth/Meta-Llama-3.1-8B-Instruct` sin acceso restringido, o con `PeftModel` sobre el repo oficial.
+
+- Entrenamiento de modelos de razonamiento matemático con bajo olvido catastrófico: el adaptador sirve como referencia reproducible para comparar técnicas de RLVR sobre Llama-3.1-8B sin perder prestaciones en tareas no matemáticas (IFEval 73,57% y KL fuera de dominio de 0,00360).
+- Investigación en métodos de adaptación PEFT: el paquete incluye el proyector de 917 KiB, tres semillas y cinco brazos de comparación, lo que permite reproducir los experimentos de selectividad OOD (`KL_nm / ||ΔW||_F^2`).
+- Inferencia de matemáticas en producción con presupuesto reducido: al ser un adaptador de 0,3 GB sobre el base, se puede desplegar sobre un único A100 40 GB en BF16 para resolver ecuaciones y problemas de nivel escolar/universitario con salida en LaTeX.
+- Generación de datasets sintéticos matemáticos: la mejora en MATH-500 y MATH-64×8 (68,75% pass@8 frente a 64,06% del base) lo hace útil para producir soluciones verificadas en pipelines de destilación.
+- Evaluación de seguridad y deriva de distribución en ajuste fino: la métrica `KL_nm` permite monitorizar cuánto se aleja un adaptador del comportamiento base en dominios no vistos, aplicable en auditorías de modelos.
+- Fine-tuning en infraestructura limitada: al requerir solo el adaptador y el proyector, se puede integrar en flujos de `peft`/`transformers` y comparar después contra el base sin reentrenar pesos completos.
+- Base para adaptadores especializados en otros dominios: la metodología de espacio nulo con `beta_KL=0` y sin referencia viva reduce el coste del entrenamiento (16 iteraciones, 110 pasos) y es reutilizable con otros datasets.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (checkpoint canonico `s42`, semilla 42):
-
-| Metrica | Base (`T0`) | `s42` |
-|---|---:|---:|
-| MATH-500 (pass@1) | 48,40 % | 50,60 % |
-| MATH-64x8 (pass@8) | 64,06 % | 68,75 % |
-| IFEval (prompt-strict) | 75,23 % | 73,57 % |
-| Non-Math OOD `KL_nm` | 0,00000 | 0,00360 |
-| Stdlib-64 KL | 0,00000 | 0,00540 |
-| `||ΔW||_F^2` | 0,00 | 26,04 |
-| Selectividad OOD (`x10^4`) | — | 1,38 |
-
-Benchmarks secundarios de `s42`: MMLU `66,32 %` (`n=570`), TruthfulQA MC1 sin normalizar `38,31 %` (`n=817`), GSM8K EM relajado `87,50 %` (`n=200`), MBPP+ pass@1 `60,00 %` (`n=100`).
-
-Comparativa de los 5 brazos (`S=3`, semillas 42, 137, 2026):
-
-| Metodo | MATH-500 | pass@8 | IFEval | `KL_nm` | Stdlib KL | `||ΔW||_F^2` | Selectividad (`x10^4`) |
+| Split / Semilla | MATH-500 (pass@1) | MATH-64×8 (pass@8) | IFEval (prompt-strict) | Non-Math OOD `KL_nm` | Stdlib-64 KL | `||ΔW||_F^2` | `KL_nm / ||ΔW||_F^2 × 10^4` |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Base (`T0`) | 48,40 % | 64,06 % | 75,23 % | 0,00000 | 0,00000 | 0,00 | — |
-| LoRI-D (`beta=0`) | 49,53 % | 69,79 % | 73,81 % | 0,01193 | 0,01630 | 25,82 | 4,61 |
-| OPLoRA (`k*=128`) | 49,13 % | 66,15 % | 71,78 % | 0,00995 | 0,01272 | 26,01 | 3,83 |
-| KL Penalty (`beta*=0,15`) | 47,33 % | 64,58 % | 73,81 % | 0,00455 | 0,00640 | 25,32 | 1,79 |
-| LoRA-Null (`C=128`) | 49,67 % | 65,10 % | 74,12 % | 0,00227 | 0,00514 | 13,51 | 1,66 |
-| NullSpace-LoRA (`beta=0`) | 50,00 +- 0,53 % | 69,27 +- 2,39 % | 73,94 +- 0,64 % | 0,00315 +- 0,00079 | 0,00468 | 25,57 | 1,23 |
+| Base (`T0`) | 48,40% | 64,06% | 75,23% | 0,00000 | 0,00000 | 0,00 | — |
+| Adaptador publicado `s42` | 50,60% (+2,20 pp) | 68,75% | 73,57% | 0,00360 | 0,00540 | 26,04 | 1,38 |
+| `s137` | 49,80% | 71,88% | 74,68% | 0,00361 | 0,00557 | 24,94 | 1,45 |
+| `s2026` | 49,60% | 67,19% | 73,57% | 0,00223 | 0,00308 | 25,73 | 0,87 |
 
-Segun la model card, NullSpace-LoRA ocupa el primer puesto en MATH-500 (+1,60 pp frente al base), primero en Stdlib KL bruto (0,00468) y primero en selectividad OOD normalizada, con `KL_nm` reducido 3,79 veces frente a LoRI-D (`p_Holm=0,0552`), 3,16 veces frente a OPLoRA (`p_Holm=0,0265*`) y 1,45 veces frente a KL Penalty (`p_Holm=0,0552`). El propio autor advierte como caveat que LoRA-Null obtiene un `KL_nm` bruto menor (0,00227) encogiendo 1,9 veces el desplazamiento de pesos, a cambio de una calibración 38,7 veces mas lenta (442,87 s frente a 11,43 s) y con `-4,17 pp` de pass@8.
+Comparación de cinco brazos (`seeds {42, 137, 2026}`):
+
+| Método | MATH-500 ↑ | pass@8 ↑ | IFEval ↑ | `KL_nm` ↓ | Stdlib KL ↓ | `||ΔW||_F^2` | `KL_nm / ||ΔW||_F^2 × 10^4` ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Base (`T0`) | 48,40% | 64,06% | 75,23% | 0,00000 | 0,00000 | 0,00 | — |
+| LoRI-D (`beta=0`) | 49,53% | 69,79% | 73,81% | 0,01193 | 0,01630 | 25,82 | 4,61 |
+| OPLoRA (`k*=128`) | 49,13% | 66,15% | 71,78% | 0,00995 | 0,01272 | 26,01 | 3,83 |
+| KL Penalty (`beta*=0.15`) | 47,33% | 64,58% | 73,81% | 0,00455 | 0,00640 | 25,32 | 1,79 |
+| LoRA-Null (`C=128`) | 49,67% | 65,10% | 74,12% | 0,00227 | 0,00514 | 13,51 | 1,66 |
+| NullSpace-LoRA (`beta=0`) | 50,00 ± 0,53% | 69,27 ± 2,39% | 73,94 ± 0,64% | 0,00315 ± 0,00079 | 0,00468 | 25,57 | 1,23 |
+
+Benchmarks secundarios del adaptador `s42`: MMLU (`n=570`) 66,32%, TruthfulQA unnormalized MC1 (`n=817`) 38,31%, GSM8K relaxed EM (`n=200`) 87,50%, MBPP+ pass@1 (`n=100`) 60,00%.
 
 ## Requisitos de hardware
-- El adaptador solo pesa 0,3 GB; el cuello de botella es el modelo base de 8B parametros.
-- En BF16 el modelo base necesita aproximadamente 16-17 GB de VRAM mas overhead de activaciones y KV cache; con cuantizacion de 4 bits (via llama.cpp u Ollama) baja a unos 5-6 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para cargas concurrentes; una RTX 4090 (24 GB) ejecuta el modelo en BF16 sin problemas con un solo usuario.
-- En consumer GPU cabe con holgura en RTX 4090, RTX 3090 (24 GB) y en RTX 4080/4070 Ti Super (16 GB) en BF16 con `device_map="auto"`; en GPUs de 8-12 GB hace falta cuantizar el base.
-- Opciones de despliegue: `AutoPeftModelForCausalLM` de PEFT, `PeftModel` sobre el repo oficial, y para produccion se recomienda fusionar el adaptador (`merge_and_unload`) y servirlo con vLLM u Ollama; el autor no documenta configuraciones de TGI ni llama.cpp en la model card.
-- El ejemplo de generacion de la model card usa `torch.bfloat16`, `device_map="auto"` y decoding greedy (`do_sample=False`). La model card no publica latencia ni throughput medidos.
+
+- El adaptador ocupa aproximadamente 0,3 GB; el peso completo es el de Llama-3.1-8B-Instruct.
+- VRAM estimada en BF16 para el modelo base: aproximadamente 16 GB; con cuantización de 8 bits, unos 9-10 GB; con 4 bits, unos 5-6 GB (estimaciones estándar para 8B, no publicadas por el autor).
+- GPU recomendadas para BF16 sin cuantizar: NVIDIA A100 40 GB, H100 80 GB, L40S 48 GB; en consumer, RTX 4090 24 GB puede ejecutar BF16 con margen ajustado y cuantización a 4 bits con holgura.
+- Opciones de despliegue: `transformers` + `peft` (ruta oficial documentada con `AutoPeftModelForCausalLM` o `PeftModel`), vLLM con soporte de adaptadores LoRA, llama.cpp/Ollama si se fusiona el adaptador en formato GGUF (no se documenta una versión fusionada).
+- El proyector `pz_llama31_8b_s42.safetensors` pesa 917,08 KiB y se usa para calibración/proyección, no para inferencia estándar.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH-500 (pass@1) | `KL_nm` OOD | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Llama-3.1-8B-Instruct (base) | 8B | No disponible | 48,40 % | 0,00000 | Llama 3.1 Community | Repo restringido en HF (`meta-llama/...`) |
-| LoRI-D (`beta=0`) | 8B + LoRA | No disponible | 49,53 % | 0,01193 | Llama 3.1 Community | Referencia en la model card |
-| OPLoRA (`k*=128`) | 8B + LoRA | No disponible | 49,13 % | 0,00995 | Llama 3.1 Community | Referencia en la model card |
-| LoRA-Null (`C=128`) | 8B + LoRA | No disponible | 49,67 % | 0,00227 | Llama 3.1 Community | Referencia en la model card |
-| Este adaptador (`s42`) | 8B + LoRA | No disponible | 50,60 % | 0,00360 | Llama 3.1 Community | Publico en HF (`hensmth/...`) |
+| Modelo | Base | Parámetros | Contexto | MATH-500 | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| Llama-3.1-8B-Instruct (base) | — | 8B | 128K | 48,40% (pass@1) | Llama 3.1 | Abierto con gating |
+| Este adaptador (NullSpace-LoRA `s42`) | Llama-3.1-8B-Instruct | 8B + LoRA r=32 | 128K | 50,60% | Llama 3.1 | Hugging Face (`peft`) |
+| LoRI-D | Llama-3.1-8B-Instruct | 8B + LoRA | 128K | 49,53% | — | Resultado del paper, no disponible como pesos sueltos |
+| OPLoRA | Llama-3.1-8B-Instruct | 8B + LoRA | 128K | 49,13% | — | Resultado del paper |
+| LoRA-Null | Llama-3.1-8B-Instruct | 8B + LoRA | 128K | 49,67% | — | Resultado del paper |
 
 ## Limitaciones y advertencias
-- El adaptador esta entrenado solo en ingles (`en`); el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente se degrada.
-- Riesgo de alucinacion en cadenas de razonamiento matematico largo: la mejora en MATH-500 es de +2,20 pp, no un salto cualitativo; conviene verificar respuestas de matematicas con herramientas externas.
-- IFEval cae ligeramente frente al base (`75,23 %` a `73,57 %`): el adaptador puede empeorar el cumplimiento estricto de instrucciones.
-- TruthfulQA MC1 sin normalizar es de solo `38,31 %`, lo que indica una fiabilidad factual limitada en preguntas de sentido comun y hechos.
-- La fuga OOD `KL_nm` no es cero (`0,00360`): hay degradacion medible fuera de las matematicas, aunque menor que en las alternativas comparadas.
-- Requisitos de licencia: el adaptador se distribuye bajo la Llama 3.1 Community License de Meta, por lo que hereda sus restricciones (uso permitido con condiciones, obligaciones de atribucion y politicas de uso). El uso comercial debe revisarse frente a la licencia del modelo base.
-- La configuracion del adaptador apunta al espejo no restringido `unsloth/Meta-Llama-3.1-8B-Instruct`; en produccion hay que verificar que ese espejo sigue disponible y que sus pesos coinciden con el repo oficial.
-- El checkpoint publicado corresponde a `seed=42`; los resultados de otras semillas (`s137`, `s2026`) tienen variabilidad (el `s42` obtiene 68,75 % en pass@8 mientras `s137` llega a 71,88 %).
-- No se documenta longitud de contexto, cuantizaciones oficiales ni latencia en la informacion proporcionada; no deben asumirse.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta: no hay validacion externa de la comunidad.
+
+- El modelo está entrenado y evaluado únicamente en inglés (`en`); el rendimiento en castellano u otros idiomas no se ha documentado.
+- La mejora en MATH-500 es de +2,20 pp y el promedio entre semillas es de +1,60 pp, con varianza apreciable entre semillas (49,60% a 50,60%), por lo que el beneficio es modesto y debe interpretarse con cautela.
+- El rendimiento en IFEval baja ligeramente respecto al base en `seed=42` (73,57% frente a 75,23%), lo que sugiere un compromiso residual en el cumplimiento de instrucciones.
+- Riesgo de alucinación inheritido del base: Llama-3.1-8B puede generar razonamientos incorrectos presentados con confianza; los resultados de TruthfulQA MC1 (38,31%) apuntan a una fiabilidad factual limitada.
+- El adaptador requiere el modelo base Llama 3.1-8B-Instruct y hereda sus restricciones de licencia: no es uso libre sin aceptar la Llama 3.1 Community License y la Acceptable Use Policy.
+- Un dato de la admisión del autor reconoce que LoRA-Null obtiene un `KL_nm` bruto más bajo (0,00227) a costa de menor desplazamiento de pesos y -4,17 pp en pass@8; los resultados dependen de las métricas elegidas.
+- La evaluación se basa en conjuntos de tamaño limitado (MMLU `n=570`, GSM8K `n=200`, MBPP+ `n=100`, TruthfulQA `n=817`), lo que reduce la significación estadística de las diferencias entre métodos.
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento explícito.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/hensmth/Llama-3.1-8B-Instruct-NullSpace-LoRA-GRPO
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+
+- Modelo en Hugging Face: https://huggingface.co/hensmth/Llama-3.1-8B-Instruct-NullSpace-LoRA-GRPO
 - Repositorio GitHub: https://github.com/hensmth/nullspace-lora
 - Paper (`PAPER.md`): https://github.com/hensmth/nullspace-lora/blob/main/PAPER.md
-- Preprint PDF v2.0.0: https://github.com/hensmth/nullspace-lora/releases/download/v2.0.0/main_preprint.pdf
+- Preprint PDF (`v2.0.0`): https://github.com/hensmth/nullspace-lora/releases/download/v2.0.0/main_preprint.pdf
 - Dataset de resultados y proyectores: https://huggingface.co/datasets/hensmth/nullspace-lora-v2-results
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Espejo BF16 del base: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct
 - Licencia Llama 3.1: https://www.llama.com/llama3_1/use-policy/

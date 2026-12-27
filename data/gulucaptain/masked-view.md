@@ -2,92 +2,80 @@
 
 ## Resumen
 
-Masked-View es un conjunto de 352 checkpoints de politica robotica entrenados con LeRobot para experimentos de oclusion propia en manipulacion bimanual con la plataforma ALOHA. Lo publica el usuario gulucaptain bajo licencia Apache 2.0 en un repositorio de 74,6 GB que contiene pesos en formato safetensors y no un modelo de lenguaje: la libreria declarada es `lerobot` y el pipeline es `robotics`.
+Masked-View es un repositorio de checkpoints y datos de entrenamiento para políticas robóticas de manipulación bimanual, publicado por el usuario gulucaptain bajo licencia Apache 2.0. No es un modelo de lenguaje: agrupa 352 checkpoints entrenados con LeRobot para dos arquitecturas de política visual-motora, ACT y Diffusion Policy, sobre el entorno ALOHA de brazos duales. El experimento estudia la autooclusión de la vista (por ejemplo, cuando un brazo tapa el objetivo en la cámara cenital) mediante variantes de observación enmascarada.
 
-El repositorio agrupa cuatro familias de experimentos: insercion de clavija (AlohaInsertion, 24 entrenamientos y 144 checkpoints), transferencia de cubo (AlohaTransferCube, 18 entrenamientos ACT y 6 de Diffusion Policy, 126 checkpoints), colocar en una almohadilla objetivo con 50 demostraciones (12 entrenamientos y 76 checkpoints, tarea abandonada, mas un `top_raw_s0_crash1` abortado) y un piloto con 200 demostraciones (1 entrenamiento y 6 checkpoints).
+El repositorio contiene tres tareas: inserción de clavija (AlohaInsertion), transferencia de cubo (AlohaTransferCube) y colocación en una almohadilla objetivo. Además de los pesos, incluye 12 conjuntos de datos con 50 episodios cada uno (600 episodios, 6,3 GB) e imágenes RGB de 480×640 con compresión sin pérdida. El tamaño total del repositorio es de 80,9 GB.
 
-Su interes es metodologico: la nomenclatura de los directorios codifica la condicion de observacion (`raw` imagen original, `drop` se borra el objetivo cuando hay oclusion, `rep` se redibuja el objetivo segun su pose), lo que permite comparar sistematicamente politicas ACT y Diffusion Policy bajo distintos niveles de visibilidad de la tarea. Es material de investigacion reproducible, no un modelo listo para produccion.
+Es relevante ahora porque documenta de forma reproducible un protocolo de aumento/mascarado de observaciones para políticas de imitación en robótica, con checkpoints intermedios y máscaras de visibilidad del objetivo (`vis`), lo que permite analizar el efecto de la oclusión en la generalización de las políticas. Los pesos de evaluación corresponden a `step_30000` para ACT y `step_60000` para Diffusion Policy.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Politicas de imitacion para robotica: ACT (Action Chunking Transformer) y Diffusion Policy, sobre observaciones de camaras en ALOHA |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de control robotico, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | ACT (Action Chunking Transformer) y Diffusion Policy (política de difusión condicionada por observaciones; backbone convolucional/transformer, no detallado) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (política robótica; las observaciones son imágenes 480×640 RGB y vector de estado) |
+| Tipos de cuantización | no disponible (pesos safetensors en precisión de entrenamiento) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de libreria LeRobot) |
+| Formato de pesos | safetensors (formato LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene checkpoints de dos familias de politicas de imitacion supervisada. ACT es un transformer con codificador visual que predice fragmentos de acciones (*action chunks*) a partir de imagenes de camaras y el estado del robot; Diffusion Policy modela la distribucion de acciones mediante un proceso de difusion condicionado por las observaciones. Ambas se entrenan sobre demostraciones teleoperadas en la configuracion bimanual ALOHA (etiqueta `aloha` en la model card).
+El repositorio expone dos familias de políticas: ACT (Action Chunking Transformer), que predice bloques de acciones a partir de observaciones visuales y de estado; y Diffusion Policy, que modela la distribución de acciones mediante difusión condicionada. Ambas se entrenan sobre el marco LeRobot para el brazo dual ALOHA (camisas de cámara cenital `top`, cámara de pilar derecho `pillar` y cámaras de muñeca `left_wrist`/`right_wrist` según el dataset). Las variantes de observación son `raw` (imagen original), `drop` (objetivo tapado/eliminado) y `rep` (objetivo dibujado de nuevo según la pose). Los archivos de entrada incluyen `img` (uint8), `state`, `action` y, para las cámaras no de muñeca, un campo `vis` con la visibilidad del objetivo.
 
-El eje del experimento es la manipulacion de la oclusion propia: cada directorio corresponde a una fuente de observacion (`top_*` camara superior, `pillar_*` camara lateral derecha) y a un tratamiento de la imagen (`raw` sin cambios, `drop` se elimina el objetivo cuando se ocluye, `rep` se vuelve a dibujar el objetivo segun su pose). El nombre completo sigue el patron `<observacion>_s<semilla>/step_<pasos>`. Cada directorio de entrenamiento incluye `args.json` con los hiperparametros y `train_log.jsonl` con la curva de entrenamiento. No se indica en la informacion disponible el numero de pasos de entrenamiento totales, el volumen de demostraciones por tarea salvo el indicado (50 y 200 para las tareas de almohadilla), ni si hubo tecnicas de aumento de datos adicionales.
-
-El protocolo de evaluacion documentado usa `step_30000` para ACT y `step_60000` para Diffusion Policy; el resto de checkpoints son estados intermedios.
+Los datos de entrenamiento se organizan en 12 conjuntos de 50 episodios (`ep_<semilla>.npz`), con 600 episodios totales y 6,3 GB: inserción (`out/ds/`, con 7 observaciones por episodio), transferencia de cubo (`out/ds_cube/`, con 3 observaciones) y almohadilla objetivo (`out/ds_pad/`, con 2 observaciones, un piloto de 200 demostraciones). Los checkpoints se nombran `<observación>_s<semilla>/step_<pasos>` y se reparten en `runs2/` (inserción, 24 entrenamientos, 144 checkpoints), `runs_cube/` (18 ACT y 6 Diffusion Policy, 126 checkpoints), `runs_pad/` (12 entrenamientos más un `top_raw_s0_crash1` interrumpido, 76 checkpoints) y `runs_pad200/` (1 entrenamiento, 6 checkpoints). Cada directorio de entrenamiento incluye `args.json` con hiperparámetros y `train_log.jsonl` con curvas de entrenamiento. No se indica si hubo RLHF/DPO, número de pasos de entrenamiento ni elementos concretos del conjunto de datos.
 
 ## Capacidades
 
-- Control robotico bimanual por imitacion: generacion de comandos de accion a partir de imagenes de una o dos camaras (`top` y `pillar`).
-- Tres tareas entrenadas: insercion de clavija (AlohaInsertion), transferencia de cubo (AlohaTransferCube) y colocacion en almohadilla objetivo.
-- Dos algoritmos comparables en el mismo repositorio: ACT y Diffusion Policy.
-- Variantes controladas de observacion para estudiar robustez frente a autooclusion: imagen cruda, objetivo eliminado y objetivo redibujado por pose.
-- No soporta generacion de texto, codigo, matematicas, vision general, tool calling, agentes, capacidades multilingues, modo de razonamiento ni audio: no es un modelo de lenguaje ni un VLM.
-- No dispone de servidor de inferencia ni API; la ejecucion se realiza a traves de LeRobot.
+- Generación de acciones para control bimanual a partir de observaciones visuales y de estado (inserción, transferencia y colocación de objetos).
+- Políticas de imitación con predicción de bloques de acción (ACT) y políticas generativas por difusión (Diffusion Policy).
+- Condicionamiento por cámaras múltiples: cenital, pilar y cámaras de muñeca cuando el dataset lo incluye.
+- Embudo de evaluación con observaciones enmascaradas (`drop`) y reconstruidas (`rep`) para analizar robustez a la autooclusión.
+- Registro de visibilidad del objetivo (`vis`) por episodio en las cámaras no de muñeca.
+- No dispone de generación de texto, razonamiento lingüístico, tool calling ni capacidades de agentes: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de autooclusion: los 352 checkpoints permiten comparar curvas de aprendizaje entre condiciones `raw`, `drop` y `rep` sin reentrenar, cargando cada directorio con LeRobot y evaluando en el simulador ALOHA.
-- Estudio de robustez de politicas visuales: comparar ACT y Diffusion Policy en AlohaTransferCube con 18 y 6 entrenamientos respectivamente, para medir la caida de exito cuando el objetivo desaparece de la camara.
-- Linea base para investigacion en manipulacion bimanual: usar los pesos de `step_30000` (ACT) y `step_60000` (Diffusion Policy) como referencia publicada de exito en las tareas de insercion y transferencia.
-- Seleccion de arquitectura para nuevos proyectos: los `train_log.jsonl` de 55 directorios de entrenamiento permiten analizar estabilidad y convergencia antes de comprometerse con ACT o Diffusion Policy.
-- Analisis de sensibilidad al numero de demostraciones: el piloto de 200 demostraciones (`runs_pad200`) frente al de 50 (`runs_pad`) sirve para estudiar el efecto del volumen de datos en tareas de colocacion.
-- Diagnostico de fallos de entrenamiento: el checkpoint `top_raw_s0_crash1` documenta un entrenamiento interrumpido y puede usarse para comparar comportamiento de politicas parcialmente entrenadas.
-- Banco de pruebas de despliegue con LeRobot: validar pipelines de carga de safetensors, lectura de `args.json` y evaluacion offline antes de lanzar entrenamientos propios.
+- Reproducción de experimentos de autooclusión en manipulación bimanual: los 352 checkpoints y los archivos `args.json` permiten replicar exactamente la comparativa entre observaciones `raw`, `drop` y `rep` para ACT y Diffusion Policy.
+- Desarrollo de políticas de imitación sobre ALOHA: los datos `out/ds/`, `out/ds_cube/` y `out/ds_pad/` sirven para reentrenar ACT o Diffusion Policy con LeRobot y medir el efecto de cada tipo de máscara.
+- Evaluación de robustez en entornos con oclusión: la evaluación con `step_30000` (ACT) y `step_60000` (DP) mide cómo responde la política cuando el objetivo se tapa o se reconstruye.
+- Estudio comparativo de arquitecturas: 18 entrenamientos ACT frente a 6 de Diffusion Policy en la transferencia de cubo permiten comparar precisión y estabilidad de ambas familias bajo el mismo protocolo.
+- Segmentación automática de visibilidad: el campo `vis` de los episodios puede usarse para etiquetar cuándo el objetivo era visible y entrenar modelos auxiliares de percepción.
+- Formación e investigación académica: el conjunto de 600 episodios etiquetados por tarea y semilla es un caso de estudio reproducible de diseño experimental en robótica de imitación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito, numeros de evaluacion ni comparaciones cuantitativas entre condiciones; solo documenta los directorios, el numero de checkpoints y los pasos usados para evaluar.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica qué checkpoints se usan para evaluación (`step_30000` en ACT, `step_60000` en Diffusion Policy) y que `train_log.jsonl` contiene las curvas de entrenamiento, pero no seaportan métricas de éxito de tarea ni comparaciones numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamano de pesos por checkpoint no se detalla; el repositorio completo ocupa 74,6 GB, pero corresponde a 352 checkpoints y no a un unico modelo).
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Cabe en GPU de consumo: no se puede determinar con los datos disponibles; la inferencia de ACT y Diffusion Policy es ligera en comparacion con modelos de lenguaje, pero no se aportan cifras.
-- Opciones de despliegue: LeRobot (libreria oficial declarada), con carga de safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles.
-- Nota de almacenamiento: la descarga completa requiere 74,6 GB; la model card propone descargar solo los pesos de evaluacion (`*/step_30000/*`, `*/dp_*/step_60000/*` y `*/args.json`) para reducir el espacio.
+- VRAM estimada para inferencia: no disponible. La card no publica el número de parámetros ni el tamaño de cada checkpoint; el repositorio completo ocupa 80,9 GB, pero es un paquete de 352 checkpoints más 6,3 GB de datos, no un único modelo.
+- GPU recomendadas: no disponibles. La inferencia de políticas ACT y Diffusion Policy sobre imágenes 480×640 RGB es viable en GPU de gama media/alta con CUDA, pero la card no especifica modelos concretos.
+- ¿Cabe en GPU de consumo? No basta la información disponible. Al no dar tamaño de un checkpoint concreto, no se puede confirmar.
+- Opciones de despliegue: LeRobot (biblioteca oficial de los pesos) y descarga mediante `hf download` con `--include` para elegir solo los pesos de evaluación (`*/step_30000/*`, `*/dp_*/step_60000/*`, `*/args.json`) o solo los datos (`out/*`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a políticas robóticas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano de repo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Masked-View (gulucaptain) | ACT + Diffusion Policy bimanual ALOHA | 74,6 GB (352 checkpoints) | no aplica | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| ACT (referencia AlohaInsertion / AlohaTransferCube) | Politica de imitacion | no disponible | no aplica | no disponible | checkpoints de referencia del ecosistema LeRobot/ALOHA |
-| Diffusion Policy (referencia ALOHA) | Politica de difusion | no disponible | no aplica | no disponible | implementacion de referencia de Diffusion Policy y LeRobot |
-| Otros repositorios LeRobot de tareas ALOHA | Politicas de imitacion | no disponible | no aplica | variable | Hugging Face |
-
-No se dispone de datos cuantitativos de rendimiento de estas alternativas en la informacion proporcionada para establecer una comparacion numerica; la comparativa se limita a tipo de modelo, licencia y disponibilidad.
+No disponible. La información proporcionada no incluye referencias a modelos comparables ni datos numéricos de ACT y Diffusion Policy en ALOHA. Se puede indicar únicamente que el propio repositorio contiene dos familias de política comparables entre sí (18 entrenamientos ACT y 6 de Diffusion Policy en la tarea de transferencia de cubo), pero no hay cifras de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, codigo ni responde instrucciones; cualquier uso fuera de control robotico es invalido.
-- Solo cubre tres tareas concretas de ALOHA (insercion, transferencia de cubo y colocacion en almohadilla); no generaliza a otras tareas ni morfologias sin reentrenamiento.
-- La tarea de almohadilla con 50 demostraciones esta marcada como abandonada en la propia model card, por lo que sus pesos no deben tratarse como referencia de buen rendimiento.
-- Un entrenamiento esta abortado (`top_raw_s0_crash1`); sus checkpoints no representan una politica completa.
-- No hay informacion sobre sesgos, dominios de evaluacion ni metricas de exito; el riesgo de sobreajuste a las condiciones de laboratorio de ALOHA es alto.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion publicada impide garantizar fiabilidad en produccion.
-- El repositorio es muy pesado (74,6 GB); la descarga completa puede ser prohibitiva y conviene filtrar por pasos de evaluacion.
-- No se documentan requisitos de version de LeRobot ni compatibilidad con el formato actual de safetensors del framework.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso ni validacion por parte de terceros.
+- No es un modelo de lenguaje ni de visión-lenguaje: no carece de limitaciones de idioma porque no procesa texto, pero tampoco puede usarse para tareas de generación textual.
+- La card no presenta número de parámetros, VRAM, métricas de éxito ni resultados de evaluación: falta información para decidir si apto para producción.
+- La tarea `runs_pad/` se señala como «tarea abandonada» y contiene un entrenamiento interrumpido (`top_raw_s0_crash1`), por lo que esos checkpoints no deben considerarse representativos del estado final.
+- El repositorio incluye 352 checkpoints y 6,3 GB de datos, con un tamaño total de 80,9 GB: la descarga completa es costosa en almacenamiento y ancho de banda.
+- La calidad de la evaluación depende de elegir los pasos correctos (`step_30000` para ACT y `step_60000` para Diffusion Policy); el resto son checkpoints intermedios.
+- Licencia Apache 2.0: permite uso comercial, pero se debe conservar la atribución y notas de licencia.
+- Posee etiquetas automáticas de Hugging Face (lerobot, robotics, diffusion-policy, aloha) sin validación externa en la información disponible; conviene verificar los archivos antes de integrarlos en pipelines.
+- Riesgo de alucinación: no aplica en el sentido de lenguaje, pero sí existe riesgo de generalización deficiente de las políticas fuera de las condiciones de captura del dataset (cámaras, poses y objetos concretos).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gulucaptain/Masked-View
-- Descarga completa: `hf download gulucaptain/Masked-View --local-dir checkpoints`
-- Descarga de pesos de evaluacion: `hf download gulucaptain/Masked-View --local-dir checkpoints --include "*/step_30000/*" "*/dp_*/step_60000/*" "*/args.json"`
-- LeRobot (libreria declarada): no se proporciona URL en la informacion disponible
-- Paper, blog, repositorio de codigo o demo adicionales: no disponibles en la informacion proporcionada
+- LeRobot (biblioteca de referencia para cargar los pesos): https://github.com/huggingface/lerobot
+- ALOHA (entorno bimanual): https://aloha-2.github.io/
+- Diffusion Policy (paper de referencia): https://diffusion-policy.cs.columbia.edu/
+- ACT (Action Chunking Transformer): https://tonyzhaozh.github.io/aloha/

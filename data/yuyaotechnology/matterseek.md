@@ -2,49 +2,51 @@
 
 ## Resumen
 
-MatterSeek es un modelo de YuyaoTechnology orientado a ciencia de materiales, diseno inverso de formulaciones y prediccion de propiedades de materiales inorganicos. Aunque en Hugging Face aparece con la etiqueta de pipeline `text-generation`, la propia model card se autoidentifica con la etiqueta `non-LLM`, por lo que debe tratarse como un sistema especializado de IA para ciencia de materiales mas que como un modelo generativo de proposito general.
+MatterSeek es un modelo de predicción y diseño inverso de propiedades para materiales inorgánicos desarrollado por Yuyao Technology. A diferencia de un LLM convencional, la model card se etiqueta explícitamente como "non-LLM" y como pipeline de `text-generation`, lo que indica que sus tarjetas se exponen en el Hub con esa interfaz aunque el propósito real es el diseño de nuevos materiales.
 
-El modelo se presenta como parte de una plataforma mayor (MatterSeek Web / Industry Edition) que incluye escenarios industriales, submodelos y reglas de propiedades. El repositorio ocupa aproximadamente 0,8 GB, lo que sugiere un modelo de pequeno a mediano tamano, aunque no se publican detalles sobre arquitectura ni numero de parametros.
+El modelo reparte su función en 263 submodelos que cubren 13 industrias, 159 aplicaciones, 1.193 enlaces escenario–propiedad y 237 reglas de propiedades, según los datos declarados en la model card. Emplea 1.035 descriptores de materiales para representar la composición química y abordar dos tareas principales: diseño inverso (se fijan propiedades objetivo y se obtiene una formulación) y predicción directa de propiedades a partir de una composición existente.
 
-Su relevancia actual radica en el creciente interes por modelos de IA para ciencia (AI for Science) aplicados a descubrimiento y diseno de materiales, con soporte para chino e ingles y una licencia propia (EULA) que condiciona su uso.
+Su relevancia actual reside en el enfoque de "laboratorio sin intervención" para ciencia de materiales: permite seleccionar elementos y variables de proceso, y cribar lotes de formulaciones de hasta 10.000 filas mediante ficheros CSV, TSV o XLSX. El modelo se distribuye en un repo de 0,8 GB, soporta chino e inglés y se publica bajo licencia EULA propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como `non-LLM`) |
-| Parametros totales | no disponible (tamano de repo ~0,8 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh), ingles (en) |
-| Licencia | yuyaotechnology-matterseek-eula (other) |
-| Formato de pesos | no disponible |
+| Arquitectura | No disponible (etiquetado como "non-LLM" y `pipeline_tag: text-generation`) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | zh, en |
+| Licencia | `yuyaotechnology-matterseek-eula` (licencia "other" con EULA propio) |
+| Formato de pesos | No disponible (reportado "repo de 0,8 GB", sin detallar safetensors/GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se proporcionan detalles sobre la arquitectura interna del modelo. La model card lo etiqueta explicitamente como `non-LLM`, lo que indica que no se trata de un transformer autoregresivo convencional de lenguaje, sino de un sistema especializado para tareas de materiales. Se mencionan caracteristicas como `physics-informed` y `scientific-machine-learning`, pero sin especificar la metodologia concreta (por ejemplo, si emplea redes neuronales, modelos basados en grafos, modelos fisicos hibridos u otras aproximaciones).
+La model card no publica la arquitectura del modelo ni el número de parámetros, ni los datos de entrenamiento (volumen de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí está documentado es que el sistema se estructura como una batería de **263 submodelos**, con **1.035 descriptores de materiales** como representación de entrada, cubriendo 13 industrias y 159 aplicaciones, con 1.193 vínculos escenario–propiedad y 237 reglas de propiedades.
 
-Tampoco se documentan datos de entrenamiento: no hay informacion sobre numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares. La plataforma asociada menciona cifras de cobertura funcional (13 industrias, 159 aplicaciones, 263 submodelos, 1.193 enlaces escenario-propiedad y 237 reglas de propiedades), pero no especifica como se relacionan con el modelo publicado en el repositorio.
+El flujo de trabajo del sistema contempla dos modos: *forward prediction* (dada una formulación, predecir propiedades) e *inverse design* (dados umbrales de 1 a 3 propiedades, obtener una composición). Admite bloquear hasta 4 elementos en diseño inverso y combinar un compuesto con hasta 7 elementos en el cribado de formulaciones. La model card no especifica innovaciones técnicas concretas (decodificación especulativa, atención lineal, physics-informed layers, etc.), más allá de la propia arquitectura orientada a ciencia de materiales.
 
 ## Capacidades
 
-- Prediccion de propiedades de materiales (forward prediction), con ejemplos como densidad, band gap, remanencia magnetica, coercividad intrinseca, capacidad especifica reversible y retencion de capacidad.
-- Diseno inverso de materiales (inverse design): dada una o varias propiedades objetivo, sugiere formulaciones.
-- Soporte para materiales inorganicos y formulaciones basadas en elementos de la tabla periodica.
-- Filtrado y cribado de lotes de formulaciones (se menciona importacion CSV, TSV o XLSX de hasta 10.000 filas y 8 MB).
-- Gestion de condiciones de medida (temperatura, C-rate, numero de ciclos, presion de contacto, direccion de medida) para comparar formulaciones.
-- Capacidades multilingues limitadas a chino e ingles.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso en el sentido de LLM.
+- Predicción directa de propiedades para formulaciones inorgánicas introducidas por composición química.
+- Diseño inverso: dados umbrales de propiedades (p. ej. remanencia de un imán de NdFeB o capacidad específica reversible de una cátodo LiFePO₄), devuelve formulaciones candidatas.
+- Cribado masivo de lotes: importación de ficheros CSV, TSV o XLSX de hasta 10.000 filas y 8 MB por fichero.
+- Selección de elementos desde una tabla periódica codificada por colores (hasta 8 elementos) o de un compuesto más hasta 7 elementos.
+- Configuración de condiciones de proceso (temperatura, C-rate, número de ciclos, presión de contacto, dirección de medida) para asegurar comparabilidad.
+- Gestión de conflictos entre propiedades y comprobación de unidades y condiciones de aplicabilidad.
+- Bilingüe: inglés y chino.
+- Catálogo de propiedades con 263 entradas, más un diccionario de propiedades y reglas que asisten al usuario en la definición del problema.
 
 ## Casos de uso
 
-- **Diseno inverso de imanes permanentes (NdFeB sinterizado)**: fijar objetivos de remanencia (por ejemplo, 1,56-1,58 T) y coercividad intrinseca (>=16 kOe), restringir los elementos disponibles y obtener formulaciones candidatas para fabricar y ensayar.
-- **Prediccion de propiedades de catodos de bateria (LiFePO4)**: estimar capacidad especifica reversible y retencion de capacidad bajo condiciones concretas de temperatura, C-rate y numero de ciclos, permitiendo comparar formulaciones en igualdad de condiciones.
-- **Seleccion de materiales para gestion termica de chips**: evaluar conductividad termica junto con resistencia termica interfacial, espesor, presion de contacto y direccion de medida para decidir que muestra ensayar primero.
-- **Cribado masivo de lotes**: importar un archivo CSV/TSV/XLSX con hasta 10.000 formulaciones y predecir propiedades para priorizar experimentos.
-- **Definicion de tareas de investigacion**: describir en lenguaje natural el requisito operativo (temperatura, medio, duracion) y localizar propiedades relevantes entre escenarios, con comprobacion de unidades y conflictos.
-- **Evaluacion previa a sintesis**: comparar densidades o band gaps de candidatos antes de elegir la muestra a sintetizar o medir.
+- **Diseño inverso de imanes sinterizados de NdFeB**: fijar un objetivo de remanencia (por ejemplo, subir de 1,56 T a 1,58 T) manteniendo la coercitividad intrínseca en 16 kOe o más, con bloqueo de elementos disponibles, y obtener composiciones candidatas para validación experimental.
+- **Predicción de propiedades de cátodos**: para formulaciones tipo LiFePO₄, predecir capacidad específica reversible y retención de capacidad bajo condiciones definidas (temperatura, C-rate y ciclos), permitiendo comparar formulaciones homogéneamente.
+- **Cribado de bibliotecas de formulaciones**: carga de lotes de miles de composiciones desde CSV/TSV/XLSX y cribado automático frente a las propiedades seleccionadas, acelerando la priorización antes de sintetizar.
+- **Gestión térmica de semiconductores**: abrir el escenario de refrigeración de chips con resistencia térmica interfacial y conductividad térmica, especificando espesor, presión de contacto y dirección de medida, para alinear equipos de investigación, proceso y ensayo.
+- **Definición de campañas experimentales**: selección de escenario entre 159 aplicaciones, verificación de unidades y condiciones aplicables, y exportación del brief en JSON o PDF para el laboratorio.
+- **Evaluación multitarget con restricciones**: elección de 1 a 3 propiedades con dirección de optimización y umbral, bloqueo de hasta 4 elementos, con opción de evaluación personalizada para 4 a 6 propiedades.
+- **Descubrimiento de materiales inorgánicos en I+D industrial**: uso del "Lights-Out Laboratory" documentado en la model card para reducir el número de experimentos físicos previos a la fabricación.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +54,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamano de repo es de ~0,8 GB, lo que sugiere que podria ejecutarse en GPU de consumo, pero no se confirma).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamano del repositorio es plausible, pero no hay datos oficiales.
-- Opciones de despliegue: no se documentan (ni vLLM, llama.cpp, Ollama ni TGI se mencionan).
-- Latencia y throughput: no disponibles.
+- La model card no publica requisitos de hardware, VRAM ni especificaciones de despliegue.
+- El repo del modelo ocupa aproximadamente **0,8 GB**, lo que sugiere que la inferencia puede realizarse en GPU consumer, aunque no se documenta el formato de pesos ni los requisitos mínimos de VRAM.
+- Recomendaciones de GPU (A100, H100, RTX 4090) y opciones de framework (vLLM, llama.cpp, Ollama, TGI): no disponibles.
+- Latencia y throughput estimados: no disponibles.
+- Los valores de VRAM estimados según cuantización no pueden calcularse sin conocer la arquitectura ni el formato de pesos.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. MatterSeek se etiqueta como `non-LLM` y esta orientado a ciencia de materiales, por lo que no es directamente comparable con LLM de proposito general.
+No disponible. La model card no incluye comparativas con modelos de referencia en ciencia de materiales (p. ej. MACE, M3GNet, CHGNet, MatterGen, GNoME) y no se dispone de resultados propios para comparar.
 
 ## Limitaciones y advertencias
 
-- Licencia propia (`yuyaotechnology-matterseek-eula`), no estandar; es necesario revisar los terminos antes de cualquier uso comercial.
-- La model card incluye referencias a un servicio web con registro, periodo de prueba de 7 dias y creditos limitados (10 ejecuciones gratuitas); parte de la funcionalidad parece depender de la plataforma, no del repositorio local.
-- Algunos ejemplos de la model card son "objetivos de practica" y la vista previa "no ejecuta calculos", por lo que la capacidad predictiva real del modelo publicado no queda verificada por la documentacion.
-- No se publican arquitectura, parametros, datos de entrenamiento ni benchmarks, lo que limita la evaluacion tecnica independiente.
-- Idiomas limitados a chino e ingles.
-- Etiquetado como `non-LLM` pero con `pipeline_tag: text-generation`: existe ambiguedad sobre el formato de entrada/salida esperado.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni validacion experimental.
+- La model card advierte de que los ejemplos mostrados en el Space son **"practice targets"** y que la vista previa "runs no calculations and uses no trial credits"; no se garantiza que las salidas sean cálculos reales hasta que el servicio de cálculo esté conectado.
+- Se indica que la funcionalidad de comparativa de tres candidatos (composición, estructura, procesamiento, coste estimado y rendimiento) "coming next" y no está disponible aún.
+- Uso comercial sujeto al EULA `yuyaotechnology-matterseek-eula`; es necesario leer el fichero `LICENSE` del repositorio antes de cualquier despliegue.
+- Licencia de tipo "other": no es una licencia abierta estándar (MIT, Apache, etc.) y puede contener restricciones de redistribución o uso industrial.
+- Sin datos de sesgos, tasa de alucinación o calibración experimental publicados.
+- Los tag de idioma declarados son solo zh y en; no se documenta soporte de castellano u otros idiomas.
+- El modelo está restringido al dominio de materiales inorgánicos y a los escenarios y propiedades catalogados (13 industrias, 159 aplicaciones); fuera de ese catálogo su comportamiento no está documentado.
+- No es un LLM: no debe esperarse generación de texto libre, razonamiento conversacional ni tool calling convencional.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/YuyaoTechnology/MatterSeek
-- Space de demostracion: https://huggingface.co/spaces/YuyaoTechnology/MatterSeek
-- Coleccion "MatterSeek Your Next Experiment": https://huggingface.co/collections/YuyaoTechnology/matterseek-your-next-experiment
-- Ejercicio de iman (dos objetivos): https://huggingface.co/YuyaoTechnology/MatterSeek-New-Materials-Reverse-Design/blob/main/magnet-exercise.md
-- Pagina de prueba global (21-27 dic 2026): https://matterseek-next-experiment-2026.workspace-548264.chatgpt.site/?lang=en&src=HF
-- Registro en plataforma web: https://www.yuyaomatterseek.com/webModel/register
-- Video "Design to Lab": https://huggingface.co/YuyaoTechnology/MatterSeek-New-Materials-Reverse-Design/resolve/main/MatterSeek_Design_to_Lab_EN.mp4
+- Modelo en Hugging Face: https://huggingface.co/YuyaoTechnology/MatterSeek
+- Space de demostración: https://huggingface.co/spaces/YuyaoTechnology/MatterSeek
+- Colección "MatterSeek · Your Next Experiment": https://huggingface.co/collections/YuyaoTechnology/matterseek-your-next-experiment
+- Ejercicio de dos objetivos (imanes): https://huggingface.co/YuyaoTechnology/MatterSeek-New-Materials-Reverse-Design/blob/main/magnet-exercise.md
+- Registro con 10 ejecuciones gratuitas: https://www.yuyaomatterseek.com/webModel/register?utm_source=huggingface&utm_medium=referral&utm_campaign=industry_10&utm_content=model_top
+- Vídeo "Design to Lab": https://huggingface.co/YuyaoTechnology/MatterSeek-New-Materials-Reverse-Design/resolve/main/MatterSeek_Design_to_Lab_EN.mp4

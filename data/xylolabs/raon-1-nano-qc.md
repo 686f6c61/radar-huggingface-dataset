@@ -1,102 +1,110 @@
 # Xylolabs/Raon-1-nano-QC
 
 ## Resumen
-Raon-1-nano-QC es la version cuantizada y empaquetada para la NPU Hexagon de Qualcomm del modelo KRAFTON/Raon-1-nano, un modelo de lenguaje denso de 1,5B parametros efectivos (3,1B totales, incluyendo una tabla de embeddings por capa de 1,5B). Lo publica Xylolabs como proyecto comunitario independiente, no afiliado a Qualcomm, y se distribuye en formato ONNX Runtime con el execution provider QNN para ejecutar inferencia sobre aceleradores Hexagon HTP (por ejemplo, el SoC QCS6490 DragonWing).
 
-El modelo resuelve el despliegue en dispositivo (on-device) de un LLM conversacional con soporte de coreano e ingles, tool calling y contexto nativo de hasta 262 144 tokens, convirtiendolo en una opcion para edge computing, movilidad y sistemas embebidos con NPU. La relevancia actual reside en que reduce un modelo hibrido con atencion lineal a dos context binaries con pesos compartidos (`AR=8`/`AR=1`) que caben en un unico dominio FastRPC con `ctx_len=1024`, algo poco comun en el ecosistema de modelos abiertos para NPU.
+Raon-1-nano-QC es un paquete de inferencia cuantizado y empaquetado por Xylolabs a partir del modelo base KRAFTON/Raon-1-nano, un modelo de lenguaje denso desarrollado por KRAFTON AI con 1,5 mil millones de parametros efectivos (3,1 mil millones totales, incluyendo una tabla de embeddings por capa de 1,5 mil millones). El paquete contiene binarios de contexto QNN listos para ejecutarse en la NPU Hexagon de Qualcomm mediante ONNX Runtime QNN, en lugar de pesos en formato generico.
 
-Arquitecturalmente es un transformer hibrido de 24 capas: 18 capas de Residual Delta Attention (RDA, atencion lineal con reglas delta y estado recurrente de tamano fijo) y 6 capas de Multi-Head Latent Attention absorbida, sin RoPE (NoPE MLA), con hyper-connections mHC y embeddings por capa (PLE). Esta ficha documenta la variante QC; para detalles del modelo base conviene consultar la model card de KRAFTON/Raon-1-nano.
+El modelo original esta disenado para seguir instrucciones, mantener contexto conversacional y llamar a herramientas correctamente en coreano e ingles, y se distribuye bajo licencia Apache 2.0. Esta variante cuantizada reduce el modelo a precision W8A16 por canal (con cabeza LM en W8) y lo restringe a una ventana de contexto de 1024 tokens, priorizando el despliegue en dispositivos con NPU Qualcomm (por ejemplo, QCS6490 DragonWing) frente a la ventana nativa de 262.144 tokens del modelo original.
+
+Su relevancia actual reside en que permite ejecutar un modelo de 1,5B efectivos completamente sobre la NPU de un SoC Qualcomm con un consumo de memoria RSS de 366 MB y temperaturas de 57,9 grados, con una fidelidad de respuestas que, tras una recalibracion el 27 de diciembre de 2026, iguala al modelo original en BF16 (94 de 96 respuestas correctas en una prueba de preguntas cortas en ingles y coreano).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 18 capas RDA (atencion lineal delta con estado recurrente fijo) + 6 capas NoPE MLA absorbida, con Raon-mHC y embeddings por capa (PLE) |
-| Parametros totales | 3,1B (incluye tabla de embeddings por capa de 1,5B) |
-| Parametros activos | 1,5B efectivos (modelo denso, no MoE) |
-| Longitud de contexto | 262 144 tokens nativos en el modelo base; `ctx_len=1024` en los context binaries QNN de esta version QC |
-| Tipos de cuantizacion | Per-channel W8A16 (QNN context binaries), LM head W8A16; estado RDA en UINT16 y cache KV latente MLA en UINT8 |
-| Idiomas soportados | Coreano (ko), ingles (en), multilingue (segun tags) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX / QNN context binaries (onnxruntime-qnn); el modelo base ofrece GGUF, MLX y LiteRT-LM |
-| Tamano del repositorio | 13,0 GB |
-| Tamano de binarios en ejecucion | 1 574,9 MB (shards + head) |
-| Runtime | onnxruntime con execution provider QNN (un unico dominio FastRPC) |
-| Relacion con el modelo base | Cuantizado de KRAFTON/Raon-1-nano (revision `b2ad9e4ba2e3`) |
+| Arquitectura | Transformer hibrido de 24 capas: 18 capas Residual Delta Attention (RDA) y 6 capas Multi-Head Latent Attention (MLA) absorbida con NoPE; hyper-connections de 4 flujos con restriccion de manifold (mHC) y embeddings por capa (PLE) |
+| Parametros totales | 3,1 mil millones (incluye tabla de embeddings por capa de 1,5 mil millones) |
+| Parametros activos | 1,5 mil millones efectivos (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens en este paquete QNN (el modelo base soporta hasta 262.144 tokens de forma nativa) |
+| Tipos de cuantizacion | W8A16 por canal en los binarios de contexto (estado RDA en UINT16, cache KV latente MLA en UINT8) y cabeza LM en W8A16 |
+| Idiomas soportados | Coreano, ingles y multilingue (segun etiquetas del repositorio) |
+| Licencia | Apache 2.0 (heredada de KRAFTON/Raon-1-nano) |
+| Formato de pesos | Binarios de contexto QNN para ONNX Runtime QNN (no safetensors ni GGUF en este repositorio) |
 
 ## Arquitectura y entrenamiento
-El modelo base Raon-1-nano emplea un diseno hibrido denso de 24 capas. 18 de ellas son Raon Delta Attention (RDA): atencion lineal con regla delta y gates separados de borrado y escritura, lo que mantiene un estado recurrente de tamano fijo en lugar de una cache KV que crece con el contexto. Las 6 restantes son capas de Multi-Head Latent Attention (MLA) absorbida y sin codificacion posicional rotatoria (NoPE). Sobre esta base se anaden Raon-mHC, una variante optimizada de las manifold-constrained hyper-connections de DeepSeek que reduce el coste computacional del entrenamiento, y embeddings por capa (PLE): cada capa dispone de un embedding de 256 dimensiones por token que se usa, tras el MLP, para ajustar la salida antes de propagarla.
 
-La version QC no reentrena el modelo: convierte los pesos a per-channel W8A16 y los compila a QNN context binaries con dos configuraciones de pesos compartidos (`AR=8` y `AR=1`), estado RDA en UINT16 y cache KV latente de MLA en UINT8, todo dentro de un unico dominio FastRPC. El modelo base de KRAFTON se publica en GGUF, MLX y LiteRT-LM ademas de los formatos originales, y esta orientado a inferencia local. No se dispone en la informacion proporcionada de datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+El modelo base emplea una arquitectura hibrida de 24 capas que combina 18 capas de Residual Delta Attention (RDA) con 6 capas de Multi-Head Latent Attention (MLA) absorbida y sin codificacion posicional (NoPE). Sobre esa columna vertebral se aplican hyper-connections de 4 flujos con restriccion de manifold (mHC) y embeddings por capa (PLE), lo que explica la diferencia entre los 3,1 mil millones de parametros totales y los 1,5 mil millones efectivos: la tabla PLE anade 1,5 mil millones de parametros que no participan como parametros activos en cada paso de calculo.
+
+En esta variante QNN, los pesos se cuantizan a W8A16 por canal y se dividen en dos binarios de contexto con pesos compartidos, uno para prefill con factor de replicacion AR=8 y otro con AR=1, mas una cabeza LM W8A16, todo dentro de un unico dominio de proteccion FastRPC. El estado RDA se almacena en UINT16 y la cache KV latente de MLA en UINT8. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
-- Generacion de texto conversacional con seguimiento de instrucciones y de contexto.
-- Conversacion en coreano e ingles, con capacidades solidas en ambos idiomas.
-- Tool calling dentro de conversaciones para tareas cotidianas (oficina, control movil).
-- Soporte de contexto largo nativo de hasta 262 144 tokens en el modelo base (limitado a 1024 tokens en esta version QC para NPU).
-- Decodificacion autoregresiva con pesos compartidos en dos modos de aceleracion (`AR=8` y `AR=1`).
-- Ejecucion en dispositivo sobre NPU Hexagon HTP mediante onnxruntime-qnn y FastRPC.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+
+- Generacion de texto en coreano e ingles, con enfasis declarado en conversacion natural y fiel al contexto.
+- Seguimiento de instrucciones y de contexto conversacional, medido en los benchmarks del modelo base.
+- Llamada a herramientas (tool calling) dentro de conversaciones, orientada a tareas de oficina y control de dispositivos moviles.
+- Razonamiento basico y conocimiento general, evaluado con sumas y preguntas cortas en la prueba de exactitud del paquete.
+- Capacidad multilingue segun las etiquetas del repositorio (ko, en, multilingual).
+- Ejecucion en dispositivo (on-device) sobre NPU Qualcomm Hexagon mediante ONNX Runtime QNN, con modo de prefill acelerado (`--use-ar-prefill`) que procesa 8 tokens a la vez.
+- No se documentan capacidades de vision, audio, modo de razonamiento explicito ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
-- Asistentes conversacionales on-device en espanol-koreano/ingles: el modelo gestiona dialogos multi-turno en coreano e ingles; en esta version QC el contexto se limita a 1024 tokens, suficiente para turnos cortos en dispositivos moviles con NPU.
-- Automatizacion de tareas de oficina con tool calling: el modelo puede invocar funciones para crear eventos, enviar correos o consultar datos, integrándose en un agente local sobre el SoC del dispositivo.
-- Control de dispositivos moviles por voz/texto: el soporte de tool calling y el despliegue en NPU Hexagon lo hacen adecuado para asistentes embebidos en smartphones y terminos industriales con QCS6490 o similares.
-- Procesamiento de documentos largos (con el modelo base): sus 262 144 tokens de contexto permiten resumir y responder preguntas sobre contratos, manuales o informes extensos en local sin enviar datos a la nube.
-- Chatbots de atencion al cliente multilingues: combinacion coreano-ingles con baja latencia en hardware edge, util para kioscos y puntos de venta con conectividad limitada.
-- Generacion de codigo asistida en entornos embebidos: el modelo, de 1,5B parametros efectivos, puede autocompletar y explicar fragmentos de codigo en local; la version QC permite ejecutarlo en el propio dispositivo para evitar dependencias de red.
-- Prototipado e investigacion en NPU: util como referencia para medir rendimiento de modelos hibridos cuantizados en Hexagon HTP (prefill y decode) y validar pipelines onnxruntime-qnn.
-- Resumen y extraccion de informacion en dispositivos con recursos limitados: con 363 MB de RSS y 1,57 GB de binarios, cabe en dispositivos con memoria moderada.
+
+- Asistentes conversacionales en dispositivo movil: el paquete permite mantener conversaciones multi-turno de hasta 1024 tokens completamente en la NPU, sin enviar datos a la nube, con un consumo de memoria de 366 MB que cabe en el presupuesto de un SoC movil.
+- Control de dispositivos por voz o texto en coreano e ingles: el soporte de tool calling dentro de conversaciones permite mapear ordenes del usuario a funciones de control del dispositivo, y la inferencia local evita latencia de red.
+- Automatizacion de tareas de oficina en portatiles con NPU Qualcomm: el modelo puede clasificar, resumir y generar respuestas cortas en aplicaciones de correo o documentos, con un throughput de 7,21 tok/s en decodificacion suficiente para tareas interactivas no criticas en tiempo real.
+- Procesamiento por lotes de preguntas cortas offline: con 35,80 tok/s de prefill en modo AR=8, es viable procesar cientos de consultas cortas en un dispositivo de borde sin conexion, por ejemplo en entornos industriales o de campo.
+- Evaluacion y prototipado de modelos cuantizados para NPU: los binarios QNN y el script `run_raon_qcs6490.py` sirven como referencia para validar el flujo ONNX Runtime QNN antes de llevar otros modelos de la familia Raon al mismo hardware.
+- Aplicaciones de privacidad regulada en el borde: al ejecutarse integramente en hardware local con licencia Apache 2.0, encaja en escenarios donde los datos no pueden salir del dispositivo, como registros medicos o documentos internos de empresa con consultas cortas.
 
 ## Benchmarks y rendimiento
-Los unicos datos publicados corresponden a la version QC en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `pp128`/`tg32`, `ctx_len=1024`, pesos compartidos `AR=8`/`AR=1`):
 
-| Hardware | Precision | Binarios (shards+head) | Prefill (`pp128`, `AR=1` / `AR=8`) | Decode (`tg32`) | RSS / Temp |
-|---|---|---:|---:|---:|---|
-| QCS6490 DragonWing | W8A16 + W8 head | 1 574,9 MB | 6,81 / 30,61 tok/s | 5,31 tok/s | 363 MB / 46,9 °C |
+Rendimiento medido en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, un nucleo Cortex-A78 con `taskset -c 4`, `pp128` / `tg32`, `ctx_len=1024`):
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card del modelo base menciona comparativas frente a modelos abiertos de tamano similar en instrucciones, seguimiento de contexto y conversacion en coreano, pero sin cifras en el texto proporcionado.
+| Hardware | Precision | Binarios (shards + head) | Prefill (`pp128`) | Decode (`tg32`) | RSS / Temp |
+|---|---|---|---|---|---|
+| QCS6490 DragonWing | W8A16 + W8 head | 1.574,1 MB | 8,78 / 35,80 tok/s | 7,21 tok/s | 366 MB / 57,9 grados |
+
+El par de valores de prefill corresponde a un token a la vez (por defecto) frente a 8 tokens a la vez con `--use-ar-prefill`.
+
+Exactitud en 96 preguntas cortas en ingles y coreano (sumas, conocimiento general y una linea para copiar), con decodificacion greedy:
+
+| Modelo | Correctas | Texto identico al original |
+|---|---|---|
+| KRAFTON/Raon-1-nano en BF16 | 94 de 96 | no disponible |
+| Este paquete, QCS6490 DragonWing | 94 de 96 | 85 |
+| Este paquete con `--use-ar-prefill` | 94 de 96 | 89 |
+
+Tras la recalibracion del 27 de diciembre de 2026, las respuestas correctas pasaron de 40 a 94 de 96. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- Hardware objetivo: NPU Qualcomm Hexagon HTP v68 (validado en QCS6490 DragonWing). No se documenta ejecucion en GPU convencional con estos binarios QNN.
-- VRAM/RAM: 1 574,9 MB de binarios (shards + head) y 363 MB de RSS medidos en el QCS6490; se recomienda al menos 2 GB de memoria libre para el runtime y el tokenizador.
-- GPU recomendadas: no aplica; esta version esta compilada para Hexagon NPU. Para GPU o CPU conviene usar el modelo base en GGUF, MLX o LiteRT-LM.
-- Cabe en hardware consumer/edge: si, en placas con QCS6490 u otros SoC con Hexagon HTP compatible; no esta pensado para RTX 4090, A100 o H100.
-- Opciones de despliegue: script `run_raon_qcs6490.py` incluido en el repo, con `onnxruntime` y `onnxruntime-qnn`; el modelo base soporta llama.cpp/Ollama (GGUF), MLX y LiteRT-LM.
-- Latencia y throughput: prefill de 6,81 tok/s (`AR=1`) y 30,61 tok/s (`AR=8`) para `pp128`; decode de 5,31 tok/s para `tg32`; temperatura de 46,9 °C.
-- Requisitos de software: `pip install onnxruntime onnxruntime-qnn numpy "tokenizers<1" huggingface-hub`.
+
+- VRAM/RAM: los binarios de contexto ocupan 1.574,1 MB en disco y el proceso consume 366 MB de RSS durante la inferencia en QCS6490.
+- Hardware objetivo: NPU Qualcomm Hexagon HTP v68 (QCS6490 DragonWing). La model card no documenta compatibilidad con otras NPU ni con GPU convencionales.
+- No cabe ejecutarse sobre GPU consumer (RTX 4090, etc.) con este paquete, ya que los pesos estan en formato de binarios de contexto QNN, no en safetensors ni GGUF; para GPU habria que usar el modelo base KRAFTON/Raon-1-nano.
+- Despliegue: `onnxruntime` y `onnxruntime-qnn`, librerias `numpy`, `tokenizers<1` y `huggingface-hub`; script `run_raon_qcs6490.py` con opciones `--use-ar-prefill` y `--bench`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 8,78 tok/s token a token o 35,80 tok/s con prefill AR de 8 tokens; decodificacion de 7,21 tok/s; temperatura de 57,9 grados en las condiciones medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / objetivo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Raon-1-nano-QC | 1,5B efectivos (3,1B totales) | 1024 tokens en QNN (262 144 en el base) | ONNX/QNN para Hexagon NPU | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la ficha) |
-| KRAFTON/Raon-1-nano | 1,5B efectivos (3,1B totales) | 262 144 tokens | Pesos originales, GGUF, MLX, LiteRT-LM | Apache 2.0 | Hugging Face |
-| Modelos abiertos de ~1,5B (p. ej., Qwen2.5-1.5B, Llama-3.2-1B) | ~1-1,5B | 32k-128k tipicamente | GGUF, safetensors, etc. | Apache 2.0 / licencias especificas | Amplia disponibilidad |
+| Xylolabs/Raon-1-nano-QC (este) | 1,5B efectivos / 3,1B totales | 1024 tokens | 94/96 en prueba corta; 7,21 tok/s decode en QCS6490 | Apache 2.0 | Hugging Face, ONNX Runtime QNN |
+| KRAFTON/Raon-1-nano | 1,5B efectivos / 3,1B totales | 262.144 tokens | 94/96 en la misma prueba; BF16 | Apache 2.0 | Hugging Face, formatos GGUF, MLX y LiteRT-LM |
+| Otros modelos de ~1,5B (p. ej. Qwen o Llama de similar tamano) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa cuantitativa de rendimiento frente a modelos de tamano similar no esta disponible en la informacion proporcionada. La principal diferencia de la version QC es el formato QNN y la ventana reducida a 1024 tokens para encajar en el dominio FastRPC del Hexagon.
+La comparativa directa disponible es unicamente contra el modelo base: este paquete sacrifica ventana de contexto (1024 frente a 262.144 tokens) y precision (W8A16 frente a BF16) a cambio de ejecucion en NPU Qualcomm, manteniendo la misma tasa de acierto en la prueba corta publicada.
 
 ## Limitaciones y advertencias
-- Contexto reducido en esta version: los context binaries QNN usan `ctx_len=1024`, muy por debajo de los 262 144 tokens nativos del modelo base; no sirve para documentos largos sin recompilar.
-- Cobertura de idiomas: coreano e ingles principalmente; el rendimiento en espanol no esta documentado y el tag "multilingual" no garantiza calidad uniforme.
-- Riesgo de alucinacion: al ser un modelo de 1,5B efectivos, la fidelidad factual en tareas abiertas puede degradarse; conviene validar salidas en produccion.
-- Cuantizacion W8A16: puede producir perdida de calidad frente al modelo base en tareas sensibles; no se publican evaluaciones comparativas de calidad.
-- Sesgos: no hay informacion sobre sesgos en la model card; se recomienda evaluacion propia por dominio.
-- Licencia Apache 2.0: permite uso comercial, pero requiere conservar avisos y NOTICE; el proyecto es comunitario e independiente de Qualcomm, y las marcas Qualcomm, Dragonwing y Hexagon son de Qualcomm Incorporated.
-- Dependencia de hardware: los binarios QNN solo funcionan en NPU Hexagon compatible; no son portables a GPU o CPU sin el modelo base.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la ficha, creado el 2026-12-20; probablemente poco probado en produccion.
-- Requiere `tokenizers<1` y versiones concretas de onnxruntime-qnn; posibles incompatibilidades de entorno.
+
+- Ventana de contexto muy reducida: 1024 tokens frente a los 262.144 nativos del modelo base, lo que invalida el uso en tareas de documentos largos o conversaciones extensas.
+- Paquete especifico de hardware: los binarios QNN solo son utilizables en NPU Qualcomm Hexagon compatibles; no hay ruta de despliegue documentada para GPU, CPU ni Apple silicon en este repositorio.
+- Cuantizacion W8A16 con estado en UINT16/UINT8: puede introducir degradacion en tareas de precision numerica o generacion larga, aunque la prueba de 96 preguntas cortas no la detecte.
+- Riesgo de alucinacion inherente a un modelo de 1,5B efectivos; no se han publicado evaluaciones de sesgo ni de seguridad en la informacion disponible.
+- Historial de calidad inestable: una calibracion anterior producia solo 40 de 96 respuestas correctas; es necesario descargar la version posterior al 27 de diciembre de 2026.
+- Licencia Apache 2.0: permite uso comercial, pero la model card indica que es un proyecto comunitario independiente, sin afiliacion ni respaldo de Qualcomm, y que Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm.
+- El repositorio registra 0 descargas y 0 likes, sin validacion externa de la comunidad.
+- No se documentan capacidades de agente multi-paso, vision ni audio, ni evaluaciones multilingues mas alla de coreano e ingles.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Xylolabs/Raon-1-nano-QC
-- Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
-- Revision base: https://huggingface.co/KRAFTON/Raon-1-nano/tree/b2ad9e4ba2e3
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/raon-1-nano-qc/
-- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de assets/quantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- KRAFTON AI: https://krafton.ai/en/
+- Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano/tree/b2ad9e4ba2e3
+- Repositorio del modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/raon-1-nano-qc/
+- Benchmarks de NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de herramientas de cuantizacion (mencionado en la card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Resultados completos de verificacion: BENCHMARKS.md en el propio repositorio
+- Pagina de KRAFTON AI: https://krafton.ai/en/
 - Perfil de KRAFTON en Hugging Face: https://huggingface.co/KRAFTON
-- X/Twitter de KRAFTON AI: https://x.com/Krafton_AI
-- Comunidad Discord: https://discord.gg/sDG7mmZPnc
+- Articulo referenciado en las etiquetas: arXiv:2605.28207 (https://arxiv.org/abs/2605.28207)
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Paper referenciado en tags: arXiv:2605.28207 (identificador presente en los tags; no se ha podido verificar el contenido)

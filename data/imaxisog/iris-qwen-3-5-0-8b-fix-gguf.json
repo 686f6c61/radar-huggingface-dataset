@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ImAXISOG/iris-qwen-3.5-0.8b-fix-gguf",
+  "slug": "imaxisog-iris-qwen-3-5-0-8b-fix-gguf",
+  "author": "ImAXISOG",
+  "url": "https://huggingface.co/ImAXISOG/iris-qwen-3.5-0.8b-fix-gguf",
+  "created_at": "2026-12-27T19:09:49.000Z",
+  "updated_at": "2026-12-27T19:10:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "iris",
+    "grammar",
+    "grammar-correction",
+    "writing",
+    "on-device",
+    "lora",
+    "llama.cpp",
+    "en",
+    "base_model:ImAXISOG/iris-qwen-3.5-0.8b-gguf",
+    "base_model:adapter:ImAXISOG/iris-qwen-3.5-0.8b-gguf",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 43290624,
+  "parameters_human": "43.3M",
+  "storage_bytes": 46021952,
+  "storage_human": "46 MB",
+  "context_length": null,
+  "base_model": "ImAXISOG/iris-qwen-3.5-0.8b-gguf",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

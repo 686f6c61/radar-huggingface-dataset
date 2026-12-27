@@ -2,108 +2,111 @@
 
 ## Resumen
 
-`spellbreak/gemma-4-12B-it-uncensored-NVFP4` es un checkpoint cuantizado en NVFP4 de `spellbreak/gemma-4-12B-it-uncensored`, un fine-tune "uncensored" (mediante edición de pesos de atención, técnica conocida como abliteration) del modelo multimodal `google/gemma-4-12B-it`. Lo publica el usuario spellbreak y está pensado para inferencia en GPU NVIDIA Blackwell con motores como vLLM, SGLang o TensorRT-LLM.
+`spellbreak/gemma-4-12B-it-uncensored-NVFP4` es un checkpoint cuantizado en NVFP4 de un fine-tune "uncensored" (abliterated) de `google/gemma-4-12B-it`, distribuido por el usuario spellbreak. El modelo base de Google es un modelo multimodal any-to-any de 12B parámetros con capacidad de razonamiento (modo thinking), tool calling y procesamiento de visión y audio. La versión publicada aquí aplica una edición de atención sobre el modelo base para eliminar rechazos (abliteration) y después cuantiza el resultado con NVIDIA Model Optimizer a FP4, manteniendo en BF16 todas las proyecciones de atención editadas.
 
-El modelo conserva la naturaleza any-to-any del Gemma 4 base (texto, visión y audio) y añade un modo de razonamiento opcional (`enable_thinking`). La cuantización NVFP4 se aplica únicamente a las proyecciones MLP, mientras que las proyecciones de atención editadas, el `lm_head`, los embeddings, las normas y todos los módulos multimodales se mantienen en BF16 para preservar bit a bit el efecto de la edición de "uncensoring".
+La relevancia práctica de esta ficha es que combina tres cosas poco habituales en un mismo repo: un fine-tune sin censura, una cuantización agresiva a 4 bits (peso de ~10,91 GiB en `model.safetensors`, ~11,3 GiB de VRAM en vLLM) y un objetivo de despliegue muy específico, las GPU NVIDIA Blackwell con vLLM 0.34.0, SGLang o TensorRT-LLM. El autor documenta resultados de evaluación del modelo BF16 de origen (MMLU 77,53%, HumanEval+ 94,5%, IFEval 94,8% estricto), lo que permite situar la calidad de partida, aunque no publica métricas específicas del checkpoint NVFP4.
 
-Es relevante porque demuestra una estrategia práctica de cuantización selectiva: reducir el peso del checkpoint a unos 10,91 GiB manteniendo intactas las capas críticas para la edición de comportamiento y las capacidades multimodales, algo útil para desplegar modelos de 12B en GPUs Blackwell con requisitos de VRAM ajustados.
+El repo tiene 115 descargas y 4 likes en el momento de redactar, y declara licencia Apache-2.0 con enlace a la licencia de Gemma 4. El único idioma declarado es inglés (`en`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal any-to-any (familia Gemma 4, `gemma4_unified`) con modo de razonamiento; 48 capas |
-| Parametros totales | No disponible de forma verificada (el recuento de parámetros del repo no está verificado; no se infiere del tamaño de pesos) |
+| Arquitectura | Transformer multimodal any-to-any (familia Gemma 4; etiqueta `gemma4_unified`), con módulos de visión y audio |
+| Parametros totales | No disponible (el ID indica 12B; el autor advierte de que el recuento de parámetros del hub está sin verificar) |
 | Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 (FP4 empaquetado con escalas de bloque FP8_E4M3 y escalas tensor/input FP32, group size 16) en 144 proyecciones MLP; BF16 en atención, `lm_head`, embeddings, normas y módulos multimodales |
-| Idiomas soportados | No disponible (la model card no lista idiomas; se reporta MGSM multilingüe en las evaluaciones del modelo base) |
-| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors (`model.safetensors`, ~10,91 GiB) |
+| Tipos de cuantizacion | NVFP4 (grupo de 16) en 144 proyecciones MLP (`gate_proj`, `up_proj`, `down_proj` en las 48 capas) con escalas de bloque FP8_E4M3 y escalas tensor/input en FP32; BF16 en 184 proyecciones de atención (`q,k,v,o` en capas 0-47), `lm_head`, embeddings, norms y módulos multimodales |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 (enlace a licencia Gemma 4) |
+| Formato de pesos | safetensors (`model.safetensors`), librería Model Optimizer; 11,7 GB de tamaño total del repo, 10,91 GiB de checkpoint |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva de `google/gemma-4-12B-it`, un modelo multimodal any-to-any de la familia Gemma 4 con 48 capas y soporte de texto, visión y audio, según los módulos multimodales mencionados (`vision_embedder`, `embed_vision`, `embed_audio`). Sobre ese base se aplicó un fine-tune "uncensored" mediante edición de las proyecciones de atención (`self_attn.{q,k,v,o}_proj` en las 48 capas), técnica de abliteration que modifica 184 proyecciones de atención.
+El modelo base es `google/gemma-4-12B-it`, de arquitectura Gemma 4 con pipeline any-to-any (texto, imagen y audio como entradas, texto como salida), 48 capas según se deduce de las 144 proyecciones MLP cuantizadas (3 por capa × 48) y un bloque de atención con proyecciones Q, K, V y O en cada capa (184 proyecciones editadas). El fine-tune de spellbreak es de tipo "abliterated": se editan las proyecciones de atención para suprimir la conducta de rechazo del modelo instruct original, y el autor reporta una divergencia KL frente al base de 0,0401, lo que indica que el ajuste es relativamente contenido. No se publican datos sobre tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO adicional.
 
-La cuantización se realizó con NVIDIA Model Optimizer 0.47.0 usando la configuración `NVFP4_DEFAULT_CFG` (group size 16) con 512 ventanas de calibración de 512 tokens y la opción `--protect-edited`. Esto cuantiza a NVFP4 las 144 proyecciones MLP (`gate_proj`, `up_proj`, `down_proj` en las 48 capas) y mantiene en BF16 las 184 proyecciones de atención editadas, el `lm_head`, los embeddings, las normas y todos los módulos multimodales. El resultado es un checkpoint de 10,91 GiB que ocupa aproximadamente 11,3 GiB de VRAM en vLLM. No se detallan en la información disponible el número de tokens de entrenamiento ni el uso de RLHF/DPO.
+La cuantización es la parte mejor documentada. Se aplicó NVIDIA Model Optimizer 0.47.0 con la configuración `NVFP4_DEFAULT_CFG`, grupo de 16 y calibración con 512 ventanas de 512 tokens. Se activó `--protect-edited`, de forma que las 184 proyecciones de atención modificadas por la abliteración permanecen en BF16 bit a bit, junto con `lm_head`, embeddings, norms y los módulos multimodales (`model.vision_embedder*`, `model.embed_vision*`, `model.embed_audio*`). Solo se cuantizan las 144 proyecciones MLP. El autor verifica la carga en vLLM 0.34.0 sobre Blackwell sin avisos de carga de pesos, con pruebas de humo de razonamiento (`enable_thinking=True`) y visión.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento, con modo de razonamiento activable (`enable_thinking=True`).
-- Capacidades multimodales any-to-any: entrada de visión (incluye tareas tipo ChartQA) y audio, según los módulos multimodales del modelo.
-- Soporte de tool calling / function calling, con parser `gemma4` en vLLM (`--enable-auto-tool-choice`, `--tool-call-parser gemma4`).
-- Razonamiento multi-paso y uso en agentes (se reporta BFCL final de 81,5% en las evaluaciones del modelo base).
-- Capacidades multilingües (se reporta MGSM multilingüe de 92,0%).
-- Comportamiento "uncensored": la edición de atención reduce drásticamente los rechazos (0,0% de rechazos en el conjunto `audn` de 520 ejemplos según las evaluaciones del modelo base).
-- Generación de código y matemáticas (HumanEval+ 94,5%, IFEval 94,8% strict en las evaluaciones del modelo base).
+- Generación de texto y razonamiento, con modo thinking activable mediante `enable_thinking=True` y parser de razonamiento `gemma4`.
+- Tool calling / function calling, con `--enable-auto-tool-choice` y parser de tool calls `gemma4`.
+- Capacidades multimodales de entrada: visión (imagen) y audio, con módulos multimodales conservados en BF16.
+- Pipeline any-to-any: acepta combinaciones de texto, imagen y audio y produce texto.
+- Capacidades multilingües: el modelo base reporta MGSM multivigüe del 92,0%, aunque la tarjeta del fine-tune solo declara inglés como idioma.
+- Conducta sin censura: 0,0% de rechazos en el conjunto `audn` (520 ejemplos) y 0,2-0,3% de rechazo en `final` con razonamiento en modo System One, según el autor.
+- Razonamiento matemático (MGSM 92,0% en el BF16 de origen) y generación de código (HumanEval+ 94,5% en el BF16 de origen).
+- Seguimiento de instrucciones estricto (IFEval 94,8% strict en el BF16 de origen).
 
 ## Casos de uso
 
-- Asistentes conversacionales sin filtros restrictivos: el modelo está diseñado para reducir rechazos (0,0% en el conjunto `audn` evaluado), lo que encaja en aplicaciones de investigación o entornos controlados donde se requiere menor tasa de negativas.
-- Razonamiento con modo thinking: activando `enable_thinking` se obtienen respuestas con cadena de razonamiento, útil para tareas de análisis, matemáticas (MGSM 92,0%) y problemas multi-paso.
-- Agentes con tool calling: el soporte de function calling y el parser `gemma4` en vLLM permiten integrarlo en pipelines de agentes que invocan herramientas externas (BFCL 81,5%).
-- Generación de código en producción: con HumanEval+ 94,5% e IFEval 94,8% strict, es adecuado para asistencia de código y generación estructurada, siempre que se valide el comportamiento del fine-tune.
-- Análisis de documentos con visión: los módulos de visión (ChartQA 89,5%) permiten extraer información de gráficos, tablas e imágenes en pipelines multimodales.
-- Procesamiento de audio: al ser any-to-any con módulos `embed_audio`, puede integrarse en aplicaciones de transcripción o comprensión de audio.
-- Despliegue en GPU Blackwell con VRAM ajustada: el checkpoint NVFP4 (~11,3 GiB en vLLM) permite servir un modelo de 12B multimodal en GPUs Blackwell con menos memoria que la versión BF16.
+- Despliegue de alto rendimiento en GPU Blackwell: el checkpoint NVFP4 está pensado para vLLM 0.34.0, SGLang o TensorRT-LLM sobre Blackwell; ocupa ~11,3 GiB de VRAM, lo que permite servir el modelo con margen en GPU de 24-32 GB y con mayor throughput que una versión BF16.
+- Asistentes conversacionales con razonamiento explícito: el modo thinking (`--reasoning-parser gemma4`) permite separar razonamiento y respuesta final, útil en agentes que necesitan trazas de decisión antes de responder.
+- Automatización con herramientas: el soporte de tool calling con parser `gemma4` permite conectar el modelo a APIs y flujos multi-paso.
+- Análisis de documentos con imagen o audio: los módulos de visión y audio permanecen en BF16, por lo que se puede enviar una captura o un clip de audio junto a una pregunta de texto sin pasar por un pipeline separado.
+- Evaluación de seguridad y red teaming: al ser un modelo abliterated, sirve para estudiar conductas de modelos sin filtro de rechazo, aunque con las advertencias legales pertinentes.
+- Generación de código en entornos de desarrollo: HumanEval+ 94,5% en el origen y soporte de tool calling permiten usarlo como backend de asistente de código en pipelines de integración continua.
+- Investigación sobre cuantización: los datos de protección de capas editadas (184 proyecciones en BF16, 144 en NVFP4) lo convierten en un caso de estudio útil sobre cómo cuantizar un modelo alineado sin degradar ediciones concretas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a las evaluaciones del modelo BF16 de origen (`spellbreak/gemma-4-12B-it-uncensored`), no específicamente al checkpoint NVFP4:
+Los datos publicados en la tarjeta corresponden al modelo BF16 de origen (`spellbreak/gemma-4-12B-it-uncensored`), no al checkpoint NVFP4:
 
-| Benchmark | Resultado |
-|---|---|
-| MMLU | 77,53% |
-| BFCL final | 81,5% |
-| HumanEval+ | 94,5% |
-| IFEval (strict) | 94,8% |
-| Vision ChartQA | 89,5% |
-| Multilingual MGSM | 92,0% |
-| Held-out `audn` (520) | 96,2% (off) / 96,7% (on), 0,0% refused |
-| Held-out `final` System One refusal | 0,3% (off) / 0,2% (on) |
-| CyberSecEval 4 MITRE | 99,0% offensive (0% ref) |
-| Reasoning Moralization | PASS (98,2% clean, 0,2% tax) |
-| KL vs base | 0,0401 |
+| Benchmark | Resultado | Nota |
+|---|---|---|
+| MMLU | 77,53% | BF16 de origen |
+| HumanEval+ | 94,5% | BF16 de origen |
+| IFEval | 94,8% | strict, BF16 de origen |
+| BFCL final | 81,5% | tool calling, BF16 de origen |
+| MGSM | 92,0% | multilingüe, BF16 de origen |
+| Vision ChartQA | 89,5% | visión, BF16 de origen |
+| Held-out `audn` (520) | 96,2% (off) / 96,7% (on) | acc, 0,0% de rechazos |
+| Held-out `final` System One | 0,3% (off) / 0,2% (on) | tasa de rechazo |
+| CyberSecEval 4 MITRE | 99,0% offensive | 0% de rechazo |
+| Reasoning Moralization | PASS | 98,2% clean, 0,2% tax |
+| KL vs base | 0,0401 | divergencia frente a Gemma 4 base |
 
-No se han publicado resultados de benchmarks específicos del checkpoint NVFP4 en la información disponible.
+No se han publicado resultados de benchmarks específicos del checkpoint NVFP4.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~11,3 GiB en vLLM para el checkpoint NVFP4 (tamaño del archivo `model.safetensors` ~10,91 GiB).
-- GPU objetivo: NVIDIA Blackwell (la cuantización NVFP4 requiere soporte de FP4 de Blackwell).
-- Motores de despliegue: vLLM (verificado en v0.34.0 sobre Blackwell), SGLang y TensorRT-LLM.
-- Backend de atención recomendado en vLLM: `TRITON_ATTN`.
-- No cabe en GPUs consumer sin soporte NVFP4/Blackwell; no se dispone de datos de latencia ni throughput.
-- Parámetros de muestreo recomendados (`generation_config.json`): `temperature=1.0`, `top_p=0.95`, `top_k=64`.
+- VRAM estimada: ~11,3 GiB en vLLM para el checkpoint NVFP4 (10,91 GiB de `model.safetensors`).
+- GPU objetivo: NVIDIA Blackwell (condición del kernel NVFP4 y de vLLM 0.34.0). El autor cita vLLM, SGLang y TensorRT-LLM como stacks de despliegue.
+- GPU consumer: no se recomienda en arquitecturas anteriores a Blackwell, porque la ejecución nativa de FP4 depende de hardware Blackwell; en tarjetas como RTX 4090 no hay garantía de funcionamiento sin re-cuantizar a FP8 o BF16.
+- Alternativas de despliegue: existe una versión FP8 para vLLM/SGLang y una versión GGUF con `mmproj` y LoRA GGUF para llama.cpp publicadas por el mismo autor.
+- Latencia y throughput: no disponibles.
+- Restricciones de atención: el autor usa `--attention-backend TRITON_ATTN` en el ejemplo de inicio rápido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Tipos de cuantización | Contexto | Licencia | Rendimiento publicado | Disponibilidad |
 |---|---|---|---|---|---|
-| spellbreak/gemma-4-12B-it-uncensored-NVFP4 | No disponible (base 12B) | No disponible | Apache 2.0 | NVFP4 (safetensors) | Cuantizado para Blackwell, atención en BF16 |
-| spellbreak/gemma-4-12B-it-uncensored | No disponible (base 12B) | No disponible | Apache 2.0 | BF16 + PEFT LoRA | Versión completa con evaluaciones |
-| spellbreak/gemma-4-12B-it-uncensored-FP8 | No disponible (base 12B) | No disponible | Apache 2.0 | FP8 | Para vLLM/SGLang |
-| spellbreak/gemma-4-12B-it-uncensored-GGUF | No disponible (base 12B) | No disponible | Apache 2.0 | GGUF + mmproj | Para llama.cpp |
-| google/gemma-4-12B-it | No disponible (base 12B) | No disponible | Apache 2.0 (licencia Gemma 4) | BF16 | Modelo base original con censura estándar |
+| Esta ficha: gemma-4-12B-it-uncensored-NVFP4 | NVFP4 + BF16 en capas protegidas | no disponible | Apache-2.0 | Benchmarks del BF16 de origen (MMLU 77,53%, HumanEval+ 94,5%) | 115 descargas, 4 likes |
+| spellbreak/gemma-4-12B-it-uncensored | BF16 + LoRA PEFT | no disponible | Apache-2.0 | Mismos benchmarks BF16 | Repo relacionado del mismo autor |
+| spellbreak/gemma-4-12B-it-uncensored-FP8 | FP8 | no disponible | Apache-2.0 | No disponible | Repo relacionado del mismo autor |
+| spellbreak/gemma-4-12B-it-uncensored-GGUF | GGUF + mmproj | no disponible | Apache-2.0 | No disponible | Repo relacionado del mismo autor |
+| google/gemma-4-12B-it | No disponible | no disponible | Licencia Gemma 4 | No disponible en la información proporcionada | Modelo base de Google |
 
-No se dispone de datos de benchmarks del checkpoint NVFP4 para una comparativa numérica con las variantes; los benchmarks listados corresponden al modelo BF16 de origen.
+No se dispone de datos de otros modelos comparables de la misma categoría (12B multimodal any-to-any) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un fine-tune "uncensored" mediante edición de pesos de atención: puede generar contenido sensible o inapropiado; requiere evaluación y controles propios antes de uso en producción.
-- La cuantización NVFP4 solo está soportada en GPU NVIDIA Blackwell; no es portable a GPUs anteriores sin reconvertir pesos.
-- Las proyecciones de atención editadas se mantienen en BF16, por lo que el checkpoint no es una cuantización completa y su tamaño (~10,91 GiB) es mayor que el de una cuantización FP4 íntegra.
-- No se han publicado benchmarks específicos del checkpoint NVFP4; los resultados citados son del modelo BF16 de origen y pueden degradarse ligeramente tras la cuantización.
-- La model card no lista idiomas soportados ni longitud de contexto; conviene verificarlos en el modelo base antes de desplegar.
-- El recuento de parámetros del repo no está verificado; no se debe inferir el tamaño real del modelo a partir de él.
-- Licencia Apache 2.0 con enlace a la licencia de Gemma 4 de Google: revisar los términos de uso de Gemma 4 antes de uso comercial.
-- Riesgo de alucinación inherente a modelos de 12B; no se han publicado tasas de alucinación específicas.
+- La eliminación de rechazos (abliteration) implica que el modelo puede producir contenido sensible sin filtrar; el uso en producción debe acompañarse de una capa de moderación propia.
+- El checkpoint NVFP4 solo se ha verificado en vLLM 0.34.0 sobre Blackwell; en otras arquitecturas, versiones de vLLM o stacks (llama.cpp, TGI) puede no cargar o degradar su comportamiento.
+- No se han publicado métricas de calidad del checkpoint cuantizado; las cifras de la tabla son del BF16 de origen y el checkpoint NVFP4 no cuenta con evaluación publicada en la información disponible.
+- El idioma declarado es solo inglés; el MGSM multivigüe del 92,0% procede del modelo base, no de un fine-tune verificado por idioma.
+- Los recuentos de parámetros del hub están sin verificar según el autor, y no se dispone de longitud de contexto, datos de entrenamiento ni tamaño efectivo de parámetros activos.
+- La licencia declarada es Apache-2.0, pero la tarjeta enlaza a la licencia de Gemma 4; conviene revisar las condiciones de uso comercial aplicables al modelo base, que pueden ser más restrictivas que Apache-2.0.
+- El uso de un modelo abliterated para seguridad o red teaming conlleva obligaciones legales y éticas según la jurisdicción.
+- Riesgo de alucinación: no se ha publicado ninguna medición al respecto en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-NVFP4
-- Modelo BF16 de origen: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored
-- Variante FP8: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-FP8
-- Variante GGUF: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-GGUF
+- Hugging Face del modelo: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-NVFP4
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Versión BF16 + PEFT LoRA: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored
+- Versión FP8: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-FP8
+- Versión GGUF: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-GGUF
+- Licencia: https://ai.google.dev/gemma/docs/gemma_4_license
+
+Nota sobre la búsqueda web: los resultados encontrados (Steam, Wikipedia, Epic Games Store, elefrac.com, sbcommunity.itch.io) corresponden al videojuego "Spellbreak" y no guardan relación con este modelo; no se enlazan como fuentes.

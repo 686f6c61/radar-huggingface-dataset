@@ -2,112 +2,90 @@
 
 ## Resumen
 
-Nitro Specialists R11 es el catalogo publico de adaptadores especializados (LoRA) para RDW-Nitro-35B-A3B (R11), el fine-tune de RDW Labz sobre el modelo MoE Egzakta/Kvark-Sparkle-2.0-35B-A3B (35.000 millones de parametros totales, con 3.000 millones activos). No contiene pesos: es un registro de enrutamiento que documenta que especialista usar para cada tarea y como se sirve mediante el motor nativo en Rust RDW Strata (rdwqwen4, pila RDW Hybrid).
+Nitro Specialists R11 es un repositorio de adaptadores LoRA especialistas para el modelo RDW-Nitro-35B-A3B (R11), un fine-tune de `Egzakta/Kvark-Sparkle-2.0-35B-A3B` publicado por RDW Labz. No es un modelo autocontenido: contiene 19 adaptadores LoRA PEFT publicos (12 finales y 7 variantes tempranas, incluido el adaptador promovido `cuwarm1`) bajo `adapters/`, mas un pack de bancos nativos preconstruido para el motor RDW-Hybrid bajo `native_banks/` (16 ficheros de banco y manifiestos).
 
-El modelo resuelve el problema de especializacion sin reentrenar el modelo base: en lugar de un unico modelo generalista, el sistema carga bancos de adaptadores y los expone como carriles seleccionables por peticion, con el codificador de vision de Qwen4 y las actualizaciones de proyeccion Lens habilitadas. La ventana de contexto es de 262.144 tokens, con KV cache en INT8 y decodificacion especulativa DFlash2.
+El modelo base es un MoE de 35B parametros totales con 3B activos (a juzgar por su denominacion), orientado a generacion de texto y con soporte de vision segun las etiquetas del repo. La relevancia de este repositorio reside en su enfoque de enrutamiento de especialistas: distintos adaptadores (codigo, contratos, matematicas de alta exigencia, GPQA) se seleccionan por peticion mediante parametros (`specialist`, cabecera `X-RDW-Specialist`) o reglas de auto-enrutamiento, manteniendo caliente la cache de prefijo.
 
-Es relevante porque propone una arquitectura de enrutamiento de especialistas en inferencia (seleccion por peticion con latencia de microsegundos) en lugar de mezcla de expertos clasica, pero con una caveat importante: los resultados son calibracion interna, el repositorio no aloja adaptadores y las capacidades de vision estan ligeramente evaluadas.
+El repositorio ocupa 5.0 GB, esta licenciado bajo RDW Commercial 1.0 (licencia personalizada "other" con nombre `rdw-commercial-1.0`) y solo declara ingles como idioma soportado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Kvark-Sparkle-2.0-35B-A3B) con adaptadores LoRA especializados y enrutamiento por carril; vision encoder Qwen4 MoE + proyeccion Lens |
-| Parametros totales | 35.000 millones (modelo base) |
-| Parametros activos | 3.000 millones (modelo base, MoE A3B) |
-| Longitud de contexto | 262.144 tokens (motor RDW Strata) |
-| Tipos de cuantizacion | No disponible (el motor usa KV cache INT8; backend IQ CUDA) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | RDW Commercial License 1.0 (gratuita para investigacion y organizaciones con ingresos anuales inferiores a 10.000.000 USD) |
-| Formato de pesos | No disponible en este repositorio (no aloja adaptadores ni pesos; compatibilidad GGUF solo como fallback en llama.cpp, sin bancos de especialistas) |
+| Arquitectura | Mixture of Experts (MoE) sobre transformer; capa de adaptadores LoRA PEFT especialistas |
+| Parametros totales | 35B (modelo base); adaptadores LoRA de tamano no disponible |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en este repo (el modelo base ofrece GGUF y NVFP4; el stack recomienda un trunk `.q4iq`) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | RDW Commercial 1.0 (`license: other`, `license_name: rdw-commercial-1.0`); upstream Apache-2.0 |
+| Formato de pesos | PEFT LoRA (safetensors) y bancos nativos binarios para RDW-Hybrid |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 35.000 millones de parametros totales con 3.000 millones activos por token. Sobre el se aplican bancos de adaptadores LoRA especializados que el motor RDW Strata carga y sirve como carriles seleccionables: el inventario publico distingue adaptadores de texto originales (`company`, `portable`, `switch`, `route`, `cuad`), adaptadores de texto adicionales (`python09`, `reason09`), cuatro adaptadores de razonamiento visual en el lado de texto (`chrono09`, `detail09`, `fusion09`, `ground09`) y un adaptador de codificador visual (`lens09`). Hay 14 variantes nuevas (cada nombre con version temprana y final) junto a los cinco adaptadores originales; 17 checkpoints en el lado de texto y dos visuales no equivalen a 19 capacidades independientes.
+El modelo base es un MoE con 35B parametros totales y 3B activos. Sobre el se ha aplicado una capa de especializacion mediante 19 adaptadores LoRA PEFT publicos que actuan como "especialistas" conmutables por peticion. El repositorio tambien incluye un pack de bancos nativos preconstruido (proyecciones base R11 y 15 ficheros de banco de carriles publicos, con `SHA256SUMS`, `MANIFEST.json` y `layout.json`) para el motor RDW-Hybrid.
 
-El banco `all` fusiona los cinco adaptadores de texto originales; `company200` duplica el delta original de `company` (recupera 10/28 frente a 0/28 con el escalado inicial). La seleccion puede nombrar un especialista explicito o un carril de tarea. La compatibilidad de adaptadores exige el modelo base correcto, el orden de proyecciones y los metadatos de escalado. El entrenamiento se realizo con datos internos no publicados y el repositorio no incluye ejemplos de entrenamiento privados. No se indica el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
+El modelo base deriva de `Egzakta/Kvark-Sparkle-2.0-35B-A3B` (Apache-2.0). En el stack se mencionan componentes adicionales: una cabeza DFlash2, una tabla PLE (n-gram) que reside en RAM del host y el motor RDW-Hybrid con cache de prefijo v2. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles con 262.144 tokens de contexto en el motor RDW Strata.
-- Razonamiento y matematicas de alto esfuerzo mediante el banco fusionado de cinco adaptadores.
-- Generacion y ejecucion de codigo (`python09`), con 5/6 en tareas de codigo del screen interno bench2.
-- Seleccion de herramientas (`route`: 98,67 en 75 casos) y cambio de habilidad (`switch`: 100 en 140 casos).
-- Extraccion de contratos (`cuad`, F1 de tokens 64,45 en 48 casos).
-- Busqueda en directorio (`company`, `company200`): el carril mas debil (10/28).
-- Razonamiento visual: tiempo (`chrono09`), detalle (`detail09`), comparacion (`fusion09`) y grounding (`ground09`), con proyeccion Lens (`lens09`).
-- Enrutamiento automatico por peticion con seleccion en proceso en 1,38 microsegundos de mediana y 19,47 microsegundos en p95.
-- Interfaz OpenAI-compatible `/v1/chat/completions` en el front end HTTP Strata, con cabecera `x-nitro-adapter` que informa del carril elegido.
-- No se documenta soporte de audio ni de tool calling estandar fuera del enrutamiento propio de carriles.
+- Generacion de texto en ingles.
+- Especializacion conmutable via LoRA: codigo y SWE (`python09`), contratos (`cuwarm1`), razonamiento de alta exigencia y herramientas (`all`), matematicas tipo AIME y chat general (`r11`).
+- Capacidad de vision indicada en las etiquetas del repositorio (`vision`).
+- Enrutamiento automatico de especialistas (codigo/SWE a `python09`, contratos a `cuwarm1`, GPQA/matematicas de alto esfuerzo/herramientas a `all`, AIME/chat general a `r11`).
+- Seleccion explicita de especialista mediante campo `specialist` o cabecera `X-RDW-Specialist`.
+- Opcion de plantilla de chat `enable_thinking` (etiquetas think) configurable.
+- Servidor compatible con la API OpenAI (`/v1/chat/completions`).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 262.144 tokens de contexto se pueden mantener conversaciones multi-turno muy largas y cargar el carril `portable` para decidir que habilidad activar en cada turno.
-- Despacho de herramientas en un asistente de agente: el carril `route` selecciona la herramienta o el especialista adecuado con 98,67 en 75 casos internos, reduciendo la necesidad de prompt engineering por tarea.
-- Extraccion de contratos y clausulas: el carril `cuad` produce extraccion estructurada de tokens de contrato (F1 64,45 en 48 casos) sobre documentos largos.
-- Generacion de codigo en pipelines de desarrollo: `python09` ejecuta tareas de codigo (90 en 20 casos internos) y puede servir como lane dedicado dentro de un flujo automatizado.
-- Analisis de video muestreado y razonamiento temporal: `fusion09` con `lens09` obtuvo 10/20 en casos de video muestreado frente a 8/20 solo con `lens09`; util para comparar fotogramas o detectar cambios cronologicos.
-- Clasificacion y preguntas de ciencia de opcion multiple: en modo alto esfuerzo, el selector de produccion usa el banco fusionado para matematicas y R11 para ciencia de opcion multiple, con seleccion correcta en 30/30 y 40/40 prompts.
-- Analisis de imagenes fijas con grounding: los carriles `detail09` y `ground09` localizan y describen elementos, aunque la evaluacion interna es ligera (5/10 en imagenes fijas del run en vivo de 450 casos).
-- Busqueda en directorio empresarial: `company200` esta pensado para consultas de directorio, aunque es el carril mas debil (10/28).
+- Asistencia a la programacion y resolucion de problemas SWE: enrutando a `python09` y fijandolo por trayectoria se mantiene caliente la cache de prefijo, lo que reduce latencia en sesiones iterativas de generacion y reparacion de codigo.
+- Tramitacion y revision de contratos: el adaptador `cuwarm1` esta orientado a "contracts"; se usaria para extraer o validar clausulas sobre el texto legal, seleccionandolo explicitamente en la peticion.
+- Razonamiento matematico y cientifico de alta exigencia: el router envia consultas de GPQA, matematicas de alto esfuerzo y uso de herramientas al banco `all`, aprovechando 3B parametros activos para reducir coste de inferencia.
+- Chat general y AIME: el banco base `r11` atiende conversacion general y tareas aritmeticas de competicion sin sobrecarga de especializacion.
+- Despliegue de servidor de inferencia OpenAI-compatible: el stack RDW-Hybrid (binarios `rdw-cuda-sm120` para RTX 5090 y `rdw-cuda-sm89` para RTX 4090) expone un endpoint `/v1` con router publico y streaming SSE, util para integrar en backend propio.
+- Analisis de imagenes: dado el tag `vision`, el modelo puede procesar entradas visuales junto con texto, aunque no se detallan tareas concretas.
 
 ## Benchmarks y rendimiento
 
-Resultados internos autoconsignados por el autor (calibracion interna, no comparables con leaderboards publicos):
-
-| Metrica | Resultado |
-|---|---|
-| Repeticion en vivo Hybrid, 450 casos | 87,76 ponderado por ejemplo; 75,81 media por carril |
-| Sistema enrutado de especialistas ("Deepcheck"), eval150 | 74,08% frente a 67,21% de R11 greedy |
-| `switch` | 100 (140 casos) |
-| `portable` | 97,62 (84 casos) |
-| `route` | 98,67 (75 casos) |
-| `cuad` F1 de tokens | 64,45 (48 casos) |
-| Codigo ejecutable (`python09`) | 90 (20 casos) |
-| `fusion09` + `lens09` en video muestreado | 10/20 |
-| `lens09` solo en video muestreado | 8/20 |
-| `company` / `company200` | 10/28 |
-| Screen bench2, 28 tareas | 4/4 en carril especialista; 5/6 en codigo (`python09`) |
-| Repeticion en vivo de 450 casos, video e imagen | 5/10 y 5/10 |
-| Seleccion de banco en proceso | 1,38 us mediana; 19,47 us p95 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks publicos en la informacion disponible. Todos los datos provienen de evaluaciones internas con solapamiento con cargas de trabajo internas.
+No se han publicado resultados de benchmarks detallados en la informacion disponible. La unica metrica reportada es la del adaptador promovido `cuwarm1`: 67.73 F1 (+4.08) segun la insignia del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo base tiene 35.000 millones de parametros totales y el motor usa KV cache INT8 con backend IQ CUDA.
-- GPU recomendadas: no se especifican modelos concretos; el motor RDW Strata usa backend Qwen4_fast IQ CUDA.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: motor nativo RDW Strata (rdwqwen4, pila RDW Hybrid) con front end HTTP OpenAI-compatible; llama.cpp y familia solo como fallback de compatibilidad GGUF, sin cargar los bancos de especialistas ni la ruta de vision probada.
-- Latencia y throughput: no disponibles para inferencia completa; solo se documenta la latencia de seleccion de carril (1,38 us mediana, 19,47 us p95) excluyendo el trabajo del modelo y la aplicacion del adaptador.
+- VRAM estimada para inferencia: no disponible de forma directa. El ecosistema se ejecuta con el trunk `.q4iq` (cuantizado) del upstream y un pack nativo de ~3.7 GB; el checkpoint BF16 completo del modelo base ocupa ~105 GB.
+- GPU soportadas explicitamente por los binarios del stack: RTX 5090 (sm_120) y RTX 4090 (sm_89).
+- RAM de sistema: >= 48 GB (la tabla PLE n-gram vive en RAM del host).
+- Software: CUDA 13 (`libcublas.so.13`, `libcublasLt.so.13`) y Linux x86_64.
+- Opciones de despliegue: motor RDW-Hybrid con servidor OpenAI-compatible; el modelo base dispone de builds GGUF y NVFP4.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nitro Specialists R11 | Base MoE 35B (3B activos) + LoRA | 262.144 | RDW Commercial 1.0 | Catalogo publico; adaptadores no alojados |
-| Egzakta/Kvark-Sparkle-2.0-35B-A3B | MoE 35B (3B activos) | No disponible | Apache-2.0 | Hugging Face |
-| RDWLabz/Nitro-35B-A3B-R11 | MoE 35B (3B activos) | 262.144 | RDW Commercial 1.0 | Hugging Face (model card asociada) |
-| RDWLabz/RDW-Hybrid | No disponible | 262.144 | No disponible | Hugging Face (registro del motor) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nitro Specialists R11 (sobre Nitro-35B-A3B) | 35B totales / 3B activos | No disponible | cuwarm1: 67.73 F1 (+4.08) | RDW Commercial 1.0 | Hugging Face (este repo) |
+| Egzakta/Kvark-Sparkle-2.0-35B-A3B (base) | 35B (A3B) | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| RDWLabz/Nitro-35B-A3B-R11 (modelo y tokenizer) | 35B (A3B) | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks publicos para comparar rendimiento frente a alternativas de la misma categoria. El modelo base Kvark-Sparkle-2.0-35B-A3B es la referencia directa y comparte arquitectura MoE de 35B con 3B activos, pero con licencia Apache-2.0 mas permisiva.
+Otros modelos comparables de la misma categoria: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de enrutamiento y especialistas son calibracion interna; la calidad del enrutamiento automatico no esta establecida por la repeticion de carriles con nombre.
-- La busqueda en directorio (`company`, `company200`) es el carril mas debil (10/28).
-- Los especialistas de vision estan ligeramente evaluados: video muestreado e imagenes fijas obtuvieron 5/10 cada uno en el run en vivo de 450 casos.
-- Los efectos de los especialistas dependen del motor RDW Strata y de los metadatos de base y proyeccion correctos; llama.cpp y familia no cargan los bancos ni la ruta de vision probada.
-- El repositorio no incluye pesos de adaptadores ni ejemplos de entrenamiento privados.
-- La licencia RDW Commercial 1.0 requiere licencia comercial de pago por encima de 10.000.000 USD de ingresos anuales o para uso alojado, segun el texto disponible.
-- Solo se soporta ingles.
-- Riesgo de alucinacion y sesgos conocidos: no documentados en la informacion disponible.
-- El screen bench2 confirma la seleccion de carril en una muestra pequena, no la calidad de los especialistas frente a leaderboards; todos los pares alojados superaron los mismos cuatro items.
+- Solo soporta ingles (`en`); no se declaran otros idiomas.
+- Es una capa de adaptadores, no un modelo autonomo: requiere el modelo base `Egzakta/Kvark-Sparkle-2.0-35B-A3B` y, para el stack completo, los repos `RDWLabz/Nitro-35B-A3B-R11` y `RDWLabz/RDW-Hybrid`.
+- Licencia RDW Commercial 1.0 personalizada: revisar el archivo LICENSE antes de uso comercial; la licencia upstream es Apache-2.0.
+- Los adaptadores especificos de organizaciones privadas no estan en el router publico ni en `native_banks/`.
+- Dependencia estricta de hardware concreto (RTX 5090/4090) y CUDA 13 para los binarios precompilados.
+- El setup descarga un pack upstream externo (`chenwainuo/Qwen4-35B-A3B-qwen4_fast`, ~27.4 GB) verificado por SHA-256; conviene comprobar la integridad.
+- Riesgo de alucinacion y sesgos: no se publican evaluaciones al respecto; comportamiento estandar de un LLM sin salvaguardas documentadas.
+- Estado de verificacion del stack indicado a fecha 26 de diciembre de 2026; puede estar sujeto a cambios.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/RDWLabz/Nitro-Specialists-R11
-- Modelo base: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
-- Model card R11: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11
-- Motor RDW Hybrid: https://huggingface.co/RDWLabz/RDW-Hybrid
 - Licencia: https://huggingface.co/RDWLabz/Nitro-Specialists-R11/blob/main/LICENSE
+- Licencia Apache-2.0 upstream: https://huggingface.co/RDWLabz/Nitro-Specialists-R11/blob/main/LICENSE-APACHE-2.0
+- Modelo base: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
+- Repo de modelo y tokenizer: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11
+- Motor y servidor RDW-Hybrid: https://huggingface.co/RDWLabz/RDW-Hybrid
+- Pack upstream referenciado: https://huggingface.co/chenwainuo/Qwen4-35B-A3B-qwen4_fast

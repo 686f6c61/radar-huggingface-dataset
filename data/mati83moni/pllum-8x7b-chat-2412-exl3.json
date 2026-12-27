@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Mati83moni/PLLuM-8x7B-chat-2412-EXL3",
+  "slug": "mati83moni-pllum-8x7b-chat-2412-exl3",
+  "author": "Mati83moni",
+  "url": "https://huggingface.co/Mati83moni/PLLuM-8x7B-chat-2412-EXL3",
+  "created_at": "2026-12-27T11:22:31.000Z",
+  "updated_at": "2026-12-27T18:58:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "exllamav3",
+  "languages": [
+    "pl",
+    "en"
+  ],
+  "tags": [
+    "exllamav3",
+    "mixtral",
+    "exl3",
+    "quantized",
+    "tabbyapi",
+    "polish",
+    "pllum",
+    "moe",
+    "chat",
+    "text-generation",
+    "pl",
+    "en",
+    "arxiv:2511.03823",
+    "base_model:CYFRAGOVPL/PLLuM-8x7B-chat-2412",
+    "base_model:quantized:CYFRAGOVPL/PLLuM-8x7B-chat-2412",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20711736132,
+  "storage_human": "20.7 GB",
+  "context_length": null,
+  "base_model": "CYFRAGOVPL/PLLuM-8x7B-chat-2412",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "Belebele (Polish)",
+      "metric": "acc (0-shot, lm-eval 0.4.13)",
+      "value": 75.67
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Challenge (Polish MT)",
+      "metric": "acc (0-shot, lm-eval 0.4.13)",
+      "value": 46.16
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Global PIQA (Polish)",
+      "metric": "acc (0-shot, lm-eval 0.4.13)",
+      "value": 73
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "INCLUDE (Polish)",
+      "metric": "acc (0-shot, lm-eval 0.4.13)",
+      "value": 57.85
+    }
+  ],
+  "sources": []
+}

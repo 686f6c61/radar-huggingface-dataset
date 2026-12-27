@@ -197,6 +197,162 @@
       "dataset": "ood_raw_text_15doc_pack.pt (ood_raw_text, 15 unseen raw prose/docs/Python/Rust docs, 960 scored positions)",
       "metric": "Top-1 agreement vs same-engine reference, ood_raw_text",
       "value": 0.9208333333333333
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 2K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_2k_all.safetensors (88 windows, 11 domains equal weight 1/11, 180,136 scored positions)",
+      "metric": "Equal-domain mean tokenwise KLD (reference || candidate), Post-QAD zero-floor, Equal-11 2K, nats",
+      "value": 0.05803808794856494
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 2K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_2k_all.safetensors (88 windows, 11 domains equal weight 1/11, 180,136 scored positions)",
+      "metric": "Top-1 agreement vs reference, Post-QAD zero-floor, Equal-11 2K",
+      "value": 0.9239741084513923
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 2K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_2k_all.safetensors (88 windows, 11 domains equal weight 1/11, 180,136 scored positions)",
+      "metric": "Student/teacher perplexity ratio, Post-QAD zero-floor, Equal-11 2K",
+      "value": 0.9885395382178696
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 8K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_8k_all.safetensors (44 windows, 11 domains equal weight 1/11, 360,404 scored positions)",
+      "metric": "Equal-domain mean tokenwise KLD (reference || candidate), Post-QAD zero-floor, Equal-11 8K, nats",
+      "value": 0.05162737378943627
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 8K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_8k_all.safetensors (44 windows, 11 domains equal weight 1/11, 360,404 scored positions)",
+      "metric": "Top-1 agreement vs reference, Post-QAD zero-floor, Equal-11 8K",
+      "value": 0.9221068578595133
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 8K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_8k_all.safetensors (44 windows, 11 domains equal weight 1/11, 360,404 scored positions)",
+      "metric": "Student/teacher perplexity ratio, Post-QAD zero-floor, Equal-11 8K",
+      "value": 0.9950150656213064
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, OOD-15 2K)",
+      "dataset": "sealed_eval_v2/ood15/ood15_all.safetensors (30 windows, 15 out-of-domain raw text domains equal weight 1/15, 61,410 scored positions)",
+      "metric": "Equal-domain mean tokenwise KLD (reference || candidate), Post-QAD zero-floor, OOD-15 2K, nats",
+      "value": 0.07725678334765265
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, OOD-15 2K)",
+      "dataset": "sealed_eval_v2/ood15/ood15_all.safetensors (30 windows, 15 out-of-domain raw text domains equal weight 1/15, 61,410 scored positions)",
+      "metric": "Top-1 agreement vs reference, Post-QAD zero-floor, OOD-15 2K",
+      "value": 0.899234652336753
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, OOD-15 2K)",
+      "dataset": "sealed_eval_v2/ood15/ood15_all.safetensors (30 windows, 15 out-of-domain raw text domains equal weight 1/15, 61,410 scored positions)",
+      "metric": "Student/teacher perplexity ratio, Post-QAD zero-floor, OOD-15 2K",
+      "value": 1.007170311104121
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, LongCtx-32K)",
+      "dataset": "sealed_eval_v2/longctx_32k/longctx_32k_needles.safetensors (10 windows, 327,670 scored positions, DSA topk=512)",
+      "metric": "Mean tokenwise KLD (reference || candidate), Post-QAD zero-floor, LongCtx-32K, nats",
+      "value": 0.10616431591179201
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, LongCtx-32K)",
+      "dataset": "sealed_eval_v2/longctx_32k/longctx_32k_needles.safetensors (10 windows, 327,670 scored positions, DSA topk=512)",
+      "metric": "Top-1 agreement vs reference, Post-QAD zero-floor, LongCtx-32K",
+      "value": 0.8800256355479598
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD KL divergence vs DeepSeek-V4.1-Flash-1214, LongCtx-32K)",
+      "dataset": "sealed_eval_v2/longctx_32k/longctx_32k_needles.safetensors (10 windows, 327,670 scored positions, DSA topk=512)",
+      "metric": "Student/teacher perplexity ratio, Post-QAD zero-floor, LongCtx-32K",
+      "value": 1.0675395746089391
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick 2k_prefill_s16)",
+      "dataset": "ref_1214_eval_pack.pt (2k_prefill_s16, 16 docs, stride 16, 2,032 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), Post-QAD same-engine full-vocab FP64, 2k_prefill_s16, nats",
+      "value": 0.1513768727876042
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick 2k_prefill_s16)",
+      "dataset": "ref_1214_eval_pack.pt (2k_prefill_s16, 16 docs, stride 16, 2,032 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), Post-QAD same-engine top-128 lumped-tail, 2k_prefill_s16, nats",
+      "value": 0.1213220691605705
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick 2k_prefill_s16)",
+      "dataset": "ref_1214_eval_pack.pt (2k_prefill_s16, 16 docs, stride 16, 2,032 scored positions)",
+      "metric": "Mean tokenwise KLD vs packed B200 teacher, Post-QAD top-128 lumped-tail, 2k_prefill_s16, nats",
+      "value": 0.10830780450378269
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick 2k_prefill_s16)",
+      "dataset": "ref_1214_eval_pack.pt (2k_prefill_s16, 16 docs, stride 16, 2,032 scored positions)",
+      "metric": "Mean tokenwise KLD vs native SM120 Flare TP4, Post-QAD top-128 lumped-tail, 2k_prefill_s16, nats",
+      "value": 0.09545476231682912
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick 2k_prefill_s16)",
+      "dataset": "ref_1214_eval_pack.pt (2k_prefill_s16, 16 docs, stride 16, 2,032 scored positions)",
+      "metric": "Top-1 agreement vs same-engine reference, Post-QAD 2k_prefill_s16",
+      "value": 0.8838582677165354
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick 8k_prefill_s64)",
+      "dataset": "ref_1214_eval_pack.pt (8k_prefill_s64, 8 docs, stride 64, 1,016 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), Post-QAD same-engine full-vocab FP64, 8k_prefill_s64, nats",
+      "value": 0.0988619694972635
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick 8k_prefill_s64)",
+      "dataset": "ref_1214_eval_pack.pt (8k_prefill_s64, 8 docs, stride 64, 1,016 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), Post-QAD same-engine top-128 lumped-tail, 8k_prefill_s64, nats",
+      "value": 0.09224302759503115
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick 8k_prefill_s64)",
+      "dataset": "ref_1214_eval_pack.pt (8k_prefill_s64, 8 docs, stride 64, 1,016 scored positions)",
+      "metric": "Mean tokenwise KLD vs packed B200 teacher, Post-QAD top-128 lumped-tail, 8k_prefill_s64, nats",
+      "value": 0.09563226905658773
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick 8k_prefill_s64)",
+      "dataset": "ref_1214_eval_pack.pt (8k_prefill_s64, 8 docs, stride 64, 1,016 scored positions)",
+      "metric": "Mean tokenwise KLD vs native SM120 Flare TP4, Post-QAD top-128 lumped-tail, 8k_prefill_s64, nats",
+      "value": 0.08463395859404807
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick 8k_prefill_s64)",
+      "dataset": "ref_1214_eval_pack.pt (8k_prefill_s64, 8 docs, stride 64, 1,016 scored positions)",
+      "metric": "Top-1 agreement vs same-engine reference, Post-QAD 8k_prefill_s64",
+      "value": 0.8986220472440944
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick ood_raw_text)",
+      "dataset": "ood_raw_text_15doc_pack.pt (ood_raw_text, 15 unseen raw prose/docs/Python/Rust docs, 960 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), Post-QAD same-engine full-vocab FP64, ood_raw_text, nats",
+      "value": 0.04218747226266986
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick ood_raw_text)",
+      "dataset": "ood_raw_text_15doc_pack.pt (ood_raw_text, 15 unseen raw prose/docs/Python/Rust docs, 960 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), Post-QAD same-engine top-128 lumped-tail, ood_raw_text, nats",
+      "value": 0.03988873392308308
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick ood_raw_text)",
+      "dataset": "ood_raw_text_15doc_pack.pt (ood_raw_text, 15 unseen raw prose/docs/Python/Rust docs, 960 scored positions)",
+      "metric": "Mean tokenwise KLD vs packed B200 teacher, Post-QAD top-128 lumped-tail, ood_raw_text, nats",
+      "value": 0.041125564644688986
+    },
+    {
+      "task": "Distribution fidelity (Post-QAD LIL-yardstick ood_raw_text)",
+      "dataset": "ood_raw_text_15doc_pack.pt (ood_raw_text, 15 unseen raw prose/docs/Python/Rust docs, 960 scored positions)",
+      "metric": "Top-1 agreement vs same-engine reference, Post-QAD ood_raw_text",
+      "value": 0.9302083333333333
     }
   ],
   "sources": []

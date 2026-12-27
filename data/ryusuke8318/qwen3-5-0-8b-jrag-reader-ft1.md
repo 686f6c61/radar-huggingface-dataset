@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-JRAG-Reader-ft1 es un ajuste fino completo (full fine-tuning) del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario ryusuke8318. Se trata de un modelo especializado en tareas de generación aumentada por recuperación (RAG) sobre Wikipedia en japonés, entrenado para actuar como "lector" que, dado un conjunto de fragmentos recuperados y una pregunta, devuelve la respuesta junto con el identificador del fragmento que la sustenta. El modelo se creó para el concurso final del curso LLM講座2 2026, en el que había que construir un sistema RAG capaz de responder preguntas sobre Wikipedia japonesa.
+Qwen3.5-0.8B-JRAG-Reader-ft1 es un ajuste fino completo (full fine-tuning, todos los parámetros, learning rate 1e-05, una época) del modelo Qwen/Qwen3.5-0.8B, publicado por el usuario ryusuke8318. Está diseñado como "lector" (reader) para tareas de RAG sobre la Wikipedia en japonés: recibe una pregunta junto con fragmentos de contexto recuperados y devuelve un JSON con la respuesta y el identificador del fragmento (`chunk_id`) que la respalda.
 
-El modelo tiene 873.438.784 parámetros (aproximadamente 0,87 mil millones) y mantiene la arquitectura multimodal del modelo base, con pipeline declarado como image-text-to-text y text-generation. La licencia es Apache-2.0. El ajuste se realizó sobre una única época con tasa de aprendizaje 1e-05, actualizando todos los parámetros.
+El modelo tiene 873.438.784 parámetros (aproximadamente 0,87 mil millones) y se distribuye en formato safetensors con un tamaño de repositorio de 1,8 GB. Se entrenó para el concurso final del curso "LLM講座2 2026", una competición de RAG en la que un sistema de búsqueda recupera artículos de Wikipedia japonesa y el modelo debe responder con base en ellos.
 
-Su relevancia radica en que ejemplifica el patrón de especialización de modelos pequeños para tareas concretas de RAG, con salida estructurada en JSON que incluye la respuesta y la referencia al fragmento fuente, lo que facilita la trazabilidad y la evaluación automática en sistemas de recuperación.
+Su relevancia radica en que ejemplifica el patrón de modelos pequeños (sub-1B) especializados en lectura extractiva con citación de fuente, un componente útil en pipelines RAG donde se prioriza el coste, la latencia y la trazabilidad de la evidencia frente a la generación abierta.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.5, pipeline image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado para japonés) |
+| Arquitectura | Transformer (familia Qwen3.5; arquitectura exacta no disponible), multimodal image-text-to-text según metadatos del Hub |
+| Parámetros totales | 873.438.784 |
+| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos publicados en safetensors; cuantizaciones GGUF no publicadas por el autor) |
+| Idiomas soportados | No disponible en metadatos; el entrenamiento y la evaluación se centran en japonés |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de la familia Qwen3.5 con capacidad multimodal (image-text-to-text) y alrededor de 0,87 mil millones de parámetros. El ajuste fue un full fine-tuning de todos los parámetros durante una época con tasa de aprendizaje 1e-05. No se dispone de información sobre la composición exacta de tokens ni sobre el uso de RLHF o DPO.
+El modelo parte de Qwen/Qwen3.5-0.8B y se somete a un ajuste fino completo de todos los parámetros, con learning rate de 1e-05 durante una época. La arquitectura subyacente es la de la familia Qwen3.5; los metadatos del Hub lo etiquetan tanto como `text-generation` como `image-text-to-text`, aunque la model card lo describe exclusivamente como lector de RAG textual.
 
-Los datos de entrenamiento provienen de JSQuAD (JGLUE) train, JEMHopQA train, y de preguntas de JSQuAD, JaQuAD y auto-wiki-qa conectadas por nombre de artículo para construir mecánicamente preguntas de dos pasos. Según la model card, no se incluyeron ni el conjunto de evaluación propio ni el fichero de preguntas del concurso. La entrada sigue el formato `answer_prompt` del cuaderno de entrega, y la salida es un JSON con las claves `answer` y `chunk_id`. Las preguntas de dos pasos se sintetizaron mediante reglas y plantillas que encadenan las preguntas anteriores por nombre de artículo, sin generación por LLM ni corrección manual.
+Los datos de entrenamiento proceden de JSQuAD (JGLUE, split train), JEMHopQA (split train), JaQuAD (split train), cl-nagoya/auto-wiki-qa y el conjunto de fragmentos distribuido en el concurso (derivado de Wikipedia japonesa). Además, se sintetizaron preguntas de dos etapas concatenando mecánicamente preguntas existentes mediante el título del artículo, sin generación por LLM ni corrección manual. El formato de entrada replica el `answer_prompt` del notebook de entrega del concurso, y la salida esperada es un JSON con las claves `"answer"` y `"chunk_id"`. No se menciona el uso de RLHF, DPO ni datos de preferencia.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas sobre fragmentos de Wikipedia japonesa.
-- Salida estructurada en JSON con la respuesta y el identificador del fragmento de evidencia (`chunk_id`).
-- Razonamiento de dos pasos sobre preguntas compuestas (encadenadas por nombre de artículo).
-- Procesamiento multimodal de entrada (image-text-to-text), heredado del modelo base.
-- Conversación multi-turno (tag conversational).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidades multilingües: no disponibles; el entrenamiento se centró en japonés.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generación de texto condicionada a contexto recuperado (lectura extractiva sobre fragmentos de Wikipedia).
+- Respuesta en formato JSON estructurado con `answer` y `chunk_id`, lo que permite citar el fragmento de evidencia.
+- Manejo de preguntas de dos etapas (preguntas compuestas generadas por concatenación de preguntas simples mediante el título del artículo).
+- Capacidad multilingüe: no disponible en metadatos; el entrenamiento se orienta al japonés.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; solo cubre el patrón de lectura en dos etapas mencionado.
+- Capacidades de visión o audio: no disponibles (aunque los metadatos incluyen la etiqueta `image-text-to-text`, la model card no describe uso multimodal).
+- Modo de razonamiento explícito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Sistemas RAG sobre Wikipedia japonesa: el modelo recibe los fragmentos recuperados y la pregunta, y devuelve la respuesta con el `chunk_id` de evidencia, lo que permite auditar la fuente de cada respuesta.
-- Preguntas compuestas de dos pasos: gracias al entrenamiento con preguntas encadenadas por artículo, puede resolver consultas que requieren combinar información de dos entidades relacionadas.
-- Evaluación automática de pipelines de recuperación: la salida JSON estructurada facilita comparar la respuesta y el fragmento citado contra referencias, sin postprocesado complejo.
-- Prototipado de asistentes documentales en japonés: su tamaño reducido (0,87 B) permite desplegarlo en entornos con recursos limitados para pruebas de concepto.
-- Trazabilidad en atención al cliente: al devolver el identificador del fragmento, se puede mostrar al usuario la fuente exacta de la respuesta en una base documental.
-- Investigación en ajuste fino especializado: sirve como referencia de cómo un modelo pequeño puede especializarse en una tarea concreta de lectura extractiva con una sola época de entrenamiento.
+- Sistemas de preguntas y respuestas sobre Wikipedia japonesa: el modelo recibe pregunta más fragmentos recuperados y devuelve la respuesta con el `chunk_id` de respaldo, integrándose como etapa "reader" de un pipeline RAG.
+- Asistentes con citación de fuentes: al devolver siempre el identificador del fragmento usado, permite mostrar al usuario la evidencia exacta y auditar respuestas en entornos documentales.
+- Búsqueda interna sobre corpus documentales en japonés: con 0,87B parámetros y licencia Apache-2.0, es viable para despliegues on-premise de bajo coste en empresas con documentación nipona.
+- Evaluación de pipelines de recuperación: al aislar la etapa de lectura, permite medir la calidad del retriever (si el `chunk_id` devuelto coincide con el fragmento relevante) sin interferencia de generación libre.
+- Prototipado educativo e investigación en RAG: el modelo documenta todo el proceso de datos y evaluación, sirviendo como referencia reproducible para experimentos con modelos sub-1B.
+- Procesamiento por lotes de preguntas sobre artículos: al ser ligero, puede ejecutarse en CPU o GPU modesta para anotar conjuntos de preguntas con respuestas y evidencias extraídas.
+- Base para ajustes adicionales en dominios concretos: su licencia permisiva y tamaño reducido facilitan el reentrenamiento sobre corpus propios en japonés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 873 M de parámetros, en fp16 se requieren aproximadamente 1,7 GB solo para pesos; en cuantización de 8 bits, alrededor de 0,9 GB; en 4 bits, unos 0,5 GB (estimaciones a partir del recuento de parámetros, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 4-6 GB de VRAM debería poder ejecutar el modelo en cuantizaciones bajas; para fp16 se recomienda 8 GB o más.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores, en función de la cuantización.
-- Opciones de despliegue: transformers (librería declarada); compatibilidad con endpoints. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: en FP16/BF16, aproximadamente 1,8 GB para pesos más overhead de activaciones; en cuantización 8 bits, alrededor de 0,9-1,2 GB; en 4 bits, en torno a 0,5-0,8 GB (estimaciones basadas en los 873 millones de parámetros, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en FP16; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son compatibles, aunque para un modelo de este tamaño las opciones consumer son suficientes.
+- Cabe en GPU consumer sin problema; también es viable en CPU con llama.cpp u Ollama si se convierte a GGUF (no se publican GGUF oficiales).
+- Opciones de despliegue: transformers (formato original), y conversión a vLLM, TGI, llama.cpp u Ollama si se requiere cuantización (no verificadas por el autor).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Especializacion |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3.5-0.8B-JRAG-Reader-ft1 | 873 M | no disponible | Apache-2.0 | RAG sobre Wikipedia japonesa |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | Apache-2.0 | Modelo general multimodal |
-| Modelos QA japoneses pequeños (p. ej. basados en BERT) | variable | no disponible | variable | QA extractiva |
-
-La comparación con alternativas concretas no está disponible en la información proporcionada; solo se confirma el modelo base como referencia directa.
+| Qwen3.5-0.8B-JRAG-Reader-ft1 | 873M | No disponible | Apache-2.0 | Ajuste fino especializado en lectura RAG sobre Wikipedia japonesa; salida JSON con `chunk_id` |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible | Apache-2.0 | Modelo base generalista; no entrenado para el formato JSON de lectura ni para el corpus japonés específico |
+| Modelos reader de RAG sub-1B en japonés | No disponible | No disponible | No disponible | No se han identificado alternativas comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en un formato de entrada concreto (`answer_prompt`) y una salida JSON específica; usarlo fuera de ese formato puede degradar los resultados.
-- Entrenado exclusivamente para japonés y sobre fragmentos de Wikipedia; su rendimiento en otros dominios o idiomas no está documentado.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente si los fragmentos recuperados no contienen la respuesta.
-- Solo se entrenó durante una época con un conjunto de datos acotado; puede sobreajustar al formato y a la distribución de las preguntas de entrenamiento.
-- Las preguntas de dos pasos se generaron mecánicamente mediante reglas y plantillas, lo que puede introducir sesgos de formato en el entrenamiento.
-- No se dispone de información sobre sesgos sociales o culturales específicos.
-- La licencia Apache-2.0 permite uso comercial, pero los datasets de entrenamiento tienen licencias CC BY-SA (3.0 y 4.0), lo que puede imponer obligaciones de atribución y compartir igual sobre los datos derivados; conviene revisar la compatibilidad antes de un uso comercial.
-- No hay datos publicados de benchmarks ni de rendimiento en producción.
+- Está especializado para una tarea muy concreta (lectura de fragmentos de Wikipedia japonesa en formato `answer_prompt`); fuera de ese formato y dominio su rendimiento puede degradarse.
+- Riesgo de alucinación: aunque se entrena para citar `chunk_id`, no hay garantía de que la respuesta esté respaldada por el fragmento; se recomienda validar la coincidencia en producción.
+- Idiomas: no se dispone de datos sobre el soporte multilingüe; el entrenamiento se centra en japonés, por lo que el uso en castellano u otros idiomas no está verificado.
+- Sesgos: los datos de entrenamiento provienen de Wikipedia japonesa y de conjuntos derivados, por lo que hereda los sesgos y la cobertura temática de esas fuentes.
+- Licencia: el modelo es Apache-2.0, pero los datos de entrenamiento incluyen conjuntos con licencias CC BY-SA 3.0 y 4.0 (JSQuAD, JaQuAD, JEMHopQA, auto-wiki-qa); conviene revisar las obligaciones de atribución y compartición derivadas de esas licencias si se redistribuyen datos derivados.
+- Formato de salida estricto: no devuelve JSON válido fuera del esquema esperado; se necesita parseo defensivo.
+- No se han publicado benchmarks ni evaluación independiente, por lo que la calidad real del modelo en producción debe validarse con un conjunto propio.
+- No hay cuantizaciones oficiales publicadas; cualquier cuantización es responsabilidad del usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ryusuke8318/Qwen3.5-0.8B-JRAG-Reader-ft1
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo base Qwen/Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - JSQuAD (JGLUE): https://github.com/yahoojapan/JGLUE
 - JaQuAD: https://github.com/SkelterLabsInc/JaQuAD
 - JEMHopQA: https://github.com/aiishii/JEMHopQA
-- auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa
+- cl-nagoya/auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
 - Licencia CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/

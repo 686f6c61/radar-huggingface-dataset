@@ -2,105 +2,107 @@
 
 ## Resumen
 
-PaddleOCR-VL-1.8-DEEPX es una distribución cuantizada a 8 bits del modelo vision-language PaddleOCR-VL-1.8 de PaddlePaddle, adaptada por Xylolabs para ejecutarse en la NPU DEEPX DX-M1 mediante el formato de grafos DXNN y el runtime `dx-open-runtime`. El modelo resuelve tareas de OCR y parseo de documentos (extracción de texto, tablas y estructura a partir de imágenes de página) con un decodificador de texto y un codificador de visión que caben íntegramente en la memoria DRAM de la NPU: 0,34 GiB para el decodificador (32 grafos) y 0,41 GiB para el codificador de visión (110 grafos, entrada de 448x448), es decir, 0,75 GiB combinados.
+PaddleOCR-VL-1.8-DEEPX es una conversión cuantizada a 8 bits del modelo de visión-lenguaje PaddleOCR-VL-1.8 de PaddlePaddle, preparada por Xylolabs para ejecutarse sobre la NPU de borde DEEPX DX-M1 mediante el runtime `dx-open-runtime` (librería `dxrt`). El modelo resuelve el problema de extracción de texto y análisis estructurado de documentos (OCR y *document parsing*) en entornos de borde con memoria muy limitada: el decodificador de texto (32 grafos DXNN) ocupa 0,34 GiB de DRAM en la NPU y el codificador de visión (110 grafos DXNN a 448x448) ocupa 0,41 GiB, lo que suma unos 0,75 GiB en total.
 
-Su relevancia radica en que demuestra que un modelo de documento-vision-language puede ejecutarse en hardware de borde con NPU dedicada (tarjeta DX-M1 M.2 de 4 GB por PCIe 3.0 x4) a velocidades de decodificación cercanas a los 79 tokens por segundo, con una latencia de primer token de 1,17 s para un prompt de 128 tokens. El repo ocupa 1,0 GB y se publica bajo licencia Apache 2.0, manteniendo el pipeline `image-text-to-text` del modelo base.
+Se trata de un proyecto de la comunidad, no afiliado a DEEPX Co., Ltd., y hereda la licencia Apache 2.0 del modelo base. Su relevancia ahora radica en que permite ejecutar un modelo de OCR multimodal de calidad en formato de tarjeta M.2 (DX-M1) con un consumo mínimo de memoria, publicando además métricas de fidelidad de cuantización y de rendimiento medidas directamente sobre la tarjeta.
+
+La arquitectura detallada del modelo base, su número exacto de parámetros y su ventana de contexto no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language (decodificador de texto + codificador de visión) compilada a grafos DXNN para NPU DX-M1 |
-| Parametros totales | no disponible (repo de 1,0 GB en 8 bits) |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible en la ficha; los benchmarks usan prompts de 128 tokens y `--ctx 512` en el ejemplo de uso |
-| Tipos de cuantizacion | 8 bits (decodificador de texto y codificador de visión) |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Grafos DXNN (`graphs/`, `vision/graphs/`) y paquete `pack/` para `dx_open_llm` |
+| Arquitectura | Vision-language (codificador de vision 448x448 + decodificador de texto), exportada a grafos DXNN para NPU DX-M1 |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (el ejemplo de uso emplea `--ctx 512`) |
+| Tipos de cuantizacion | 8 bits (grafos DXNN de 8 bits para decodificador de texto y codificador de vision) |
+| Idiomas soportados | Ingles, chino, multilingue |
+| Licencia | Apache 2.0 (heredada de PaddlePaddle/PaddleOCR-VL-1.8) |
+| Formato de pesos | Grafos DXNN empaquetados en `graphs/`, `vision/graphs/` y `pack/` (tokenizer incluido); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantización a 8 bits de PaddleOCR-VL-1.8 (commit `7ce6ff8e4aac` del modelo base PaddlePaddle/PaddleOCR-VL-1.8), compilada a grafos DXNN para la NPU DX-M1. Se compone de un decodificador de texto con 32 grafos (0,34 GiB de DRAM residente) y un codificador de visión de 110 grafos para resoluciones de 448x448 (0,41 GiB). La inferencia se realiza con `dx_open_llm` del proyecto `dx-open-runtime` (v0.5.0), con KV en FP32 y opciones `--fast --spin-us 2000` y `--async-reap`.
+El artefacto es un modelo vision-lenguaje del pipeline `image-text-to-text` en el que un codificador de visión de 448x448 procesa la imagen y alimenta a un decodificador de texto autorregresivo. Ambos componentes están exportados a grafos DXNN de 8 bits para la NPU DX-M1: 32 grafos para el decodificador y 110 grafos para el codificador de visión. El prompt emplea etiquetas especiales como `|begin_of_sentence|`, `|IMAGE_START|`, `|IMAGE_PLACEHOLDER|` y `|IMAGE_END|`.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card indica que el entrenamiento de la versión 1.8 parte de PaddleOCR-VL-1.6, aunque lo marca como nota pendiente de confirmar. La innovación destacable del artefacto es la compilación completa a grafos DXNN para ejecución en NPU de borde, con verificación de fidelidad mediante KL y top-1 sobre WikiText-2 (KL 0,0086 / top-1 96,1 % con 128 filas en la tarjeta; KL 0,0116 / top-1 93,9 % con 512 filas en el simulador `dxcc-sim`).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO ni sobre innovaciones de arquitectura del modelo base. La model card menciona que, según el paper asociado, el entrenamiento de la versión 1.8 parte de PaddleOCR-VL-1.6 (nota marcada como pendiente de confirmar por el autor). Sí se documentan métricas de cuantización: la fidelidad del decodificador frente a FP32 medida en WikiText-2 es de KL 0,0086 con top-1 del 96,1% sobre 128 filas en la tarjeta, y de KL 0,0116 con top-1 del 93,9% sobre 512 filas en el simulador `dxcc-sim`; el codificador de visión alcanza una similitud coseno de 0,99093 en `dxcc-sim`.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de página y documentos.
-- Parseo de documentos: extracción de texto y estructura a partir de imágenes (pipeline `image-text-to-text`).
-- Codificación visual a 448x448 mediante el codificador de visión incluido.
-- Generación de texto condicionada por imagen con decodificación codiciosa (greedy) reproducible; en la prueba de recibos se obtuvieron 85/85 tokens exactos.
-- Soporte multilingüe declarado: inglés, chino y multilingüe.
-- Ejecución en NPU de borde DEEPX DX-M1 con runtime propio (`dx-open-runtime`).
-- No consta en la información disponible soporte de tool calling, function calling, modo agente ni modo de razonamiento explícito (etiquetas think).
+- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos.
+- Análisis y parseo de documentos (*document-parse*) a partir de imagen y texto.
+- Generación de texto condicionada por imagen (pipeline image-text-to-text).
+- Procesamiento de imágenes de entrada a resolución 448x448.
+- Capacidades multilingües; la model card declara inglés, chino y multilingüe.
+- Ejecución en NPU de borde DX-M1 con runtime `dx-open-runtime`.
+- No se documentan en la información disponible capacidades de tool calling, uso de agentes, razonamiento multi-paso, modo de razonamiento con etiquetas think ni otras modalidades (audio, vídeo).
 
 ## Casos de uso
 
-- Digitalización de facturas y recibos en dispositivos de borde: el modelo puede extraer texto de imágenes de recibos con el decodificador en la NPU DX-M1; en la prueba de la model card se alcanzaron 75,29 tokens/s con 85/85 tokens codiciosos exactos, adecuado para terminales de captura sin conexión a la nube.
-- Procesamiento de documentos en kioscos o escáneres industriales: al ocupar 0,75 GiB combinados en DRAM de NPU, cabe en tarjetas DX-M1 de 4 GB y permite OCR local con baja huella de memoria.
-- Parseo de documentos administrativos multilingües (inglés y chino): el soporte declarado de en, zh y multilingüe permite procesar formularios y páginas mixtas en entornos con requisitos de soberanía de datos.
-- Automatización de archivo documental en borde: con 78,95 tokens/s de decodificación y 1,17 s de TTFT para 128 tokens, es viable procesar lotes de páginas escaneadas en un host con Ryzen 5 y tarjeta M.2.
-- Integración en pipelines de extracción de datos estructurados: el pipeline `image-text-to-text` permite alimentar imágenes de página al modelo y obtener texto para su posterior postprocesado.
-- Prototipado de OCR en hardware DEEPX: útil para equipos que evalúan la NPU DX-M1 y necesitan un modelo de referencia con métricas publicadas (KL, top-1, tokens/s) y procedimiento de compilación reproducible.
+- Digitalización de recibos y tickets en dispositivos de borde: el modelo lee `example/receipt.png` y produce texto con alta fidelidad (85/85 tokens exactos en modo greedy sobre la tarjeta), adecuado para terminales de punto de venta con NPU DX-M1.
+- Extracción de texto de documentos escaneados en equipos con poca memoria: al ocupar 0,34 GiB el decodificador y 0,41 GiB el codificador de visión, cabe en placas embebidas con DRAM reducida.
+- Procesamiento local de documentos confidenciales sin salida a la nube: la inferencia ocurre íntegramente en la NPU local con KL 0,0086 frente a FP32, lo que facilita flujos de trabajo con requisitos de privacidad.
+- Clasificación y parseo de facturas, formularios y contratos: el modelo tolera entrada multilingüe (inglés, chino y otros idiomas) y genera texto estructurado.
+- Automatización de archivo documental en entornos industriales: con 78,95 tokens/s de decodificación y TTFT de 1,17 s para 128 tokens de prompt, es viable para lotes de documentos en dispositivos de borde.
+- Prototipado rápido de aplicaciones OCR: la instalación mediante `curl` del runtime precompilado y la descarga del repositorio de 1,1 GB permiten poner en marcha una demo sin GPU.
 
 ## Benchmarks y rendimiento
 
-Medidos en tarjeta DX-M1 M.2 (4 GB, PCIe 3.0 x4, 8 GT/s, firmware 2.7.6) sobre host AMD Ryzen 5 9600X / B850 (64 GB DDR5-5200, 2 TB NVMe, Ubuntu 26.04.1 LTS) con `dxm1-open 3.2.2` y `dx_open_llm` (`dx-open-runtime@1fe929c`, KV FP32, `--fast --spin-us 2000`, batch 1), prompt WikiText-2 de 128 tokens y 128 tokens greedy (mediana de 3 ejecuciones, <= 70 °C):
+Mediciones publicadas en la model card sobre una tarjeta DX-M1 M.2 (PCIe 3.0 x4, firmware 2.7.6), host Ryzen 5 9600X con `dxm1-open 3.2.2`, runtime `dx_open_llm` (build de desarrollo de `dx-open-runtime` v0.1.2), KV en FP32, `--fast --spin-us 2000`, batch 1, prompt WikiText-2 de 128 tokens y 128 tokens greedy (mediana de 3 ejecuciones, <= 70 °C):
 
 | Metrica | Valor |
 |---|---:|
-| Decodificacion de texto (KV FP32, mediana 3 ejecuciones) | 78,95 tokens/s (12,67 ms/token) |
+| Decodificacion de texto (KV FP32) | 78,95 tokens/s (12,67 ms/token) |
 | Decodificacion de texto (`--async-reap`, bit-exact) | 78,97 tokens/s (12,66 ms/token) |
 | TTFT de texto (128 tokens de prompt) | 1,17 s |
 | DRAM residente en NPU | 0,34 GiB decodificador (32 grafos) + 0,41 GiB vision (110 grafos) |
-| WikiText-2 KL / top-1 (128 filas, en tarjeta) | 0,0086 / 96,1 % |
-| WikiText-2 KL / top-1 (512 filas, simulador `dxcc-sim`) | 0,0116 / 93,9 % |
-| Codificador de vision (`448x448`, `vision/graphs/`) | 0,41 GiB (cosine `dxcc-sim` 0,99093) |
-| OCR de recibos (decodificador en DX-M1, grafos de vision en `dxcc-sim`) | 75,29 tokens/s, 85/85 tokens greedy exactos |
+| WikiText-2 KL / top-1 (128 filas, en tarjeta) | 0,0086 / 96,1% |
+| WikiText-2 KL / top-1 (512 filas, simulador `dxcc-sim`) | 0,0116 / 93,9% |
+| Codificador de vision (448x448, `vision/graphs/`) | 0,41 GiB, coseno 0,99093 en `dxcc-sim` |
+| OCR de recibo (decodificador en DX-M1, grafos de vision en `dxcc-sim`) | 75,29 tokens/s, 85/85 tokens exactos en greedy |
 
-No se han publicado en la información disponible resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K.
+No se han publicado en la información disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- NPU objetivo: DEEPX DX-M1, tarjeta M.2 de 4 GB, PCIe 3.0 x4 (8 GT/s), firmware 2.7.6 o superior; DRAM residente de 0,34 GiB (decodificador) + 0,41 GiB (visión).
-- Host de referencia: AMD Ryzen 5 9600X, placa B850, 64 GB DDR5-5200, 2 TB NVMe, Ubuntu 26.04.1 LTS.
-- GPU: el artefacto está pensado para NPU DX-M1, no para GPU; no se indica compatibilidad con A100, H100 o RTX 4090.
-- Cabe en hardware de borde con NPU dedicada; no aplica el concepto de VRAM de GPU para este artefacto.
-- Despliegue: `dx_open_llm` de `dx-open-runtime` v0.5.0 con `dx-open-driver`; se compila con `cargo build --release --locked`.
-- Latencia y throughput: 78,95 tokens/s en decodificación (12,67 ms/token), TTFT de 1,17 s para 128 tokens de prompt y 75,29 tokens/s en la prueba de recibos.
-- El repo ocupa 1,0 GB, por lo que se necesita espacio en disco para el paquete `pack/` y los grafos.
+- NPU DEEPX DX-M1 (tarjeta M.2, PCIe 3.0 x4, firmware 2.7.6); DRAM residente total de 0,75 GiB (0,34 GiB decodificador + 0,41 GiB visión).
+- Host de referencia: Ubuntu 26.04 x86-64 con AVX2/FMA, Ryzen 5 9600X en las mediciones publicadas.
+- No está diseñado para GPU consumer: el artefacto son grafos DXNN para NPU, no pesos en safetensors o GGUF, por lo que no cabe en GPU NVIDIA/AMD en su formato actual.
+- Despliegue mediante `dx-open-runtime` v0.7.2 (instalación con `install.sh --prebuilt`) y `dx_open_llm`; requiere `uv` y `huggingface-hub` para la descarga.
+- Rendimiento observado: 78,95 tokens/s de decodificación, TTFT de 1,17 s para 128 tokens de prompt, 75,29 tokens/s en OCR de recibo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/PaddleOCR-VL-1.8-DEEPX | no disponible (8 bits, repo 1,0 GB) | no disponible (ejemplo con ctx 512) | 78,95 tok/s en DX-M1; KL 0,0086 / top-1 96,1 % en WikiText-2 | Apache 2.0 | Hugging Face, librería dxrt |
-| PaddlePaddle/PaddleOCR-VL-1.8 | no disponible | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face (modelo base) |
-| PaddleOCR-VL-1.6 | no disponible | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face (modelo previo citado) |
-| PaddleOCR-VL-1.0 / 1.5 | no disponible | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face (citados en la model card) |
+| PaddleOCR-VL-1.8-DEEPX | No disponible | No disponible | 78,95 tok/s; KL 0,0086 en WikiText-2; 85/85 tokens en OCR de recibo | Apache 2.0 | Hugging Face, runtime `dxrt` |
+| PaddlePaddle/PaddleOCR-VL-1.8 (base) | No disponible | No disponible | No disponible para comparar | Apache 2.0 | Hugging Face |
+| PaddleOCR-VL-1.6 | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Otros modelos OCR de borde | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a los modelos de la familia PaddleOCR-VL mencionados en la información disponible; no se dispone de cifras de benchmarks de los modelos base para comparar rendimiento.
+No se dispone de datos suficientes para comparar número de parámetros, contexto o rendimiento frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación no cuantificado en la información disponible; el uso en OCR debe validarse con muestras propias.
-- La cuantización a 8 bits introduce desviaciones frente al modelo base: KL 0,0086 y top-1 96,1 % en WikiText-2 con 128 filas, y KL 0,0116 / top-1 93,9 % con 512 filas en simulador.
-- El codificador de visión se verificó parcialmente en simulador (`dxcc-sim`, cosine 0,99093); la prueba de recibos ejecutó el decodificador en la tarjeta y los grafos de visión en simulador, por lo que el rendimiento de extremo a extremo con visión en hardware no está confirmado.
-- La longitud de contexto no está declarada; el ejemplo de uso emplea `--ctx 512`, lo que limita documentos largos.
-- Idiomas soportados: inglés, chino y multilingüe; no se detalla la cobertura completa ni la calidad por idioma.
-- Licencia Apache 2.0 heredada del modelo base; requiere cumplir los términos de Apache 2.0 y conservar el NOTICE.
-- Proyecto comunitario independiente: no está afiliado ni respaldado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas registradas de DEEPX.
-- Dependencia de hardware y software específicos: NPU DX-M1, firmware 2.7.6, `dxm1-open 3.2.2`, `dx-open-runtime` v0.5.0 y `dx-open-driver`; no es ejecutable en GPU estándar sin adaptación.
-- El repositorio tenía 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
-- La model card incluye notas TODO del autor sobre confirmar la cadena de licencia y el `base_model`; conviene verificarlo antes de uso en producción.
+- Riesgo de alucinación: como modelo generativo de texto, puede producir caracteres o contenidos erróneos en OCR; las métricas publicadas se refieren a WikiText-2 y a un recibo concreto, no a un conjunto exhaustivo de documentos.
+- La cuantización a 8 bits introduce degradación frente a FP32 medida en KL 0,0086-0,0116 y top-1 entre 93,9% y 96,1%, dependiendo del número de filas evaluado.
+- Limitación práctica de entrada: el runtime, según la model card, todavía no puede preparar imágenes propias; el ejemplo lee los embeddings preparados de `example/receipt.png` mediante `--splice` con una ruta de embeddings precalculados. Es una limitación de producción importante.
+- Idiomas: se declaran inglés, chino y multilingüe; no hay evidencia de evaluación específica en español ni de idiomas con escrituras no latinas fuera de las citadas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card contiene notas TODO del autor que cuestionan la cadena de licencia y el `base_model` real (el paper indica que 1.8 parte de 1.6); conviene verificar antes de un despliegue en producción.
+- Dependencia de hardware propietario: requiere NPU DEEPX DX-M1 y firmware 2.7.6; no es portable a GPU sin reexportar el modelo.
+- Las mediciones se han hecho con un build de desarrollo de `dx-open-runtime` v0.1.2 y `dxm1-open 3.2.2`; el rendimiento puede variar con otras versiones.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopción ni de soporte comunitario amplio.
+- Proyecto comunitario no afiliado a DEEPX Co., Ltd.; las marcas DEEPX y DX-M1 pertenecen a dicha empresa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-DEEPX
-- Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8/tree/7ce6ff8e4aac449e61f6086641912161b09216ae
-- Runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Driver: https://github.com/XylolabsInc/dx-open-driver
+- Hugging Face: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-DEEPX
+- Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
+- Revisión del modelo base citada en la card: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8/tree/7ce6ff8e4aac449e61f6086641912161b09216ae
 - Repositorio PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
-- Paper referenciado en tags: arxiv:2612.04209 (no se dispone de URL verificada en la información proporcionada)
-- Archivos de referencia citados en la model card: BENCHMARKS.md, LICENSE, NOTICE (en el propio repositorio de Hugging Face)
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Script de instalación del runtime: https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.2/scripts/install.sh
+- Repositorio de referencia de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Instalador de uv: https://astral.sh/uv/0.14.0/install.sh
+- Paper: arXiv:2612.04209, https://arxiv.org/abs/2612.04209
+- Ficheros del repositorio (BENCHMARKS.md, LICENSE, NOTICE): https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-DEEPX/tree/main

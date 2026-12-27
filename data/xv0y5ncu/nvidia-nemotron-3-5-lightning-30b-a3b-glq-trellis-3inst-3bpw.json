@@ -5,7 +5,7 @@
   "author": "xv0y5ncu",
   "url": "https://huggingface.co/xv0y5ncu/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GLQ-trellis-3inst-3bpw",
   "created_at": "2026-10-26T23:32:52.000Z",
-  "updated_at": "2026-11-14T14:19:05.000Z",
+  "updated_at": "2026-12-20T22:15:00.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 43,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 7863535360,
   "parameters_human": "7.86B",

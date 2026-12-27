@@ -2,110 +2,103 @@
 
 ## Resumen
 
-AION-Tiny (`tablinum/aion-tiny`) es el miembro más pequeno de la familia AION, una suite de cinco tamanos (`tiny`, `mini`, `small`, `base`, `large`) desarrollada por tablinum para prediccion de series temporales en modo zero-shot y estrictamente causal. El modelo resuelve el problema de generar pronosticos puntuales y probabilisticos sobre series temporales nunca vistas, sin reentrenamiento ni ajuste por tarea, a partir de un historial prefijo hasta el instante de corte.
+AION-Tiny (`tablinum/aion-tiny`) es un ensemble de pronostico probabilistico de series temporales en modo zero-shot desarrollado por tablinum, publicado bajo licencia Apache-2.0. No es un modelo neuronal unico, sino un agregador causal de expertos: ancla sobre `amazon/chronos-3-tiny` y pondera dinamicamente a expertos abiertos (Chronos-2, TimesFM-2.5, TiRex-2, Toto-2, FlowState, T0 y lineas base estadisticas) segun su rendimiento en el prefijo retenido de la propia serie, de forma estrictamente causal.
 
-La propuesta destaca por su licencia permisiva (Apache-2.0) y por una arquitectura que no es un transformer monolitico entrenado desde cero, sino un pool de expertos de codigo abierto (Chronos como ancla, TimesFM-2.5, TiRex-2, Toto-2, FlowState, T0 y lineas base estadisticas) combinados mediante un esquema de validacion online en ventana expansiva y un gate empirical-Bayes consciente de clusters. Segun el autor, las cinco variantes superan en precision puntual (MASE) y probabilistica (WQL/SQL/CRPS) a Amazon Chronos-3 emparejado en las 295 tareas oficiales de los benchmarks GIFT-Eval, fev-bench y TIME.
+Forma parte de una familia de cinco tamanos (`tiny`, `mini`, `small`, `base`, `large`) y se distribuye a traves de la libreria `aion-forecast` (PyPI), el repositorio de Hugging Face y una Space interactiva. Su relevancia radica en que mejora entre un 3,75 % y un 7,33 % la skill MASE de su modelo ancla publicado en los tres benchmarks oficiales evaluados (GIFT-Eval, fev-bench y TIME), sin reentrenar pesos y manteniendo una cadena de licencias permisivas (Apache-2.0 y MIT).
 
-Es relevante ahora porque la prediccion probabilistica zero-shot con licencias plenamente permisivas es un nicho dominado por modelos con restricciones de uso; AION ofrece una alternativa Apache-2.0 con resultados declarados y una integracion directa en AutoGluon-TimeSeries. El tamano de parametros y la longitud de contexto no estan publicados en la informacion disponible.
+El repositorio no almacena pesos propios: contiene el `config.json` del ensemble, la model card y los metadatos de evaluacion. Los pesos de cada experto se descargan automaticamente desde sus respectivos repositorios de Hugging Face en el primer uso (el pool completo ocupa aproximadamente 14 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pool de expertos multi-paradigma (Chronos, TimesFM-2.5, TiRex-2, Toto-2, FlowState, T0, lineas base estadisticas y AION-Phase-106-Independent) con enrutado por regimen de frecuencia y gate empirical-Bayes |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE en el sentido habitual; es un pool de modelos combinados) |
-| Longitud de contexto | no disponible (ventana de historial causal hasta el corte `t_w`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo numerico de series temporales; no aplica idioma) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (libreria `aion-forecast`; el README menciona safetensors como extra opcional) |
+| Arquitectura | Ensemble de agregacion causal sobre expertos de pronostico (ancla: Chronos-3 tiny) |
+| Parametros totales | No disponible (depende del pool de expertos cargado; pesos no almacenados en el repo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo de series temporales; no procesa texto) |
+| Licencia | Apache-2.0 (expertos subyacentes: Apache-2.0 / MIT) |
+| Formato de pesos | Configuracion de ensemble en JSON; pesos de expertos descargados en sus formatos nativos desde Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-AION no entrena un backbone unico desde cero. El README describe un pipeline causal de seis etapas: (1) entrada causal y enrutado por regimen de frecuencia, donde cada ventana de prediccion ve solo el prefijo estricto `<= t_w` y se separa `is_subdaily_freq` para distinguir series subdiarias de series con covariables conocidas; (2) un pool de expertos con licencias permisivas (Apache-2.0 y MIT) que incluye ancla Chronos, TimesFM-2.5, TiRex-2, Toto-2, FlowState, T0, lineas base estadisticas y un componente propio `AION-Phase-106-Independent`; (3) validacion online en ventana expansiva con reajuste estridado/geometrico y guarda contra ventanas planas o nocturnas (`min_target_std=1e-6`); (4) un gate empirical-Bayes consciente de clusters (`fit_s7_eb_v2`) que contrae los pesos de los challengers hacia el ancla usando tamano de muestra efectivo y varianza clusterizada; (5) optimizacion en simplex con PGD sobre log-MASE por bins de horizonte y pooling de mezcla de CDF.
+AION es un metapronosticador de tipo ensemble con puerta causal. Cada tamano se ancla en el modelo homonimo de la familia `amazon/chronos-3` y evalua un conjunto de expertos de pronostico abiertos (`Chronos-2`, `TimesFM-2.5`, `TiRex-2`, `Toto-2`, `FlowState`, `T0` y lineas base estadisticas) sobre el prefijo retenido de la serie de entrada. Solo se asignan pesos a los expertos que superan al ancla en ese prefijo, de modo que la contribucion de cada uno es causal y observable a traves de `pipeline.last_weights`.
 
-El autor declara que la evaluacion cubre las 295 tareas oficiales de los benchmarks de Chronos-3 (97 de GIFT-Eval, 100 de fev-bench, 98 de TIME) en la fase 116, con cero fallbacks en GIFT-Eval. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; por la naturaleza del enfoque, el mecanismo de ajuste es la combinacion online de expertos, no un ajuste supervisado clasico.
+No se documenta en la informacion disponible ningun proceso de entrenamiento con gradientes, numero de tokens de entrenamiento, composicion de dataset ni etapas de RLHF o DPO: al tratarse de un ensemble sobre modelos preentrenados, no hay entrenamiento propio del modelo base. El pool de expertos puede configurarse entre `core` (ancla Chronos-3, Chronos-2 y dos expertos estadisticos) y `full` (diez expertos, aproximadamente 14 GB). La version de la model card corresponde a la fase de investigacion «Phase 116» y se evalua sobre 295 tareas oficiales de los benchmarks Chronos-3.
 
 ## Capacidades
 
-- Prediccion puntual y probabilistica de series temporales en modo zero-shot, sin ajuste por tarea.
-- Salida por cuantiles configurable (`quantile_levels`, por ejemplo `[0.1, 0.5, 0.9]`).
-- Inferencia estrictamente causal: cada prediccion usa solo historial hasta el instante de corte.
-- Soporte multivariante por columnas de identificador (`id_column`, `timestamp_column`, `target`).
-- Enrutado automatico por frecuencia (subdiaria frente a diaria, semanal, mensual y trimestral).
-- Integracion con AutoGluon-TimeSeries mediante `AionAutoGluonModel` y CLI `aion-forecast`.
-- No soporta generacion de texto, codigo, vision, tool calling ni razonamiento multi-paso: es un modelo especializado exclusivamente en forecasting numerico.
-- Capacidades multilingues: no aplica.
+- Pronostico probabilistico de series temporales en modo zero-shot, con niveles de cuantil entre 0,1 y 0,9.
+- Agregacion causal de expertos heterogeneos: pondera dinamicamente a cada experto segun su rendimiento en el prefijo retenido.
+- Pronostico multivariante en lote: requiere al menos 6 series relacionadas en una misma llamada para que la puerta causal pueda juzgar a los expertos; con menos, devuelve el pronostico del ancla Chronos-3 sin cambios.
+- Integracion con AutoGluon-TimeSeries mediante `AionAutoGluonModel` (nota: AutoGluon fuerza el uso de `chronos-2` como ancla, por lo que todos los tamanos devuelven el mismo pronostico en ese contexto).
+- Interfaz Python (`AionPipeline.predict_df`) y CLI (`aion-forecast input.csv --horizon 24 --output forecast.csv`).
+- Inspeccion de los pesos y expertos efectivamente empleados (`pipeline.last_weights`).
+- No soporta variables covariantes futuras conocidas (`future_df`) en la API del paquete independiente.
 
 ## Casos de uso
 
-- Planificacion de demanda minorista: el pipeline predice ventas por SKU con cuantiles para inventario de seguridad sobre series historicas largas sin ajuste previo, gracias al modo zero-shot y a la salida probabilistica.
-- Gestion de energia y carga electrica: el enrutado por regimen de frecuencia trata series subdiarias (hora/15 min) y permite pronosticar picos de demanda con intervalos de prediccion.
-- Monitorizacion de infraestructura: prediccion de metricas de CPU, memoria o latencia por servicio para activar alertas proactivas basadas en cuantiles altos.
-- Series financieras y de negocio: pronostico de ingresos, trafico web o KPIs mensuales con reajuste online en ventanas expansivas que incorpora nueva evidencia causal.
-- Integracion en pipelines de AutoGluon-TimeSeries: el modelo se usa como hiperparametro dentro de `TimeSeriesPredictor` para comparar contra baselines con metrica MASE y seleccionar el mejor enfoque.
-- Servicios de forecasting como API o lote: la CLI `aion-forecast` procesa CSV de entrada y produce CSV de predicciones con horizonte y cuantiles configurables, apta para tareas programadas.
-- Investigacion y benchmarking: como referencia Apache-2.0 para reproducir evaluaciones sobre GIFT-Eval, fev-bench y TIME frente a Chronos-3.
+- Prevision de demanda minorista: aplicar AION-Tiny sobre series historicas de ventas por SKU y tienda, pidiendo cuantiles [0,1, 0,5, 0,9] para planificar stock con bandas de incertidumbre; el ensemble mejora el ancla en un 4,5 % de skill MASE en fev-bench, un-banco con 100 tareas de pronostico.
+- Monitorizacion de infraestructura y capacidad: pronosticar metricas de CPU, memoria o trafico de red con horizonte corto y cuantiles para activar alertas cuando el percentil 0,9 supere un umbral, aprovechando la naturaleza zero-shot (sin reentrenamiento por servicio).
+- Planificacion energetica y de carga: generar previsiones probabilisticas de consumo horario o subdiario (la variante S7_subdaily es la configuracion ganadora en fev-bench) para programar despacho o compra de energia.
+- Analisis financiero de series cortas: obtener bandas de prediccion sobre series economicas o de precio sin ajustar parametros, usando el pool `core` para mantener baja la huella de memoria.
+- Integracion en pipelines de AutoGluon-TimeSeries: usar `AionAutoGluonModel` como hiperparametro en `TimeSeriesPredictor` para incorporar el ensemble a un flujo de modelado tabular existente, evaluando con MASE.
+- Evaluacion comparativa de expertos: emplear `pipeline.last_weights` como herramienta de diagnostico para identificar que experto domina en un dominio concreto antes de fijar una arquitectura de produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (fase 116; no verificados de forma independiente). Las cifras son *skill* porcentual, donde mayor es mejor.
+Resultados declarados por el autor (no verificados, `model-index` de la model card):
 
-| Benchmark (tareas) | Metrica | AION-Tiny | Chronos-3 tiny (card) | Relativo vs. card |
+| Benchmark (tareas) | Metrica | AION-Tiny | Chronos-3 tiny (card) | Delta vs. card |
 |---|---|---|---|---|
-| GIFT-Eval (97) | MASE Skill (%) | 34,668 | 32,3 | +7,33 % |
-| GIFT-Eval (97) | WQL Skill (%) | 55,128 | no disponible en el model-index | +2,87 % segun README |
+| GIFT-Eval (97, `fb={}`) | MASE Skill (%) | 34,668 | 32,3 | +7,33 % |
+| GIFT-Eval (97, `fb={}`) | WQL Skill (%) | 55,128 | 52,57 (paired C3, +2,87 %) | — |
 | fev-bench (100) | MASE Skill (%) | 41,588 | 38,8 | +7,19 % |
-| fev-bench (100) | SQL Skill (%) | 51,937 | no disponible en el model-index | +4,07 % segun README |
-| TIME (98) | MASE Skill (%) | 36,936 | 36,1 | +2,32 % |
-| TIME (98) | CRPS Skill (%) | 47,379 | no disponible en el model-index | +2,01 % segun README |
+| fev-bench (100) | SQL Skill (%) | 51,937 | 47,87 (paired C3, +4,07 %) | — |
+| TIME (98, `fb={}`) | MASE Skill (%) | 36,936 | 35,6 | +3,75 % |
+| TIME (98, `fb={}`) | CRPS Skill (%) | 47,379 | 45,38 (paired C3, +2,01 %) | — |
 
-| Tamano | GIFT-Eval (97) MASE Skill | fev-bench (100) MASE Skill | TIME (98) MASE Skill |
-|---|---|---|---|
-| tiny | 34,668 % | 41,588 % | 36,936 % |
-| mini | 35,486 % | 42,595 % | 37,267 % |
-| small | 36,664 % | 43,814 % | 37,823 % |
-| base | 37,834 % | 44,286 % | 38,248 % |
-| large | 38,205 % | 44,656 % | 38,555 % |
+Nota: los valores “paired C3” se han derivado de los porcentajes de mejora publicados en la model card frente al Chronos-3 emparejado; no se ofrecen como cifras absolutas del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,0 GB, y el enfoque combina modelos pequenos y lineas base estadisticas, por lo que es plausible ejecucion en CPU, pero el autor no publica cifras de memoria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: libreria `aion-forecast` (Python), CLI `aion-forecast`, integracion en AutoGluon-TimeSeries (`AionAutoGluonModel`) y demostracion en Hugging Face Spaces (`tablinum/aion-forecast`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- Memoria: el pool completo (`experts="full"`) ocupa aproximadamente 14 GB de pesos, por lo que se recomienda al menos 16 GB de VRAM o de RAM si se ejecuta en CPU. El pool `core` (ancla Chronos-3, Chronos-2 y dos expertos estadisticos) reduce significativamente la huella, aunque no se documenta su cifra exacta.
+- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano del pool completo, encajan tarjetas de 16 GB o superiores (RTX 4090, A100 40 GB, H100).
+- Consumer GPU: con el pool `full` es ajustado en tarjetas de 16 GB; el pool `core` deberia caber en GPUs consumer de 8-12 GB, aunque no hay cifras oficiales.
+- Despliegue: paquete Python `aion-forecast` (Python 3.12/3.13 para el pool completo), CLI `aion-forecast`, integracion con AutoGluon-TimeSeries y Space interactiva. No se mencionan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La descarga inicial de pesos (hasta ~14 GB) ocurre en el primer uso y anade latencia de arranque.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Rendimiento (GIFT-Eval MASE Skill) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AION-Tiny | no disponible (familia de 5 tamanos) | no disponible | 34,668 % (declarado) | Apache-2.0 | Hugging Face + `aion-forecast` |
-| Amazon Chronos-3 tiny | no disponible | no disponible | 32,3 % (card citada por el autor) | no disponible en la informacion | Hugging Face |
-| TimesFM-2.5 (Google) | no disponible | no disponible | no disponible | no disponible en la informacion | usado como experto en el pool |
-| TiRex-2 | no disponible | no disponible | no disponible | no disponible en la informacion | usado como experto en el pool |
+| Modelo | Tipo | Tamano | Licencia | Notas |
+|---|---|---|---|---|
+| **AION-Tiny** | Ensemble causal sobre Chronos-3 tiny | Pool hasta ~14 GB (configurable) | Apache-2.0 (MIT en expertos) | MASE Skill 34,668 % en GIFT-Eval; requiere >= 6 series para activar la puerta causal |
+| **Chronos-3 tiny** (amazon) | Modelo base de pronostico | No disponible | Apache-2.0 | Ancla de AION-Tiny; 32,3 % MASE en GIFT-Eval (card) |
+| **Chronos-2** | Modelo base de pronostico | No disponible | Apache-2.0 | Incluido como experto en el pool de AION |
+| **TimesFM-2.5** | Modelo base de pronostico | No disponible | Apache-2.0 (segun la model card) | Incluido como experto en el pool de AION |
 
-El README afirma que 15 de 15 celdas benchmark x tamano superan a Chronos-3 emparejado en precision puntual y probabilistica, pero esas cifras proceden del propio autor y no se han verificado de forma independiente.
+No se dispone de datos detallados de otros modelos comparables fuera de los expertos que componen el pool.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de benchmarks son declarados por el autor y aparecen como no verificados (`verified: false`) en el model-index.
-- No hay datos publicados sobre tamano de parametros, contexto, cuantizaciones ni requisitos de memoria; la planificacion de recursos en produccion requiere medir directamente.
-- El modelo no genera texto ni codigo y no soporta tool calling; su uso esta limitado a forecasting numerico.
-- El enfoque de combinacion de expertos con gate empirical-Bayes depende de ventanas historicas suficientes; en series muy cortas o con regimenes no observados el comportamiento no esta documentado.
-- El reajuste online introduce estado y coste computacional creciente con el historial; el autor aplica reajuste estridado/geometrico, pero no publica el coste.
-- La guarda contra ventanas planas (`min_target_std=1e-6`) excluye series degeneradas, lo que puede sesgar el comportamiento en series con periodos de actividad nula.
-- Licencia Apache-2.0: permite uso comercial, pero los expertos del pool tienen sus propias licencias (Apache-2.0 y MIT segun el autor) que conviene revisar individualmente.
-- El nombre `tablinum` no debe confundirse con el termino arquitectonico romano homonimo; los resultados de busqueda web disponibles solo contienen definiciones de esa palabra y no aportan informacion tecnica adicional.
+- Los resultados de benchmarks no estan verificados (`verified: false` en el `model-index`) y proceden del codigo de investigacion «Phase 116» del autor.
+- El modelo necesita al menos 6 series relacionadas en la llamada para que la puerta causal juzgue a los expertos; con menos, se limita a devolver el pronostico del ancla Chronos-3.
+- Los cuantiles deben estar entre 0,1 y 0,9; no se soportan extremos mas alla de ese rango.
+- No hay soporte de covariantes futuras conocidas (`future_df`) en la API independiente.
+- Dentro de AutoGluon-TimeSeries, la dependencia de `chronos-forecasting` 2.x fuerza el ancla `amazon/chronos-2`, anulando las diferencias entre tamanos de la familia.
+- El repositorio no contiene pesos: la primera ejecucion descarga automaticamente hasta ~14 GB desde repositorios de terceros, lo que introduce dependencias de red y de disponibilidad externa.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto (es un modelo numerico), pero los pronosticos se degradan en dominios fuera de la distribucion de los expertos y sin observacion de serie historica suficiente.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia: Apache-2.0 en el ensemble; conviene revisar las licencias de cada experto (Apache-2.0/MIT segun la model card) antes de uso comercial en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/aion-tiny
-- Space de demostracion: https://huggingface.co/spaces/tablinum/aion-forecast
-- Variante mini: https://huggingface.co/tablinum/aion-mini
-- Variante small: https://huggingface.co/tablinum/aion-small
-- Variante base: https://huggingface.co/tablinum/aion-base
-- Variante large: https://huggingface.co/tablinum/aion-large
-- Dataset de ejemplo (AirPassengers, AutoGluon S3): https://autogluon.s3.us-west-2.amazonaws.com/datasets/timeseries/misc/AirPassengers.csv
-- No se han encontrado en la busqueda web enlaces adicionales relevantes (papers, blogs o repositorios del modelo).
+- Hugging Face: https://huggingface.co/tablinum/aion-tiny
+- Space interactiva: https://huggingface.co/spaces/tablinum/aion-forecast
+- PyPI: https://pypi.org/project/aion-forecast/
+- Ancla del modelo: https://huggingface.co/amazon/chronos-3-tiny
+- Web del autor: https://tablinum.co/
+- Familia AION: https://huggingface.co/tablinum/aion-mini · https://huggingface.co/tablinum/aion-small · https://huggingface.co/tablinum/aion-base
+- Dataset de evaluacion GIFT-Eval: https://huggingface.co/datasets/Salesforce/GiftEval
+- Datasets de evaluacion fev-bench: https://huggingface.co/datasets/autogluon/fev_datasets

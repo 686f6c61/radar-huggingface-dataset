@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "KrynexAI/Tiny-FI-1.5M",
+  "slug": "krynexai-tiny-fi-1-5m",
+  "author": "KrynexAI",
+  "url": "https://huggingface.co/KrynexAI/Tiny-FI-1.5M",
+  "created_at": "2026-12-27T16:17:44.000Z",
+  "updated_at": "2026-12-27T16:17:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "fi"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "finnish",
+    "from-scratch",
+    "tiny",
+    "numpy",
+    "chat",
+    "experimental",
+    "text-generation",
+    "fi",
+    "dataset:jejeso/suomi-instruct-2747",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1460160,
+  "parameters_human": "1.5M",
+  "storage_bytes": 5844664,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

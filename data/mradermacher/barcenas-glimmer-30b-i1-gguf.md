@@ -2,81 +2,93 @@
 
 ## Resumen
 
-Barcenas-Glimmer-30b-i1-GGUF es la publicación de cuantizaciones GGUF del modelo Barcenas-Glimmer-30b, generadas por el usuario mradermacher a partir de los pesos originales de Danielbrdz. Se trata de un modelo de arquitectura transformer de tipo decoder-only, de alrededor de 30.000 millones de parámetros nominales, del que los metadatos del Hub reportan 27.854.794.240 pesos completos. La model card disponible es mínima: se limita a la lista de cuantizaciones generadas y a la referencia al modelo base.
+Barcenas-Glimmer-30b-i1-GGUF es el conjunto de cuantizaciones GGUF generadas por mradermacher a partir del modelo Danielbrdz/Barcenas-Glimmer-30b, un modelo conversacional de aproximadamente 27.850 millones de parametros de pesos completos segun los metadatos del Hub. El modelo base emplea la arquitectura identificada en el repositorio como muse_glimmer y la cuantizadora lo clasifica como modelo de vision, con ficheros mmproj publicados en el repositorio estatico complementario. La licencia declarada es Apache 2.0 y el idioma anunciado en la model card es ingles.
 
-El interés práctico de esta publicación radica en que empaqueta el modelo en formato GGUF con cuantizaciones ponderadas mediante una matriz de importancia (imatrix), de modo que puede ejecutarse localmente con llama.cpp, Ollama y motores compatibles. La disponibilidad de casi una veintena de niveles de cuantización, desde Q2_K_S hasta Q6_K, permite ajustar el consumo de memoria a hardware muy diverso.
+El valor practico de este repositorio reside en que ofrece 26 variantes GGUF con cuantizacion por importancia (imatrix, esquema i1), desde IQ1_S de 6,6 GB hasta Q6_K de 23,0 GB, ademas del propio fichero imatrix de 0,1 GB para generar cuantizaciones propias. Esto permite ejecutar un modelo de casi 28.000 millones de parametros en equipos consumer con 8-12 GB de VRAM en cuantizaciones agresivas, o en GPUs de 16-24 GB con Q4_K_M (17,0 GB) o Q5_K_M (19,9 GB), usando llama.cpp u Ollama.
 
-No obstante, la información publicada es escasa: no se documentan la licencia, los idiomas soportados, la longitud de contexto, la arquitectura exacta ni los datos de entrenamiento del modelo base. Cualquier evaluación de producción requiere consultar la ficha del modelo original antes de adoptarlo.
+El repositorio se creo el 24 de diciembre de 2026 y acumula 5659 descargas. Su tamano total de 303,4 GB refleja la suma de todas las variantes publicadas, no el peso de una ejecucion individual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (no se detalla variante ni configuracion) |
-| Parametros totales | 27.854.794.240 (aproximadamente 27,85 B segun metadatos del Hub) |
-| Parametros activos | No disponible (no se indica si es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF: Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizado, con soporte de imatrix) |
+| Arquitectura | muse_glimmer (segun tag del repositorio); no se detalla si es transformer denso, MoE o hibrida |
+| Parametros totales | 27.854.794.240 (metadatos del Hub; etiquetado comercialmente como "30b") |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; versiones estaticas en repositorio separado |
+| Idiomas soportados | ingles (declarado en la model card); resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (imatrix/i1); el modelo base original esta en formato compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-La información disponible exclusivamente identifica el modelo como un transformer de aproximadamente 27,85 mil millones de parámetros (etiquetado comercialmente como "30b"). No consta la variante concreta de arquitectura, el número de capas, la dimensión de los estados ocultos, ni si emplea atención completa o alguna variante optimizada.
+La model card del repositorio de cuantizacion no describe la arquitectura interna; unicamente la etiqueta como muse_glimmer y la marca como modelo de vision, lo que implica la existencia de ficheros mmproj para el proyector multimodal en el repositorio estatico. Los metadatos del Hub indican 27,85 mil millones de parametros, sin informar de parametros activos, lo que impide confirmar si se trata de un transformer denso o de una arquitectura con mezcla de expertos.
 
-Respecto al entrenamiento, no se han publicado en la información proporcionada datos sobre volumen de tokens, composición del corpus, técnicas de alineación (RLHF, DPO) ni proceso de ajuste. La cuantización realizada por mradermacher es de tipo "i1", es decir, cuantizaciones ponderadas con una matriz de importancia calculada sobre pesos convertidos desde formato Hugging Face, lo que en general reduce la degradación de calidad respecto a cuantizaciones sin imatrix en niveles bajos y medios.
+Como datos de entrenamiento, la model card cita el dataset harness-hub/UltraTerminal y la tarea text-generation-inference, pero no se detalla el numero de tokens, la composicion del corpus ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Esta cuantizacion concreta no incorpora entrenamiento adicional: es una conversion a GGUF con cuantizacion ponderada/imatrix (quantize_version 2, output_tensor_quantised 1, convert_type hf) realizada por mradermacher.
 
 ## Capacidades
 
-- Generación de texto conversacional (el modelo está taggeado como "conversational").
-- Inferencia local mediante motores compatibles con GGUF (llama.cpp, Ollama, entre otros).
-- Compatibilidad con endpoints de tipo OpenAI por el etiquetado del repositorio ("endpoints_compatible").
-- Capacidades concretas de razonamiento, código, matemáticas, vision, audio o tool calling: no disponibles en la información proporcionada.
-- Soporte multilingüe: no disponible.
-- Modo de razonamiento extendido o etiquetas think: no se indica en la model card.
+- Generacion de texto conversacional multi-turno, con la etiqueta conversational en los metadatos del repositorio.
+- Procesamiento de imagenes: la cuantizadora indica explicitamente que el modelo es de vision y que los ficheros mmproj, si existen, se alojan en el repositorio estatico Barcenas-Glimmer-30b-GGUF.
+- Compatibilidad con endpoints de inferencia (etiqueta endpoints_compatible) y con text-generation-inference.
+- Razonamiento y codigo: no hay documentacion explicita en la model card; el dataset citado (UltraTerminal) apunta a datos de entornos de terminal y agentes, pero no se confirman capacidades concretas.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo pensamiento (etiquetas think): no disponible en la informacion proporcionada.
+- Multilingue: la model card solo declara ingles.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar el modelo en una GPU de consumo con 24 GB de VRAM o en sistemas con memoria unificada, manteniendo un equilibrio razonable entre calidad y tamaño.
-- Prototipado de asistentes conversacionales en local: al estar taggeado como modelo conversacional, puede integrarse en interfaces de chat sin depender de servicios en la nube.
-- Evaluación comparativa de cuantizaciones: la variedad de 24 niveles publicados permite estudiar el impacto de la cuantización con imatrix sobre la calidad de salida frente a los pesos completos del modelo original.
-- Integración en pipelines privados con requisitos de confidencialidad: al ejecutarse íntegramente en infraestructura propia mediante llama.cpp o Ollama, evita el envío de datos a terceros, sujeto a la licencia del modelo base (no disponible).
-- Servicio de inferencia autohospedado con API compatible con OpenAI: el etiquetado "endpoints_compatible" permite levantar un endpoint local para pruebas de aplicaciones que consumen la interfaz de chat completions.
-- Investigación sobre cuantización de modelos de ~28 B: el conjunto de variantes IQ1 a Q6 constituye un material útil para medir perplejidad y degradación según bits por peso.
+- Despliegue local en estaciones de trabajo con una sola GPU de 24 GB: usando la variante i1-Q4_K_M (17,0 GB) o i1-Q5_K_M (19,9 GB) con llama.cpp u Ollama, se obtiene un modelo de ~28.000 millones de parametros en memoria con margen para contexto adicional, lo que permite prototipar asistentes conversacionales sin infraestructura en la nube.
+- Servidores con GPU de 16 GB: la variante i1-Q3_K_L (14,8 GB) o i1-IQ4_XS (15,3 GB) permite cargar el modelo completo en VRAM en una RTX 4080/4090 de 16 GB o en una A4000, priorizando caber frente a la fidelidad de los pesos.
+- Entornos con CPU o GPU integrada: las variantes IQ1_S (6,6 GB) e IQ2_XXS (8,1 GB) permiten ejecutar el modelo en maquinas de 8-12 GB de RAM, con la penalizacion de calidad que la propia cuantizadora advierte para estos rangos.
+- Flujos con requisito de vision: el repositorio menciona ficheros mmproj en el repositorio estatico; combinando la cuantizacion GGUF con el mmproj correspondiente en llama.cpp se habilitaria el procesamiento de imagenes junto con el texto en un solo binario, sin necesidad de servidor Python.
+- Evaluacion comparativa de cuantizaciones: disponer de 26 variantes del mismo modelo facilita medir la degradacion de perplejidad y calidad entre IQ1_S y Q6_K sobre la misma carga de trabajo, una tarea habitual en equipos que fijan el presupuesto de memoria antes que la precision.
+- Generacion de cuantizaciones propias: el fichero imatrix de 0,1 GB hopublicado permite recalcular cuantizaciones con parametros propios o con versiones nuevas de llama.cpp sin partir del modelo en safetensors, lo que acelera procesos de recalibrado.
+- Integracion en pipelines de inferencia compatibles con OpenAI (endpoints_compatible): las variantes GGUF pueden servirse mediante llama.cpp server o vLLM con soporte GGUF para exponer una API de chat a aplicaciones existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de cuantizacion no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica; tampoco la informacion del Hub aporta evaluaciones del modelo base Danielbrdz/Barcenas-Glimmer-30b.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño del repo de 23,5 GB y las cuantizaciones incluidas):
-  - Q2_K_S / IQ2: del orden de 9 a 12 GB.
-  - Q3_K_M / IQ3_M: del orden de 13 a 16 GB.
-  - Q4_K_M: del orden de 17 a 20 GB.
-  - Q5_K_M: del orden de 20 a 23 GB.
-  - Q6_K: del orden de 24 a 27 GB.
-- GPU recomendadas: A100 40/80 GB, H100 o L40S para las cuantizaciones altas y para mayor longitud de contexto; RTX 4090 o RTX 3090 (24 GB) para Q4_K_M y Q5_K_M con contexto moderado.
-- ¿Cabe en GPU de consumo?: sí, en RTX 4090, RTX 3090 y GPUs con 24 GB o más para cuantizaciones de 4 bits; en GPUs de 16 GB solo resultan viables cuantizaciones de 2 y 3 bits.
-- Opciones de despliegue: llama.cpp, Ollama, motores compatibles con GGUF y servidores con API de tipo OpenAI; también es posible el uso parcial en CPU con offload de capas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (tamanos de fichero de la tabla del autor): IQ1_S 6,6 GB; IQ1_M 7,2 GB; IQ2_XXS 8,1 GB; IQ2_XS 8,8 GB; IQ2_S 9,2 GB; IQ2_M 9,9 GB; Q2_K_S 10,1 GB; Q2_K 10,8 GB; IQ3_XXS 11,2 GB; IQ3_XS 12,1 GB; Q3_K_S/IQ3_S 12,6 GB; IQ3_M 12,9 GB; Q3_K_M 13,8 GB; Q3_K_L 14,8 GB; IQ4_XS 15,3 GB; Q4_0 y Q4_K_S 16,2 GB; Q4_K_M 17,0 GB; Q4_1 17,8 GB; Q5_K_S 19,4 GB; Q5_K_M 19,9 GB; Q6_K 23,0 GB. Hay que sumar KV cache y buffers segun la longitud de contexto.
+- GPUs recomendadas: para cuantizaciones IQ4_XS a Q5_K_M, GPUs de 16-24 GB como RTX 4080 16 GB, RTX 4090 24 GB, RTX 3090 24 GB, A4000 16 GB, L4 24 GB o A10G 24 GB; para Q6_K, una GPU de 24 GB al limite o A6000/L40S de 48 GB; para despliegues de alta concurrencia, A100 80 GB o H100 80 GB con vLLM.
+- Cabe en GPU consumer: si, en RTX 3060 12 GB con IQ3_S/IQ3_M (12,1-12,9 GB, muy al limite) o IQ3_XXS (11,2 GB); en RTX 4070 Ti / 4070 Super 12 GB con IQ3_XXS; en GPUs de 16 GB con IQ4_XS a Q4_K_S; en RTX 4090 24 GB con hasta Q5_K_M con contexto moderado.
+- Opciones de despliegue: llama.cpp (soporte nativo de GGUF e imatrix), Ollama, LM Studio, text-generation-inference con backend GGUF, vLLM con soporte GGUF, y servidores compatibles con la API de OpenAI mediante llama.cpp server. La model card enlaza las instrucciones de TheBloke para el uso de GGUF, incluida la concatenacion de ficheros multiparte.
+- Latencia y throughput: no disponibles; no se han publicado mediciones en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos contrastados sobre modelos comparables en arquitectura, longitud de contexto y rendimiento, por lo que la comparativa cuantitativa no está disponible. A nivel estructural, el punto de referencia más directo es Barcenas-Glimmer-30b en pesos completos (repo Danielbrdz/Barcenas-Glimmer-30b), del que esta publicación es una derivación cuantizada; el modelo base conserva, en principio, mayor precisión numérica a costa de un mayor requisito de memoria.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Barcenas-Glimmer-30b-i1-GGUF (este) | 27.854.794.240 | no disponible | GGUF i1, 26 variantes de 6,6 a 23,0 GB | Apache 2.0 | Hugging Face, 5659 descargas |
+| Danielbrdz/Barcenas-Glimmer-30b (base) | 27.854.794.240 | no disponible | safetensors / transformers | Apache 2.0 | Hugging Face, referenciado como base_model |
+| mradermacher/Barcenas-Glimmer-30b-GGUF (estatico) | 27.854.794.240 | no disponible | GGUF estatico + mmproj | Apache 2.0 | Hugging Face, referenciado en la model card |
+
+No se dispone de datos de rendimiento de ninguno de los tres, por lo que la comparativa se limita a formato, licencia y disponibilidad. Tampoco la informacion proporcionada identifica modelos de terceros de la misma categoria y tamano con los que contrastar.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se ha publicado información sobre los datos de entrenamiento.
-- Riesgo de alucinación: inherente a los modelos de lenguaje generativos; las cuantizaciones de 1 y 2 bits (IQ1_S, IQ1_M, IQ2_XXS) pueden incrementar la degradación de calidad y, con ello, el riesgo de salidas incoherentes.
-- Longitud de contexto e idiomas no documentados: no se puede garantizar un comportamiento fiable más allá de los límites efectivos del modelo base, que no se especifican.
-- Licencia no disponible: no es posible confirmar si se permite el uso comercial; debe verificarse en la ficha del modelo original antes de cualquier despliegue en producción.
-- Modelo base sin documentación detallada: no constan benchmarks ni evaluación independiente, por lo que no se puede avalar su competitividad frente a modelos de tamaño equivalente.
-- Fecha de publicación muy reciente (diciembre de 2026) y sin descargas ni likes registrados en el momento de la consulta: la comunidad aún no ha validado su comportamiento.
-- Las cuantizaciones IQ de muy baja precisión no están recomendadas para tareas sensibles a la exactitud.
+- Ausencia total de benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones de vision, lo que impide estimar su calidad frente a modelos de tamano similar antes de desplegarlo.
+- Arquitectura y contexto sin documentar: se desconoce la longitud de contexto soportada, si hay parametros activos (MoE) y que innovaciones tecnicas incorpora el modelo base.
+- Cuantizaciones de baja precision: la propia cuantizadora etiqueta IQ1_S como "for the desperate", IQ1_M como "mostly desperate", Q2_K_S como "very low quality" y Q2_K como peor que IQ3_XXS. En estos rangos es esperable degradacion de coherencia y mayor tasa de alucinacion.
+- Idioma: solo se declara ingles, por lo que el rendimiento en castellano no esta garantizado ni documentado.
+- Riesgo de alucinacion: inherente a los modelos generativos; sin benchmarks de fidelidad ni documentacion de entrenamiento (RLHF/DPO no confirmados), no hay evidencia de mitigacion.
+- Sesgos: no se documenta la composicion del dataset de entrenamiento (solo se cita harness-hub/UltraTerminal), por lo que no se pueden evaluar sesgos conocidos.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero el modelo base y los datos de entrenamiento no se detallan, por lo que conviene verificar el repositorio de Danielbrdz/Barcenas-Glimmer-30b antes de un despliegue en produccion.
+- Vision condicionada: la model card indica que los ficheros mmproj estan en el repositorio estatico, no en este; sin descargarlos, el modelo funciona solo como modelo de texto.
+- Tamano del repositorio: 303,4 GB en total; descargar el repositorio completo no es necesario, pero exige seleccionar variantes concretas para no agotar disco.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta publicación: https://huggingface.co/mradermacher/Barcenas-Glimmer-30b-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Barcenas-Glimmer-30b-i1-GGUF
 - Modelo base: https://huggingface.co/Danielbrdz/Barcenas-Glimmer-30b
+- Cuantizaciones estaticas y ficheros mmproj: https://huggingface.co/mradermacher/Barcenas-Glimmer-30b-GGUF
+- Pagina de descargas del conjunto: https://hf.tst.eu/model#Barcenas-Glimmer-30b-i1-GGUF
+- Instrucciones de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

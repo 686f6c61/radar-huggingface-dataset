@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "aurmind/PACAN-2-106M",
+  "slug": "aurmind-pacan-2-106m",
+  "author": "aurmind",
+  "url": "https://huggingface.co/aurmind/PACAN-2-106M",
+  "created_at": "2026-12-27T10:24:03.000Z",
+  "updated_at": "2026-12-27T20:23:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "safetensors",
+    "pacan",
+    "aurmind",
+    "numpy",
+    "106m",
+    "conversational",
+    "trained-from-scratch",
+    "text-generation",
+    "ru",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 106355840,
+  "parameters_human": "106.4M",
+  "storage_bytes": 425751019,
+  "storage_human": "426 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

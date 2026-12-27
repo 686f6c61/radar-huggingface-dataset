@@ -2,114 +2,107 @@
 
 ## Resumen
 
-`ruisv/rcdl-lite-any-stereo` es un modelo de emparejamiento estéreo (stereo matching) compilado para la NPU de los SoC Rockchip RK3588 y RK3588S. Lo publica el desarrollador ruisv como parte de RCDL, una librería C++17 y Python para visión y voz en estas placas. El modelo resuelve un problema concreto: dado un par de imágenes rectificadas (izquierda y derecha), devuelve el mapa de disparidad de la imagen izquierda, es decir, cuántos píxeles se desplaza cada punto hacia la izquierda en la imagen derecha. A partir de esa disparidad, con la focal en píxeles y la línea base de la cámara, se obtiene profundidad métrica real, sin la ambigüedad de escala de los modelos monoculares.
+`ruisv/rcdl-lite-any-stereo` es una compilación del modelo de correspondencia estéreo Lite Any Stereo V2 (variante S) de TomTomTommi, empaquetada en formato `.rnpu` para ejecutarse en la NPU de los SoC Rockchip RK3588 y RK3588S. El artefacto lo produce RCDL, una biblioteca C++17 y Python del mismo autor (ruisv) para visión y voz en placas Rockchip, que compila desde ONNX con su propio compilador y ejecuta el modelo llamando directamente al driver de kernel `rknpu`, sin necesidad de `librknnrt` ni de `rknn-toolkit2`.
 
-El modelo es un fine-tune/compilación del modelo base `tomtomtommi/LiteAnyStereoV2`, en su variante de tamaño S, procesado por el compilador propio de RCDL a partir de ONNX y empaquetado en formato `.rnpu` (fp16). No existe versión `.rknn` de este modelo. La relevancia ahora mismo está en que evita la dependencia de `librknnrt` y `rknn-toolkit2`: el runtime de RCDL conduce directamente el driver del kernel `rknpu` que ya viene en la imagen de la placa, lo que simplifica el despliegue en producción sobre hardware de borde.
+La tarea del modelo es el emparejamiento estéreo: recibe un par de imágenes rectificadas de 640×384 píxeles en uint8 RGB y devuelve el mapa de disparidad de la imagen izquierda, en píxeles del ancho de entrada y con un rango de búsqueda de hasta 192 píxeles. La normalización de ImageNet está integrada en el grafo, y el volumen de correlación se ha reescrito en operadores 4-D compatibles con la NPU para que la totalidad del modelo se ejecute en ella. El fichero pesa 24,4 MB en fp16.
 
-La entrada es un par de imágenes de 640×384 en uint8 RGB y la salida es un tensor de disparidad `[1,1,384,640]` en píxeles de la entrada de 640 de ancho, con un alcance máximo de 192 píxeles. El fichero pesa 24,4 MB y la licencia es MIT tanto en el código como en los pesos.
+Su relevancia radica en que demuestra un flujo de compilación y despliegue completamente abierto sobre aceleradores Rockchip: la licencia MIT de los pesos (Lite Any Stereo) permite redistribución y uso comercial, y el rendimiento medido es de 192-208 ms por par en un solo núcleo NPU (98 ms con los tres núcleos en RK3588). Es un modelo experimental, publicado en diciembre de 2026, con 0 descargas y 0 likes, y verificado únicamente en dos placas y dos kernels.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de emparejamiento estéreo (stereo matching) basada en Lite Any Stereo V2, tamaño S; compilada para NPU Rockchip |
+| Arquitectura | red neuronal de correspondencia estéreo (Lite Any Stereo V2, variante S) compilada a `.rnpu` para NPU Rockchip; arquitectura interna no detallada en la informacion disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp16 (única variante publicada, `.rnpu`) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | MIT (código y pesos, Copyright (c) 2025 Junpeng Jing); RCDL es Apache-2.0 y es independiente |
-| Formato de pesos | `.rnpu` (formato propio de RCDL, compilado desde ONNX); no hay `.rknn` |
-| Entrada | par de imágenes rectificadas 640×384 uint8 RGB (izquierda, derecha) |
-| Salida | disparidad `[1,1,384,640]` en píxeles de la entrada de 640 de ancho, hasta 192 px |
-| Normalización | ImageNet, incluida dentro del modelo |
-| Tamaño del fichero | 24,4 MB (`las2_s_640x384_fp16.rnpu`) |
-| Hardware objetivo | Rockchip RK3588 / RK3588S, driver rknpu 0.9.8, kernels BSP 6.1.118 y 6.1.141 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada fija de 640×384 píxeles, par estéreo) |
+| Tipos de cuantizacion | fp16 (construcción única publicada); no se ofrecen otras precisiones |
+| Idiomas soportados | no disponible (entrada y salida son imágenes y mapas de disparidad, no texto) |
+| Licencia | MIT (código y pesos de Lite Any Stereo, Copyright 2025 Junpeng Jing); RCDL es Apache-2.0 y se distribuye aparte |
+| Formato de pesos | `.rnpu` (24,4 MB), generado desde ONNX por el compilador de RCDL; no existe build `.rknn` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red de emparejamiento estéreo de la familia Lite Any Stereo V2 (variante S), diseñada para calcular disparidad densa a partir de un par rectificado. La arquitectura concreta no se detalla en la información disponible; lo que sí se documenta es el proceso de compilación: RCDL exporta el modelo desde ONNX y reescribe el volumen de correlación en operadores de 4 dimensiones que la NPU puede ejecutar, de modo que el modelo completo corre en la NPU sin fragmentación hacia CPU. La normalización ImageNet está embebida en el grafo.
+El modelo es la variante S de Lite Any Stereo V2 (repositorio upstream `TomTomTommi/LiteAnyStereo`), un emparejador estéreo que, dado un par rectificado, predice la disparidad de la imagen izquierda, es decir, cuántos píxeles a la izquierda se encuentra cada punto de la imagen izquierda en la derecha. La model card no documenta número de parámetros, composición del dataset ni si hubo fases de ajuste por refuerzo o preferencias; tampoco detalla la arquitectura interna de la red (bloques, mecanismos de atención o tiempo de cómputo del extractor de características).
 
-No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO (no aplica a un modelo de visión). La información de entrenamiento del modelo base no está incluida en la model card proporcionada. La innovación técnica destacable es el propio stack de compilación y ejecución de RCDL: compilador propio desde ONNX, runtime que conduce directamente el driver `rknpu`, y soporte de reparto entre los tres núcleos NPU del RK3588.
+La innovación técnica relevante está en el proceso de exportación y ejecución: el script `scripts/las2_export.py` de RCDL reescribe el volumen de correlación en operadores 4-D que la NPU admite, de modo que todo el grafo —incluida la normalización de ImageNet— corre en el acelerador. El runtime de RCDL llama directamente a `rknpu` en kernels BSP de Rockchip; no usa la pila propietaria RKNN. El modelo compilado mantiene la precisión del modelo en coma flotante: en Middlebury 2014 (8 escenas a 640 píxeles de ancho) el error de punto extremo es 1,655 px, con una diferencia media de 0,026 px entre ambas disparidades.
 
 ## Capacidades
 
-- Cálculo de disparidad densa a partir de un par de imágenes estéreo rectificadas.
-- Conversión de disparidad a profundidad métrica mediante `disparity_to_depth(disp, focal_px, baseline)`, con resultado en las unidades de la línea base y valor 0 donde no hay correspondencia.
-- Acepta cualquier resolución de entrada: las imágenes se reescalan internamente a 640×384 y la disparidad se devuelve en píxeles y tamaño de la fuente.
-- Ejecución íntegra en NPU (RK3588 / RK3588S), con opción de usar uno o los tres núcleos NPU.
-- Colorización de disparidad para inspección visual (`rcdl.depth_colorize`).
-- Selección de backend de reescalado: CPU (por defecto, más preciso) o RGA (`backend="auto"`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión geométrica.
+- Estimación de disparidad estéreo densa a partir de un par de imágenes rectificadas, devolviendo un mapa `[1, 1, 384, 640]` de píxeles del ancho de entrada, con búsqueda de hasta 192 píxeles.
+- Conversión de disparidad a profundidad métrica mediante `rcdl.disparity_to_depth(disp, focal_px, baseline)`, con constante `f·B/d` y salida en las unidades de la línea de base (0 indica ausencia de correspondencia).
+- Aceptación de imágenes de cualquier tamaño y reescalado automático al tamaño de entrada de 640×384, devolviendo la disparidad en el tamaño y píxeles de la fuente.
+- Normalización de ImageNet integrada en el modelo, sin preprocesado adicional por parte del usuario.
+- Post-procesado auxiliar en RCDL: `rcdl.depth_colorize(disp)` para visualizar la disparidad.
+- Inferencia confinada a la NPU de RK3588/RK3588S (y RK3576 desde RCDL 0.12.0), sin librerías RKNN.
+- No dispone de capacidades de generación de texto, visión general, razonamiento, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Robótica móvil de bajo consumo: un robot con par estéreo calibrado sobre RK3588 puede obtener mapas de profundidad a ~200 ms por par (o ~98 ms con los tres núcleos NPU), suficiente para evitación de obstáculos en tiempo casi real sin GPU dedicada.
-- Drones y vehículos no tripulados ligeros: la profundidad métrica real (f·B/d) permite planificación de trayectorias con distancias absolutas, algo que la profundidad monocular no ofrece sin calibración adicional.
-- Inspección industrial y metrología de proximidad: con la cámara calibrada, el modelo mide desplazamientos sub-píxel (error de punto final de 1,655 px en Middlebury 2014) y sirve para verificar dimensiones o posiciones en cadena de montaje.
-- Visión 3D en dispositivos de borde con restricciones térmicas y de potencia: el consumo del RK3588 con NPU es muy inferior al de una GPU, y el fichero de 24,4 MB cabe en almacenamiento flash reducido.
-- Realidad aumentada y captura de escena: reconstrucción de profundidad por par estéreo en gafas o cámaras de acción basadas en Rockchip, con salida directamente consumible por pipelines de malla o nube de puntos.
-- Investigación y prototipado en visión estéreo: al ser MIT y redistribuible comercialmente, sirve como bloque de referencia para comparar algoritmos de matching o para integrarse en sistemas empotrados de bajo coste.
-- Automatización agrícola o logística: navegación de vehículos autónomos en invernadero o almacén con pares estéreo y profundidad calibrada, sin depender de servicios en la nube.
+- **Medición de distancia en robótica móvil de interior**: con una pareja de cámaras calibradas y una línea de base fija, el modelo entrega disparidad por píxel y la conversión `f·B/d` produce profundidad en metros a 98-208 ms por par, suficiente para detección de obstáculos a baja velocidad en un robot de bajo coste.
+- **Navegación de drones de corto alcance y bajo consumo**: la ejecución íntegra en la NPU libera la CPU para el control de vuelo y reduce el consumo frente a una ejecución en CPU o GPU embebida.
+- **Sensor de profundidad en cámaras IP y videoporteros**: la licencia MIT permite empotrar los pesos en productos comerciales de videovigilancia o domótica para segmentar personas u objetos y activar alertas por distancia.
+- **Digitalización 3D de corto alcance en placas embebidas**: reconstrucción de nubes de puntos a partir de pares rectificados en un RK3588, aprovechando que la disparidad devuelta está en píxeles de la fuente y es consistente con la calibración original.
+- **Automatización de inspección industrial**: estimación de altura o volumen de piezas sobre una cinta transportadora con dos cámaras fijas, usando la salida de disparidad y la ausencia de coincidencia como criterio de rechazo.
+- **Control de calidad de documentos y superficies planas**: la disparidad máxima de 192 píxeles sobre el campo de 640 permite detectar abultamientos o deformaciones hasta unos 17,4 píxeles de rango típico en el par de muestra del repositorio, útil para comprobar la planitud de piezas.
+- **Investigación comparativa de pila NPU abierta**: el modelo sirve de referencia reproducible para medir el coste de la compilación propia de RCDL frente a RKNN, con cifras de error de punto extremo (1,655 px en Middlebury) y latencia publicadas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Error de punto final (Middlebury 2014, 8 escenas a 640 de ancho) | 1,655 px (idéntico al modelo en float) |
-| Diferencia media frente al modelo float | 0,026 px |
-| Tiempo de ejecución del modelo, RK3588S (1 núcleo NPU) | 207,59 ms |
-| Par completo → disparidad, RK3588S (1 núcleo NPU) | 211,9 ms |
-| Tiempo de ejecución del modelo, RK3588 (1 núcleo NPU) | 192,41 ms |
-| Par completo → disparidad, RK3588 (1 núcleo NPU) | 196,6 ms |
-| Par completo → disparidad, RK3588 (3 núcleos NPU) | 98 ms |
-| Rango 1–99% de disparidad en el par de muestra de RCDL | 0,3–17,4 px |
-| Desviación por reescalado CPU vs. float (par a doble tamaño) | 0,06 px (CPU) / 0,10 px (RGA) |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de calidad y rendimiento publicados son los siguientes.
 
-Las mediciones se tomaron con paquetes RCDL 0.3.0 sobre su runtime NPU propio, con un núcleo NPU y driver 0.9.8 (kernels BSP 6.1.118 y 6.1.141), gobernador de CPU en `performance`, y mediana sobre nueve ejecuciones. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K y similares no aplican a este tipo de modelo).
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Error de punto extremo (Middlebury 2014) | 1,655 px | 8 escenas a 640 píxeles de ancho, igual al modelo en coma flotante |
+| Diferencia media de disparidad frente al modelo float | 0,026 px | Middlebury 2014 |
+| Latencia del modelo, RK3588S | 207,59 ms | Un núcleo NPU, driver 0.9.8, gobernador CPU `performance`, mediana de 9 ejecuciones |
+| Latencia del modelo, RK3588 | 192,41 ms | Mismas condiciones |
+| Par completo a disparidad, RK3588S | 211,9 ms | Incluye pre/post-procesado |
+| Par completo a disparidad, RK3588 | 196,6 ms | Incluye pre/post-procesado |
+| Par completo a disparidad, RK3588 con 3 núcleos NPU | 98 ms | Configuración `rcdl.NpuCore.ALL` |
+| Rango 1-99% de disparidad (par de muestra de RCDL) | 0,3-17,4 px | Par de muestra del repositorio |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Rockchip RK3588 o RK3588S con driver `rknpu` 0.9.8 sobre kernels BSP 6.1.118 o 6.1.141. El driver `rocket` de kernels mainline no está soportado.
-- No requiere GPU dedicada; la inferencia ocurre en la NPU integrada del SoC.
-- Memoria: el fichero de pesos pesa 24,4 MB en fp16; el consumo de RAM del runtime no se detalla en la información disponible.
-- Despliegue: runtime de RCDL 0.3.1 o superior, instalable vía conda desde `https://mirrors.ruis.ai/conda` junto con conda-forge. No requiere `librknnrt` ni `rknn-toolkit2`.
-- No es compatible con vLLM, llama.cpp, Ollama ni TGI: es un modelo de visión compilado para un runtime específico.
-- Latencia: 196,6 ms por par en RK3588 con un núcleo NPU y 98 ms con los tres núcleos; 211,9 ms en RK3588S con un núcleo.
-- El reescalado se ejecuta en CPU por defecto; puede delegarse en RGA con `stereo_matcher(backend="auto")`, a costa de una pequeña pérdida de precisión (0,10 px frente a 0,06 px).
+- **Plataforma obligatoria**: SoC Rockchip RK3588 o RK3588S con el driver `rknpu` 0.9.8 de los kernels BSP de Rockchip (verificado en 6.1.118 y 6.1.141). Desde RCDL 0.12.0 también funciona en RK3576. No se admite el driver `rocket` de los kernels mainline.
+- **VRAM**: no hay VRAM discreta; el modelo (24,4 MB en fp16) y sus activaciones se alojan en la memoria del sistema compartida con la NPU. No se publica el consumo exacto de memoria NPU.
+- **GPU recomendadas**: no aplica; el artefacto `.rnpu` solo se ejecuta en la NPU Rockchip. No existe un modelo GGUF ni safetensors publicados en este repositorio para usar en GPU NVIDIA o AMD.
+- **Compatibilidad con GPU de consumo**: no disponible; no hay soporte de tarjetas gráficas en este artefacto.
+- **Opciones de despliegue**: paquete `rcdl` >= 0.3.1 por el canal conda del autor (`mirrors.ruis.ai/conda`) con `conda-forge`, y, desde 0.12.0, en RK3576. La API es `rcdl.Engine("las2_s_640x384_fp16.rnpu").stereo_matcher()` y `rcdl.match_stereo(m, left, right)`. No se admiten vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y rendimiento**: 192-208 ms por par con un núcleo NPU y 98 ms con tres núcleos en RK3588; 211,9 ms y 196,6 ms de extremo a extremo en RK3588S y RK3588 respectivamente.
+- **Reescalado**: por defecto el reescalado se hace en CPU; con RGA la disparidad se desvía unos 0,10 px frente a 0,06 px con CPU en pares escalados a twice el tamaño de entrada. La opción `stereo_matcher(backend="auto")` permite usar RGA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Salida | Licencia | Hardware | Notas |
+| Modelo | Formato / plataforma | Entrada | Calidad publicada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rcdl-lite-any-stereo (este) | Estéreo, compilado `.rnpu` | Disparidad y profundidad métrica | MIT | NPU RK3588 / RK3588S | 24,4 MB, fp16, ~196 ms por par en RK3588 (1 núcleo) |
-| LiteAnyStereoV2 (modelo base) | Estéreo, ONNX/PyTorch | Disparidad | MIT | GPU/CPU genérica | Referencia en float; este modelo reproduce su precisión (1,655 px) con 0,026 px de diferencia media |
-| Modelos de profundidad monocular (p. ej. MiDaS, Depth Anything) | Monocular | Profundidad relativa (escala ambigua) | Varía | GPU/CPU/NPU | No requieren calibración estéreo, pero no dan profundidad métrica sin escala adicional |
-| Stéreo matching clásico (SGBM de OpenCV) | Algorítmico | Disparidad | Apache-2.0 (OpenCV) | CPU | Sin entrenamiento; menor robustez en texturas repetitivas y regiones sin textura |
+| `ruisv/rcdl-lite-any-stereo` | `.rnpu` compilado para NPU Rockchip RK3588/RK3588S | Par rectificado 640×384, disparidad hasta 192 px | EPE 1,655 px en Middlebury 2014 | MIT (pesos y código upstream) | 24,4 MB en este repositorio, 0 descargas |
+| Lite Any Stereo V2 S upstream (`tomtomtommi/LiteAnyStereo`) | Modelo sin compilar; el repositorio describe exportación a ONNX/RKNN | Par rectificado estéreo | No disponible en la información proporcionada | MIT | Repositorio GitHub público |
+| Build RKNN equivalente | `.rknn` para RK3588 | Par rectificado estéreo | No disponible | No disponible | La model card indica que no existe un build `.rknn` de este modelo |
 
-No se dispone de datos de benchmarks comparativos directos entre este modelo y las alternativas monocular o clásica en la información proporcionada.
+No se dispone de cifras comparativas con otros emparejadores estéreo (por ejemplo, redes de estimación de disparidad para GPU) en la información proporcionada. Observación práctica: el binario `.rknn` no se ofrece, de modo que la única vía de despliegue sobre RK3588 con este modelo es la pila cargada por RCDL.
 
 ## Limitaciones y advertencias
 
-- Solo acepta pares rectificados y del mismo tamaño; `match_stereo` rechaza dos imágenes de dimensiones distintas. Es obligatorio rectificar con la calibración de la cámara antes de usar el modelo.
-- El alcance de búsqueda es de 192 píxeles sobre la entrada de 640 de ancho: un objeto lo bastante cercano como para desplazarse más de ese límite no se puede emparejar.
-- La profundidad depende de la focal en píxeles y la línea base reales de la cámara; usar valores de ejemplo produce distancias incorrectas. La salida de profundidad vale 0 donde no hay correspondencia.
-- El reescalado en CPU desplaza la imagen aproximadamente un píxel de la fuente; RGA introduce un error algo mayor (0,10 px frente a 0,06 px en un par a doble tamaño). Para medición sub-píxel, preferir CPU.
-- El fichero `.rnpu` requiere el stack NPU de RCDL y el driver `rknpu` del kernel BSP de Rockchip; no funciona con el driver `rocket` de mainline. El stack está marcado como experimental y el formato `.rnpu` puede cambiar.
-- Verificado solo en dos placas y dos kernels (6.1.118 y 6.1.141); otros entornos no están garantizados.
-- No se dispone de información sobre sesgos del modelo base ni sobre su comportamiento en escenas de baja textura, superficies reflectantes o iluminación adversa.
-- Licencia MIT permite uso comercial y redistribución de estos pesos y del fichero compilado; la licencia de RCDL (Apache-2.0) es independiente y no se extiende a estos pesos.
-- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento textual.
+- **Solo pares rectificados**: es obligatorio rectificar ambas imágenes con la calibración de la cámara antes de la inferencia. `match_stereo` rechaza imágenes de distinto tamaño.
+- **Tamaño y rango de búsqueda fijos**: toda entrada se estira a 640×384; la búsqueda llega a 192 píxeles del ancho de entrada, por lo que un objeto demasiado cercano que supere ese desplazamiento no se emparejará.
+- **Escala de profundidad dependiente de la cámara**: la profundidad requiere `focal_px` y `baseline` reales; los 500,0 px y 0,12 m del ejemplo son marcadores de posición, no los parámetros de la cámara del par de muestra. Un valor 0 en la salida significa ausencia de coincidencia.
+- **Caveat de reescalado**: RGA en la NPU desplaza la imagen alrededor de un píxel de la fuente, lo que degrade el subpíxel de la disparidad; la CPU es la opción predeterminada y más precisa.
+- **Experimentalidad del formato**: RCDL marca la pila NPU como experimental y el formato `.rnpu` puede cambiar; los números de latencia corresponden a RCDL 0.3.0 sobre dos placas y dos kernels, por lo que deben tratarse como orientativos en otras configuraciones.
+- **Dependencia del kernel BSP**: exige el driver `rknpu` 0.9.8 de Rockchip; el driver `rocket` de mainline no está soportado. No hay build `.rknn` como alternativa.
+- **Sesgos y alucinación**: no aplica al sesgo lingüístico y no hay datos sobre sesgos en escenas, iluminación, texturas o materiales; tampoco se publican advertencias sobre falsos emparejamientos en superficies repetitivas ni en zonas oclusas.
+- **Licencia**: los pesos y el código de Lite Any Stereo son MIT y permiten redistribución, incluido uso comercial (Copyright (c) 2025 Junpeng Jing). RCDL se distribuye bajo Apache-2.0 y sus términos no se extienden a estos pesos; el binario `.rnpu` queda sujeto al MIT upstream.
+- **Madurez**: 0 descargas, 0 likes, ficha creada el 3 de diciembre de 2026 y actualizada el 22 de diciembre de 2026, con 0,0 GB de tamaño de repositorio y verificación limitada a dos placas y dos kernels.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-lite-any-stereo
+- Ficha de Hugging Face: https://huggingface.co/ruisv/rcdl-lite-any-stereo
+- Fichero del modelo: https://huggingface.co/ruisv/rcdl-lite-any-stereo/resolve/main/las2_s_640x384_fp16.rnpu
 - Repositorio RCDL: https://github.com/ruisv/rcdl
-- Documentación del stack NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
-- Documentación del stack NPU (chino): https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.zh.md
-- Contrato de entrada de modelos RCDL: https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md
-- Zoo de modelos verificados y estado de licencias: https://github.com/ruisv/rcdl/tree/main/model_zoo
+- Documentación de la pila NPU abierta: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
+- Versión en chino de la misma documentación: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.zh.md
+- Contrato de entrada de modelos: https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md
+- Catálogo de modelos verificados y sus licencias: https://github.com/ruisv/rcdl/tree/main/model_zoo
 - Par de muestra rectificado: https://github.com/ruisv/rcdl/tree/main/data/stereo
-- Modelo base: https://huggingface.co/tomtomtommi/LiteAnyStereoV2
-- Repositorio upstream Lite Any Stereo: https://github.com/TomTomTommi/LiteAnyStereo
-- Fichero de pesos: https://huggingface.co/ruisv/rcdl-lite-any-stereo/resolve/main/las2_s_640x384_fp16.rnpu
+- Proyecto upstream Lite Any Stereo: https://github.com/TomTomTommi/LiteAnyStereo
+- Repositorio de modelos del autor de Lite Any Stereo V2: https://huggingface.co/tomtomtommi/LiteAnyStereoV2

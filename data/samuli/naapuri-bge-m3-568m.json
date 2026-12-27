@@ -5,7 +5,7 @@
   "author": "samuli",
   "url": "https://huggingface.co/samuli/naapuri-bge-m3-568M",
   "created_at": "2026-12-17T08:54:04.000Z",
-  "updated_at": "2026-12-19T12:46:19.000Z",
+  "updated_at": "2026-12-26T15:22:04.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 87,
+  "downloads_30d": 97,
   "trending_score": 0,
   "parameters": 567754752,
   "parameters_human": "567.8M",

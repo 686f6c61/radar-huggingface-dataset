@@ -2,117 +2,109 @@
 
 ## Resumen
 
-Stet-9B GGUF es la distribucion cuantizada en formato GGUF del modelo Stet-9B de Strange Lab, disenada como corrector de estilo (copy editor) local para prosa en ingles. Su proposito es reescribir texto o transformar notas fuente en parrafos manteniendo todos los hechos materiales, nombres, cifras, unidades y matices del original, tarea conocida como edicion fiel a la fuente (source-faithful editing).
+Stet-9B GGUF es la distribucion cuantizada en formato GGUF de Stet-9B, un modelo de 9.000 millones de parametros desarrollado por Strange Lab y especializado en edicion de prosa en ingles: reescritura fiel a la fuente, correccion de estilo y verificacion factual. El paquete incluye un editor principal en cuantizacion Q4_K_M (5,63 GB) y un auditor opcional en F16 (80 MB) que funciona como adaptador LoRA y comprueba el borrador contra el texto de origen.
 
-El paquete se compone de dos piezas: un editor por cuantizacion Q4_K_M de aproximadamente 5,63 GB y un auditor opcional en F16 de unos 80 MB implementado como LoRA que verifica el borrador contra la fuente y puede devolver el pasaje corregido. Ambos corren en un mismo servidor llama.cpp. Frente a la pareja original en BF16, la version GGUF reduce la descarga de 18,07 GB a 5,71 GB, un 68,4 % menos, manteniendo resultados equivalentes en el conjunto de prueba del autor.
+La relevancia de esta release esta en el ahorro de peso: el par editor-auditor en GGUF ocupa 5,71 GB frente a los 18,07 GB de los pesos BF16 originales, un 68,4% menos, manteniendo los mismos resultados declarados por el autor en las pruebas de edicion (2/4 borradores defectuosos corregidos y 3/5 borradores limpios aprobados sin reparaciones innecesarias). Se ejecuta en llama.cpp y Ollama, lo que permite un flujo de edicion local en dos pasadas sin depender de APIs externas.
 
-Su relevancia actual reside en que permite ejecutar un flujo de edicion con verificacion factica en maquinas locales (incluso consumer) mediante Ollama o llama.cpp, sin depender de APIs en la nube, con licencia Apache 2.0 y soporte limitado al idioma ingles.
+El modelo trabaja exclusivamente en ingles y su caso de uso declarado es la reescritura de notas fuente a parrafos y la correccion de textos tecnicos preservando nombres, cifras, unidades y matices.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer de 9B, inferido del nombre; detalles arquitectonicos no publicados) |
-| Parametros totales | 40,1 M en el archivo F16 auditor (recuento del Hub, sin verificar); editor ~9B segun el nombre, recuento exacto no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base de tipo transformer; arquitectura interna no detallada en la informacion disponible) |
+| Parametros totales | no disponible (el ID indica 9B; el recuento de 40,1 M del Hub corresponde solo al adaptador auditor F16) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (editor, 5.629.108.800 bytes) y F16 (auditor, 80.243.648 bytes) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q4_K_M (editor) y F16 (auditor) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), distribuido para llama.cpp y Ollama |
+| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors/BF16 |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles tecnicos de la arquitectura del modelo base (`strangelab/stet-9b`) en la informacion disponible. Por nomenclatura y tamano se trata de un modelo de aproximadamente 9.000 millones de parametros; la model card no documenta si es denso o Mixture of Experts, ni su ventana de contexto, composicion del dataset, numero de tokens de entrenamiento o si hubo RLHF/DPO.
+La informacion disponible no detalla la arquitectura interna ni el proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se documenta es la organizacion en dos componentes: un editor principal cuantizado a Q4_K_M que genera el borrador y un adaptador LoRA en F16 que actua como auditor. Ambos se cargan en un unico servidor llama.cpp y la pasada de auditoria compara el borrador con el texto fuente para devolver, si procede, un pasaje corregido.
 
-La innovacion destacable de esta publicacion es operativa y de producto mas que arquitectonica: el diseno de dos pasadas con un editor y un auditor en forma de adaptador LoRA de 80 MB, empaquetados ambos como GGUF para ejecutarse en un unico servidor llama.cpp. El autor indica que intento dos conversiones de terceros de 3,93 GB y ninguna pudo cargar el auditor sin modificarlo, lo que sugiere que la pareja editor-auditor tiene un acoplamiento especifico de versiones.
+El autor advierte que dos conversiones GGUF de terceros de 3,93 GB no pudieron cargar el auditor sin modificaciones, por lo que el flujo de dos pasadas debe hacerse con los dos ficheros publicados en este repositorio. Tambien indica que el auditor requiere el editor para funcionar y no puede ejecutarse de forma autonoma.
 
 ## Capacidades
 
-- Edicion y reescritura de prosa en ingles manteniendo hechos materiales, cifras, unidades y cualificaciones.
-- Correccion de textos con errores (proofreading) y correccion factica contra una fuente dada.
-- Auditoria opcional en dos pasadas: el auditor compara el borrador con la fuente y puede devolver el pasaje corregido.
-- Transformacion de notas fuente en parrafos coherentes sin anadir suposiciones ni explicaciones.
-- Compatible con Ollama y llama.cpp; soporta el parametro de control de razonamiento estilo `--think=false` en Ollama (etiquetas think).
-- Redaccion tecnica y de soporte (tags: technical-writing, writing-assistant, source-faithful).
-- Capacidades observadas en pruebas del autor: con prompt enfocado consigue 8/12 correcciones exactas en texto de ayuda de Obsidian y mantiene intactas 12/12 lineas publicadas.
-- No se documentan capacidades de codigo, matematicas, vision, audio, tool calling ni agentes multi-paso.
+- Reescritura de prosa en ingles a partir de notas fuente, con instruccion de preservar hechos, nombres, cifras, unidades y cualificaciones.
+- Correccion de estilo y proofreading sobre borradores existentes.
+- Edicion factual: comprobacion del borrador contra el texto de origen mediante el auditor opcional.
+- Generacion de texto de un solo parrafo o pasaje a partir de material estructurado.
+- Flujo en dos pasadas (editor + auditor) dentro de un mismo servidor llama.cpp.
+- Ejecucion local via llama.cpp y Ollama.
+- Modo de razonamiento desactivable en Ollama (`--think=false`); la model card menciona etiquetas think.
+- Soporte de tool calling, agentes, vision, audio y capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Edicion de articulos tecnicos: el modelo reescribe parrafos manteniendo cifras y cualificaciones exactas, adecuado para documentacion donde alterar un numero o un "solo en modelos grandes" cambia el significado.
-- Revision de notas internas: entrada de notas desordenadas y salida de un parrafo limpio usando solo los hechos dados, sin inventar contexto.
-- Correccion factica asistida de borradores: flujo de dos pasadas (editor Q4_K_M + auditor F16) para detectar discrepancias entre el borrador y la fuente.
-- Control de calidad editorial en local: integrable como paso previo a publicacion en un pipeline de contenidos, ejecutando el par completo en ~5,7 GB de pesos.
-- Correccion estilistica en herramientas de escritorio: la model card demuestra compatibilidad con Local GPT con Ollama, util para editores Markdown tipo Obsidian (8/12 correcciones exactas con prompt enfocado).
-- Prototipado de asistentes de escritura sin nube: modelos que corren en consumer GPU o Mac con Ollama, apropiado cuando los textos no pueden salir de la organizacion.
-- Generacion de parrafos a partir de fuentes estructuradas: especificaciones, notas de producto o fichas con cifras que deben conservarse literales.
-- Flujo de revision de menciones: borradores con lineas ya correctas que el modelo debe dejar intactas (en prueba del autor, 3/5 pasadas limpias sin reparaciones innecesarias y 12/12 controles sin cambios con prompt enfocado).
-
-Es importante estructurar prompts enfocados: con el prompt por defecto de la herramienta, la prueba de Obsidian registro 0/12 correcciones exactas y 0/12 lineas de control sin cambios, mientras que con prompt enfocado paso a 8/12 y 12/12 respectivamente.
+- Edicion de documentacion tecnica: el modelo reescribe notas de producto o especificaciones en parrafos limpios manteniendo cifras y unidades, como muestra el ejemplo de la model card con tamanos de modelo (210 MB, 620 MB, 2,7 GB) y la recomendacion de GPU.
+- Correccion de articulos y entradas de ayuda: el test con Obsidian Help (12 correcciones y 12 lineas publicadas) muestra un uso realista de proofreading sobre lineas cortas con un prompt enfocado, que logro 8/12 correcciones exactas y 12/12 lineas sin cambios.
+- Preparacion de notas de prensa o resumenes internos: convertir puntos sueltos en un parrafo publicable sin anadir suposiciones, con el auditor comprobando que no se pierdan matices.
+- Revision de borradores generados por IA: la pasada de auditor detecta errores introducidos y devuelve el pasaje corregido, util en flujos editoriales donde se exige fidelidad a la fuente.
+- Edicion offline con requisitos de privacidad: al ejecutarse en llama.cpp/Ollama, el texto no sale de la maquina, adecuado para documentacion confidencial.
+- Preprocesado en pipelines de publicacion: integracion del editor Q4_K_M en un script que normalice borradores antes de pasar por revision humana, con el auditor como segundo filtro opcional.
+- Asistencia a redaccion tecnica en ingles: redaccion de parrafos a partir de fichas de producto, changelogs o notas de version, con instruccion explicita de no anadir explicaciones.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados, `verified: false`), todos sobre pruebas locales propias y no comparables con productos:
+Datos declarados por el autor (no verificados) en el model-index y la model card:
 
-| Prueba | Metrica | BF16 original | Q4_K_M GGUF |
-|---|---|---|---|
-| Test local Strange Lab (5 ediciones y 9 borradores) | Descarga de pesos editor + auditor | 18,07 GB | 5,71 GB |
-| Test local Strange Lab | Borradores con errores corregidos sin anadir errores | 2/4 | 2/4 |
-| Test local Strange Lab | Borradores limpios pasados sin reparacion innecesaria | 3/5 | 3/5 |
-| Test local Strange Lab | Ediciones que retienen todos los hechos y cualificaciones | 4/5 | 4/5 |
-| Obsidian Help, prompt por defecto | Correcciones exactas | — | 0/12 |
-| Obsidian Help, prompt por defecto | Lineas publicadas sin cambios | — | 0/12 |
-| Obsidian Help, prompt por defecto | Timeouts en 24 intentos a 115 s | — | 1 |
-| Obsidian Help, prompt enfocado | Correcciones exactas | — | 8/12 |
-| Obsidian Help, prompt enfocado | Lineas publicadas sin cambios | — | 12/12 |
-| Obsidian Help, prompt enfocado | Timeouts en 24 intentos a 115 s | — | 0 |
+| Prueba | Resultado | Notas |
+|---|---|---|
+| Prueba local Strange Lab — Q4_K_M editor + F16 auditor | 5,71 GB | Peso combinado del par en GGUF |
+| Prueba local Strange Lab — BF16 original | 18,07 GB | Referencia de pesos |
+| Ediciones que conservan todos los hechos y cualificaciones materiales | 4/5 | Mismo resultado en BF16 y GGUF |
+| Borradores defectuosos corregidos sin introducir nuevos errores | 2/4 | Mismo resultado en BF16 y GGUF |
+| Borradores limpios aprobados sin reparacion innecesaria | 3/5 | Mismo resultado en BF16 y GGUF |
+| Obsidian Help, prompt integrado — correcciones exactas | 0/12 | Stet Q4 en Local GPT 4.3.13 con Ollama, sin auditor |
+| Obsidian Help, prompt integrado — lineas publicadas sin cambios | 0/12 | |
+| Obsidian Help, prompt integrado — timeouts | 1/24 intentos | Limite de 115 segundos |
+| Obsidian Help, prompt enfocado — correcciones exactas | 8/12 | |
+| Obsidian Help, prompt enfocado — lineas publicadas sin cambios | 12/12 | |
+| Obsidian Help, prompt enfocado — timeouts | 0/24 intentos | Limite de 115 segundos |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso en disco de los archivos: editor Q4_K_M 5.629.108.800 bytes (~5,63 GB) mas auditor F16 80.243.648 bytes (~80 MB); total 5.709.352.448 bytes (~5,71 GB). El repositorio completo ocupa 5,7 GB.
-- VRAM/RAM para inferencia: no disponible de forma explicita; la model card indica que la memoria en tiempo de ejecucion depende de la configuracion del servidor. Como referencia de peso, el editor Q4_K_M ronda 5,6-6 GB y el auditor apenas 80 MB.
-- Cabe en consumer GPU: si el editor Q4_K_M se carga completo en una GPU con 8 GB o mas de VRAM; en GPUs con menos memoria puede ejecutarse via el auditor primero en Unsloth Studio o con offloading en llama.cpp. El autor sugiere seleccionar el auditor de 80 MB primero en maquinas pequenas.
-- El auditor necesita el editor para funcionar; el archivo F16 de 80 MB no corre por si solo aunque el Hub liste 40,1 M de parametros.
-- Opciones de despliegue: llama.cpp (servidor unico para dos pasadas enol) y Ollama (`ollama pull hf.co/strangelab/stet-9b-GGUF:Q4_K_M`). En Ollama, el autor recomienda ejecutar con `--think=false`. Tambien probado en Local GPT (version 4.3.13) con Ollama.
-- Latencia: en la prueba de Obsidian con 24 intentos a limite de 115 s, hubo 1 timeout con prompt por defecto y 0 con prompt enfocado; no se publican throughputs ni tokens por segundo.
-- Advertencia de descarga: si aparece F16 como opcion, cambiar a Q4_K_M antes de descargar (la F16 es el auditor, no el editor).
+- VRAM/RAM para el editor Q4_K_M: fichero de 5,63 GB; el autor indica que el par completo editor-auditor pesa 5,71 GB y que la memoria en ejecucion depende de la configuracion del servidor. No se proporciona una cifra exacta de VRAM.
+- Auditor F16: 80 MB, requiere el editor cargado; Unsloth Studio puede seleccionar primero el auditor en maquinas pequenas.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible; el autor menciona ejecucion en Mac con Ollama 0.40.22 y el uso de llama.cpp.
+- Opciones de despliegue: llama.cpp (servidor unico para editor y auditor), Ollama (`ollama pull hf.co/strangelab/stet-9b-GGUF:Q4_K_M`), Local GPT 4.3.13 con Ollama y Unsloth Studio.
+- Latencia y throughput: no disponible; el test con Obsidian Help registro 1 timeout de 24 intentos con limite de 115 segundos usando el prompt integrado y 0 con el prompt enfocado.
+- Aviso de compatibilidad: dos conversiones GGUF de terceros de 3,93 GB no cargaron el auditor sin cambios; usar los ficheros del repositorio.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos tecnicos publicados del modelo base ni de benchmarks comparativos con alternativas. A continuacion se compara lo poco disponible:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Stet-9B GGUF (Q4_K_M + auditor) | 9B (segun ID; no disponible el recuento | no disponible | 4/5 fidelidad factual, 2/4 reparaciones, 3/5 aprobados | Apache 2.0 | Hugging Face, Ollama, llama.cpp |
+| Stet-9B BF16 original | 9B | no disponible | Mismos resultados declarados que la version Q4_K_M | Apache 2.0 | Hugging Face (5 shards + auditor) |
+| Byline-9B Humanizer GGUF | 9B (no disponible el recuento | no disponible | no disponible | no disponible | Hugging Face, Ollama |
 
-| Aspecto | stet-9b-GGUF (Q4_K_M + auditor) | stet-9b BF16 (original) | byline-9b-humanizer-GGUF (mismo autor) |
-|---|---|---|---|
-| Tamano de pesos | 5,71 GB | 18,07 GB | no disponible |
-| Tipo de tarea | Edicion fiel a la fuente con auditor | Edicion fiel a la fuente con auditor | Humanizacion de borradores IA |
-| Despliegue | llama.cpp, Ollama | llama.cpp (shards) | Ollama |
-| Licencia | Apache 2.0 | Apache 2.0 | no disponible |
-| Resultado en test local | 2/4 correcciones, 3/5 limpias, 4/5 hechos | 2/4 correcciones, 3/5 limpias, 4/5 hechos | no disponible |
-
-No hay datos para comparar con otros modelos de edicion de la misma categoria (parametros exactos, contexto, benchmarks estandar).
+El autor menciona Byline GGUF como alternativa para reescrituras mas extensas de borradores generados por IA; no se ofrecen datos comparativos adicionales en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: lengua declarada unica; cualquier texto en otro idioma queda fuera de su alcance documentado.
-- Sesgos conocidos: no documentados; al ser un modelo de texto en ingles entrenado por terceros, no se garantiza neutralidad ni ausencia de sesgos de idioma o estilo.
-- Riesgo de alucinacion: el propio diseno exige auditor para mitigar cambios facticos; aun asi, el test del autor muestra que solo 4/5 ediciones retuvieron todos los hechos y que en 2/4 borradores con errores no se corrigieron completamente sin nuevos fallos. Revisar siempre el resultado.
-- Alto riesgo de inutilidad con prompt generico: con el prompt por defecto de Local GPT en Obsidian, 0/12 correcciones exactas y 0/12 lineas de control sin cambios. Requiere prompts enfocados con instrucciones explicitas de preservar nombres, cifras, unidades y cualificaciones.
-- El auditor F16 de 80 MB no funciona solo; necesita el editor. Dos conversiones GGUF de terceros de 3,93 GB no pudieron cargar el auditor sin modificarlo.
-- La model card indica que la etiqueta `Q4_K_M` es la del editor y que F16 es el auditor; un usuario puede descargar el archivo equivocado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base no tiene informacion publicada sobre su origen de datos, por lo que no puede auditarse la procedencia del entrenamiento.
-- Los resultados del autor son auto-declarados y `verified: false`; no hay benchmarks estandar ni comparadores.
-- Longitud de contexto desconocida: pods de texto largo no han sido evaluados.
-- No apto para uso como chat generalista, codigo, matematicas ni tareas con herramientas: no se documentan esas capacidades.
+- Idioma: solo ingles; no disponible soporte multilingue.
+- Riesgo de edicion no deseada: en el test con Obsidian Help, con prompt integrado no se consiguio ninguna correccion exacta ni se preservaron las 12 lineas publicadas; se recomienda prompt enfocado y revision humana.
+- El auditor F16 no funciona de forma autonoma: necesita el editor; no usar cuantizaciones GGUF de terceros sin verificar la carga del adaptador.
+- El recuento de 40,1 M de parametros del Hub corresponde al adaptador auditor, no al editor; no debe usarse para estimar VRAM.
+- Resultados de benchmarks declarados por el autor y marcados como no verificados.
+- No hay datos publicados sobre sesgos, contexto maximo, latencia ni cuantizaciones alternativas (Q5, Q8, etc.).
+- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de sus terminos.
+- En produccion, conviene revisar la salida antes de publicar y enmarcar la tarea con instrucciones explicitas de preservar hechos, cifras y cualificaciones.
 
 ## Enlaces
 
-- Hugging Face (repo GGUF): https://huggingface.co/strangelab/stet-9b-GGUF
-- Editor Q4_K_M (descarga directa): https://huggingface.co/strangelab/stet-9b-GGUF/resolve/main/stet-9b-Q4_K_M.gguf?download=true
-- Modelo base numérico: https://huggingface.co/strangelab/stet-9b
-- Relación directa de la base: `base_model: strangelab/stet-9b`
-- Modelo previo relacionado: https://huggingface.co/strangelab/byline-9b-humanizer-GGUF
-- Detalles de medición y limitaciones (README en un commit concreto): https://huggingface.co/strangelab/stet-9b-GGUF/blob/fb0ff1eddb12406f5cdf002261c7e1e62087d357/README.md
-- Datos de la prueba Obsidian (interruptor de configuracion y resultado emparejado): https://huggingface.co/strangelab/stet-9b-GGUF/blob/main/obsidian-proofreading.json
+- Repositorio Hugging Face: https://huggingface.co/strangelab/stet-9b-GGUF
+- Modelo base: https://huggingface.co/strangelab/stet-9b
+- Release original (arbol de ficheros): https://huggingface.co/strangelab/stet-9b/tree/58c454b36c1d8e046f6fc377a80477cf88f9abb2
+- Fichero editor Q4_K_M: https://huggingface.co/strangelab/stet-9b-GGUF/resolve/main/stet-9b-Q4_K_M.gguf?download=true
+- Resultados Obsidian Help (JSON): https://huggingface.co/strangelab/stet-9b-GGUF/blob/main/obsidian-proofreading.json
+- README con mediciones y limitaciones: https://huggingface.co/strangelab/stet-9b-GGUF/blob/fb0ff1eddb12406f5cdf002261c7e1e62087d357/README.md
+- Byline GGUF (alternativa del mismo autor): https://huggingface.co/strangelab/byline-9b-humanizer-GGUF

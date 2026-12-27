@@ -5,7 +5,7 @@
   "author": "tori29umai",
   "url": "https://huggingface.co/tori29umai/rfdetr-seg-2xl-manga109s-panel-mask",
   "created_at": "2026-12-26T07:25:22.000Z",
-  "updated_at": "2026-12-26T07:25:45.000Z",
+  "updated_at": "2026-12-26T08:06:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": 41768581,
   "parameters_human": "41.8M",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "tori29umai/rfdetr-seg-2xl-manga109s-panel-mask_v1",
+  "renamed_at": "2026-12-27T14:27:50.741Z",
   "benchmarks": [],
   "sources": []
 }

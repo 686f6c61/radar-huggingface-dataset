@@ -5,7 +5,7 @@
   "author": "qmmughal",
   "url": "https://huggingface.co/qmmughal/urdu-author-attribution",
   "created_at": "2026-12-22T04:09:53.000Z",
-  "updated_at": "2026-12-24T03:00:18.000Z",
+  "updated_at": "2026-12-26T20:11:44.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -30,7 +30,7 @@
     "model-index",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 65,
   "trending_score": 0,
   "parameters": null,

@@ -2,90 +2,92 @@
 
 ## Resumen
 
-`larql/tinystories-33m` es un contenedor VINDEX3 del modelo `roneneldan/TinyStories-33M`, un transformer tipo GPT-Neo de 33 millones de parámetros entrenado por Ronen Eldan y Yuanzhi Li sobre historias sintéticas cortas en inglés. El contenedor lo publica el usuario `larql` para el runtime LARQL (versión 0.7.0 o superior), que expone los pesos originales convertidos de `.bin` de PyTorch a safetensors sin modificar ningún valor, junto con la estructura del modelo como un grafo ejecutable e inspeccionable.
+`larql/tinystories-33m` es un contenedor VINDEX3 del modelo base `roneneldan/TinyStories-33M`, publicado por el usuario larql el 24 de diciembre de 2026. No es un modelo entrenado desde cero: los pesos originales de TinyStories-33M (un GPT-Neo de 33 millones de parámetros entrenado por Ronen Eldan y Yuanzhi Li sobre historias sintéticas cortas) se han convertido del formato `.bin` de PyTorch a safetensors sin modificar ningún valor, y se han empaquetado junto con la estructura del modelo como un grafo ejecutable e inspeccionable para el framework LARQL.
 
-El interés de esta ficha no está en la calidad lingüística del modelo (es un modelo base de escala mínima, entrenado con vocabulario infantil restringido y sin plantilla de chat), sino en su utilidad como banco de pruebas para análisis mecanístico: LQL capture e intervenciones sobre las activaciones, ejecución en CPU y trazabilidad de pesos mediante digests de procedencia.
+La relevancia de esta ficha es de infraestructura más que de capacidad: permite ejecutar el modelo, capturar activaciones con LQL y realizar intervenciones sobre el grafo en CPU, y en Apple Silicon sobre Metal con cuantización a 16 bits. Es útil para experimentos de interpretabilidad, docencia y pruebas de pipelines LARQL con un modelo lo bastante pequeño (33 M de parámetros, 0,3 GB de repositorio) para iterar en local.
 
-Es relevante ahora porque permite experimentar con técnicas de interpretabilidad y edición de modelos sobre un modelo que cabe en 0,3 GB de repositorio, en cualquier portátil, sin GPU y con pesos verificables bit a bit frente al original.
+Se trata de un modelo base sin plantilla de chat: completa texto, no conversa. Requiere LARQL v0.7.0 o superior, y la ruta Metal completa (`larql run --metal`) solo está disponible desde LARQL v0.8.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-Neo (transformer causal decoder-only) |
-| Parametros totales | 33 millones (33M, según el nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no se indica en la información proporcionada) |
-| Tipos de cuantizacion | no disponible como cuantización; el contenedor conserva los pesos originales y ofrece un backend `metal-lowered-f16` que redondea a 16 bits |
-| Idiomas soportados | inglés (implícito en el corpus TinyStories; no se declara lista de idiomas en los metadatos) |
+| Arquitectura | Transformer autoregresivo tipo GPT-Neo (heredada de `roneneldan/TinyStories-33M`) |
+| Parametros totales | 33 millones (33M) |
+| Parametros activos | No aplica: no es MoE |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos en el contenedor sin cambios (precisión original en safetensors); redondeo a 16 bits en la ruta Metal (`metal-lowered-f16`) |
+| Idiomas soportados | Ingles (historias sinteticas cortas); la model card no declara lista de idiomas |
 | Licencia | MIT |
-| Formato de pesos | safetensors (conversión desde `.bin` de PyTorch), empaquetados como contenedor VINDEX3 |
+| Formato de pesos | safetensors dentro de un contenedor VINDEX3 (grafo ejecutable e inspeccionable) |
+| Libreria | larql |
+| Modelo base | roneneldan/TinyStories-33M (commit `2ad0a164221b7c4d21cac7c46aec74f6f98dbfc8`) |
+| Version minima de runtime | LARQL v0.7.0; ruta Metal completa desde v0.8.0 |
+| Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `roneneldan/TinyStories-33M`, un transformer decoder-only de la familia GPT-Neo con 33 millones de parámetros. Fue entrenado sobre TinyStories, un corpus sintético de historias cortas generadas con un vocabulario deliberadamente reducido, con el objetivo de demostrar que un modelo de tamaño muy pequeño puede adquirir fluidez y coherencia narrativa básica cuando la distribución de datos es lo bastante simple.
+El contenedor no introduce cambios en la arquitectura ni en los pesos: reproduce el GPT-Neo de 33 millones de parámetros de `roneneldan/TinyStories-33M`. La aportacion tecnica de este repositorio es la serializacion: los tensores se convierten de `.bin` (PyTorch) a safetensors con todos los valores idénticos y se acompañan de la estructura del modelo como grafo, lo que permite ejecutar el modelo e inspeccionar o intervenir sus componentes mediante LQL. Los digests y la verificacion de la conversion están documentados en el fichero `PROVENANCE.md` del repositorio.
 
-El paquete de `larql` no reentrena el modelo: lo repaqueta. La conversión parte del commit `roneneldan/TinyStories-33M@2ad0a164221b7c4d21cac7c46aec74f6f98dbfc8`, traslada los pesos de `.bin` a safetensors sin alterar valores y añade la estructura como grafo ejecutable. La verificación y los digests de integridad se documentan en `PROVENANCE.md`. No se dispone de información sobre número de tokens de entrenamiento, composición detallada del dataset ni uso de RLHF o DPO; el modelo base es de tipo base, sin ajuste de instrucciones.
+Los datos de entrenamiento, el numero de tokens y la composicion del dataset no se detallan en la informacion disponible de esta ficha; el modelo base se describe como un GPT-Neo entrenado sobre historias sinteticas cortas (TinyStories). Tampoco se documenta en la model card si hubo fases de RLHF, DPO o ajuste por instrucciones; el autor indica explicitamente que es un modelo base sin plantilla de chat. Como innovacion operativa, la ruta de ejecucion con backend `metal-lowered-f16` redondea los pesos a 16 bits y reporta un error maximo de log-probabilidad de 2,6e-2 sobre 300 tokens.
 
 ## Capacidades
 
-- Generación de texto autoregresiva por continuación de secuencia (modelo base, sin plantilla de chat).
-- Captura de activaciones mediante LQL (`LQL capture`) e intervenciones sobre el grafo del modelo.
-- Ejecución en CPU a través del comando `larql run hf://larql/tinystories-33m "<prompt>"`.
-- Ejecución en Apple Silicon desde identificadores de token con el backend `--backend metal-lowered-f16`, que redondea los pesos a 16 bits.
-- Inspección estructural del modelo: los pesos y la topología son accesibles como grafo, lo que habilita análisis mecanístico.
-- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio ni modo de pensamiento; no consta ningún tipo de capacidad multilingüe.
-- Nota: en v0.7.0 la ruta `larql run --metal` no está soportada y rechaza GPT-Neo con un motivo explícito.
+- Generacion de texto: completado autoregresivo de historias cortas y frases sencillas.
+- Captura e intervencion del grafo mediante LQL (el runtime LARQL soporta captura de activaciones e intervenciones).
+- Ejecucion en CPU por defecto.
+- Ejecucion en GPU de Apple Silicon con `larql vindex3 exec --backend metal-lowered-f16` (desde token ids) y con `larql run --metal` (desde LARQL v0.8.0).
+- No dispone de plantilla de chat: no esta disenado para dialogos ni instrucciones en formato conversacional.
+- No se documentan capacidades de tool calling, function calling, uso de agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Análisis mecanístico de circuitos: el grafo ejecutable permite inspeccionar y capturar activaciones capa a capa en un transformer real de 33M, suficiente para localizar cabezas de atención o componentes responsables de rasgos concretos sin coste de GPU.
-- Intervenciones de edición de activaciones en investigación: LQL permite ablate o modificar estados intermedios para estudiar causalidad, con la ventaja de que los checksums de provenencia garantizan que los pesos son los del modelo original.
-- Validación de pipelines de interpretabilidad: al correr en CPU y ocupar 0,3 GB, sirve como caso de prueba determinista y reproducible en tests de regresión de herramientas de análisis antes de escalar a modelos mayores.
-- Docencia y formación en transformers: el modelo aprende y reproduce estructuras narrativas simples en inglés, lo que lo hace adecuado para ilustrar tokenización, probabilidades de continuación y atención en un entorno de laboratorio controlado.
-- Verificación de integridad de conversiones de formato: el contenedor documenta digests y verificación en `PROVENANCE.md`, útil como referencia para auditar pipelines de conversión `.bin` a safetensors en otros modelos.
-- Pruebas de backend y regresiones de runtime: con un error máximo en log-probabilidad de 2,6e-2 sobre 300 tokens en el backend `metal-lowered-f16`, permite validar regresiones numéricas del runtime LARQL en Apple Silicon.
-- Ejecución offline en entornos sin acelerador: al no requerir GPU, encaja en estaciones de trabajo con CPU o en contenedores limitados para prototipos y demos de continuación de texto.
+- Experimentos de interpretabilidad: el contenedor VINDEX3 expone el grafo como estructura inspeccionable y LQL permite capturar activaciones e intervenir componentes, de modo que se puede analizar el comportamiento de un transformer pequeno en CPU sin montar un entorno de entrenamiento.
+- Docencia y formacion en mecanicas de transformers: un modelo de 33 M de parametros y 0,3 GB de repositorio permite ejecutar un transformer completo en un portatil y observar sus nodos internos durante la generacion.
+- Pruebas de integracion de LARQL: sirve como modelo de referencia para validar versiones del runtime (la model card fija un minimo de v0.7.0 y documenta un cambio de comportamiento en v0.8.0 con `--metal`), sin coste de infraestructura.
+- Generacion de historias sinteticas cortas en investigacion sobre datos de entrenamiento: el modelo base esta entrenado sobre TinyStories, por lo que puede usarse para prototipar corpus sinteticos de baja complejidad lexica y gramatical.
+- Comparacion de precision numerica entre backends: la ruta `metal-lowered-f16` reporta un error maximo de log-probabilidad de 2,6e-2 en 300 tokens, lo que permite medir el impacto de redondear a 16 bits frente a la ruta CPU con pesos sin cambios.
+- Automatizacion de pruebas de pipelines de grafos ejecutables: al incluir los digests de conversión en `PROVENANCE.md`, ayuda a verificar que una tuberia de conversion `.bin` a safetensors conserva los valores originales.
+- Educacion sobre licencias abiertas: el contenedor conserva la licencia MIT del modelo base y puede distribuirse en materiales docentes con atribucion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica numerica documentada es el error maximo de log-probabilidad de 2,6e-2 sobre 300 tokens al redondear los pesos a 16 bits en la ruta Metal; no es una comparativa de calidad de tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requerido GPU; el modelo corre en CPU. El repositorio pesa 0,3 GB, lo que da un orden de magnitud del almacenamiento y del pico de memoria en fp32 (unos 132 MB solo de pesos, más activaciones y overhead del runtime).
-- GPU recomendadas: no se especifican; la ruta documentada es CPU.
-- Consumer GPU: no aplica como requisito; el paquete está pensado para ejecución en CPU y, en Apple Silicon, para el backend `metal-lowered-f16` desde token ids.
-- Despliegue: runtime LARQL v0.7.0 o superior (`larql run hf://larql/tinystories-33m ...`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
-- Restricción conocida: `larql run --metal` no funciona con GPT-Neo en v0.7.0; en Apple Silicon debe usarse la ruta `vindex3 exec --backend metal-lowered-f16` partiendo de token ids.
-- Error numérico del backend de 16 bits: 2,6e-2 de error máximo en log-probabilidad medido sobre 300 tokens (dato del autor).
+- VRAM estimada: con 33 M de parametros, los pesos en fp32 ocupan aproximadamente 132 MB y en 16 bits unos 66 MB; el repositorio completo son 0,3 GB. Cabe con holgura en cualquier GPU de consumo moderna.
+- GPU recomendadas: no requiere GPU; la ejecucion por defecto es en CPU. En Apple Silicon se documentan dos rutas: `larql vindex3 exec --backend metal-lowered-f16` (desde token ids) y `larql run --metal` desde LARQL v0.8.0 (LARQL v0.7.0 rechaza esa opcion para este modelo).
+- Cabe en GPU de consumo: si, sin restricciones relevantes de memoria; tambien en Raspberry Pi o portatiles modestos por el tamano de los pesos.
+- Opciones de despliegue: LARQL (v0.7.0 o superior) mediante `larql run hf://larql/tinystories-33m "..."`. El repositorio no documenta otras rutas (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput: no disponibles (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Formato |
 |---|---|---|---|---|---|
-| `larql/tinystories-33m` | 33M | no disponible | VINDEX3 + safetensors, LARQL (CPU) | MIT | Hugging Face, library `larql` |
-| `roneneldan/TinyStories-33M` | 33M | no disponible | Pesos PyTorch `.bin`, transformers | MIT | Hugging Face, pesos originales |
-| `roneneldan/TinyStories-8M` | 8M | no disponible | Pesos PyTorch | MIT | Hugging Face, no verificado en esta búsqueda |
-| `roneneldan/TinyStories-1M` | 1M | no disponible | Pesos PyTorch | MIT | Hugging Face, no verificado en esta búsqueda |
+| larql/tinystories-33m | 33 M | No disponible | MIT | Hugging Face, contenedor VINDEX3 para LARQL | safetensors + grafo VINDEX3 |
+| roneneldan/TinyStories-33M | 33 M | No disponible | MIT | Hugging Face | `.bin` de PyTorch |
+| roneneldan/TinyStories-8M | 8 M | No disponible | MIT | Hugging Face | `.bin` de PyTorch |
 
-La diferencia relevante entre el contenedor de `larql` y el original de `roneneldan` no es de parámetros ni de contexto, sino de formato de ejecución: VINDEX3 ofrece grafo inspeccionable, capturas LQL e intervenciones, y no una API de transformers estándar.
+La diferencia entre el contenedor de larql y el modelo base original es operativa: mismos pesos y misma licencia, pero con safetensors, grafo inspeccionable y soporte de LQL. Frente a la variante de 8 M del mismo linaje, este contenedor mantiene la capacidad del modelo de 33 M a cambio de un repositorio de 0,3 GB. No hay datos de benchmarks publicados en la informacion disponible para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: completa texto y no tiene plantilla de chat ni ajuste de instrucciones, por lo que responde a comandos conversacionales de forma degradada.
-- Dominio estrecho: entrenado con historias sintéticas en inglés de vocabulario restringido; el conocimiento del mundo, el razonamiento factual y el multilingüismo son esencialmente inexistentes. Cualquier pregunta de cultura general produce continuaciones narrativas plausibles pero sin base factual (riesgo alto de alucinación en ese uso).
-- Licencia MIT del modelo base, sin restricciones documentadas para uso comercial; el contenedor repaqueta los mismos pesos bajo la misma licencia.
-- La ruta `larql run --metal` no está soportada para GPT-Neo en v0.7.0; requiere LARQL v0.7.0 o superior y, en Apple Silicon, la ruta alternativa desde token ids.
-- El backend `metal-lowered-f16` introduce redondeo a 16 bits con un error máximo de log-probabilidad de 2,6e-2 sobre 300 tokens: no es adecuado cuando se necesita equivalencia numérica exacta con los pesos originales.
-- El repositorio no declara pipeline ni lista de idiomas; la longitud de contexto no está documentada en la información disponible.
-- Advertencia de reproducibilidad: los pesos se derivan del commit `2ad0a164221b7c4d21cac7c46aec74f6f98dbfc8` del modelo base; otras revisiones del original no están cubiertas por los digests publicados.
+- Modelo base sin plantilla de chat: no responde a instrucciones ni mantiene conversaciones; si se le piden tareas de tipo asistente, el resultado sera una continuacion de texto.
+- Entrenado sobre historias sinteticas cortas y con vocabulario restrigido: el conocimiento de mundo, el razonamiento complejo, el codigo y las matematicas son practicamente inexistentes.
+- Riesgo de alucinacion elevado en preguntas factuales: no hay fase de alineamiento documentada; por ejemplo, la consulta de ejemplo de la model card ("The capital of France is") se plantea como prueba de ejecucion, no como demostracion de conocimiento fiable.
+- Idioma: la model card no declara lista de idiomas; el entrenamiento de TinyStories es en ingles y no hay garantia de comportamiento en castellano.
+- Longitud de contexto no documentada: no se debe asumir una ventana amplia en produccion.
+- Diferencias numericas en la ruta Metal: los pesos se redondean a 16 bits, con un error maximo de log-probabilidad de 2,6e-2 sobre 300 tokens; para resultados que deban corresponderse exactamente con el modelo base, usar la ruta CPU con los pesos sin cambios.
+- Dependencia de version: `larql run --metal` falla en LARQL v0.7.0 y solo funciona desde v0.8.0.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; el contenedor redistribuye los pesos originales bajo esa misma licencia. No se declaran restricciones adicionales.
+- Adopcion practicamente nula en el momento de la ficha: 0 descargas y 0 likes, sin pipeline declarado, por lo que no hay validacion comunitaria de la conversion fuera del `PROVENANCE.md` del autor.
 
 ## Enlaces
 
-- Contenedor en Hugging Face: https://huggingface.co/larql/tinystories-33m
+- Repositorio en Hugging Face: https://huggingface.co/larql/tinystories-33m
 - Modelo base: https://huggingface.co/roneneldan/TinyStories-33M
-- LARQL (runtime): https://github.com/chrishayuk/larql
-- VINDEX3: https://vindex3.org
-- Procedencia y digests: https://huggingface.co/larql/tinystories-33m/blob/main/PROVENANCE.md
+- Sitio de VINDEX3: https://vindex3.org
+- Repositorio de LARQL: https://github.com/chrishayuk/larql
+- Provenance y digests: https://huggingface.co/larql/tinystories-33m/blob/main/PROVENANCE.md

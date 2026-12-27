@@ -2,102 +2,97 @@
 
 ## Resumen
 
-ZONOS3-Small-TTS-Pruned-42B-NVFP4 es un derivado del modelo Zyphra/ZONOS3-Small, un transformer MoE de 61.000 millones de parámetros totales (3.900 millones activos) orientado originalmente a tareas omni (chat, ASR, TTS y captioning), podado físicamente por HectorRguez para conservar únicamente la capacidad de síntesis de voz con clonación. El resultado es un checkpoint de 42.500 millones de parámetros totales y 3.900 millones activos cuya misión es exclusivamente text-to-speech, con 8.272 de los 12.032 expertos enrutados retenidos.
+ZONOS3-Small-TTS-Pruned-42B-NVFP4 es una version podada y orientada exclusivamente a texto-a-voz (TTS) del modelo Zyphra/ZONOS3-Small, publicado por el usuario HectorRguez en Hugging Face. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) que pasa de 61B parametros totales a 42,5B totales con 3,9B activos, mediante la eliminacion de componentes no dedicados a TTS: expertos de chat y ASR, la cabeza `head.text`, el `codec_encoder` y el `teacher`.
 
-La poda se ha realizado mediante interpretabilidad mecanística, identificando los subconjuntos de expertos que participan en la fase de prefill de texto y en la fase de decodificación acústica, y eliminando los dedicados a chat, ASR y captioning. Se preserva la cuantización NVFP4 de entrenamiento (QAT) bit a bit en todos los expertos retenidos, y los pesos densos `lm_dense` se mantienen en BF16 salvo la eliminación de la cabeza de lenguaje de texto `head.text`.
+El objetivo es reducir la huella de memoria para que el modelo quepa en una unica GPU de 32 GB, como una RTX 5090, manteniendo los pesos de los expertos retenidos en formato NVFP4 exactos bit a bit respecto al original y la parte densa (`lm_dense`) en BF16. El modelo pesa 24,80 GiB (21,30 GiB de expertos y 3,50 GiB de denso) frente a los 34,68 GiB del original.
 
-El tamaño total de pesos LM se reduce de 34,68 GiB a 24,80 GiB, y los pesos completos con el decodificador ZAC-1 `keep2` ocupan unos 25,25 GiB, lo que permite despliegue en GPUs de 32 GB de VRAM con batching. La relevancia inmediata radica en que este tipo de poda demuestra que es posible convertir un modelo omni grande en un TTS especializado mucho más ligero sin pérdida medible de calidad en los conjuntos de evaluación del autor.
+Es relevante porque demuestra que es posible recortar sustancialmente un MoE de gran tamano para una tarea concreta (TTS) sin degradar la calidad percibida, con un WER y un UTMOS practicamente identicos en las evaluaciones proporcionadas, y con un pico de VRAM de 29,77 GiB frente a 41,11 GiB en la configuracion evaluada. Soporta diez idiomas y se distribuye con licencia Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con capas GDN y atención; derivado de Zyphra/ZONOS3-Small |
-| Parámetros totales | 42.500 millones (42.5B) |
-| Parámetros activos | 3.900 millones (3.9B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | NVFP4 en expertos (`lm_experts_nvfp4`), BF16 en capas densas (`lm_dense`), decodificador ZAC-1 en fp16 |
+| Arquitectura | Mixture-of-Experts (MoE), transformer con decodificador ZAC-1 y estado GDN |
+| Parametros totales | 42,5B |
+| Parametros activos | 3,9B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (expertos) y BF16 (`lm_dense`); precision mixta |
 | Idiomas soportados | en, es, fr, de, it, pt, ja, zh, ko, ru |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (archivos: `lm_experts_nvfp4.safetensors`, `lm_dense.safetensors`, decodificador ZAC-1) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 29,7 GB |
+| Pipeline | text-to-speech |
+| Libreria | zonos3 |
+| Modelo base | Zyphra/ZONOS3-Small |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ZONOS3-Small es un transformer Mixture-of-Experts con 47 capas MoE, cada una con 256 expertos enrutados (12.032 expertos totales), que combina capas GDN (Gated Delta Network) y capas de atención. Fue entrenado por Zyphra con cuantización NVFP4 (quantization-aware training), de modo que los expertos se almacenan ya en formato NVFP4 (códigos e2m1 empaquetados con escalas de bloque FP8 E4M3 y escalas globales FP32).
+El modelo es una variante podada de Zyphra/ZONOS3-Small, un MoE de 61B parametros del que se han eliminado los componentes ajenos a la sintesis de voz: los expertos de chat y de reconocimiento automatico del habla (ASR), la cabeza de texto `head.text`, el `codec_encoder` y el `teacher`. Tras la poda quedan 42,5B parametros totales y 3,9B activos. Los expertos retenidos conservan los pesos NVFP4 originales de Zyphra sin modificacion (bit a bit), mientras que `lm_dense` mantiene pesos BF16 exactos. El manifiesto de poda, con los indices de expertos conservados por capa (8.272 de 12.032, una media de 176 de 256 por capa) y los digests SHA-256, se incluye en `pruning_manifest.json`.
 
-La poda realizada por HectorRguez se apoyó en el sondeo de los 12.032 expertos a través de 8 regímenes (prefill de prefijo TTS, prefill de texto TTS en inglés, español y multilingüe, decode TTS en 8 idiomas, chat de texto y comprensión ASR). Se detectó que la similitud coseno entre el enrutamiento de prefill de texto y el de decode acústico es de 0,001–0,06 en 41 de las 47 capas, lo que justifica separar el subconsorcio de lectura de texto del de síntesis acústica. Se eliminaron 2.739 expertos estrictamente no-TTS (1.257 de la espina de generación de texto chat+ASR, 823 de chat puro, 348 de ASR puro y 311 inactivos en los 8 regímenes).
-
-La asignación de expertos retenidos por capa es variable (`K_l` entre 119 y 247, media de 176,0), y se preserva la selección top-8 del enrutador sin distorsión mediante `router_bias[pruned] = 1e9`. Las cabezas GDN y de atención se mantienen íntegras (su ablación degradaba la similitud de hablante de 97,98 a 95,90 y el WER de 3,25% a 4,76%).
+La evaluacion end-to-end indicada en la model card se realizo con `zonos3-small-batch` usando decodificador ZAC-1 `keep2`, estado GDN en `fp16` y las mismas semillas que el modelo original. No se proporciona informacion sobre los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO; el modelo hereda el entrenamiento del modelo base Zyphra/ZONOS3-Small, cuyo detalle no figura en la informacion disponible.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en 10 idiomas.
-- Clonación de voz (voice cloning) con referencia de actor.
-- Soporte de etiquetas expresivas: `[laughs]`, `[sighs]`, `[whispering]`, `[chuckles]`.
-- Manejo de números y texto conversacional en inglés y español.
-- Capacidad multilingüe en en, es, fr, de, it, pt, ja, zh, ko, ru.
-- Decodificación acústica mediante el decodificador ZAC-1 (`keep2`).
-- No soporta chat de texto, ASR, captioning de audio ni continuación de texto puro (capacidades deshabilitadas en esta poda).
-- Soporte de batched inference en GPUs de 32 GB de VRAM.
+- Generacion de voz (text-to-speech) a partir de texto en diez idiomas: ingles, espanol, frances, aleman, italiano, portugues, japones, chino, coreano y ruso.
+- Sintesis con decodificador ZAC-1 y estado GDN, segun la evaluacion descrita en la model card.
+- Capacidad multilingue: la model card declara soporte para los diez idiomas indicados.
+- Orientacion exclusiva a TTS: la variante podada elimina los modulos de chat y ASR, por lo que no realiza conversacion de texto ni transcripcion de audio.
+- Soporte de tool calling / function calling: no disponible o no aplicable a un modelo TTS.
+- Soporte de agentes y multi-step reasoning: no disponible o no aplicable a un modelo TTS.
+- Capacidades especiales (modo thinking, vision, audio de entrada): no se documenta ninguno en la informacion disponible; el pipeline declarado es text-to-speech.
 
 ## Casos de uso
 
-- Narración de audiolibros multilingüe: el modelo puede generar capítulos completos de audio con voces clonadas en cualquiera de los 10 idiomas soportados, manteniendo coherencia de timbre a lo largo de pasajes largos (evaluado con 361 pasajes de Moby-Dick y fragmentos de Don Quijote).
-- Asistentes de voz para atención al cliente: integración en sistemas IVR donde el modelo sintetiza respuestas dinámicas con etiquetas expresivas (`[whispering]`, `[laughs]`) para ajustar el tono según la interacción.
-- Accesibilidad y lectura por voz: generación de contenido hablado a partir de texto para personas con discapacidad visual, con clonación de voz para conservar la identidad del locutor original.
-- Doblaje y localización de contenidos: clonación de la voz de un actor en un idioma y síntesis del mismo guion en los 9 idiomas restantes sin cambiar el timbre del personaje.
-- Generación de contenido con voz personalizada: creación de podcasts, anuncios y demos de producto con voces sintéticas reproducibles a partir de unas pocas muestras de referencia.
-- Investigación en TTS y poda de MoE: este checkpoint sirve como caso de estudio reproducible de poda guiada por interpretabilidad mecanística sobre modelos omni, con utilidades de remapeo (`kept_experts`, `expert_remap`) para analizar el enrutamiento.
-- Batching en producción en GPU de 32 GB: el tamaño de ~25,25 GiB permite servir múltiples peticiones simultáneas en una única GPU como A100 40 GB, RTX 6000 Ada o similar.
+- Sintesis de voz en local en una unica GPU de 32 GB: el modelo pesa 24,80 GiB y alcanza un pico de 29,77 GiB en la configuracion `B=64`, `keep2`, `fp16` GDN, por lo que puede desplegarse en una RTX 5090 o similar sin necesidad de clúster.
+- Generacion de audiolibros y narracion por lotes: el modelo admite procesado por lotes (`B=64` en la evaluacion con `zonos3-small-batch`) y bajas tasas de error de palabra (4,90% en Moby-Dick EN, 0,74% en Don Quixote ES), adecuado para convertir textos largos en audio.
+- Voces para asistentes y aplicaciones multilingues: al cubrir diez idiomas, un unico modelo puede servir contenido en ingles, espanol, frances, aleman, italiano, portugues, japones, chino, coreano y ruso.
+- Prototipado de sistemas TTS en investigacion: al ser una variante podada con manifiesto de expertos (`pruning_manifest.json`) y digests SHA-256, facilita reproducir el recorte y comparar resultados frente al modelo base.
+- Despliegue en entornos con restricciones de memoria: los 24,80 GiB de pesos frente a los 34,68 GiB del original permiten ejecutar el modelo en GPUs de 32 GB en lugar de requerir 40-48 GB o mas.
+- Evaluacion de calidad de voz en produccion: el modelo presenta UTMOS de 4,351 en ingles y 2,939 en espanol (frente a 2,909 del original en espanol), util para validar calidad perceptual en un pipeline de TTS.
+- Investigacion sobre poda de MoE en cuantizacion NVFP4: sirve como caso practico de poda selectiva de expertos conservando los pesos NVFP4 originales bit a bit.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks completos en la información disponible. La model card reporta métricas de calidad del autor sobre el checkpoint podado (evaluación con Whi... truncada en la información disponible):
+Los resultados disponibles proceden de la evaluacion end-to-end descrita en la model card con `zonos3-small-batch` (`keep2` ZAC-1, `fp16` GDN, mismas semillas):
 
-- Similitud de hablante base: 97,98; tras ablación del 10% de cabezas GDN: 95,90.
-- WER base: 3,25%; tras ablación del 10% de cabezas GDN: 4,76%.
-- UTMOS de referencia para el fallo de poda ingenua por decode: 4,40 con WER 18%–86%.
-- Reducción de tamaño: `lm_experts_nvfp4.safetensors` de 30,98 GiB a 21,30 GiB (−31,25% / −9,68 GiB); pesos LM totales de 34,68 GiB a 24,80 GiB; con ZAC-1: ~25,25 GiB.
-- Expertos retenidos: 8.272 de 12.032; media 176,0 expertos/capa; rango 119–247.
-- Similitud coseno prefill vs decode: 0,001–0,06 en 41 de 47 capas.
-- Normas de contribución de expertos: variación de hasta 25,8× sobre la mediana, correlación r = 0,195 con frecuencia.
+| Metrica | Zyphra/ZONOS3-Small (61B) | Este modelo (42,5B) |
+|---|---:|---:|
+| Pesos (`lm_experts` + `lm_dense`) | 34,68 GiB | 24,80 GiB (21,30 + 3,50) |
+| Pico de VRAM (`B=64`, `keep2`, `fp16` GDN) | 41,11 GiB | 29,77 GiB |
+| Moby-Dick EN (361 pasajes) WER / UTMOS | 5,05% / 4,351 | 4,90% / 4,351 |
+| Don Quixote ES (16 pasajes) WER / UTMOS | 0,74% / 2,909 | 0,74% / 2,939 |
 
-No se proporcionan datos de benchmarcks estándar como MMLU, HumanEval o GSM8K (no aplicables a un modelo TTS).
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~25,25 GiB para pesos (expertos NVFP4 + densos BF16 + decodificador ZAC-1 fp16), más overhead de activaciones y estado GDN.
-- Permite despliegue con batching en GPUs de 32 GB de VRAM (según el autor).
-- GPUs recomendadas: NVIDIA A100 40 GB, H100, RTX 6000 Ada (48 GB), L40S.
-- No cabe en GPUs consumer con menos de 32 GB; en RTX 4090 (24 GB) requeriría descargar componentes o usar cuantización adicional no incluida en este checkpoint.
-- Compatibilidad de despliegue: `zonos3-small-batch` (repositorio del autor, mencionado en la model card). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI (no disponible).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: pesos de 24,80 GiB; pico medido de 29,77 GiB con `B=64`, decodificador `keep2` y estado GDN en `fp16`.
+- GPU recomendadas: una unica GPU de 32 GB, como la RTX 5090 citada en la model card; no se documentan recomendaciones para A100, H100 ni otras GPU.
+- Cabe en GPU de consumo: si, en una RTX 5090 (32 GB) segun el autor; no se confirma su encaje en GPU de 24 GB.
+- Opciones de despliegue: la model card referencia la libreria `zonos3` y el repositorio `HectorRguez/zonos3-small-batch`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| ZONOS3-Small-TTS-Pruned-42B-NVFP4 (este) | 42,5B total / 3,9B activos | No disponible | Apache-2.0 | Hugging Face | Solo TTS + clonación, 10 idiomas |
-| Zyphra/ZONOS3-Small (base) | 61B total / 3,9B activos | No disponible | Apache-2.0 | Hugging Face | Modelo omni: chat, ASR, TTS, caption |
-| LilDozi/ZONOS3-Small-ASR-56-NVFP4 | No disponible | No disponible | No disponible | Hugging Face | Poda previa solo para ASR en inglés (56 expertos/capa) |
-
-No se dispone de más alternativas técnicas comparables en la información proporcionada.
+| Modelo | Parametros | Formato / pesos | Contexto | Idiomas | Licencia | Pico VRAM |
+|---|---|---|---|---|---|---|
+| Este modelo (42,5B podado, NVFP4) | 42,5B totales / 3,9B activos | safetensors (NVFP4 + BF16) | no disponible | 10 | Apache-2.0 | 29,77 GiB (`B=64`) |
+| Zyphra/ZONOS3-Small (61B) | 61B | NVFP4 (expertos) + BF16 (`lm_dense`) | no disponible | no disponible | Apache-2.0 (segun este modelo derivado) | 41,11 GiB (`B=64`) |
+| Otros modelos TTS de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está limitado a TTS con clonación: chat, ASR, captioning y continuación de texto han sido deshabilitados; no debe usarse para esas tareas.
-- Riesgo de alucinación prosódica o errores de pronunciación en texto fuera de dominio (números, símbolos, lenguas mixtas) no evaluado exhaustivamente.
-- Calidad dependiente de la voz de referencia: la clonación puede verse afectada por la calidad y el idioma de las muestras de audio.
-- No se dispone de evaluación independiente de la poda: las métricas provienen del propio autor, sobre conjuntos de evaluación propios.
-- Idiomas: se declaran 10, pero el calibrador de poda se centró en inglés y español; el rendimiento en el resto de idiomas (fr, de, it, pt, ja, zh, ko, ru) es menos validado.
-- Licencia Apache-2.0 heredada del modelo base, pero al ser un derivado de terceros verificar los términos del repo base Zyphra/ZONOS3-Small antes de uso comercial.
-- La cuantización NVFP4 requiere GPUs NVIDIA con soporte FP4 (Ada o posterior) para aprovechar el formato; en hardware anterior se requiere de-cuantización o recolocación.
-- Sesgos de habla y voz: el modelo puede reproducir sesgos de género, acento o idioma aprendidos de los datos de entrenamiento.
-- No es posible usarlo para transcripción de audio ni para tareas de razonamiento textual: la eliminación de `head.text` y de los expertos de chat hace que esas salidas sean inoperativas.
+- Es un modelo exclusivamente TTS: no realiza chat, razonamiento general ni transcripcion (ASR), porque dichos componentes fueron eliminados en la poda.
+- Riesgo de alucinacion: no se documenta informacion especifica sobre errores de pronunciacion o artefactos; los WER medidos (4,90% en ingles y 0,74% en espanol) indican la tasa observada en los corpus de prueba, no una garantia general.
+- Limitacion de idiomas: solo se declaran diez idiomas; no se documenta cobertura de otros.
+- No se documenta la longitud de contexto maxima del modelo; el rendimiento en textos muy largos no esta verificado en la informacion disponible.
+- Licencia Apache-2.0: permite uso comercial siempre que se cumplan las condiciones de la licencia; el modelo deriva de Zyphra/ZONOS3-Small, por lo que se recomienda revisar tambien las condiciones del modelo base.
+- La evaluacion publicada es limitada (dos corpus, uno de ellos con solo 16 pasajes en espanol), por lo que la robustez en dominios y acentos diversos no esta verificada.
+- Creado con 54 descargas y 1 like en el momento de la consulta; el ecosistema de soporte de la libreria `zonos3` no esta documentado ampliamente.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/HectorRguez/ZONOS3-Small-TTS-Pruned-42B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/HectorRguez/ZONOS3-Small-TTS-Pruned-42B-NVFP4
 - Modelo base: https://huggingface.co/Zyphra/ZONOS3-Small
-- Repositorio de inferencia del autor: https://github.com/HectorRguez/zonos3-small-batch
-- Poda ASR previa: https://huggingface.co/LilDozi/ZONOS3-Small-ASR-56-NVFP4
+- Repositorio de evaluacion y procesado por lotes: https://github.com/HectorRguez/zonos3-small-batch
+- Manifiesto de poda (en el repo): `pruning_manifest.json`

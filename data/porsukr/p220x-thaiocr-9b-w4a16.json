@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "PorsukR/P220X-ThaiOCR-9B-W4A16",
+  "slug": "porsukr-p220x-thaiocr-9b-w4a16",
+  "author": "PorsukR",
+  "url": "https://huggingface.co/PorsukR/P220X-ThaiOCR-9B-W4A16",
+  "created_at": "2026-12-27T12:24:00.000Z",
+  "updated_at": "2026-12-27T13:31:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "th",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "ocr",
+    "thai",
+    "document-understanding",
+    "handwriting",
+    "conversational",
+    "th",
+    "en",
+    "base_model:PorsukR/P220X-ThaiOCR-9B",
+    "base_model:quantized:PorsukR/P220X-ThaiOCR-9B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "compressed-tensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 9060042589,
+  "storage_human": "9.1 GB",
+  "context_length": null,
+  "base_model": "PorsukR/P220X-ThaiOCR-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "PorsukR/P220-ThaiOCR-9B-W4A16 · Hugging Face",
+      "url": "https://huggingface.co/PorsukR/P220-ThaiOCR-9B-W4A16",
+      "snippet": "Oct 31, 2026 · Image-Text-to-Text model with 9B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "P220-ThaiOCR - a PorsukR Collection - Hugging Face",
+      "url": "https://huggingface.co/collections/PorsukR/p220-thaiocr",
+      "snippet": "Oct 31, 2026 · 9B vision-language model for Thai document OCR (printed, handwritten, tables, forms) in BF16, FP8, INT4, NVFP4 …Read more"
+    },
+    {
+      "title": "P220-ThaiOCR-9B-W4A16 API & Inference Endpoint | FriendliAI",
+      "url": "https://friendli.ai/models/PorsukR/P220-ThaiOCR-9B-W4A16",
+      "snippet": "Deploy P220-ThaiOCR-9B-W4A16 with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and …Read more"
+    },
+    {
+      "title": "P220 ThaiOCR 9B by PorsukR — VRAM 19.3GB | LLM Explorer",
+      "url": "https://llm-explorer.com/model/PorsukR%2FP220-ThaiOCR-9B,2SnymKG7L2eH0OuqsG3DrU",
+      "snippet": "P220 ThaiOCR 9B is an open-source 9b LLM by PorsukR. VRAM 19.3GB. Compare benchmarks, capabilities, and deployment …Read more"
+    },
+    {
+      "title": "PorsukR/P220-ThaiOCR-9B-GGUF — Downloads, Growth & Stats",
+      "url": "https://openmodelstats.com/models/porsukr/p220-thaiocr-9b-gguf",
+      "snippet": "P220-ThaiOCR-9B-GGUF is a image text to text model published by PorsukR. OpenModelStats has tracked the model since Oct 31, …Read more"
+    }
+  ]
+}

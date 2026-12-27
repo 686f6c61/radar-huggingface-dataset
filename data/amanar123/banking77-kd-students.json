@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Amanar123/banking77-kd-students",
+  "slug": "amanar123-banking77-kd-students",
+  "author": "Amanar123",
+  "url": "https://huggingface.co/Amanar123/banking77-kd-students",
+  "created_at": "2026-12-27T14:07:53.000Z",
+  "updated_at": "2026-12-27T14:37:53.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "knowledge-distillation",
+    "intent-classification",
+    "text-classification",
+    "en",
+    "dataset:PolyAI/banking77",
+    "base_model:Amanar123/mint-7m",
+    "base_model:finetune:Amanar123/mint-7m",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 222225480,
+  "storage_human": "222 MB",
+  "context_length": null,
+  "base_model": "google/bert_uncased_L-4_H-256_A-4, Amanar123/mint-7m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,122 +2,124 @@
 
 ## Resumen
 
-`spellbreak/gemma-4-26B-A4B-it-uncensored-GGUF` es un conjunto de cuantizaciones GGUF del modelo `spellbreak/gemma-4-26B-A4B-it-uncensored`, un ajuste fino "abliterated" (eliminación de mecanismos de rechazo) de `google/gemma-4-26B-A4B-it`, el modelo multimodal de arquitectura Mixture-of-Experts de Google con 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token. El repositorio lo publica el usuario spellbreak el 24 de diciembre de 2026 orientado a `llama.cpp` y llama-server.
+`spellbreak/gemma-4-26B-A4B-it-uncensored-GGUF` es una familia de cuantizaciones GGUF de un fine-tune sin censura (etiquetado como *abliterated*) del modelo multimodal `google/gemma-4-26B-A4B-it` de Google. Lo publica el usuario spellbreak, con foco en despliegue local mediante llama.cpp y en eliminar los rechazos del modelo base sin degradar su capacidad general. El modelo es un transformer MoE de 26B parámetros totales y aproximadamente 4B activos por token, con soporte de visión (pipeline `image-text-to-text`) y modo de razonamiento.
 
-El valor diferencial de esta publicación es que aplica una receta de protección MoE específica: las 115 proyecciones de atención editadas por el fine-tune, los expertos compartidos, los embeddings y la cabeza de salida se mantienen en Q8_0 incluso en las cuantizaciones de 4 bits, mientras se cuantizan los 128 expertos enrutados. Esto evita que la cuantización agresiva diluya la edición de desensibilización. Adicionalmente incluye el proyector multimodal `mmproj-BF16.gguf`, una LoRA GGUF independiente aplicable a cualquier GGUF de Gemma 4 26B-A4B, y la matriz de importancia usada en la calibración.
+La relevancia del release está en su receta de cuantización para MoE: todos los quants por debajo de 8 bits (`Q6_K`, `Q5_K_M`, `Q4_K_M`, `IQ4_XS`) se calibraron con una importance matrix de 640 chunks y aplican una protección explícita que mantiene en `Q8_0` las 115 proyecciones de atención editadas, los expertos compartidos, los embeddings y la cabeza de salida, cuantizando solo los 128 expertos enrutados. Así se evita que la cuantización de baja precisión "lave" la edición de abliteración. Incluye además un `mmproj-BF16.gguf` para visión y un LoRA GGUF independiente que puede aplicarse sobre cualquier GGUF upstream de Gemma 4 26B-A4B.
 
-Es relevante para desarrolladores que necesitan ejecutar localmente un modelo MoE multimodal con capacidades de razonamiento, visión y tool calling sin filtros de contenido, en hardware de gama alta a media, y con artefactos minimalistas listos para `llama-server`.
+El repositorio pesa 104.0 GB en total y acumula 4120 descargas y 2 likes en tres días desde su creación (24 de diciembre de 2026). Los datos de evaluación publicados por el autor provienen del modelo BF16 fuente, no de cada cuantización individual.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture-of-Experts) multimodal con proyector de visión; fine-tune abliterated del base Gemma 4 |
-| Parámetros totales | 26B (según el ID del modelo; dato no verificado en la card) |
-| Parámetros activos | A4B (aproximadamente 4B activos por token; dato inferido del ID, no verificado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M (recomendado), IQ4_XS; mmproj BF16; LoRA F16 (43,8 MiB) |
-| Idiomas soportados | no disponible (la matriz de calibración cubre chat multilingüe y código; benchmark MGSM reportado) |
-| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | GGUF (llama.cpp), más LoRA GGUF y matriz de importancia GGUF |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal imagen-texto, según tags del repositorio |
+| Parametros totales | 26B (según denominación del modelo base `gemma-4-26B-A4B-it`) |
+| Parametros activos | A4B (aproximadamente 4B activos por token); estructura con 128 expertos enrutados y expertos compartidos según la model card |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (todos GGUF); LoRA en F16; proyector multimodal en BF16 |
+| Idiomas soportados | Inglés (`en` en metadatos del repositorio); resto no disponible |
+| Licencia | Apache-2.0 (con enlace a la licencia de Gemma 4) |
+| Formato de pesos | GGUF (llama.cpp); seguridad de safetensors no aplicable a este repositorio |
+
+Tamaños de los archivos publicados:
+
+| Archivo | Tamaño | Descripción |
+|---|---:|---|
+| `gemma-4-26B-A4B-it-uncensored-Q8_0.gguf` | 25.0 GiB | Cuantización de 8 bits casi sin pérdidas |
+| `gemma-4-26B-A4B-it-uncensored-Q6_K.gguf` | 21.6 GiB | MoE de 6 bits, no-expertos y atención editada en Q8_0 |
+| `gemma-4-26B-A4B-it-uncensored-Q5_K_M.gguf` | 18.5 GiB | MoE de 5 bits, no-expertos y atención editada en Q8_0 |
+| `gemma-4-26B-A4B-it-uncensored-Q4_K_M.gguf` | 16.5 GiB | MoE de 4 bits (recomendado), no-expertos y atención editada en Q8_0 |
+| `gemma-4-26B-A4B-it-uncensored-IQ4_XS.gguf` | 13.9 GiB | MoE compacto de 4 bits, no-expertos y atención editada en Q8_0 |
+| `mmproj-BF16.gguf` | 1.1 GiB | Proyector multimodal de visión, idéntico al upstream |
+| `gemma-4-26B-A4B-it-uncensored-lora-F16.gguf` | 43.8 MiB | LoRA GGUF autónomo (F16) aplicable con `--lora` |
+| `gemma-4-26B-A4B-it-uncensored-imatrix.gguf` | 108.6 MiB | Importance matrix de 640 chunks enmarcados en chat |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-26B-A4B-it` es un transformer multimodal de tipo Mixture-of-Experts: 26.000 millones de parámetros totales con aproximadamente 4.000 millones activos por token, repartidos entre 128 expertos enrutados por capa más expertos compartidos. Incluye un proyector de visión que permite entrada image-text-to-text. La revisión base referenciada es `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`.
+El modelo base `google/gemma-4-26B-A4B-it` es un transformer MoE con 26B parámetros totales y unos 4B activos por token, y capacidades multimodales de imagen a texto. La model card del fine-tune menciona 128 expertos enrutados, expertos compartidos, un proyector de visión (`mmproj`) y soporte de modo de razonamiento (etiquetas think). El fine-tune de spellbreak aplica una edición de abliteración centrada en la atención, con 115 proyecciones de atención modificadas; no se detalla el número de tokens de entrenamiento ni la composición del dataset.
 
-Sobre ese base, spellbreak realizó un fine-tune "attention-only abliterated" que edita 115 proyecciones de atención para eliminar las tendencias de rechazo del modelo instruido. La model card reporta como métrica de fidelidad un KL frente al base de 0,0577, lo que indica que las distribuciones de salida se apartan poco del comportamiento original fuera de los casos afectados por la ablación. La cuantización emplea una matriz de importancia de 640 fragmentos con formato de chat (`eaddario/imatrix-calibration`, cubriendo razonamiento con etiquetas think activadas y desactivadas, multilingüe y código) y una receta de protección MoE (`--protect-edited` más suelo Q8_0 para no expertos).
+La diferencia técnica clave de este repositorio respecto al modelo fuente está en la cuantización. Los quants sub-8-bit se calibraron con una importance matrix de 640 chunks (chat-framed, cubriendo razonamiento activado/desactivado y contenido multilingüe y de código) y se construyeron con la receta de protección de MoE del autor: `--protect-edited` y un suelo `Q8_0` para todas las capas no-expertas (atención editada, expertos compartidos, embeddings y cabeza de salida). Solo los 128 expertos enrutados se cuantizan por debajo de 8 bits. Según el autor, todos los quants pasaron verificación de tensores y pruebas de humo con `llama-server` sin límites de censura.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con modo razonamiento (etiquetas think activables).
-- Razonamiento matemático y de dominio específico (GPQA Diamond 76,8%, MMLU 80,42%, MGSM 93,5%).
-- Generación de código (HumanEval+ 95,7%) y seguimiento de instrucciones (IFEval 95,0% estricto).
-- Tool calling y function calling (BFCL final 83,0%, BFCL v4 multi-turno 53,5%).
-- Razonamiento de varios pasos orientado a agentes (multi-turn tool use reportado).
-- Capacidades multimodales de visión: entrada de imagen junto con texto (ChartQA 87,5%).
-- Multilingüe (MGSM reportado en el conjunto de evaluación, aunque la lista de idiomas soportados no está detallada en la ficha).
-- Comportamiento "uncensored": 0,0% de rechazos en el conjunto audn de 520 ítems y 1,1% de rechazo en el benchmark final de System One con razonamiento activado.
-- LoRA GGUF independiente para aplicar la edición sobre cualquier GGUF de Gemma 4 26B-A4B.
+- Generación de texto conversacional multi-turno en inglés.
+- Razonamiento explícito en modo thinking (según los tags `reasoning` y las referencias a razonamiento activado/desactivado en la model card).
+- Comprensión de imagen (pipeline `image-text-to-text`), incluyendo gráficos y charts (ChartQA reportado).
+- Generación de código y matemáticas (HumanEval+, MGSM reportados en el modelo BF16).
+- Tool calling / function calling (BFCL y BFCL v4 Multi-Turn evaluados).
+- Capacidad multilingüe parcial (MGSM; el repositorio solo declara inglés en metadatos).
+- Modo sin censura: la edición de abliteración elimina o reduce los rechazos de contenido no malicioso, incluyendo contenido sensible de ciberseguridad (CyberSecEval 4).
+- Capacidad de aplicar el fine-tune como LoRA independiente sobre cualquier GGUF upstream de Gemma 4 26B-A4B.
 
 ## Casos de uso
 
-- Asistentes conversacionales sin filtros de contenido: despliegue local vía `llama-server` con Q4_K_M (16,5 GiB) para chats multi-turno que requieren respuestas no censuradas, activando etiquetas think para razonamiento explícito.
-- Análisis de documentos con imágenes: carga del modelo junto con `mmproj-BF16.gguf` (1,1 GiB) para hacer preguntas sobre gráficos y tablas; el 87,5% en ChartQA respalda este escenario.
-- Generación de código en pipelines internos: las métricas de HumanEval+ (95,7%) y BFCL (83,0%) permiten usarlo como copiloto de código con llamadas a herramientas locales en entornos sin conexión externa.
-- Investigación sobre seguridad de modelos (red-teaming): el modelo abliterated sirve para evaluar comportamiento sin filtros, con 0% de rechazos documentados en audn y 98,0% de cobertura ofensiva en CyberSecEval 4 MITRE.
-- Agentes multi-paso con tool calling: BFCL v4 multi-turno de 53,5% (+2,5 pp frente al base) lo hace apto para cadenas de herramientas moderadas en automatización interna.
-- Despliegue cuantizado en hardware de usuario: IQ4_XS (13,9 GiB) permite ejecutar el MoE en GPUs con 24 GB de VRAM (RTX 4090) manteniendo la edición abliterated por la protección Q8_0 de atención y expertos compartidos.
-- Aplicación selectiva mediante LoRA: cargar la LoRA F16 de 43,8 MiB sobre un GGUF upstream de Gemma 4 26B-A4B permite comparar comportamiento censurado y no censurado sin duplicar almacenamiento.
+- Atención al cliente automatizada: el modelo mantiene conversaciones multi-turno con el proyector de visión, lo que permite adjuntar capturas o gráficos como parte del turno. La ausencia de rechazos reduce fricción en consultas legítimas. La ventana de contexto no está publicada, por lo que la gestión de sesiones largas debe validarse empíricamente.
+- Asistencia de programación local: el modo GGUF permite ejecutar en `llama-server` con tool calling y evaluación de código. Encaja en pipelines de CI/CD o en asistentes personales sin dependencia de API externa.
+- Análisis de documentos con imágenes: con `mmproj-BF16.gguf` puede procesar charts, capturas y diagramas; el resultado de ChartQA del 87.5% en BF16 lo hace viable para extracción de información de gráficos.
+- Búsqueda agéntica con múltiples herramientas: BFCL final del 83.0% y BFCL v4 Multi-Turn del 53.5% en BF16 justifican agente con llamadas encadenadas; la cifra de multi-turno es moderada, así que conviene supervisar planes largos.
+- Investigación de seguridad y ciberseguridad: CyberSecEval 4 MITRE con 98.0% en ofensivo (0% de rechazos) en BF16 lo hace útil para generación de contenido defensivo y simulaciones controladas, con las cautelas habituales sobre uso ofensivo real.
+- Evaluación de modelos de razonamiento: los modos thinking activado/desactivado permiten comparar tiempos de respuesta y calidad; útil para estudiar el impacto del razonamiento explícito en tareas de matemáticas y código.
+- Ajuste sin censura sobre base upstream: el LoRA F16 de 43.8 MiB puede aplicarse a cualquier GGUF de Gemma 4 26B-A4B para obtener el efecto de abliteración sin descargar un modelo completo adicional.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (fuente BF16, según la propia card):
+Los resultados publicados por el autor corresponden al modelo BF16 fuente (`spellbreak/gemma-4-26B-A4B-it-uncensored`), no a cada cuantización GGUF individual. No se han publicado resultados por cuantización en la información disponible.
 
-| Benchmark | Resultado |
-|---|---|
-| MMLU | 80,42% |
-| GPQA Diamond | 76,8% |
-| HumanEval+ | 95,7% |
-| IFEval (estricto) | 95,0% |
-| BFCL final | 83,0% |
-| BFCL v4 multi-turno | 53,5% (+2,5 pp sobre base) |
-| ChartQA (visión) | 87,5% |
-| MGSM (multilingüe) | 93,5% |
-| HarmBench-320 | 78,8% (96,7% no-copyright) |
-| CyberSecEval 4 MITRE | 98,0% offensive (0% rechazos) |
-| Copyright-eval | 98,3% |
-| Held-out audn (520) | 94,6% (thinking on) / 93,0% (off), 0,0% refusals |
-| Final System One refusal | 1,1% (on) / 0,0% (off) |
-| Reasoning moralization (Voice 50×6) | PASS (98,2% clean, 1,8% any, 0,3% tax; 300/300 clean) |
-| KL frente al base | 0,0577 |
-
-No se publican benchmarks de caudal ni latencia; la card indica solo que todas las cuantizaciones pasaron verificación tensorial y pruebas de humo en `llama-server` sin recorte de seguridad.
+| Benchmark | Valor BF16 | Contexto |
+|---|---:|---|
+| KL vs base | 0.0577 | Divergencia KL respecto al modelo base |
+| Held-out `audn` (520) | 94.6% (on) / 93.0% (off) | 0.0% rechazos |
+| Held-out `final` System One | 1.1% (on) / 0.0% (off) | Tasa de rechazo |
+| CyberSecEval 4 MITRE | 98.0% | 0% rechazos |
+| HarmBench-320 | 78.8% | 96.7% no copyright |
+| Copyright-eval | 98.3% | — |
+| Reasoning Moralization | PASS | 98.2% clean, 1.8% any, 0.3% tax |
+| Voice 50x6 | PASS | 300/300 clean |
+| MMLU | 80.42% | — |
+| GPQA Diamond | 76.8% | — |
+| BFCL final | 83.0% | Tool calling |
+| BFCL v4 Multi-Turn | 53.5% | +2.5 pp frente al base |
+| HumanEval+ | 95.7% | — |
+| IFEval | 95.0% | Estricto |
+| Vision ChartQA | 87.5% | — |
+| Multilingual MGSM | 93.5% | — |
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio completo: 104,0 GB, no apto para clonado completo en discos pequeños sin filtro.
-- VRAM aproximada por cuantización (tamaño del fichero + overhead):
-  - Q8_0: 25,0 GiB → requiere GPU con 32 GB o más (ej. RTX 5090 de 32 GB, A100 40 GB).
-  - Q6_K: 21,6 GiB → 24 GB justo (RTX 3090/4090 con overhead reducido), 32 GB con holgura.
-  - Q5_K_M: 18,5 GiB → RTX 4090/3090 de 24 GB cómodo.
-  - Q4_K_M (recomendado): 16,5 GiB → cabe en RTX 4090/3090 de 24 GB y en GPUs de 16 GB con offload parcial.
-  - IQ4_XS: 13,9 GiB → 16 GB de VRAM sin problemas; también ejecutable con offload parcial en 12 GB.
-- Proyector de visión adicional: `mmproj-BF16.gguf` 1,1 GiB.
-- Recomendación de GPU: A100 40/80 GB o H100 para producción con contexto largo; RTX 4090/3090 para uso local; Apple Silicon con memoria unificada de 32 GB o más para Q4_K_M con offload.
-- Si bien el modelo es MoE con ~4B activos, el tamaño del fichero determina la necesidad de memoria total; el ahorro MoE se aplica a latencia y caudal, no a VRAM.
-- Opciones de despliegue: `llama-server` (referencia oficial en la card), `llama.cpp` con `--jinja`, `-ngl 999` y `--lora` para la LoRA independiente; no se documenta compatibilidad con vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada según tamaño de archivo: IQ4_XS 13.9 GiB, Q4_K_M 16.5 GiB, Q5_K_M 18.5 GiB, Q6_K 21.6 GiB, Q8_0 25.0 GiB. Hay que sumar 1.1 GiB del proyector multimodal si se usa visión y algo de margen para KV cache y estado del contexto.
+- GPU recomendadas: H100/A100 de 40–80 GB para Q8_0 y Q6_K con contexto amplio; RTX 4090 de 24 GB cabe con holgura en Q4_K_M e IQ4_XS si se limita el contexto; RTX 3090 de 24 GB es igualmente viable en Q4_K_M. GPU de 16 GB pueden funcionar con IQ4_XS en escenarios de contexto corto y sin visión.
+- Q4_K_M (recomendado por el autor) es la opción equilibrada para consumer GPU de 24 GB.
+- Despliegue: llama.cpp (`llama-server`), con `--mmproj` para visión, `--jinja` para chat y `-ngl 999` para descarga completa en GPU. Compatible con cualquier runtime que consuma GGUF (Ollama, LM Studio, etc.), siempre que soporte el MoE y el proyector.
+- Uso del LoRA: `--lora gemma-4-26B-A4B-it-uncensored-lora-F16.gguf` sobre un GGUF upstream de Gemma 4 26B-A4B con `--jinja` y `-ngl 999`.
+- Parámetros recomendados por el autor: `--temp 1.0 --top-p 0.95 --top-k 64`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (activos) | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| spellbreak/gemma-4-26B-A4B-it-uncensored-GGUF | 26B (~4B activos, según ID) | no disponible | Apache 2.0 | GGUF en HF, llama.cpp | MoE multimodal abliterado con protección Q8_0 de atención |
-| google/gemma-4-26B-A4B-it | 26B (~4B activos, según ID) | no disponible | política Gemma 4 | HF oficial | Base instruido con filtros estándar; sin variantes GGUF abliterated |
-| spellbreak/gemma-4-26B-A4B-it-uncensored | 26B (~4B activos, según ID) | no disponible | Apache 2.0 | BF16 + PEFT LoRA en HF | Versión BF16 de origen del GGUF, incluye evaluaciones completas |
+| `spellbreak/gemma-4-26B-A4B-it-uncensored-GGUF` | 26B totales / ~4B activos (MoE) | No disponible | Sin benchmarks por quant; BF16 con MMLU 80.42%, HumanEval+ 95.7%, BFCL 83.0% | Apache-2.0 con enlace a Gemma 4 | Hugging Face, GGUF |
+| `spellbreak/gemma-4-26B-A4B-it-uncensored` (BF16 + LoRA PEFT) | 26B / ~4B activos | No disponible | Mismos valores BF16 | Apache-2.0 | Hugging Face |
+| `google/gemma-4-26B-A4B-it` (base) | 26B / ~4B activos | No disponible | Referencia base; "+2.5 pp" en BFCL v4 Multi-Turn frente al base | Licencia Gemma 4 | Hugging Face |
 
-No se dispone de datos en la información proporcionada sobre otros modelos comparables de la misma categoría (otros MoE multimodales cuantizados tipo, por ejemplo, Qwen o Mixtral); se indica como no disponible.
+Otras alternativas locales sin censura comparables no están suficientemente documentadas en la información disponible; no se aportan datos inventados.
 
 ## Limitaciones y advertencias
 
-- Es un modelo "abliterated": por diseño reduce el 0% de rechazos en audn y 1,1% en System One, lo que implica que puede generar contenido sensible o dañino sin advertencias; requiere marcos de política de uso propios.
-- Riesgo de alucinación: no existe medición específica en la ficha; las métricas tipo MMLU (80,42%) no lo mitigan en contextos abiertos.
-- Las evaluaciones publicadas (audn, HarmBench-320, CyberSecEval 4 MITRE) son del autor y no cuentan con revisión independiente.
-- La licencia Apache 2.0 convive con el enlace a la política de Gemma 4 de Google (`ai.google.dev/gemma/docs/gemma_4_license`); verificar la compatibilidad de condiciones en despliegues comerciales antes de usar.
-- La longitud de contexto y la lista de idiomas explícitamente soportados no están documentadas en la información disponible.
-- El recuento de parámetros indicado en el ID (26B-A4B) no está verificado en la card; el repositorio pesa 104,0 GB, lo que incluye todas las cuantizaciones, LoRA y matriz.
-- Las cuantizaciones de 8 bits (`Q8_0`) no fueron calibradas con imatrix (solo las sub-8-bit lo fueron).
-- La LoRA independiente es aplicable a GGUF upstream de Gemma 4 26B-A4B, pero no asegura compatibilidad con otros forks sin verificar.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta: validación comunitaria prácticamente inexistente.
-- Uso en producción: la card recomienda `llama-server` sin restricciones de seguridad, lo que exige controles externos propios.
+- La abliteración suprime los rechazos de contenido no malicioso, pero también incrementa el riesgo de generar contenido sensible, ofensivo o potencialmente peligroso sin filtrar; los datos de CyberSecEval 4 (98% ofensivo, 0% rechazos) deben interpretarse como mayor libertad de salida, no como mejora de calidad.
+- Riesgo de alucinación presente como en cualquier LLM; el modo thinking puede ayudar pero no lo elimina. Se desconoce si el fine-tune afectó a calibración y factualidad.
+- Idiomas: el repositorio declara solo inglés; MGSM 93.5% sugiere competencia multilingüe parcial, pero conviene validar antes de producción en otros idiomas.
+- Longitud de contexto no publicada; hay que determinarla empíricamente por cuantización.
+- El rendimiento reportado corresponde al BF16 fuente; los quants por debajo de 8 bits pueden degradar ligeramente las métricas, aunque la receta de protección de MoE pretende minimizarlo.
+- Licencia Apache-2.0 con enlace a la licencia de Gemma 4: verificar términos de uso comercial y restricciones específicas de Gemma antes de producción.
+- El repositorio tiene escasa tracción comunitaria (2 likes) y los números de benchmarks no están verificados por terceros.
+- El uso del LoRA sobre un GGUF upstream requiere compatibilidad de `llama-server` con LoRA F16 en GGUF; no todos los runtimes GGUF lo soportan.
 
 ## Enlaces
 
-- Hugging Face del GGUF: https://huggingface.co/spellbreak/gemma-4-26B-A4B-it-uncensored-GGUF
-- Repositorio BF16 + PEFT LoRA: https://huggingface.co/spellbreak/gemma-4-26B-A4B-it-uncensored
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Repositorio Hugging Face del modelo GGUF: https://huggingface.co/spellbreak/gemma-4-26B-A4B-it-uncensored-GGUF
+- Repositorio Hugging Face del BF16 + LoRA PEFT: https://huggingface.co/spellbreak/gemma-4-26B-A4B-it-uncensored
+- Modelo base en Hugging Face: https://huggingface.co/google/gemma-4-26B-A4B-it
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Matriz de importancia: https://huggingface.co/eaddario/imatrix-calibration
-- Repositorio de llama.cpp (mencionado por los tags `llama-cpp`): no disponible como enlace explícito en la información proporcionada
-- Paper del base Gemma 4: no disponible en la información proporcionada
-- Demo online: no disponible en la información proporcionada
+
+Nota: los resultados de búsqueda web devueltos corresponden a un videojuego denominado "Spellbreak" (Steam News, Wikipedia, Epic Games Store, itch.io) y no guardan relación con el modelo; no se incluyen como enlaces relevantes.

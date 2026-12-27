@@ -2,96 +2,96 @@
 
 ## Resumen
 
-IdeaLens-ModernBERT-L-RolesOnly es un clasificador de texto que detecta procedencia de ideas, no de prosa: juzga de quién son las ideas contenidas en un documento, en lugar de quién escribió sus palabras. Lo desarrolla Rishanth Rajendhran (con un equipo de coautores del paper IdeaLens) y se publica como uno de los detectores que acompañan al modelo principal IdeaLens, entrenado sobre el mismo corpus WildOutlines. La relevancia práctica es directa: en un contexto donde la escritura asistida por IA es omnipresente, distinguir "texto generado por IA" de "ideas generadas por IA" evita penalizar a autores humanos que usan herramientas de redacción.
+IdeaLens-ModernBERT-L-RolesOnly es un detector de clasificación de texto desarrollado por rishanthrajendhran (Universidad de Massachusetts Amherst y otros colaboradores segun la cita del paper) que opera a nivel de idea: no juzga quien escribio las palabras de un documento, sino de quien son las ideas que contiene. Un documento cuyas ideas pertenecen a una persona se clasifica como humano aunque buena parte de su prosa haya sido generada por IA. El modelo puntua únicamente la secuencia de etiquetas de rol de un esquema (outline), una etiqueta `[Role]` por linea, con el contenido eliminado.
 
-El modelo es un fine-tuning de answerdotai/ModernBERT-large (encoder transformer) con una cabeza de clasificación de secuencia, de 395,8 millones de parámetros. No lee el documento completo: consume únicamente la secuencia de etiquetas de rol de un esquema (outline) extraído previamente, una etiqueta `[Role]` por línea, con el contenido eliminado. Devuelve P(human) y se marca el documento como IA cuando esa probabilidad cae por debajo de un umbral calibrado (por defecto 0,05082, corte global a una tasa de falsos positivos del 1 %).
+Se trata de un fine-tuning de answerdotai/ModernBERT-large, un transformer encoder con cabeza de clasificación de secuencias, con aproximadamente 395,8 millones de parametros totales y pesos en safetensors. Forma parte de la familia de detectores publicados junto a IdeaLens y se entrena sobre el split de entrenamiento del corpus WildOutlines. Su relevancia actual radica en que propone una alternativa a los detectores de "prosa IA": en lugar de detectar si el texto esta generado por un modelo, intenta estimar la procedencia de las ideas, lo que reduce falsos positivos en documentos cuyo esqueleto argumental es humano pero cuyo estilo ha sido asistido o reescrito con IA.
 
-Su valor reside en la separación de responsabilidades: la extracción del esquema la hace un LLM externo (Gemini 3.7 Flash por defecto) y este modelo solo puntúa la estructura de roles resultante. Eso lo hace extremadamente ligero en inferencia (solo procesa etiquetas, no prosa) y permite calibrar umbrales por formato y por tema sobre 80.000 documentos humanos del split de calibración de WildOutlines.
+El modelo devuelve P(human) y se declara como IA cuando dicha probabilidad cae por debajo de un umbral. El umbral global por defecto es 0,05082, calibrado para una tasa de falsos positivos del 1 % sobre el split de calibracion de 80.000 documentos humanos. Se distribuye bajo licencia MIT y se integra en el paquete `idealens` disponible en PyPI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-large) con cabeza de clasificación de secuencia |
+| Arquitectura | Transformer encoder (ModernBERT-large) con cabeza de clasificacion de secuencias |
 | Parametros totales | 395.833.346 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (heredada de ModernBERT-large; no se explicita en la informacion) |
-| Tipos de cuantizacion | no disponible (pesos safetensors; compatible con text-embeddings-inference y endpoints) |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | CC BY-NC-SA 4.0 (no comercial, atribucion, compartir igual) |
-| Formato de pesos | safetensors (repo de 1,6 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (modelo base ModernBERT-large) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (`en`) segun la model card; el campo `language` del Hub figura como no disponible |
+| Licencia | MIT (modelo base Apache 2.0) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ModernBERT-large, un encoder transformer con atención de contexto largo y sesgos rotatorios posicionales, y le añade una cabeza de clasificación de secuencia. La entrada no es texto libre: es la representación serializada de un outline, es decir, una secuencia de etiquetas de rol (una `[Role]` por línea) con el contenido textual eliminado. La clasificación se reduce así a aprender patrones estructurales de organización de ideas, no de estilo superficial.
+El modelo es un ajuste fino de answerdotai/ModernBERT-large con una cabeza de clasificacion de secuencias. La entrada no es texto libre, sino un esquema (outline) estructurado en el que cada linea contiene una etiqueta de rol (`[Role]`) y se elimina el contenido textual. El clasificador aprende a mapear esa secuencia de roles a una probabilidad P(human) que representa si las ideas del documento pertenecen a una persona o provienen de una IA.
 
-El entrenamiento usa el split de entrenamiento del dataset WildOutlines, con documentos etiquetados según la procedencia de sus ideas. El pipeline completo asigna a cada documento uno de ocho formatos, extrae el outline con un prompt, vocabulario de roles y ejemplos resueltos fijos, y puntúa con este detector. Los umbrales se ajustaron sobre los 80.000 documentos humanos del split de calibración, a tasas de falsos positivos de 0,1 %, 0,5 %, 1 %, 2 %, 5 %, 10 % y 20 %, con cortes globales, por formato y por tema. No se documentan en la informacion disponible detalles sobre volumen de tokens, composición exacta del dataset ni si hubo RLHF o DPO (no aplicable a un clasificador de este tipo).
+El entrenamiento se realiza sobre el split de entrenamiento del dataset WildOutlines, publicado por el mismo autor. Los umbrales de decision se ajustaron sobre el split `calibration` de WildOutlines, que contiene 80.000 documentos humanos, para tasas de falsos positivos del 0,1 %, 0,5 %, 1 %, 2 %, 5 %, 10 % y 20 %, con un umbral global por tasa ademas de umbrales por formato y por tema. La extraccion del esquema se realiza con Gemini 3.7 Flash en el pipeline de referencia, aunque el paquete permite usar Vertex, OpenAI, Anthropic, OpenRouter o un servidor local. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación binaria de procedencia de ideas (humano vs. IA) a partir de la estructura de roles de un documento.
-- Detección a nivel de idea: un documento con ideas humanas se clasifica como humano aunque su prosa haya sido escrita por IA.
-- Soporte de umbrales calibrados a múltiples tasas de falsos positivos (0,1 % a 20 %), con variantes globales, por formato y por tema.
-- Integración con el paquete `idealens` (PyPI) para el pipeline completo: clasificación de formato, extracción de outline y puntuación.
-- Modo de puntuación directa de outlines ya extraídos (`idealens score`).
-- Compatible con text-embeddings-inference y endpoints de Hugging Face.
-- Capacidades multilingües: no, solo inglés.
-- Tool calling, agentes, visión, audio o modo thinking: no disponible / no aplica.
+- Clasificacion binaria a nivel de idea: devuelve P(human) y un veredicto `ai` segun umbral.
+- Analisis de procedencia de ideas en textos largos mediante esquemas de roles, en lugar de analisis superficial de la prosa.
+- Evaluacion condicionada por formato: el paquete aplica umbrales especificos por formato y por tema.
+- Integracion con el pipeline `idealens`: clasifica el formato del documento, extrae el esquema de roles y puntua.
+- Ejecucion en GPU o CPU; el modelo base opera como encoder, sin generacion autoregresiva.
+- Compatibilidad con Text Embeddings Inference y endpoints compatibles del Hub.
+- No soporta tool calling, agentes, vision ni audio, al ser un modelo de clasificacion.
 
 ## Casos de uso
 
-- Moderación de plataformas de publicación: integrar el detector en el pipeline de revisión para marcar documentos cuyas ideas provienen de IA, evitando falsos positivos sobre autores humanos que usan asistentes de redacción. El bajo coste de inferencia (solo etiquetas de rol) permite procesar volúmenes altos.
-- Evaluación académica de autoría: en trabajos largos donde se sospecha uso de IA, analizar la estructura de ideas en lugar del estilo léxico, que es más fácil de parafrasear. El umbral al 1 % de falsos positivos ofrece un punto de partida conservador.
-- Auditoría de contenido editorial: detectar piezas cuyo esqueleto argumental fue generado por IA y luego reescrito por humanos, un caso que los detectores de prosa no capturan.
-- Investigación en procedencia de contenido: usar el modelo como componente de un estudio sobre prevalencia de ideas generadas por IA en corpus web, con calibración específica por dominio mediante `idealens calibrate`.
-- Verificación de originalidad en concursos y convocatorias: aplicar el corte por formato (ensayo, artículo, informe) para adaptar la sensibilidad al tipo de documento.
-- Filtrado de datasets de entrenamiento: descartar documentos con ideas generadas por IA antes de usarlos para entrenar otros modelos, reduciendo contaminación y colapso de diversidad.
-- Análisis de pipelines de redacción asistida: medir qué proporción de la estructura de un documento proviene de sugerencias de IA frente a aportación humana, útil para equipos editoriales.
+- Deteccion de autoría de ideas en ensayos y articulos: clasificar documentos largos a nivel de idea para evitar marcar como IA textos cuyo esqueleto argumental es humano pero cuya redaccion fue asistida.
+- Moderacion editorial en medios digitales: aplicar un umbral con tasa de falsos positivos controlada (por ejemplo, 1 %) antes de marcar contenidos como generados por IA.
+- Trazabilidad de procedencia en entornos academicos: detectar envios con ideas generadas por modelos aunque la prosa haya sido reescrita manualmente.
+- Auditoria de contenido en plataformas de formación: combinar el detector con el formato del documento (ocho formatos reconocidos por el pipeline) para calibrar decisiones por tipo de texto.
+- Analisis de datasets y curación de corpora: filtrar documentos antes de incluirlos en conjuntos de entrenamiento de modelos, usando `idealens score` sobre esquemas ya extraidos.
+- Investigacion en deteccion de IA: servir como componente en estudios comparativos entre detectores de prosa (ProseLens) y de ideas (IdeaLens/ideadet) bajo umbrales comunes calibrados.
+- Sistemas de control de calidad en redaccion asistida: monitorizar si un articulo mantiene una idea original del autor pese a haber sido reescrito con modelos de lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas de detección (AUC, TPR a FPR fijo) más allá de la definición de los umbrales calibrados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 0,8 GB para los pesos (395,8 M de parámetros); el repo completo ocupa 1,6 GB.
-- Cabe en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para trabajos pequeños, según indica la propia model card.
-- GPU recomendadas para producción de alto throughput: A100, H100 o L4, aunque el modelo es lo bastante pequeño para no necesitarlas.
-- Opciones de despliegue: `transformers`, text-embeddings-inference, endpoints de Hugging Face y el paquete `idealens` (con extra `[hf]`).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al procesar solo secuencias de etiquetas de rol, la carga por documento es muy inferior a la de un detector sobre prosa completa.
-- Requisito adicional del pipeline: la extracción de outlines usa por defecto Gemini 3.7 Flash (requiere `GEMINI_API_KEY`) o un proveedor alternativo (Vertex, OpenAI, Anthropic, OpenRouter o servidor local).
+- Parametros: 395,8 millones; el repositorio ocupa 1,6 GB en safetensors (pesos en fp32).
+- VRAM estimada: en fp32, aproximadamente 1,6-2 GB para los pesos, con sobrecarga adicional de activaciones; en fp16/bf16 o int8 puede reducirse a la mitad o menos (cuantizaciones especificas no disponibles).
+- GPU recomendadas: cualquier GPU moderno con al menos 4 GB de VRAM; A100, H100, L4 o RTX 4090 son mas que suficientes.
+- Cabe en GPUs de consumo: si, practicamente cualquier RTX con 4 GB o mas de VRAM.
+- Opciones de despliegue: el paquete `idealens` (PyPI), `transformers` con pipeline de clasificacion, Text Embeddings Inference (tag en el Hub) y endpoint compatible del Hub.
+- Latencia y throughput: no disponible en la informacion proporcionada; la model card indica que cualquier GPU sirve y que una CPU es suficiente para trabajos pequenos.
+- Advertencia operativa: el pipeline completo de extraccion de esquemas usa por defecto Gemini 3.7 Flash (requiere `GEMINI_API_KEY`) u otro proveedor configurado; ese paso domina la latencia total respecto al clasificador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IdeaLens-ModernBERT-L-RolesOnly | 395,8 M | no disponible | Detección de procedencia de ideas (roles) | CC BY-NC-SA 4.0 | Hugging Face, PyPI |
-| IdeaLens (modelo principal) | no disponible | no disponible | Detección de ideas a nivel de documento | no disponible en la informacion | Hugging Face |
-| ProseLens | no disponible | no disponible | Detección de procedencia de prosa | no disponible en la informacion | Hugging Face |
-| Detectores de texto IA basados en prosa (p. ej. clasificadores sobre encoders) | variable | variable | Detección de texto generado por IA | variable | variable |
+| IdeaLens-ModernBERT-L-RolesOnly | 395,8 M | Clasificador de roles (ideas) | P(human) sobre secuencia de roles | MIT | Hugging Face (este modelo) |
+| IdeaLens (principal) | no disponible | Detector a nivel de idea | Documentacion completa del pipeline | no disponible | Hugging Face (rishanthrajendhran/IdeaLens) |
+| ProseLens | no disponible | Detector a nivel de prosa | Deteccion clasica de texto IA | no disponible | Hugging Face (rishanthrajendhran/ProseLens) |
+| answerdotai/ModernBERT-large (base) | ~395 M | Encoder generalista | Modelo base sin cabeza de deteccion | Apache 2.0 | Hugging Face |
 
-La comparativa cuantitativa con alternativas de la misma categoría no está disponible en la informacion proporcionada; los dos modelos relacionados (IdeaLens y ProseLens) forman parte de la misma familia y no se detallan sus especificaciones.
+No se dispone de datos de rendimiento numerico para estos modelos en la informacion proporcionada, por lo que no es posible comparar metricas como MMLU o tasas de deteccion.
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial sin licencia adicional; además exige atribución y compartir igual.
-- Solo inglés: no soporta otros idiomas, y la model card advierte que para documentos distintos del texto web inglés hay que recalibrar los umbrales con documentos humanos del dominio propio (`idealens calibrate`).
-- Los umbrales no son transferibles entre modelos: un corte ajustado para este detector no sirve para las puntuaciones de otro.
-- Dependencia de un LLM externo para la extracción de outlines: la calidad de la detección depende de la calidad del extractor (Gemini 3.7 Flash por defecto), lo que introduce un coste y una dependencia de proveedor en el pipeline.
-- Riesgo de falsos positivos y negativos inherente a la detección: los cortes están definidos por tasa de falsos positivos, no por garantías de precisión; el 1 % global es un punto de partida, no una garantía.
-- Sesgos no documentados en la informacion disponible: no se detallan sesgos por dominio, género o registro.
-- Riesgo de alucinación no aplica como tal (es un clasificador), pero sí de clasificaciones erróneas en documentos atípicos o formatos no cubiertos por los ocho formatos del pipeline.
-- Advertencia de uso: la detección de procedencia de ideas no debe usarse como prueba definitiva de autoría sin revisión humana.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: bajo en lo relativo a generacion (el modelo no genera texto), pero la decision de procedencia es probabilistica y depende del esquema extraido por un modelo externo (Gemini 3.7 Flash en la configuracion de referencia), que puede introducir errores.
+- Dependencia del pipeline: el detector solo funciona correctamente si recibe esquemas con el formato, vocabulario de roles y ejemplos con los que se entreno; la model card advierte de que los esquemas deben puntuarse tal como se extraen, sin parafrasear.
+- Transferencia de umbrales: un umbral ajustado para un modelo no es valido para otro; el umbral global por defecto (0,05082) corresponde a un 1 % de falsos positivos en el split de calibracion y debe recalibrarse en dominios distintos del texto web en ingles.
+- Idioma: entrenado solo en ingles; el comportamiento en castellano u otros idiomas no esta documentado.
+- Restricciones de licencia: MIT para este modelo; el modelo base ModernBERT-large es Apache 2.0, por lo que se deben respetar ambas condiciones.
+- Uso en produccion: es un modelo recien publicado (agosto de 2026) con 38 descargas y 0 likes en el Hub; conviene validar exhaustivamente antes de integrarlo en decisiones con impacto.
+- Calibracion: los umbrales por formato y tema provienen de una calibracion concreta sobre WildOutlines; documentos fuera de esa distribucion requieren recalibracion con `idealens calibrate`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rishanthrajendhran/ideadet-modernbert-1m-roles
-- Modelo principal IdeaLens: https://huggingface.co/rishanthrajendhran/IdeaLens
-- ProseLens: https://huggingface.co/rishanthrajendhran/ProseLens
+- IdeaLens (modelo principal): https://huggingface.co/rishanthrajendhran/IdeaLens
+- ProseLens (detector de prosa): https://huggingface.co/rishanthrajendhran/ProseLens
 - Dataset WildOutlines: https://huggingface.co/datasets/rishanthrajendhran/WildOutlines
-- Repositorio GitHub del paquete idealens: https://github.com/RishanthRajendhran/IdeaLens
+- Repositorio del paquete idealens: https://github.com/RishanthRajendhran/IdeaLens
 - Paquete en PyPI: https://pypi.org/project/idealens/
-- Colección IdeaLens: https://huggingface.co/collections/rishanthrajendhran/idealens-6abee785ce6196fc0be9200f
 - Paper (arXiv): https://arxiv.org/abs/2610.06778
-- Modelo base ModernBERT-large: https://answerdotai.github.io/ModernBERT-large (referencia: https://huggingface.co/answerdotai/ModernBERT-large)
-- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Coleccion IdeaLens en Hugging Face: https://huggingface.co/collections/rishanthrajendhran/idealens-6abee785ce6196fc0be9200f
+- Modelo base ModernBERT-large: https://huggingface.co/answerdotai/ModernBERT-large
+- Licencia MIT: https://opensource.org/license/mit

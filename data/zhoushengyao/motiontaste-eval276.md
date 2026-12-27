@@ -2,49 +2,50 @@
 
 ## Resumen
 
-MotionTaste-Eval276 es, pese a su nombre, un paquete de evaluacion completo mas que un modelo aislado: reune un checkpoint afinado de Qwen/Qwen3.5-9B (`checkpoint-798`, 18 GB), un banco de 276 tareas de generacion de video a partir de texto (220 cortos y 56 largos, con 1.204 elementos de verificacion), un harness de agente (`mtfull-agent-v2`) y un entorno de renderizado con Remotion, Chrome y ffmpeg. Lo publica el usuario `zhoushengyao` y esta orientado a medir agentes que producen piezas de motion graphics programaticamente.
+MotionTaste-Eval276 es un paquete de evaluacion publicado por el usuario zhoushengyao que incluye un modelo derivado de Qwen/Qwen3.5-9B mediante ajuste fino, junto con 276 tareas de generacion de video a partir de texto especificamente orientadas a motion graphics con Remotion. El repositorio aloja un checkpoint (checkpoint-798, 18 GB) y un harness de agente (`mtfull-agent-v2`) que automatiza la generacion de videos mediante herramientas, renderizado con Node/Remotion/Chrome/ffmpeg y un protocolo de evaluacion con 1.204 puntos de verificacion.
 
-El problema que aborda es la falta de evaluacion reproducible en el nicho de agentes de motion graphics: el paquete fija protocolo de generacion,评分 mediante un juez externo (codex), huella de integridad del protocolo y condiciones de entorno (Linux x86_64, CUDA 13, GPU H200). Su relevancia actual es metodologica: propone un protocolo cerrado, con 276 tareas y 124 tareas reservadas, y prohíbe explicitamente usar el banco para entrenamiento o ajuste de hiperparametros.
+El objetivo del paquete es medir y comparar la capacidad de distintos modelos para producir animaciones cortas (220 tareas) y largas (56 tareas) de motion graphics a partir de una descripcion textual, empleando un protocolo de puntuacion v2.0 y un juez externo (codex). El checkpoin fue entrenado sobre Qwen3.5-9B, que segun la documentacion soporta un contexto de 262.144 tokens. El repositorio ocupa 19,7 GB y se actualizo el 26 de diciembre de 2026 para corregir un problema de fuentes que afectaba a 29 de los 276 enunciados.
 
-Al estar construido sobre Qwen3.5-9B, hereda la arquitectura y el contexto de su modelo base, con una longitud de contexto declarada de 262.144 tokens en la configuracion de evaluacion. No se publican en la informacion disponible ni la licencia del checkpoint afinado ni evaluaciones propias de este.
+La relevancia ahora estriba en que propone un benchmark reproducible y con conjuntos reservados (276 + 124 tareas excluidas del entrenamiento) para evaluar la capacidad de modelos linguisticos de actuar como agentes generadores de codigo de animacion, un area con pocos estandares publicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-9B; detalles internos no disponibles) |
-| Parametros totales | No disponible de forma explicita; el checkpoint pesa 18 GB (repo total 19,3 GB) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (segun requisitos del entorno de evaluacion) |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en `safetensors` sin cuantizar (18 GB) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible para el checkpoint; la card remite a `LICENSE-Qwen3.5` del modelo base |
-| Formato de pesos | `safetensors` (checkpoint-798, 18 GB); entorno de inferencia vLLM |
+| Arquitectura | Transformer derivada de Qwen/Qwen3.5-9B (detalles de capas y configuracion no disponibles) |
+| Parametros totales | No disponible (modelo base Qwen3.5-9B, 9.000 millones nominales) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens segun la model card |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors, 19,7 GB de repositorio) |
+| Idiomas soportados | No disponibles oficialmente; la documentacion menciona 29 de 276 tareas con texto chino |
+| Licencia | No disponible en el repositorio; remite a `LICENSE-Qwen3.5` del modelo base |
+| Formato de pesos | safetensors (checkpoint-798 en `models/checkpoint-798/`, 18 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto principal es un ajuste fino de Qwen/Qwen3.5-9B en el paso 798, empaquetado como checkpoint en `safetensors`. La model card no detalla la arquitectura interna ni el protocolo de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo que si describe es el sistema que rodea al modelo: un harness de agente llamado `mtfull-agent-v2` que expone herramientas, ejecuta el flujo de aceptacion y dirige la generacion, junto con un entorno de renderizado autocontenido (`runtime.tar.gz`) con Node, Remotion, Chrome, fuentes y ffmpeg.
+El modelo es un ajuste fino (fine-tune) de Qwen/Qwen3.5-9B. La informacion publicada no detalla la arquitectura interna mas alla de heredarla del modelo base, ni documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se empleo RLHF o DPO. El repositorio incluye un checkpoint concreto denominado checkpoint-798, lo que sugiere al menos 798 pasos de entrenamiento, aunque no se especifica ni la metrica ni el esquema de optimizacion.
 
-La innovacion tecnica no esta en el modelo en si, sino en la infraestructura de evaluacion: protocolo 2.0 con reglas en `eval/EVALUATION_V2.md`, verificación por huella del protocolo (el programa se detiene si `repo/` o `/tmp/mtfull-eval` cambian), evaluacion por un juez externo (codex 0.180.0) con acceso a las indicaciones y a fotogramas extraidos, y un modo `pair` para comparaciones directas entre checkpoints. El conjunto de tareas cubre solo texto a video: 220 tareas cortas y 56 largas, con 1.204 elementos de verificacion y 124 tareas adicionales apartadas del entrenamiento.
+Lo especifico del paquete es el harness de agente `mtfull-agent-v2`, que expone herramientas y un flujo de generacion y aceptacion implementado en `repo/mtfull*` con punto de entrada `generate.py`. El entorno de renderizado incluye Node, Remotion, Chrome, fuentes con soporte de chino y ffmpeg. La evaluacion se realiza bajo protocolo v2.0 en `repo/motiontaste/05_Code/workspace/{eval,dataset}` y la especificacion se detalla en `eval/EVALUATION_V2.md`. El repositorio tambien incluye `infer_requirements.txt` con 202 paquetes del entorno vLLM utilizado y un `selftest/` que contiene una generacion grabada para validar el pipeline.
 
 ## Capacidades
 
-- Generacion de codigo y artefactos de motion graphics ejecutables en Remotion a partir de indicaciones de texto.
-- Uso de herramientas (tool calling) a traves del harness `mtfull-agent-v2`: herramientas de agente, ejecucion de comandos y validacion.
-- Razonamiento multietapa orientado a un flujo de trabajo largo: instalacion, generacion de codigo, renderizado y verificación.
-- Generacion de video programatico: no un modelo de difusion de video, sino un agente que escribe y ejecuta proyectos de Remotion para producir las piezas.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Modo "pensamiento" o vision: no disponible; el modelo es de tipo text-generation.
+- Generacion de codigo de animacion para Remotion a partir de instrucciones en lenguaje natural, orientado a motion graphics.
+- Ejecucion como agente con herramientas: el harness `mtfull-agent-v2` define herramientas, flujo de aceptacion y generacion.
+- Razonamiento multi-paso en la produccion de piezas de video de corta (220 tareas) y larga duracion (56 tareas).
+- Manejo de enunciados en chino e ingles (29 de 276 tareas contienen texto en chino), con una correccion especifica de fuentes en la actualizacion del 26 de diciembre de 2026.
+- Compatibilidad con generacion de codigo estructurado en el ecosistema Node/Remotion, por lo que el modelo consume prompts que describen piezas y debe emitir codigo renderizable por ffmpeg y Chrome.
+- Puntuacion automatizada: el paquete integra un evaluador `score.sh` que usa codex como juez (version 0.180.0 en el entorno original) y una modalidad `pair` para comparaciones apareadas.
+- Capacidad de gestionar peticiones de contexto largo gracias a la ventana de 262.144 tokens del modelo base.
+- No se documenta soporte de vision, audio ni funcion calling adicional fuera del harness de agente.
 
 ## Casos de uso
 
-- Evaluacion comparativa de agentes de motion graphics: usando la configuracion de `generate.py` y `score.sh pair`, se pueden comparar dos checkpoints sobre las mismas 276 tareas con un unico juez, lo que permite medir mejoras de ajuste fino sin variaciones de entorno.
-- Generacion automatizada de videos promocionales cortos: el agente escribe una composicion de Remotion a partir de una indicacion, la renderiza con Chrome y ffmpeg en el runtime incluido y entrega un MP4, apropiado porque toda la cadena de renderizado esta empaquetada y es reproducible.
-- Integracion en pipelines de CI/QA para agentes de agentes: el protocolo verifica huellas y hace fallar la ejecucion si el banco o el codigo de evaluacion se modifican, de modo que puede actuar como prueba de regresion de calidad.
-- Investigacion academica reproducible: el paquete publica las tareas, los criterios de verificacion, el manifiesto de las 202 dependencias de inferencia y la configuracion de vLLM, lo que permite replicar resultados en otra maquina con GPU NVIDIA.
-- Generacion de piezas de larga duracion: las 56 tareas largas, combinadas con 262.144 tokens de contexto, permiten mantener planes de proyecto extensos con muchas instrucciones y restricciones simultaneas.
-- Formacion de evaluadores humanos o LLM como juez: el protocolo 2.0, las 1.204 verificaciones y las reglas de `eval/EVALUATION_V2.md` sirven para calibrar jueses automaticos sobre un dominio acotado.
-- Auditoria de leakage: las 124 tareas retiradas (`benchmark_276_removed.txt`) y la prohibicion explicita de entrenar con ellas permiten validar que un agente no ha visto El banco precedente.
+- Evaluacion comparativa de modelos de lenguaje como agentes generadores de motion graphics: los 276 enunciados permiten comparar checkpoints y modelos base en un protocolo cerrado, con 1.204 puntos de verificacion y una tarea ``pair`` para comparaciones apareadas.
+- Investigacion sobre generacion de codigo de animacion: el modelo emite codigo Remotion que se renderiza con Node, Chrome y ffmpeg, permitiendo estudiar la calidad del codigo producido mas alla de la correccion sintactica.
+- Reproduccion de experimentos: el repositorio fija el entorno (202 paquetes en `infer_requirements.txt`), los pesos (checkpoint-798) y el protocolo (`EVALUATION_V2.md`), lo que permite replicar resultados en otra maquina siempre que se cumplan los requisitos de CUDA 13 y Landlock.
+- Formacion de modelos de agentes para motion graphics: las 276 tareas y las 124 reservadas en `benchmark_276_removed.txt` son explicitamente no entrenables, lo que permite construir particiones de desarrollo y evaluacion sin contaminacion.
+- Evaluacion con juez externo: el script `score.sh` coordina el envio de enunciados y fotogramas extraidos a OpenAI, con un presupuesto aproximado de 1,12 millones de tokens por modelo y una modalidad `lite` de 79 tareas para controlar el gasto.
+- Integracion en pipelines de investigacion de video generativo: el harness admite reanudar generaciones interrumpidas y separar resultados por checkpoint (`--out results/798`), lo que facilita barridos hiperparametricos.
 
 ## Benchmarks y rendimiento
 
@@ -52,43 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entorno de referencia documentado: servidor x86_64 Linux con Ubuntu 24.04, GPU NVIDIA H200 (143 GB) y drivers compatibles con CUDA 13.
-- VRAM: el checkpoint pesa 18 GB en `safetensors`; en el servidor de referencia se usan 4 GPU (`--gpus 0,1,2,3`). No se han probado GPUs con menos memoria, por lo que la VRAM minima efectiva no esta documentada.
-- Contexto de 262.144 tokens: el consumo de memoria KV cache crece con el contexto; el uso de H200 sugiere que la ventana completa no cabe en GPU de consumo.
-- Almacenamiento: 19 GB para el paquete mas unos 15 GB libres en `/tmp`; la instalacion inicial requiere red para descargar vLLM y el resto de paquetes declarados en `infer_requirements.txt` (202 paquetes).
-- Sistema operativo: kernel 5.13 o superior con Landlock y soporte de nombres de usuario; con Docker pueden ser necesarios `--security-opt seccomp=unconfined --security-opt apparmor=unconfined`.
-- Despliegue e inferencia: vLLM dentro de `/tmp/mtinfer/bin/python`; el renderizado usa Remotion, Chrome y ffmpeg provistos en `runtime.tar.gz`.
-- Placa de consumo: no disponible; no hay pruebas documentadas con RTX 4090 u otras GPU de gama consumidor.
-- Latencia y throughput: no disponibles.
-- Coste adicional de evaluacion: la puntuacion con codex se envia a OpenAI; con todos los videos validos se estiman unos 11,2 millones de tokens por modelo, y la card recomienda comenzar con el modo `lite` (79 tareas).
+- GPU NVIDIA con drivers compatibles con CUDA 13. El entorno original utilizo una H200 con 143 GB de VRAM; no se han probado tarjetas mas pequenas.
+- Contexto de 262.144 tokens validado en H200; el requisito de VRAM para inferencia con esa ventana completa no esta documentado, solo consta que el checkpoint pesa 18 GB en safetensors.
+- Sistema operativo x86_64 Linux con `/usr/bin/python3` 3.12 o superior (Ubuntu 24.04 recomendado), kernel 5.13 o superior con Landlock y user namespaces habilitados.
+- Docker: con la configuracion por defecto puede bloquear Landlock o los namespaces; la model card sugiere `--security-opt seccomp=unconfined --security-opt apparmor=unconfined`.
+- Disco: 19 GB para el paquete y aproximadamente 15 GB adicionales en `/tmp`; la primera instalacion descarga dependencias de Python como vLLM.
+- Opciones de despliegue: inferencia con vLLM (entorno instalado en `/tmp/mtinfer`), orquestada por `generate.py` con `--gpus` para indicar las tarjetas. No se documenta soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card solo indica que un modelo completo consume aproximadamente 1,12 millones de tokens de juicio con codex cuando las 276 piezas son validas.
+- Para el evaluador se necesita Node, Remotion, Chrome, ffmpeg y fuentes con soporte de chino, ademas de un usuario de codex autenticado mediante `codex login --device-auth`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zhoushengyao/MotionTaste-Eval276 (checkpoint-798) | 9B (base Qwen3.5-9B), checkpoint de 18 GB | 262.144 tokens | Agente de motion graphics en Remotion | No disponible (remite a Qwen3.5) | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen3.5-9B (base) | 9B | No disponible en la informacion | Modelo generico de texto y codigo | `LICENSE-Qwen3.5` | Hugging Face; se menciona como linea base oficial de la evaluacion |
-| Modelos genericos de video texto-a-video (p. ej. difusion de video) | No disponible | No disponible | Generacion directa de video | No disponible | No disponible |
-| Otros harness de agentes de frontend/motion (no identificados en la informacion) | No disponible | No disponible | Agente de codigo sobre librerias de render | No disponible | No disponible |
+| MotionTaste-Eval276 (checkpoint-798) | ~9.000 millones (heredados de Qwen3.5-9B) | 262.144 | Agente Remotion + benchmark de 276 tareas y 1.204 puntos | No disponible en el repo; remite a LICENSE-Qwen3.5 | Repositorio HF (19,7 GB) |
+| Qwen/Qwen3.5-9B (base) | 9.000 millones | 262.144 | Modelo generalista | No indicada en la ficha | Hugging Face (descarga aparte) |
+| Benchmarks genericos de motion graphics | no aplicable | no disponible | No disponible | no disponible | no disponible |
 
-La comparativa natural es con su base Qwen/Qwen3.5-9B, ya que el propio protocolo incluye la linea base para `score.sh pair`. No hay datos publicados que permitan situar el checkpoint frente a otros modelos de la misma categoria.
+La diferencia principal frente al modelo base es el ajuste fino sobre tareas de motion graphics y la disponibilidad del harness de evaluacion. No se han identificado en la informacion disponible otros modelos comparables de la misma tarea con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no disponibles; no se documentan evaluaciones de sesgo en la informacion proporcionada.
-- Riesgo de alucinacion: al ser un agente que genera codigo y composiciones, puede inventar APIs o rutas de Remotion no validas; el harness realiza una fase de verificacion, pero no se documenta la tasa de fallos.
-- Dominio acotado: el banco cubre exclusivamente texto a video (220 tareas cortas y 56 largas); su capacidad fuera de motion graphics en Remotion no esta evaluada.
-- Contexto e idioma: el contexto de 262.144 tokens se declara en la configuracion de evaluacion, pero no se han probado GPUs con menos memoria; los idiomas soportados no se documentan.
-- Licencia: la licencia del checkpoint afinado no figura como campo; la card solo remite a `LICENSE-Qwen3.5`. Antes de cualquier uso comercial o de redistribucion del checkpoint ajustado hay que revisar la licencia del modelo base y la de los componentes de terceros incluidos en `runtime.tar.gz` (Remotion, Chrome, fuentes, ffmpeg), que tienen licencias propias.
-- Uso del banco como datos de entrenamiento: el autor prohibe expresamente entrenar o ajustar hiperparametros con las 276 tareas publidas y con las 124 de `benchmark_276_removed.txt`; hacerlo invalida las comparaciones.
-- Integridad del protocolo: modificar `repo/` o `/tmp/mtfull-eval` hace que la evaluacion se detenga por la verificacion de huella; hay que ejecutar la version intacta.
-- Envios a terceros: el juez es codex de OpenAI, de modo que las indicaciones y los fotogramas extraidos salen a los servidores de OpenAI; el coste estimado es de unos 11,2 millones de tokens por modelo.
-- `/tmp` puede borrarse al reiniciar; los resultados deben guardarse fuera de `/tmp`, aunque los scripts de generacion viven ahi.
-- Requisitos de sistema poco habituales: CUDA 13, kernel 5.13+, Landlock y soporte de nombres de usuario; las configuraciones por defecto de Docker pueden bloquear las ejecuciones.
-- Repositorio recien creado (0 descargas, 0 likes) y actualizacion posterior a la creacion en 15 minutos; no hay evidencia publica de uso ni de validacion externa del paquete.
+- La licencia del propio repositorio no esta publicada; solo se remite a `LICENSE-Qwen3.5`, por lo que los terminos de uso comercial dependen del modelo base y no pueden asumirse sin verificarlos.
+- El repositorio publica las 276 tareas y sus puntos de verificacion, y tambien las 124 tareas de `benchmark_276_removed.txt`, que la model card prohibe usar para entrenar o ajustar parametros. Un uso indebido contamina el benchmark.
+- La actualizacion del 26 de diciembre de 2026 advierte de que los videos generados con el paquete anterior no son comparables con los nuevos por un cambio de fuentes; los resultados antiguos no deben mezclarse con los nuevos.
+- Los requisitos de hardware excluyen tarjetas consumer: la unica configuracion probada es H200 con 143 GB, y no se documenta el comportamiento con GPUs de menor memoria.
+- El juez es externo (codex/OpenAI) y consume aproximadamente 1,12 millones de tokens por modelo; los enunciados y los fotogramas extraidos salen de la maquina local hacia OpenAI.
+- Las pruebas con chino requieren el entorno de fuentes corregido; las tareas sin esa correccion situaban glifos en cuadros vacios, lo que afecta a 29 de los 276 enunciados.
+- No se documentan sesgos especificos ni tasa de alucinacion; dada la generacion de codigo, el modelo puede producir scripts Remotion que compilen pero no representen la intencion del enunciado.
+- Las metricas y los resultados de benchmarks del checkpoint-798 no se publican en la informacion disponible.
+- El conteo de "0 descargas" y "0 likes" indica que el repositorio es reciente y no tiene validacion externa de la comunidad.
 
 ## Enlaces
 
-- [Repositorio en Hugging Face: zhoushengyao/MotionTaste-Eval276](https://huggingface.co/zhoushengyao/MotionTaste-Eval276)
-- [Modelo base: Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)
-- No se han encontrado en la busqueda web otros enlaces (paper, blog, demo, repositorio de GitHub) en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/zhoushengyao/MotionTaste-Eval276
+- Modelo base: Qwen/Qwen3.5-9B (referenciado como `base_model`)
+- Documentacion del protocolo de evaluacion dentro del repositorio: `EVALUATION.md` y `repo/motiontaste/05_Code/workspace/eval/EVALUATION_V2.md`
+- Lista de dependencias de inferencia: `infer_requirements.txt` (202 paquetes)
+- Archivos del paquete: `models/checkpoint-798/`, `data/tasks_276.json`, `repo/mtfull*`, `runtime.tar.gz`, `selftest/`
+- Tareas excluidas del entrenamiento: `benchmark_276_removed.txt`

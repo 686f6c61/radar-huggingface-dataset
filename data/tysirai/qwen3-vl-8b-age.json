@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/Qwen3-VL-8B-Age",
   "created_at": "2026-12-07T22:33:32.000Z",
-  "updated_at": "2026-12-10T16:28:18.000Z",
+  "updated_at": "2026-12-26T18:02:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 921,
+  "downloads_30d": 964,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,
@@ -47,13 +47,13 @@
       "task": null,
       "dataset": "FG-NET",
       "metric": "mae",
-      "value": 3.92
+      "value": 3.94
     },
     {
       "task": null,
       "dataset": "FG-NET",
       "metric": "cs@5",
-      "value": 76.65
+      "value": 75.35
     },
     {
       "task": null,
@@ -65,31 +65,31 @@
       "task": null,
       "dataset": "split0",
       "metric": "cs@5",
-      "value": 64.82
+      "value": 64.67
     },
     {
       "task": null,
       "dataset": "split1",
       "metric": "mae",
-      "value": 5.42
+      "value": 5.41
     },
     {
       "task": null,
       "dataset": "split1",
       "metric": "cs@5",
-      "value": 64.26
+      "value": 64.21
     },
     {
       "task": null,
       "dataset": "split2",
       "metric": "mae",
-      "value": 5.46
+      "value": 5.44
     },
     {
       "task": null,
       "dataset": "split2",
       "metric": "cs@5",
-      "value": 64.62
+      "value": 64.7
     },
     {
       "task": null,
@@ -101,19 +101,19 @@
       "task": null,
       "dataset": "split3",
       "metric": "cs@5",
-      "value": 64.74
+      "value": 64.77
     },
     {
       "task": null,
       "dataset": "split4",
       "metric": "mae",
-      "value": 5.4
+      "value": 5.39
     },
     {
       "task": null,
       "dataset": "split4",
       "metric": "cs@5",
-      "value": 64.55
+      "value": 64.45
     },
     {
       "task": null,
@@ -125,13 +125,13 @@
       "task": null,
       "dataset": "CACD",
       "metric": "cs@5",
-      "value": 51.65
+      "value": 51.86
     },
     {
       "task": null,
       "dataset": "APPA-REAL",
       "metric": "mae",
-      "value": 4.79
+      "value": 4.82
     },
     {
       "task": null,
@@ -143,13 +143,13 @@
       "task": null,
       "dataset": "APPA-REAL",
       "metric": "cs@5",
-      "value": 67.73
+      "value": 67.59
     },
     {
       "task": null,
       "dataset": "age board average",
       "metric": "cs@5, average",
-      "value": 64.3
+      "value": 63.92
     },
     {
       "task": null,

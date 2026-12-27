@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-ablit-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir de `peelsa/Ornith-1.5-35B-A3B-ablit`, un modelo conversacional de tipo mixture-of-experts (MoE) con 35.505.251.456 parametros totales y 3.000 millones de parametros activos, segun la nomenclatura A3B. La variante "ablit" indica que el modelo base ha sido sometido a un proceso de abliteration, una tecnica que elimina direcciones doctrinales de los pesos para reducir los rechazos del modelo (capacidad de negarse a ejecutar peticiones), lo que lo hace interesante para aplicaciones que requieren baja tasa de negativas.
+Ornith-1.5-35B-A3B-ablit-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base peelsa/Ornith-1.5-35B-A3B-ablit, una variante "abliterated" (con las direcciones de rechazo eliminadas del espacio de activaciones) de un modelo de arquitectura Mixture of Experts con 35.505.251.456 parametros totales. El sufijo A3B indica que, en cada paso de generacion, solo se activan aproximadamente 3.000 millones de parametros, lo que reduce el coste computacional de inferencia frente a la cifra nominal del modelo.
 
-El modelo base y las cuantizaciones comparten licencia MIT y estan orientados principalmente al idioma ingles. Este repositorio no contiene los pesos originales en alta precision, sino un conjunto de ficheros GGUF optimizados para inferencia en llama.cpp y clientes compatibles, generados con matrices de importancia (imatrix/i1) para preservar la calidad a tasas de compresion altas.
+La relevancia de esta publicacion es practica: mradermacher ofrece cuantizaciones con matriz de importancia (imatrix) y ponderadas, desde IQ1_S de 7,9 GB hasta Q6_K de 29,3 GB, permitiendo ejecutar un modelo de 35B con activacion dispersa en hardware de consumo o en GPU con memoria limitada mediante llama.cpp y derivados. El autor etiqueta el modelo como "vision model", por lo que los ficheros mmproj necesarios para la torre de vision se distribuyen en el repositorio estatico hermano.
 
-La relevancia de esta ficha radica en que estas cuantizaciones permiten ejecutar un MoE de 35.000 millones de parametros en hardware de consumo o en GPUs con VRAM limitada, manteniendo un coste de activacion equivalente al de un modelo de 3.000 millones de parametros. Todo ello con licencia permisiva y sin necesidad de infraestructura a gran escala.
+El repositorio fue creado el 24 de diciembre de 2026 y actualizado el 25 de diciembre de 2026, acumula 6.106 descargas, no tiene likes y ocupa 381,0 GB. La licencia declarada es MIT y el unico idioma listado en los metadatos es ingles. No se ha publicado model card tecnica detallada del modelo base en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformador; tipo exacto de capas no disponible |
-| Parametros totales | 35.505.251.456 (35,5 mil millones) |
-| Parametros activos | 3.000 millones (orientativo, segun la nomenclatura A3B; no confirmado en la model card) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | i1-Q2_K (13,4 GB), i1-IQ3_M (15,9 GB), entre otras cuantizaciones imatrix listadas; estaticas en el repositorio de cuantizaciones estaticas |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Mixture of Experts, tipo transformer, con ~3B parametros activos (inferido del sufijo A3B) |
+| Parametros totales | 35.505.251.456 |
+| Parametros activos | ~3.000 millones (inferido del sufijo A3B; dato exacto no disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con imatrix: i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; versiones estaticas en repositorio hermano |
+| Idiomas soportados | ingles (segun metadatos) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizacion para llama.cpp); repositorio base en formato Hugging Face (transformers) |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); peso fichero de matriz de importancia de 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) con 35.505.251.456 parametros totales y aproximadamente 3.000 millones de parametros activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamanio. La model card no proporciona detalles sobre el numero de expertos, el numero de capas, el mecanismo de enrutamiento ni la dimension del estado oculto.
+El modelo es una mezcla de expertos MoE, como indica la nomenclatura A3B y el recuento total de 35.505.251.456 parametros con una fraccion activa mucho menor por token. La entrada corresponde al modelo peelsa/Ornith-1.5-35B-A3B-ablit, que a su vez es una variante "abliterated" del Ornith-1.5-35B-A3B: en este tipo de proceso se proyecta y elimina la direccion de rechazo en las activaciones para reducir los bloqueos del modelo base, una tecnica de edicion de pesos sin reentrenamiento completo. La ficha de mradermacher no documenta dimensiones de capas, numero de cabezas, numero de expertos, top-k ni funcion de enrutamiento; estos datos no estan disponibles.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, la presencia de etapas de RLHF o DPO, ni sobre innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. La unica informacion tecnica adicional es que el modelo ha sido objeto de abliteration, un procedimiento de edicion de pesos que proyecta fuera del espacio de representaciones la direccion asociada al rechazo conversacional. Las cuantizaciones de este repositorio aplican matrices de importancia (imatrix) de tipo i1, generadas para preservar mejor el rendimiento en comparacion con cuantizaciones estaticas.
+No se dispone de informacion sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset, la existencia de RLHF, DPO o cualquier etapa de post-entrenamiento, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Las cuantizaciones se generaron con imatrix ponderada, indicada por el flag `weighted/imatrix` de la model card, y con la etiqueta `output_tensor_quantised: 1`. El autor indica que este es un modelo de vision, y que los ficheros `mmproj` correspondientes se alojan en el repositorio estatico `mradermacher/Ornith-1.5-35B-A3B-ablit-GGUF`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con fine-tuning orientado a dialogos (etiqueta conversational).
-- Razonamiento de un solo paso y multi-turno, con contexto conversacional.
-- Soporte de cuantizacion GGUF para ejecucion local en llama.cpp, Ollama y clientes compatibles.
-- Capacidad de ajuste de rechazos mediante abliteration, util para dominios donde el modelo debe responder a peticiones que un modelo alineado podria denegar.
-- Posible capacidad multimodal: la model card indica "This is a vision model - mmproj files (if any) will be in the static repository", lo que sugiere soporte de vision en el modelo base, aunque no se confirma ni se detalla.
-- No se documenta soporte explicito de tool calling, function calling, agentes, razonamiento de multiples pasos con planificacion, ni capacidades de audio.
-- No se documenta un modo de razonamiento o etiquetas think.
+- Generacion de texto conversacional en ingles, etiquetado como `conversational` en los metadatos del Hub.
+- Razonamiento de tipo mixto con activacion dispersa, propia de la arquitectura MoE del modelo base.
+- Capacidad multimodal de vision: el repositorio y la model card indican que se trata de un modelo de vision, con ficheros mmproj en el repositorio estatico.
+- El prefijo "abliterated" indica que se ha aplicado la tecnica de eliminacion de direcciones de rechazo; no hay documentacion tecnica del alcance ni de la metodologia en la informacion disponible.
+- No se documentan capacidades de tool calling, function calling, agentes, generacion de codigo, matematicas ni modos de razonamiento explicitos en la informacion proporcionada.
+- No se documenta soporte multilingue mas alla del ingles listado en los metadatos.
 
 ## Casos de uso
 
-- Asistente conversacional en ingles desplegado en local: al ser un MoE con 3.000 millones de parametros activos y cuantizaciones desde 13,4 GB, permite ejecutar dialogos multi-turno en una GPU de consumo, evitando el coste de API externa.
-- Investigacion sobre alineacion y edicion de pesos: la variante abliterated sirve para estudiar el efecto de la eliminacion de direcciones de rechazo sobre el comportamiento y la calidad del modelo en tareas sensibles.
-- Generacion de texto en entornos con restricciones de privacidad: los ficheros GGUF permiten inferencia completamente local, sin enviar datos a servicios externos.
-- Prototipado de agentes conversacionales con licencia MIT: al ser permisiva, se puede integrar en productos comerciales sin royalties, aunque sin soporte documentado de tool calling.
-- Experimentacion con cuantizacion i1 y matrices de importancia: el repositorio incluye el fichero imatrix (0,5 GB) para generar cuantizaciones propias con tamanios y calidades adaptados al hardware.
-- Evaluacion comparativa de MoE con cuantizaciones bajas (Q2_K, IQ3_M): util para medir la degradacion de calidad en modelos con activacion reducida frente a modelos densos de tamanio similar.
-- Base para fine-tuning en ingles sobre dominios concretos, partiendo del modelo base en transformers y cuantizando posteriormente.
+- Despliegue en estaciones de trabajo con GPU de 24 GB VRAM: usar cuantizaciones i1-Q4_K_S (20,5 GB) o i1-IQ4_XS (19,3 GB) en llama.cpp para ejecutar el modelo en una RTX 4090 o en una RTX 3090 con decodificacion rapida, aprovechando que solo ~3B parametros se activan por token.
+- Inferencia en portatiles o equipos con CPU y poca GPU: las cuantizaciones i1-Q3_K_M (17,3 GB) e inferiores permiten la ejecucion en equipos de 16-24 GB de RAM combinando descarga de capas a CPU.
+- Experimentos de seguridad y alineacion: estudiar el comportamiento de un modelo abliterated respecto a su version base, midiendo la tasa de rechazo en prompts sensibles y la degradacion cualitativa respecto al modelo original.
+- Asistentes conversacionales en ingles con vision: usar el fichero mmproj del repositorio estatico junto con la cuantizacion GGUF para procesar imagenes y contexto textual en entornos de cliente o servidor.
+- Evaluacion de calidad de cuantizacion: comparar la perplejidad y calidad de salida entre cuantizaciones IQ y K para elegir el punto optimo tamano/calidad en produccion, siguiendo las notas del autor sobre IQ3_S frente a Q3_K*, o IQ4_XS frente a Q4_K_S.
+- Integracion en pipelines CI/CD o herramientas de desarrollo mediante servidores compatibles con la API de OpenAI (el tag `endpoints_compatible` indica compatibilidad con endpoints estandar), para pruebas de prompts y generacion de codigo conversacional.
+- Investigacion sobre modelos MoE en formato GGUF: usar el modelo como referencia para medir el comportamiento de kernels MoE en llama.cpp y para generar cuantizaciones propias a partir del imatrix incluido de 0,5 GB.
 
 ## Benchmarks y rendimiento
 
@@ -53,43 +52,50 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 13,4 GB (i1-Q2_K) y 15,9 GB (i1-IQ3_M) solo para los pesos; hay que aniadir la memoria para el contexto KV, que depende de la longitud de contexto (no disponible) y de la arquitectura.
-- GPU recomendadas: una GPU con 16-24 GB de VRAM (RTX 4080, RTX 4090, RTX 3090) puede ejecutar las cuantizaciones i1-IQ3_M e i1-Q2_K con contexto moderado. GPUs de 24 GB o superiores (A6000, A100 de 40/80 GB) ofrecen mayor margen para contexto largo y lotes.
-- GPU de consumo: si, cabe en GPUs de consumo de 24 GB y, con cuantizaciones i1-Q2_K, en GPUs de 16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier cliente compatible con GGUF; el repositorio base usa la libreria transformers.
-- Latencia y throughput: no disponibles; al ser un MoE con 3.000 millones de parametros activos, el coste por token es reducido respecto a un denso de 35.000 millones, pero no hay mediciones publicadas.
-- Tamano total del repositorio: 49,9 GB, lo que incluye todas las variantes de cuantizacion.
+- VRAM estimada para inferencia (segун el fichero y cuantizacion):
+  - i1-IQ1_S: 7,9 GB
+  - i1-IQ2_XXS: 9,9 GB
+  - i1-IQ2_M: 12,1 GB
+  - i1-Q3_K_S: 15,7 GB
+  - i1-Q3_K_M: 17,3 GB
+  - i1-IQ4_XS: 19,3 GB
+  - i1-Q4_K_S: 20,5 GB
+  - i1-Q4_K_M: 21,8 GB
+  - i1-Q5_K_M: 25,5 GB
+  - i1-Q6_K: 29,3 GB
+- Cabe en GPU de consumo en cuantizaciones Q3 a Q4_K_S (RTX 4090, RTX 3090 con 24 GB) y en cuantizaciones IQ2 a IQ3 en tarjetas de 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 3060 de 12 GB). Las cuantizaciones Q5_K_M y Q6_K requieren GPUs de 32 GB o mas (RTX 5090, A100 40 GB, H100).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros servidores basados en llama.cpp que lean GGUF. El repositorio se etiqueta como `endpoints_compatible`, lo que sugiere compatibilidad con clientes de API tipo OpenAI.
+- vLLM y TGI no son los caminos naturales para este artefacto al tratarse de GGUF cuantizado; no hay informacion sobre su soporte en la model card.
+- Latencia y throughput estimados: no disponibles. Con 3B parametros activos, el throughput esperado en una RTX 4090 con Q4_K_M es sensiblemente superior al de un denso de 35B, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-ablit-i1-GGUF | 35,5B (MoE) | ~3B | no disponible | MIT | GGUF en Hugging Face |
-| peelsa/Ornith-1.5-35B-A3B-ablit (base) | 35,5B (MoE) | ~3B | no disponible | MIT | Repositorio original |
-| mradermacher/Ornith-1.5-35B-A3B-ablit-GGUF (estaticas) | 35,5B (MoE) | ~3B | no disponible | MIT | GGUF estaticos |
-| Modelos MoE de ~35B en el ecosistema (Mixtral 8x7B, Qwen MoE) | 35-47B | 12-14B | variable | variable | no disponible para comparacion directa por escasez de datos |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| mradermacher/Ornith-1.5-35B-A3B-ablit-i1-GGUF (este) | 35,5B | ~3B | no disponible | MIT | GGUF con imatrix | Variante abliterated, vision, solo ingles |
+| mradermacher/Ornith-1.5-35B-A3B-ablit-GGUF | 35,5B | ~3B | no disponible | MIT | GGUF estatico | Mismo modelo base, cuantizaciones estaticas; incluye mmproj |
+| peelsa/Ornith-1.5-35B-A3B-ablit | 35,5B | ~3B | no disponible | MIT (segun metadatos) | pesos originales en formato transformer | Modelo base de este repositorio; datos tecnicos no disponibles en la informacion |
 
-La comparativa se limita a las variantes directamente relacionadas. No se dispone de benchmarks publicados que permitan comparar el rendimiento de Ornith-1.5-35B-A3B-ablit con alternativas tipo Mixtral o Qwen MoE. La diferencia principal con la variante estatica es el uso de matrices de importancia (i1), que suele ofrecer mejor calidad por byte en cuantizaciones bajas.
+No hay informacion sobre modelos comparables de la misma categoria o tamano en la busqueda web proporcionada; la comparativa se limita a los artefactos derivados del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles oficialmente; el rendimiento en castellano u otros idiomas no esta documentado y puede ser degradado.
-- La abliteration elimina parcialmente los mecanismos de rechazo, lo que aumenta el riesgo de generar contenido inapropiado o sensible y requiere filtrado adicional en produccion.
-- No hay datos sobre sesgos, tasa de alucinacion ni evaluaciones de seguridad del modelo base.
-- La licencia MIT permite uso comercial, pero el autor del modelo base no ofrece garantias ni soporte.
-- No se documenta la longitud de contexto; planificar despliegues con contexto largo sin validar antes el comportamiento.
-- Las cuantizaciones i1-Q2_K e i1-IQ3_M son de baja precision: la calidad puede degradarse en tareas de razonamiento o codigo frente al modelo en alta precision.
-- La posible capacidad multimodal (vision) no esta detallada; los ficheros mmproj, si existen, estan en el repositorio de cuantizaciones estaticas, no en este.
-- No se documenta soporte de tool calling, agentes ni razonamiento estructurado; no asumir estas capacidades en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por la comunidad.
+- Modelo abliterated: la eliminacion de la direccion de rechazo suele degradar la calidad en tareas de razonamiento, seguridad y coherencia. Ademas reduce los filtros de contenido, lo que puede producir respuestas inadecuadas o inseguras; debe evaluarse antes de cualquier despliegue en produccion.
+- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad, TruthfulQA ni benchmarks de alucinacion en la informacion disponible.
+- Idiomas: los metadatos solo declaran ingles. No hay garantias de calidad en castellano u otros idiomas.
+- Vision: el modelo se etiqueta como modelo de vision, pero los ficheros mmproj se encuentran en el repositorio estatico, no en este; es necesario descargarlos por separado para usar la parte multimodal.
+- Cuantizaciones de muy baja precision (IQ1_S, IQ1_M, Q2_K_S) pueden degradar drasticamente la calidad; el autor las marca como "for the desperate", "mostly desperate" o "very low quality".
+- Licencia MIT: permite uso comercial y modificaciones, pero los metadatos de idioma, tamano y origen siguen siendo escasos; conviene verificar los terminos de los modelos base de la cadena.
+- No se dispone de informacion sobre longitudes de contexto soportadas por el modelo base ni sobre la fidelidad de prompts largos.
+- Al ser un modelo con activacion MoE en GGUF, el rendimiento real depende mucho del backend y de los kernels implantados para capas MoE; versiones antiguas de llama.cpp pueden ser lentas o inestables con esta arquitectura.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Ornith-1.5-35B-A3B-ablit-i1-GGUF
+- Repositorio principal: https://huggingface.co/mradermacher/Ornith-1.5-35B-A3B-ablit-i1-GGUF
 - Modelo base: https://huggingface.co/peelsa/Ornith-1.5-35B-A3B-ablit
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Ornith-1.5-35B-A3B-ablit-GGUF
-- Vista general y lista de descargas: https://hf.tst.eu/model#Ornith-1.5-35B-A3B-ablit-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Ornith-1.5-35B-A3B-ablit-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Ornith-1.5-35B-A3B-ablit-i1-GGUF
+- Guia de uso de GGUF de TheBloke: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

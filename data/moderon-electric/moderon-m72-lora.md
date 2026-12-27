@@ -2,91 +2,91 @@
 
 ## Resumen
 
-moderon-m72-lora es un adaptador LoRA/QLoRA sobre la base Qwen/Qwen2.5-7B-Instruct, desarrollado por MODERON-ELECTRIC para asistir en la programacion de controladores MODERON M72 mediante el lenguaje EEPL dentro del entorno MODERON LOGIC y Visual Studio Code. El adaptador se ha entrenado sobre el dataset MODERON-ELECTRIC/moderon-eepl-sft, compuesto por 132 pares de instruccion y respuesta centrados en EEPL, Modbus y la gama de producto MODERON.
+MODERON M72 LoRA es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen2.5-7B-Instruct, publicado por MODERON-ELECTRIC. Su objetivo es especializar un modelo conversacional generalista de 7.000 millones de parámetros en el dominio de la automatización industrial MODERON M72: registros Modbus, sintaxis y API del lenguaje EEPL, precios de producto y comportamiento como asistente técnico en ruso.
 
-El modelo resuelve un nicho concreto: la generacion asistida de codigo y respuestas tecnicas en un lenguaje propietario de automatizacion industrial, con instrucciones y documentacion en ruso. Al estar construido como adaptador PEFT sobre un modelo denso de 7.000 millones de parametros, permite un despliegue ligero y un ajuste rapido frente a un reentrenamiento completo.
+El adaptador se ha entrenado mediante SFT con QLoRA sobre un corpus propio de 471 pares pregunta-respuesta (versión v2.0 del dataset MODERON-ELECTRIC/moderon-eepl-sft), que incluye cinco programas reales en formato `.es`, estructuras del lenguaje (`import ALL`, `struct`, `func`, `MODBUS_ADD_LOCAL_H_REG`) y salidas analógicas configuradas en milivoltios. Es relevante porque demuestra un caso de despliegue muy ligero (adaptador de aproximadamente 154 MB sobre una base abierta de 7B) para asistentes verticales de automatización industrial en un idioma distinto del inglés.
 
-Su relevancia actual es limitada pero clara para el ecosistema industrial: demuestra un flujo reproducible de instruction tuning (LoRA r=16, alpha=32, QLoRA en 4 bits con TRL SFTTrainer) publicado junto al dataset y las recetas de entrenamiento. No obstante, el propio autor advierte de que el repositorio es un contenedor preparado para recibir los pesos tras el entrenamiento, por lo que la disponibilidad efectiva de los pesos debe verificarse.
+El repositorio ocupa 2,4 GB (fundamentalmente por los pesos del adaptador en safetensors y artefactos asociados), está etiquetado como `text-generation` y `conversational`, y se publica bajo licencia Apache 2.0, compatible con la del modelo base. El autor recomienda explícitamente combinar el modelo con RAG sobre su base de conocimiento (263 pasajes) para garantizar la exactitud factual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-7B-Instruct) con adaptador LoRA PEFT |
-| Parametros totales | 7B en el modelo base; numero de parametros del adaptador no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada del modelo base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | QLoRA 4-bit durante el entrenamiento; cuantizaciones de inferencia no disponibles |
-| Idiomas soportados | ruso (ru) declarado |
-| Licencia | Apache-2.0 (heredada del modelo base); datos bajo CC BY 4.0 |
-| Formato de pesos | adaptador PEFT/LoRA (safetensors, segun el formato estandar de PeftModel); pesos no publicados segun la model card |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-7B-Instruct |
+| Parametros totales | 7B en el modelo base; adaptador LoRA de ~154 MB (r=16, alpha=32, dropout 0.05) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens durante el entrenamiento (el modelo base Qwen2.5-7B-Instruct soporta hasta 32K según su model card original; no confirmado en esta ficha) |
+| Tipos de cuantizacion | Entrenamiento en QLoRA nf4 (4 bits); el adaptador se puede aplicar sobre base en fp16/bf16 o cuantizada con BitsAndBytes |
+| Idiomas soportados | Ruso (etiqueta `ru`); el modelo base Qwen2.5 soporta multitud de idiomas, pero el adaptador está especializado en ruso |
+| Licencia | Apache 2.0 (datos del corpus: CC BY 4.0) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); la base se carga por separado en safetensors |
+| Modulos objetivo LoRA | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Libreria | peft (con transformers y trl para el entrenamiento) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7.000 millones de parametros. El ajuste se realiza mediante LoRA con rango r=16 y alpha=32 en configuracion QLoRA 4-bit, usando SFTTrainer de TRL sobre el dataset MODERON-ELECTRIC/moderon-eepl-sft, que contiene 132 pares de instruccion-respuesta dedicados al lenguaje EEPL, controladores M72, comunicacion Modbus y productos MODERON.
+El adaptador se construye sobre Qwen2.5-7B-Instruct, un transformer decoder-only de 7B parámetros con RoPE y SwiGLU, mediante LoRA de rango 16 y alpha 32, aplicado a los módulos de atención (q/k/v/o) y de la MLP (gate/up/down). El entrenamiento se realizó con QLoRA en cuantización nf4, 3 épocas, 159 pasos, learning rate 2e-4 con scheduler coseno, secuencia máxima de 2048 tokens y fp16 en una GPU Colab T4.
 
-La receta de entrenamiento es reproducible: el autor publica finetune_recipe.py para ejecutar el ajuste y publish_weights.py para subir los pesos, y recomienda opcionalmente fusionar el adaptador con merge_and_unload. El uso previsto incluye un system prompt propio y un componente RAG alojados en el espacio MODERON-ELECTRIC/MODERON. No se documentan detalles sobre composicion del dataset, proceso de anotacion ni uso de RLHF o DPO.
+El corpus de entrenamiento, MODERON EEPL SFT v2.0, contiene 471 pares pregunta-respuesta centrados en productos MODERON M72, registros Modbus, precios, sintaxis y API de EEPL, y cinco programas `.es` reales. La validación (47 ejemplos) alcanza un eval loss de aproximadamente 0,112 y una precisión media de token del 97,5 %, mejorando respecto a la versión v1 (0,24 de loss y 94,5 % de precisión sobre 132 pares). No se menciona RLHF ni DPO; el procedimiento es SFT puro con TRL.
 
 ## Capacidades
 
-- Generacion de texto tecnico en ruso sobre automatizacion industrial.
-- Generacion y correccion de codigo en EEPL para controladores MODERON M72.
-- Respuestas sobre comunicacion Modbus y configuracion de entornos MODERON LOGIC / VS Code.
-- Instrucciones sobre productos de la gama MODERON.
-- Soporte de plantillas de chat heredadas de Qwen2.5-7B-Instruct (apply_chat_template).
-- Capacidades generales de razonamiento y codigo heredadas del modelo base (no verificadas especificamente en el adaptador).
-- Tool calling / function calling: no disponible en esta ficha; depende del modelo base y no esta documentado para el adaptador.
-- Capacidades de agente multi-paso: no documentadas para el adaptador.
+- Generación de texto conversacional en ruso especializada en automatización industrial MODERON M72.
+- Conocimiento del lenguaje EEPL: construcciones como `import ALL`, `struct`, `func`, llamadas a `MODBUS_ADD_LOCAL_H_REG` y configuración de salidas analógicas en milivoltios (`AO_OUTPUT`).
+- Consulta y explicación de registros Modbus y de precios de producto del catálogo MODERON M72.
+- Reproducción de programas de ejemplo en formato `.es`.
+- Asistencia técnica guiada por un system prompt de rol ("Tú eres MODERON, asistente sobre productos M72 y lenguaje EEPL").
+- Conversación multi-turno mediante plantilla de chat de Qwen2.5.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (thinking). El autor no menciona etiquetas think.
 
 ## Casos de uso
 
-- Asistencia a tecnicos de automatizacion: el adaptador responde en ruso a preguntas sobre configuracion de salidas analogicas, entradas y parametros de controladores M72, usando el system prompt y el componente RAG de MODERON-ELECTRIC/MODERON.
-- Autocompletado y generacion de codigo EEPL en MODERON LOGIC: el modelo puede proponer bloques de codigo EEPL en el editor o en VS Code a partir de una descripcion funcional en lenguaje natural.
-- Documentacion tecnica y manuales: generacion de explicaciones sobre configuracion de Modbus y de dispositivos MODERON, con la terminologia propia del fabricante.
-- Soporte interno de posventa: respuestas iniciales a consultas tecnicas en ruso antes de escalar a un ingeniero, con contexto acotado al catalogo MODERON.
-- Generacion de ejemplos de formacion: produccion de ejercicios y explicaciones EEPL para formacion de personal en plantas industriales.
-- Base para ajuste adicional: el flujo LoRA/QLoRA documentado (finetune_recipe.py, publish_weights.py) permite replicar el adaptador sobre datasets propios de automatizacion con un coste de computo reducido.
-- Evaluacion de instruction tuning en nicho: caso de estudio para comparar el efecto de 132 pares de datos especializados sobre Qwen2.5-7B-Instruct en tareas tecnicas en ruso.
+- Soporte técnico de campo para integradores: el asistente responde dudas sobre registros Modbus y sintaxis EEPL en ruso, con la base Qwen2.5-7B-Instruct aportando capacidad conversacional multi-turno y el adaptador aportando el vocabulario del dominio.
+- Generación y revisión de programas EEPL: el modelo puede reproducir plantillas con `import ALL`, `struct`, `func` y llamadas a функции Modbus, útil como borrador previo a validación humana.
+- Documentación técnica interna: consultas sobre configuración de salidas analógicas (0-10 V expresadas en mV con `AO_OUTPUT`) y parámetros de producto.
+- Asistente de catálogo y precios:问答 sobre productos MODERON M72 y precios, siempre reforzado con RAG para garantizar exactitud.
+- Integración en un chat corporativo con RAG: el autor proporciona `chat_app.py` y 263 pasajes en `rag/` para combinar recuperación y generación sobre el adaptador.
+- Despliegue en entornos con recursos limitados: con QLoRA nf4 puede ejecutarse en una GPU T4 o en una RTX con 8-12 GB de VRAM, encajando en laboratorios de integración con hardware modesto.
+- Base para fine-tuning incremental: al ser un adaptador PEFT, se puede reentrenar o fusionar con nuevos corpus sin reentrenar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de evaluación son del propio entrenamiento: eval loss de aproximadamente 0,112 y precisión media de token del 97,5 % sobre 47 ejemplos de validación.
 
 ## Requisitos de hardware
 
-- Modelo base Qwen2.5-7B-Instruct en BF16: aproximadamente 14-16 GB de VRAM para pesos, mas memoria para KV cache.
-- En cuantizacion 4-bit (GPTQ/AWQ/GGUF Q4_K_M): aproximadamente 4-6 GB de VRAM, lo que permite ejecucion en GPU de consumo como RTX 3070/4070/4090; esta estimacion corresponde al modelo base, ya que la model card no publica cifras del adaptador.
-- GPU recomendadas: A100, H100 o L40S para produccion con multiples peticiones concurrentes; RTX 4090 para desarrollo y prototipado local.
-- Despliegue: compatible con argparse Llama con PeftModel y con merge_and_unload para exportar a formatos GGUF y servir en llama.cpp u Ollama; vLLM y TGI no estan documentados para el adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador LoRA de ~154 MB se suma a la base Qwen2.5-7B-Instruct. En bf16/fp16 la base ocupa del orden de 14-15 GB; en 4 bits (nf4, como en el entrenamiento) se puede aproximar a 4-6 GB, dependiendo de la longitud de contexto y del overhead de activaciones.
+- GPU recomendadas: T4, RTX 3090/4090, A10, L4, A100 o H100 según presupuesto y throughput. El propio autor usó Colab T4 en fp16.
+- Cabida en GPU de consumo: sí, en modelos con 8-12 GB si se cuantiza la base a 4 bits; la combinación fp16 + base completa requiere 16-24 GB.
+- Opciones de despliegue: transformers + peft (flujo oficial documentado), con cuantización BitsAndBytes; vLLM y TGI no están documentados explícitamente para este adaptador; llama.cpp/Ollama exigirían fusionar el LoRA con la base y convertir a GGUF, algo no confirmado en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| moderon-m72-lora | Base 7B + LoRA | No disponible en la model card | EEPL / Modbus / MODERON, ruso | Apache-2.0 | Adaptador; pesos pendientes segun la model card |
-| Qwen/Qwen2.5-7B-Instruct | 7B | No disponible en la model card | Generación general, multilingüe | Apache-2.0 | Publicado en Hugging Face |
-| Adaptadores LoRA industriales publicos | No disponible | No disponible | Variable segun fabricante | Variable | No disponible |
+| Modelo | Base | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MODERON M72 LoRA | Qwen2.5-7B-Instruct | 7B + adaptador LoRA | 2048 en entrenamiento (base: hasta 32K) | Automatizacion industrial, EEPL, Modbus, ruso | Apache 2.0 | Hugging Face, 58 descargas |
+| Qwen2.5-7B-Instruct | — | 7B | 32K (segun model card del base) | Generalista multilingue | Apache 2.0 | Ampliamente disponible |
+| Qwen2.5-7B-Instruct + LoRA vertical de otro dominio | Qwen2.5-7B-Instruct | 7B + adaptador | Variable | Otros dominios | Variable | Depende del autor |
 
-La comparativa con alternativas especializadas en lenguajes propietarios de automatizacion industrial no esta disponible en la informacion consultada.
+No se conoce en la informacion proporcionada otro adaptador LoRA publico especifico para EEPL o automatizacion industrial MODERON; la comparativa con modelos mas alla del base no esta disponible.
 
 ## Limitaciones y advertencias
 
-- La model card indica que el repositorio es un contenedor preparado para recibir los pesos tras el entrenamiento; no hay confirmacion de que los pesos del adaptador esten subidos, por lo que el despliegue puede fallar si no se ejecuta previamente la receta.
-- Dataset de entrenamiento muy pequeno (132 pares), lo que aumenta el riesgo de sobreajuste y de respuestas incompletas fuera del dominio EEPL.
-- El modelo esta orientado al idioma ruso; no se garantiza calidad en castellano ni en otros idiomas.
-- Sesgos: no se ha documentado ningun analisis de sesgos; la herencia del modelo base implica sesgos propios de Qwen2.5-7B-Instruct.
-- Riesgo de alucinacion en codigo EEPL, direcciones Modbus o parametros tecnicos no documentados; se recomienda el componente RAG y validacion humana en produccion.
-- Restricciones de licencia: el adaptador hereda Apache-2.0 y los datos son CC BY 4.0, que exige atribucion a MODERON (https://moderon-electric.ru/).
-- No se documentan capacidades de tool calling, agentes ni cuantizaciones de inferencia para el adaptador.
-- Para el uso comercial en produccion, conviene fusionar el adaptador y aplicar pruebas de regresion antes del despliegue.
+- Corpus de entrenamiento pequeño (471 pares): el autor advierte que la exactitud factual no está garantizada y recomienda RAG sobre la base MODERON (263 pasajes) para consultas sobre precios, registros o API.
+- El adaptador está especializado exclusivamente en ruso; su uso fuera de ese idioma o texto no responde a las instrucciones.
+- Riesgo de alucinación en detalles técnicos (valores de registro, nombres de funciones, precios) cuando falta información en el corpus.
+- Ventana de contexto efectiva de 2048 tokens durante el entrenamiento; puede degradarse en contextos más largos del modelo base.
+- Restricción de licencia: Apache 2.0 compatible con el modelo base; el corpus asociado se publica bajo CC BY 4.0 con atribución obligatoria al propietario MODERON.
+- No es un modelo standalone: requiere cargar el modelo base Qwen2.5-7B-Instruct y el adaptador con `PeftModel.from_pretrained`.
+- El despliegue oficial documentado es transformers + peft; no se confirma el soporte en motores de inferencia de alto rendimiento (vLLM, TGI) ni en formatos GGUF/Ollama.
+- No se documenta soporte de tool calling, agentes ni visión, por lo que no es adecuado para ese tipo de flujos sin un componente adicional.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/MODERON-ELECTRIC/moderon-m72-lora
+- Hugging Face del adaptador: https://huggingface.co/MODERON-ELECTRIC/moderon-m72-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/MODERON-ELECTRIC/moderon-eepl-sft
-- Espacio y sistema de prompts/RAG del autor: https://huggingface.co/MODERON-ELECTRIC/MODERON
-- Sitio del fabricante: https://moderon-electric.ru/
-- Paper: no disponible
-- Demo: no disponible
+- Hub de conocimiento MODERON (incluye `rag/` y `chat_app.py`): https://huggingface.co/MODERON-ELECTRIC/MODERON
+- Coleccion: https://huggingface.co/collections/MODERON-ELECTRIC/moderon-m72-industrial-automation-knowledge-and-ai-6b2d653f34182e51fada01fc
+- Web del fabricante: https://moderon-electric.ru/

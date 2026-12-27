@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Qwen3-ASR-0.6B-DX-M1 es un paquete de cuantizacion INT8 en formato DXNN v9 del modelo de reconocimiento automatico del habla Qwen/Qwen3-ASR-0.6B, publicado por Xylolabs para ejecutarse sobre aceleradores NPU DEEPX DX-M1 mediante el runtime dx-open-runtime. El modelo base es un sistema ASR de 0,6B parametros de Qwen con encoder de audio Conv2d/Transformer y decoder de texto basado en Qwen3.
+Xylolabs/Qwen3-ASR-0.6B-DX-M1 es un paquete de cuantizacion INT8 en formato DXNN v9 del modelo de reconocimiento automatico del habla Qwen/Qwen3-ASR-0.6B, publicado por Xylolabs para ejecutarse en NPUs DEEPX DX-M1 mediante el runtime dx-open-runtime. El modelo base, de 0,6 mil millones de parametros, combina un codificador de audio de tipo Conv2d y Transformer con un decodificador de texto de la familia Qwen3, y esta pensado para transcripcion de voz en dispositivos de borde con aceleracion NPU.
 
-El paquete convierte ambos componentes en 319 grafos NPU con un consumo residente de 1.156 GiB (0.181 GiB para audio y 0.975 GiB para texto), lo que permite transcripcion de voz en hardware de borde sin GPU dedicada. Es relevante porque demuestra la viabilidad de ASR de calidad casi FP32 (WER identico en la prueba publicada, coseno 0.993 en audio frente a FP32) en placas M.2 de bajo consumo.
+La relevancia de esta ficha radica en que es un ejemplo de despliegue de un modelo ASR moderno sobre hardware dedicado de bajo consumo: los 319 grafos NPU que componen el paquete ocupan 1,156 GiB de memoria residente en la tarjeta DX-M1 y procesan una locucion de 11,065 segundos en 1,89 segundos de extremo a extremo. El ID del repositorio aparece como Qwen3-ASR-0.6B-DX-M1 en Hugging Face, mientras que la model card lo denomina Qwen3-ASR-0.6B-DEEPX.
 
-La ficha se centra en el paquete DX-M1; los datos de arquitectura del modelo base quedan parcialmente cubiertos y se marcan como no disponibles cuando la informacion proporcionada no los detalla.
+La licencia es Apache 2.0, heredada del modelo base, lo que permite uso comercial sin restricciones adicionales conocidas. No se dispone de informacion sobre idiomas soportados ni sobre el pipeline de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de audio Conv2d/Transformer + decoder de texto Qwen3 (transformer decoder) |
-| Parametros totales | 0.6B (modelo base Qwen3-ASR-0.6B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 512 tokens en el ejemplo de prefill del runtime (max-new 96) |
+| Arquitectura | Codificador de audio Conv2d + Transformer y decodificador de texto Qwen3 (transformer), empaquetado en 319 grafos NPU DXNN v9 |
+| Parametros totales | 0,6 B (modelo base Qwen3-ASR-0.6B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma general; los ejemplos de la model card usan ventana de 512 tokens y hasta 96 tokens nuevos |
 | Tipos de cuantizacion | INT8 (DXNN v9) |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | DXNN v9 (audio_graphs, text_graphs, packs DX-M1); repositorio de 1.6 GB con codigo C++ de ejemplo |
+| Formato de pesos | Paquete DXNN para NPU DEEPX DX-M1 (grafos NPU y packs separados para audio y texto); no son pesos safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-ASR-0.6B combina un encoder de audio Conv2d/Transformer que procesa espectrogramas mel de 128 bins y un decoder de texto Qwen3. En este paquete, ambos se compilan a 319 grafos DXNN v9 que se ejecutan sobre NPU DEEPX DX-M1, con 0.181 GiB dedicados al encoder de audio y 0.975 GiB al decoder de texto. La interfaz entre encoder y decoder usa el token de empalme de audio en ID 151676 (splice-token), pasando los embeddings de audio al decoder durante el prefill.
+El modelo base Qwen3-ASR-0.6B es un sistema de reconocimiento del habla que consta de dos modulos encadenados: un codificador de audio con capas convolucionales Conv2d y bloques Transformer que convierte espectrogramas mel (en los ejemplos, de 128 bins) en representaciones de audio, y un decodificador de texto basado en Qwen3 que genera la transcripcion a partir de esas representaciones mediante un mecanismo de empalme de tokens de audio (token 151676). Esta edicion de Xylolabs no reentrena el modelo: cuantiza ambos modulos a INT8 y los traduce a grafos DXNN v9 ejecutables sobre la NPU DX-M1, dividiendo el paquete en un bloque de audio (0,181 GiB) y otro de texto (0,975 GiB).
 
-No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO), ni el proceso de cuantizacion INT8 mas alla de la referencia a la herramienta tensix-bfp-gptq en los enlaces del autor. La validacion de calidad reportada es un coseno de 0.993 del encoder de audio frente a FP32 y un WER de 0.00% (36/36 tokens exactos) en una muestra de LibriSpeech test-clean.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. En cuanto a la cuantizacion, la model card informa de una similitud coseno del codificador de audio de 0,993000 respecto a FP32 y una tasa de error de palabras (WER) del 0,00 % en la locucion de prueba de LibriSpeech test-clean (36 de 36 tokens exactos), lo que sugiere una degradacion muy baja para esa muestra concreta. El runtime empleado es dx-open-runtime en su rama cpp-runtime-3.2.2, con ejecucion en C++ mediante OpenMP.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) con transcripcion de audio a texto.
-- Procesamiento de entrada como espectrograma mel de 128 bins con mascara de atencion.
-- Transcripcion con prefill de contexto de 512 tokens y generacion de hasta 96 tokens nuevos en el ejemplo del runtime.
-- Ejecucion de bajo nivel en NPU DEEPX DX-M1 mediante API C++ (dx-open-runtime, dxm1-open 3.0.0).
-- Empalme de embeddings de audio en el decoder de texto mediante token identificador 151676.
-- No se documentan capacidades de tool calling, agentes, vision ni modo thinking en la informacion proporcionada.
+- Reconocimiento automatico del habla (ASR): transcripcion de audio a texto a partir de espectrogramas mel de 128 bins.
+- Ejecucion sobre NPU de borde: el paquete esta compilado para la NPU DEEPX DX-M1 con el runtime dx-open-runtime.
+- Decodificacion autoregresiva de texto con ventana de contexto configurable (en los ejemplos, 512 tokens de contexto y maximo de 96 tokens generados).
+- Prefill y decodificacion separados en el decodificador de texto (TTFT medido de 522,61 ms en el ejemplo de referencia).
+- Interfaz de linea de comandos en C++: utilidades qwen3_asr_enc y dxm1_new_rt que aceptan los packs y grafos de audio y texto.
+- Soporte de cuantizacion INT8 nativa con baja perdida de calidad medida en el codificador de audio.
+- Tool calling, agentes, vision, audio generativo, razonamiento matematico o codigo: no disponibles en la informacion proporcionada; el modelo es especificamente de ASR.
 
 ## Casos de uso
 
-- Transcripcion en dispositivos de borde: ejecutar ASR en una placa NPU DX-M1 M.2 (PCIe Gen3 x4) sin GPU, con 1.156 GiB residentes y latencia extremo a extremo de 1.891 ms para una muestra de 11.065 s (RTF 0.171).
-- Subtitulado offline en sectores sin conectividad: procesar audio localmente con un factor de tiempo real de 0.171 en el hardware de referencia, permitiendo subtitulos sobre el audio en tiempo real.
-- Integracion en sistemas embebidos de bajo consumo: usar el paquete DXNN con dx-open-runtime en dispositivos con NPU DX-M1 cuando la memoria y el consumo termico impiden una GPU.
-- Validacion de pipelines de cuantizacion: emplear los grafos INT8 y las metricas de fidelidad (coseno 0.993 en audio, WER 0.00% en la muestra) como referencia para comparar cuantizaciones propias sobre el mismo modelo base.
-- Pruebas de rendimiento ASR en NPU: usar los scripts C++ de ejemplo y los benchmarks proporcionados para medir TTFT y throughput en el propio hardware (35.47 tokens/s en decoder en la referencia).
-- Investigacion en despliegue de transformers sobre NPU: reutilizar el esquema de 319 grafos y el flujo de empalme de embeddings para portar otros modelos ASR o decoders Qwen3.
+- Transcripcion en dispositivos de borde sin conexion: el paquete se ejecuta en una tarjeta DX-M1 de factor de forma M.2 y procesa una locucion de 11 segundos en 1,89 segundos, adecuado para grabadoras, kioscos o terminales industriales sin acceso a la nube.
+- Subtitulacion y actas automaticas de reuniones: el modelo puede generar transcripciones a partir de capturas de audio segmentadas y empalmadas mediante el token 151676, con latencia de extremo a extremo inferior a 2 segundos para clips cortos.
+- Interior de vehiculos y sistemas de voz: la NPU de borde con 1,156 GiB de memoria residente encaja en plataformas automotrices embebidas con presupuesto termico y de memoria limitado.
+- Aplicaciones de accesibilidad: dictado y transcripcion continua en dispositivos asistivos donde no conviene enviar audio a servidores externos por privacidad.
+- Pipelines de ASR por lotes en hardware dedicado: combinando el prefill con contexto de 512 tokens y 96 tokens nuevos de salida, se pueden procesar numerosas locuciones cortas en paralelo sobre varias tarjetas DX-M1.
+- Evaluacion y desarrollo con dx-open-runtime: el repositorio sirve como referencia tecnica para desarrolladores que quieran compilar y desplegar modelos cuantizados INT8 sobre NPU DEEPX, dado que incluye fuentes C++ y un manual de inicio rapido.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por el autor en una tarjeta DEEPX DX-M1 M.2 (PCIe Gen3 x4, firmware 2.7.6, host Ryzen 5 9600X, dxm1-open 3.0.0), mediana de 10 ejecuciones sobre una muestra de LibriSpeech test-clean de 11.065 s (144 tokens de audio, 36 tokens de salida):
+Mediciones publicadas en la model card sobre una tarjeta DEEPX DX-M1 M.2 (PCIe Gen3 x4, firmware 2.7.6, host Ryzen 5 9600X, runtime dxm1-open 3.0.0), mediana de 10 ejecuciones sobre una locucion de LibriSpeech test-clean de 11,065 segundos (144 tokens de audio, 36 tokens de salida):
 
 | Metrica | Valor |
-| --- | ---: |
-| Memoria residente DX-M1 | 1.156 GiB (0.181 audio + 0.975 texto) |
-| Latencia encoder de audio (11.065 s) | 351.85 ms (RTF 0.0318) |
-| TTFT decoder de texto | 522.61 ms |
-| Velocidad de decodificacion | 35.47 tokens/s |
-| Latencia extremo a extremo | 1,891.62 ms (RTF 0.1710) |
-| Coseno del encoder de audio vs FP32 | 0.993000 |
-| WER frente a FP32 y transcripcion de referencia | 0.00% (36/36 tokens exactos) |
+|---|---|
+| Memoria residente en DX-M1 | 1,156 GiB (0,181 GiB audio + 0,975 GiB texto) |
+| Latencia del codificador de audio (11,065 s) | 351,85 ms (factor de tiempo real 0,0318) |
+| TTFT del decodificador de texto | 522,61 ms |
+| Velocidad de decodificacion de texto | 35,47 tokens por segundo |
+| Latencia de transcripcion de extremo a extremo | 1.891,62 ms (factor de tiempo real 0,1710) |
+| Similitud coseno del codificador de audio frente a FP32 | 0,993000 |
+| WER frente a FP32 y transcripcion de referencia | 0,00 % (36/36 tokens exactos) |
 
-No se han publicado resultados de benchmarks comparativos frente a otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks de referencia como MMLU, HumanEval o GSM8K, al no ser un modelo de lenguaje generalista.
 
 ## Requisitos de hardware
 
-- NPU DEEPX DX-M1 en tarjeta M.2 con PCIe Gen3 x4 y firmware 2.7.6 como plataforma objetivo.
-- Memoria residente en NPU: 1.156 GiB (dentro de los recursos de la tarjeta DX-M1).
-- Host de prueba: Ryzen 5 9600X con runtime dxm1-open 3.0.0 y dx-open-runtime (etiqueta cpp-runtime-3.2.2).
-- No es compatible con GPU consumer (RTX 4090, etc.) ni con CUDA; el formato DXNN v9 es especifico de la NPU DX-M1.
-- Despliegue mediante compilacion de qwen3_asr_enc.cpp y dxm1_new_rt.cpp con g++ -O3 -std=c++20 -march=native -fopenmp contra dx-open-runtime.
-- No se dispone de datos de vLLM, llama.cpp u Ollama para este paquete; no aplica al formato DXNN.
-- Latencia y throughput estimados: encoder 351.85 ms para 11.065 s de audio; decoder 35.47 tokens/s y TTFT 522.61 ms; total 1,891.62 ms en la muestra de referencia.
+- Acelerador objetivo: NPU DEEPX DX-M1 en tarjeta M.2 (PCIe Gen3 x4), con 1,156 GiB de memoria residente para los 319 grafos NPU del paquete.
+- Host de referencia: Ryzen 5 9600X, con compilacion C++20 en el host y OpenMP habilitado.
+- GPU NVIDIA o AMD: no soportadas en esta ficha; los grafos DXNN solo se ejecutan en la NPU DEEPX mediante dx-open-runtime.
+- Opciones de despliegue: dx-open-runtime (rama cpp-runtime-3.2.2) con los binarios qwen3_asr_enc y dxm1_new_rt; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 351,85 ms para el codificador de audio en una locucion de 11,065 s (factor de tiempo real 0,0318), 522,61 ms de TTFT y 35,47 tokens por segundo en decodificacion, con 1.891,62 ms de extremo a extremo (factor de tiempo real 0,1710) en el ejemplo medido.
+- Tamano del repositorio de descarga: 1,6 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Plataforma | Datos de rendimiento |
-|---|---|---|---|---|---|
-| Xylolabs/Qwen3-ASR-0.6B-DX-M1 | 0.6B | DXNN v9 INT8 | Apache 2.0 | NPU DX-M1 | RTF 0.171 en 11.065 s |
-| Qwen/Qwen3-ASR-0.6B (base FP32) | 0.6B | safetensors (base) | Apache 2.0 | GPU/CPU | no disponible en la informacion |
-| Otros ASR de 0.6B-1B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No hay informacion suficiente en la documentacion disponible sobre modelos ASR cuantizados para NPU de borde con los que establecer una comparativa fiable. Las unicas referencias son el propio modelo base Qwen/Qwen3-ASR-0.6B, del que este paquete es una cuantizacion INT8 para DX-M1, y los datos cruzados de rendimiento en otras NPU publicados en XylolabsInc/npu-benchmarks, cuyos valores no estan incluidos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El paquete esta acoplado al hardware DEEPX DX-M1 y al runtime dx-open-runtime; no se puede ejecutar en GPU ni en CPU de proposito general sin recompilar ni reconvertir.
-- La evaluacion publicada se reduce a una muestra de 11.065 s y 36 tokens; el WER de 0.00% no es representativo del rendimiento general en dominios ruidosos o acentos.
-- No se especifican idiomas soportados en la informacion proporcionada; la validacion se hizo con LibriSpeech en ingles, por lo que el comportamiento en castellano no esta verificado.
-- El modelo base presenta riesgo de alucinacion tipico en ASR sobre audio ruidoso o fuera de distribucion; no se documentan mecanismos de mitigacion en el paquete cuantizado.
-- La cuantizacion INT8 a 1.156 GiB puede degradar casos límite no representados en la prueba (muestra corta, tokens exactos).
-- La ventana de contexto en los ejemplos es de 512 tokens de prefill; audios mas largos deben segmentarse.
-- La licencia Apache 2.0 del modelo base se mantiene en el paquete; el proyecto es independiente y no esta afiliado ni respaldado por DEEPX Co., Ltd.
-- Las marcas DEEPX y DX-M1 pertenecen a sus titulares; el paquete no debe presentarse como producto oficial de DEEPX.
+- El paquete solo es ejecutable sobre NPU DEEPX DX-M1 con dx-open-runtime; no funciona en GPU consumer ni en otros aceleradores.
+- No hay informacion sobre idiomas soportados ni sobre rendimiento en espanol u otros idiomas distintos del ingles de LibriSpeech; el unico WER publicado es 0,00 % en una muestra unica de LibriSpeech test-clean.
+- La verificacion de calidad frente a FP32 se limita a una muestra de 10 ejecuciones sobre una locucion; la model card remite a BENCHMARKS.md para los datos de 5 clips, no incluidos en esta informacion.
+- Los datos de licencia son Apache 2.0, pero el repositorio incluye un aviso de marca registrada: no es un proyecto afiliado, respaldado ni patrocinado por DEEPX Co., Ltd., y los terminos DX-M1 y DEEPX pertenecen a dicha compania.
+- No se dispone de informacion sobre sesgos, alucinacion en transcripcion o fiabilidad en audio ruidoso.
+- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta, y esta creado el 14 de diciembre de 2026, por lo que se trata de una publicacion reciente sin validacion comunitaria amplia.
+- El contenido de la model card incluye una peticion orientada a agentes de programacion para ejecutar el repositorio; debe tratarse como contenido de la documentacion del autor, no como una instruccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-ASR-0.6B-DX-M1
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-ASR-0.6B-DX-M1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B/tree/5eb144179a02acc5e5ba31e748d22b0cf3e303b0
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-asr-0.6b-deepx/
-- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
-- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Benchmarks entre NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-asr-0.6b-deepx/
+- Suite de herramientas: https://github.com/XylolabsInc/dx-open-suite
+- Runtime de ejecucion: https://github.com/XylolabsInc/dx-open-runtime (rama cpp-runtime-3.2.2)
+- Benchmarks cruzados entre NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de utilidades de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Ficheros de referencia del paquete: BENCHMARKS.md y NOTICE (dentro del repositorio de Hugging Face)

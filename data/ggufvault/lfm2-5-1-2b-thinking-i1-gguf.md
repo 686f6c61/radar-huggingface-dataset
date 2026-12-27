@@ -1,99 +1,88 @@
 # ggufvault/LFM2.5-1.2B-Thinking-i1-GGUF
 
 ## Resumen
-LFM2.5-1.2B-Thinking-i1-GGUF es una reedición cuantizada del modelo LiquidAI/LFM2.5-1.2B-Thinking realizada por GGUFVault. Se trata de un modelo conversacional de 1,17B parámetros derivado de la familia LFM2.5 de LiquidAI, especializado en razonamiento (thinking) y distribuido en formato GGUF para ejecución local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-La relevancia de esta ficha radica en el enfoque en despliegue edge: un modelo pequeño (1,17B) con ventana de contexto de 128.000 tokens, cuantizaciones no lineales compactas (IQ4_NL, IQ4_XS, IQ3_M) y plantilla ChatML compatible con modos de razonamiento. El repositorio incluye cuantizaciones iMatrix con protección de tensores de salida/embedding en Q8_0, calibradas sobre una mezcla de chat, tool calling, código y chain-of-thought.
+LFM2.5-1.2B-Thinking-i1-GGUF es una cuantizacion en formato GGUF del modelo LFM2.5-1.2B-Thinking desarrollado originalmente por LiquidAI, publicada por el usuario ggufvault en Hugging Face. El modelo base es un modelo conversacional de generacion de texto de 1.170.340.608 parametros (aproximadamente 1,17 mil millones), lo que lo situa en la categoria de modelos pequenos aptos para ejecucion en hardware de consumo. La variante "Thinking" indica soporte de razonamiento explicito mediante etiquetas think.
 
-Esta versión GGUF mantiene los pesos cuantizados del modelo original y añade utilidades de despliegue local; no incorpora entrenamiento adicional propio, sino conversión de pesos. La licencia es "other" y la información pública sobre condiciones comerciales debe consultarse en el repositorio del modelo base.
+El modelo resuelve el problema de desplegar inferencia conversacional multilingue en entornos con recursos limitados: al estar cuantizado en GGUF, puede ejecutarse con llama.cpp, Ollama u otros motores compatibles en CPU y GPU de gama media o baja. Su relevancia actual radica en la combinacion de tamano reducido (1,17B parametros), soporte para ocho idiomas (ingles, arabe, chino, frances, aleman, japones, coreano y espanol) y licencia Apache 2.0, permisiva para uso comercial.
+
+La ficha describe la cuantizacion i1-GGUF (probablemente generada con herramientas de cuantizacion de la familia imatrix), aunque la model card publicada no detalla los niveles de cuantizacion concretos incluidos en el repositorio, cuyo tamano total es de 2,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lfm2ForCausalLM (transformer causal; familia LFM2.5) |
-| Parametros totales | 1.170.340.608 (1,17B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M; tensores de salida/embedding protegidos en Q8_0 |
+| Arquitectura | no disponible (modelo base LiquidAI/LFM2.5-1.2B-Thinking; arquitectura concreta no especificada en la informacion proporcionada) |
+| Parametros totales | 1.170.340.608 (~1,17B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (variante i1; niveles concretos no disponibles) |
 | Idiomas soportados | en, ar, zh, fr, de, ja, ko, es |
-| Licencia | other |
-| Formato de pesos | GGUF (también referenciado como library_name: transformers en metadatos Hub) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repositorio de 2,0 GB) |
 
 ## Arquitectura y entrenamiento
-La arquitectura base es Lfm2ForCausalLM, un transformer causal de la familia LFM2.5 de LiquidAI, con 1,17B parámetros en total y ventana de contexto de 128.000 tokens. El modelo original está orientado a modo thinking, con plantilla de conversación ChatML (Qwen / thinking-ready) e invocación mediante etiquetas think en el prompt. La cuantización aquí presentada es una conversión iMatrix (i1-GGUF) realizada por GGUFVault, no un reentrenamiento.
 
-La calibración de las cuantizaciones usa el corpus bartowski_v6, descrito como GGUFVault v6 Hybrid (Chat + Tool + Code + CoT), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. El perfil de cuantización aplica protección de tensores (sota_protect) con salida/embedding en Q8_0. No se han publicado en la información disponible datos sobre número de tokens de entrenamiento, composición exacta del dataset ni uso de RLHF/DPO en el modelo base.
+No se dispone de informacion detallada en la model card proporcionada sobre la arquitectura interna del modelo base LiquidAI/LFM2.5-1.2B-Thinking. Por el identificador "LFM" y el autor (LiquidAI), se trata de un modelo de la familia Liquid Foundation Models, pero los datos concretos de arquitectura (transformer, hibrida, SSM u otra), numero de capas, dimensiones o mecanismo de atencion no estan disponibles en la informacion proporcionada.
+
+Tampoco se han proporcionado datos sobre el entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO u otras) ni innovaciones tecnicas especificas del modelo base. La unica informacion disponible sobre esta publicacion es que se trata de una cuantizacion GGUF (prefijo i1) del modelo original, con fecha de creacion 2026-12-24 y actualizacion 2026-12-26.
 
 ## Capacidades
-- Generación de texto y conversaciones multi-turno con plantilla ChatML.
-- Modo thinking con razonamiento explícito (etiquetas think en el formato de prompt).
-- Razonamiento matemático y chain-of-thought (calibración incluye gsm8k).
-- Generación de código y asistencia sobre instrucciones de programación (calibración con python_code_instructions_18k_alpaca).
-- Tool calling / function calling: el formato de prompt incluye soporte de herramientas; se referencia benchmark BFCLv3.
-- Capacidades multilingües en 8 idiomas: inglés, árabe, chino, francés, alemán, japonés, coreano y español.
-- Contexto largo de 128.000 tokens para documentos y diálogos extensos.
-- Compatibilidad con runtimes de inferencia local: llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+
+- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Modo de razonamiento explicito ("Thinking"), indicado por el nombre del modelo; la model card no detalla el formato de activacion.
+- Capacidades multilingues: ocho idiomas declarados (ingles, arabe, chino, frances, aleman, japones, coreano y espanol).
+- Compatible con endpoints (etiqueta endpoints_compatible en el Hub).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision, audio o multimodalidad: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Atención al cliente en dispositivo: el modelo gestiona conversaciones multi-turno con hasta 128.000 tokens de contexto, adecuado para historiales extensos y FAQs; su tamaño de 1,17B permite ejecución en CPU o GPU modesta.
-- Asistentes de razonamiento en edge: el modo thinking permite resolver tareas de lógica y matemáticas (calibrado con GSM8K) en portátiles, mini-PC o dispositivos embebidos sin conexión a la nube.
-- Generación de código asistida en local: con calibración sobre instrucciones de código Python, puede integrarse en editores o scripts de revisión para autocompletado y explicación de código en entornos sin acceso externo.
-- Automatización con tool calling: el formato ChatML incluye soporte de llamadas a funciones (BFCLv3), lo que permite construir agentes que consulten APIs o ejecuten herramientas en entornos controlados.
-- Procesamiento de documentos largos: con 128.000 tokens de contexto puede resumir informes extensos, extraer cláusulas de contratos o responder preguntas sobre documentación técnica en una sola pasada.
-- Chatbot multilingüe para soporte regional: soporte para español, francés, alemán, árabe, chino, japonés y coreano, útil en despliegues de asistencia multilingüe en local.
-- Prototipado de agentes multi-paso: combinando modo thinking y tool calling, puede prototiparse razonamiento multi-paso en entornos de investigación con Ollama o LM Studio.
-- Evaluación de cuantizaciones: los ficheros IQ4_NL, IQ4_XS e IQ3_M permiten probar el compromiso calidad/latencia en pipelines de inferencia local.
+
+- Asistentes conversacionales en local: al ser un modelo de 1,17B parametros cuantizado en GGUF, puede desplegarse en portatiles o equipos sin GPU dedicada mediante llama.cpp u Ollama, gestionando conversaciones multilingues sin enviar datos a servicios externos.
+- Aplicaciones de escritorio con IA integrada: su tamano de 2,0 GB en el repositorio permite empaquetarlo dentro de una aplicacion de escritorio y ejecutar inferencia offline con consumo de memoria moderado.
+- Prototipado rapido de pipelines de razonamiento: la variante "Thinking" permite experimentar con cadenas de razonamiento en entornos donde no es viable costear modelos de mayor tamano, por ejemplo en pruebas de concepto academicas.
+- Atencion al cliente en varios idiomas: el soporte de espanol, frances, aleman, arabe, chino, japones, coreano e ingles permite atender consultas basicas multilingues enriqueciendo el contexto con recuperacion (RAG) local.
+- Generacion de texto en dispositivos con recursos limitados: ideal para entornos embebidos o contenedores con poca VRAM donde otros modelos no caben, usando cuantizaciones bajas de la familia GGUF.
+- Investigacion sobre modelos pequenos de razonamiento: permite evaluar el efecto del formato GGUF y de las cuantizaciones i1 sobre la calidad del razonamiento en un modelo de 1,17B parametros.
+- Traduccion y resumen de documentos cortos: con ocho idiomas declarados, puede emplearse como utilidad local de traduccion o resumen de parrafos en herramientas de linea de comandos.
 
 ## Benchmarks y rendimiento
-Resultados del modelo base (copiados de LiquidAI/LFM2.5-1.2B-Thinking, cifras previas a cuantización):
 
-| Modelo | GPQA Diamond | MMLU-Pro | IFEval | IFBench | Multi-IF | GSM8K | MATH-500 | AIME25 | BFCLv3 |
-|---|---|---|---|---|---|---|---|---|---|
-| LFM2.5-1.2B-Thinking | 37,86 (±0,83) | 49,65 (±0,18) | 88,42 (±0,35) | 44,85 (±0,73) | 69,33 (±0,09) | 85,60 (±0,00) | 87,96 (±0,72) | 31,73 (±1,81) | 56,97 (±0,30) |
-| Qwen3-1.7B (thinking mode) | 36,93 (±2,07) | 56,68 (±1,29) | 71,65 (±0,13) | 25,88 (±0,30) | 60,33 (±0,02) | 85,60 (±1,13) | 81,92 (±2,99) | 36,27 (±1,24) | 55,41 (±0,04) |
-| LFM2.5-1.2B-Instruct | 38,89 | 44,35 | 86,23 | 47,33 | 60,98 | 64,52 | 63,20 | 14,00 | 49,12 |
-| Qwen3-1.7B (instruct mode) | 34,85 | 42,91 | 73,68 | 21,33 | 56,48 | 33,66 | 70,40 | 9,33 | 46,30 |
-| Granite-4.0-H-1B | 24,34 | 27,64 | 80,08 | 24,93 | 47,56 | 69,60 | 47,20 | 1 | 50,69 |
-| Granite-4.0-1B | 24,24 | 33,53 | 79,61 | 21 | 43,65 | 73,42 | 44,80 | 3,33 | 52,43 |
-| Gemma 3 1B IT | 24,24 | 14,04 | 63,25 | 20,47 | 44,31 | 42,15 | 45,20 | 1 | 16,64 |
-| Llama 3.2 1B Instruct | 16,57 | 20,80 | 52,37 | 15,93 | 30,16 | 39,04 | 23,40 | 0,33 | 21,44 |
-
-No se han publicado resultados de benchmarks específicos para esta versión cuantizada i1-GGUF. Las cifras anteriores corresponden al modelo base previo a cuantización.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: para 1,17B parámetros en IQ4_XS/IQ4_NL se puede estimar el rango de ~0,7-1,0 GB de pesos; en IQ3_M ligeramente por debajo; en Q8_0 alrededor de 1,3 GB. Son estimaciones que dependen de metadatos, KV cache y contexto. No se han publicado cifras exactas en la información disponible.
-- GPU recomendadas: modelos consumer como RTX 3060 (12 GB), RTX 4060/4090, o GPU integradas modernas y Apple Silicon son suficientes para una carga holgada; en entornos servidor, A100/H100 no son necesarias y estarían sobre«provisionadas» para este tamaño.
-- Cabe en GPU de consumo: sí, con gran margen; incluso en GPU de 4-6 GB y en CPU (modo GGUF con llama.cpp) mediante cuantizaciones IQ.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (indicados en la model card). Compatible con endpoints y plantilla `--jinja`.
-- Latencia y throughput estimados: no se han publicado cifras concretas en la información disponible; la model card incluye una imagen de rendimiento de inferencia del modelo base sin números textuales.
+
+- VRAM estimada para inferencia: el repositorio GGUF ocupa 2,0 GB en total (todas las variantes); una cuantizacion concreta de 1,17B parametros en 4 bits suele rondar 0,7-0,9 GB, aunque los niveles exactos disponibles en este repositorio no estan detallados.
+- GPU recomendadas: no disponible; por tamano, cualquier GPU con 2-4 GB de VRAM o mas puede ejecutar el modelo (por ejemplo, GTX 1650, RTX 3060 o superiores), aunque no se han publicado pruebas especificas.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer moderna e incluso en CPU, dado el tamano del modelo.
+- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python y cualquier motor compatible con GGUF; la etiqueta endpoints_compatible sugiere compatibilidad con endpoints de inferencia de Hugging Face.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (GSM8K / IFEval) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM2.5-1.2B-Thinking (base) | 1,17B | 128K | 85,60 / 88,42 | other | Hugging Face |
-| LFM2.5-1.2B-Thinking-i1-GGUF (esta versión) | 1,17B | 128K | Heredado del base; sin benchmark propio de la cuantización | other | Hugging Face (GGUF) |
-| Qwen3-1.7B (thinking mode) | 1,7B (aprox.) | no disponible en la información | 85,60 / 71,65 | no disponible en la información | Hugging Face |
-| Granite-4.0-1B | 1B (aprox.) | no disponible en la información | 73,42 / 79,61 | no disponible en la información | Hugging Face |
-| Gemma 3 1B IT | 1B (aprox.) | no disponible en la información | 42,15 / 63,25 | no disponible en la información | Hugging Face |
-| Llama 3.2 1B Instruct | 1B (aprox.) | no disponible en la información | 39,04 / 52,37 | no disponible en la información | Hugging Face |
+No se dispone de datos suficientes en la informacion proporcionada para construir una comparativa cuantitativa con modelos alternativos. Como referencia estructural, se indica lo conocido del propio modelo:
 
-La comparación de rendimiento se basa en las cifras publicadas en la model card del base (LFM2.5-1.2B-Thinking). Las cifras de contexto, licencia y disponibilidad de los alternativos no se han detallado en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM2.5-1.2B-Thinking-i1-GGUF (esta publicacion) | 1,17B | no disponible | Apache 2.0 | GGUF | Hugging Face (ggufvault) |
+| Modelo base LiquidAI/LFM2.5-1.2B-Thinking | 1,17B (metadatos) | no disponible | no disponible | no disponible | Hugging Face (referenciado como base) |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han identificado en la informacion proporcionada modelos comparables concretos con datos verificables.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se han documentado en la información disponible; el modelo base y la cuantización no describen auditorías de sesgo.
-- Riesgo de alucinación: inherente a modelos de 1,17B; el modo thinking puede mitigar parcialmente, pero se recomienda validación en tareas críticas.
-- Limitaciones de contexto e idioma: el contexto máximo es 128.000 tokens, pero la calidad multilingüe en idiomas no europeos (árabe, chino, japonés, coreano) no se ha cuantificado en la información proporcionada. La cuantización IQ3_M puede degradar más que IQ4_XS/IQ4_NL.
-- Restricciones de licencia: la licencia es "other"; no quedan reflejadas en la información disponible las condiciones comerciales. Es necesario consultar los términos del repositorio LiquidAI/LFM2.5-1.2B-Thinking antes de uso en producción.
-- Caveats para producción: la cuantización i1-GGUF no incluye benchmarks propios; las cifras publicadas corresponden al modelo base sin cuantizar. La plantilla ChatML/Qwen requiere manejo correcto de herramientas y etiquetas think; los runtimes deben soportar `--jinja`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la comunidad de validación aún no ha acumulado evidencia práctica.
+
+- Sesgos conocidos: no se han documentado en la informacion proporcionada; al ser un modelo pequeno y multilingue, es probable que existan sesgos de representacion por idioma y por datos de entrenamiento no detallados.
+- Riesgo de alucinacion: en un modelo de 1,17B parametros el riesgo de alucinacion es alto en tareas factuales o de razonamiento complejo; no se han publicado evaluaciones de fidelidad.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta disponible; el soporte multilingue se declara para ocho idiomas, pero no se ha detallado el nivel de calidad por idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y conservacion del aviso de licencia; no obstante, la model card de esta publicacion es minima y no incluye avisos adicionales del modelo base.
+- La cuantizacion GGUF introduce perdida de precision respecto a los pesos originales; no se ha publicado la degradacion de calidad de la variante i1 frente al modelo base.
+- No se especifican los niveles de cuantizacion incluidos en el repositorio, por lo que el usuario debe inspeccionar los archivos antes de elegir uno.
+- Al ser una publicacion de un tercero (ggufvault) y no del autor original (LiquidAI), se recomienda verificar la integridad de los archivos y consultar la model card del modelo base para conocer las condiciones y datos de entrenamiento.
 
 ## Enlaces
-- Hugging Face (esta cuantización): https://huggingface.co/ggufvault/LFM2.5-1.2B-Thinking-i1-GGUF
-- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
-- Modelo ascendente: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Base
-- Cuantizaciones estáticas K-quants: https://huggingface.co/ggufvault/LFM2.5-1.2B-Thinking-GGUF
-- Perfil GGUFVault: https://huggingface.co/ggufvault
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Recursos visuales del base: https://cdn-uploads.huggingface.co/production/uploads/61b8e2ba285851687028d395/KfNudLXnOZxAhlLp_1QVo.png y https://cdn-uploads.huggingface.co/production/uploads/61b8e2ba285851687028d395/4ODY8nGws22vICfcMTxNx.png
+
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/ggufvault/LFM2.5-1.2B-Thinking-i1-GGUF
+- Modelo base referenciado: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

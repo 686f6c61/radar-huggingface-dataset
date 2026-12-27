@@ -2,116 +2,121 @@
 
 ## Resumen
 
-XLaw-JP-4B es un modelo de lenguaje especializado en derecho japones, desarrollado por X-LawJapan y publicado el 24 de diciembre de 2026. Se trata de un ajuste fino (destilacion) del modelo base Qwen/Qwen3.5-4B, orientado a responder consultas legales en japones con apoyo de recuperacion de normativa y jurisprudencia. Su propuesta principal es ofrecer un modelo de 4,66 mil millones de parametros que cabe en un portatil (unos 2,8 GB en cuantizacion Q4_K_M) y que, con recuperacion de fuentes, alcanza una media que supera la seccion de respuesta multiple del examen de abogacia japones (司法試験, formato 短答式) en convocatorias 2024-2026, tres examenes excluidos de todo entrenamiento.
+XLaw-JP-4B (identificador `X-LawJapan/xlaw-jp-4b`) es un modelo de lenguaje abierto especializado en derecho japonés, desarrollado por X-LawJapan. Se obtiene por destilación de XLaw-JP-27B sobre el modelo base Qwen/Qwen3.5-4B (licencia Apache 2.0), y con 4.659.865.088 parámetros totales —es decir, unos 4,66 mil millones— cabe en un portátil: la versión cuantizada Q4_K_M ocupa 2,8 GB. Su propósito es responder preguntas jurídicas en japonés con apoyo de recuperación de estatutos y jurisprudencia.
 
-El modelo conserva la disposicion vision-lenguaje del Qwen3.5-4B original, aunque la torre de vision no se ha evaluado y debe servirse como modelo de texto. La licencia es Apache 2.0 y el repositorio incluye pesos en bf16 (unos 9 GB) junto con artefactos de trazabilidad del entrenamiento (MANIFEST.json, SHA256SUMS y configuraciones). Su relevancia ahora radica en que demuestra que un modelo de 4B destilado de un 27B puede acercarse al rendimiento de su profesor en tareas legales japonesas con recuperacion aumentada, reduciendo drasticamente los requisitos de hardware.
+Según la model card, con recuperación de estatutos y casos, la media de cuatro ejecuciones supera la sección de respuesta corta (短答式) de los tres exámenes de abogacía (司法試験) retenidos de 2024 a 2026, con cerca de una séptima parte del tamaño del modelo de 27B. Es relevante para desarrolladores porque combina un tamaño de borde, una licencia permisiva y un punto de operación documentado (recuperación de 2,5-3k caracteres y `max_model_len` ≥ 16k).
+
+El repositorio conserva la arquitectura multimodal del base: la torre de visión no se modificó ni se evaluó, y el modelo se sirve como modelo de texto (p. ej., vLLM con `--language-model-only`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-4B), con torre de vision heredada del modelo base (no evaluada) |
-| Parametros totales | 4.659.865.088 |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | Se recomienda max_model_len >= 16k; entorno de servido ejemplo con 20.480 tokens (-c 20480); ventana nativa del modelo base no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M y Q8_0 disponibles en repositorio separado; pesos bf16 sin cuantizar en el repositorio principal |
-| Idiomas soportados | japones (ja) |
+| Arquitectura | Transformer del base Qwen3.5-4B (familia `qwen3_5`, layout de imagen-texto a texto; torre de vision sin cambios y no evaluada) |
+| Parametros totales | 4.659.865.088 (≈4,66 mil millones) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en el repo; la model card recomienda `max_model_len` ≥ 16.384 y usar `-c 20480` en llama.cpp |
+| Tipos de cuantizacion | Peso bf16 sin cuantizar; GGUF Q4_K_M y Q8_0 en el repo XLaw-JP-4B-GGUF |
+| Idiomas soportados | Japonés (`ja`) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bf16); GGUF en X-LawJapan/xlaw-jp-4b-GGUF |
+| Formato de pesos | safetensors (pesos bf16 fusionados, ≈9 GB); GGUF en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y mantiene su disposicion de vision-lenguaje: la torre de vision esta sin modificar y no se evaluo, por lo que el modelo debe servirse como texto puro (por ejemplo, con `--language-model-only` en vLLM). La especializacion se logro mediante destilacion en dos rondas con LoRA bf16 de rango 64 y 2 epocas a partir de XLaw-JP-27B. La primera ronda uso respuestas verificadas del modelo de 27B a preguntas de abogacia de 2019-2023, preguntas y respuestas sobre normativa con contexto recuperado escritas por el 27B, y revisiones de contratos, en total unos 18.000 ejemplos. La segunda ronda incorporo las respuestas correctas mas cortas generadas por el propio modelo de 4B sobre las preguntas de 2019-2023, mas 1.000 ejemplos de la primera ronda.
+El modelo parte de Qwen/Qwen3.5-4B y mantiene su estructura de tipo transformer con componentes de visión sin alterar, que no se han evaluado ni se recomienda usar. El entrenamiento consta de dos fases documentadas: primero, una destilación con LoRA en bf16 de rango 64 durante 2 épocas a partir de las respuestas verificadas de XLaw-JP-27B a preguntas de examen de 2019-2023, preguntas sobre estatutos con contexto recuperado redactado por el 27B y revisiones de contratos (≈18.000 ejemplos); después, una segunda ronda con las respuestas correctas más cortas del propio modelo de 4B a las preguntas de 2019-2023 más 1.000 ejemplos de la fase 1.
 
-Se excluyeron del entrenamiento los examenes de 2024-2026, los items de 行政書士, 弁理士 y 宅建 de 2024-25, los conjuntos COLIEE, JBE-QA y LawQA, y las clausulas de test de OI-Contract. Se probaron dos metodos descartados: promediar los pesos de las rondas 1 y 2 (mejor con recuperacion estandar, peor con la recuperacion ampliada) y destilacion on-policy a partir de las distribuciones de tokens del 27B (las respuestas tendian a cortarse antes de la respuesta final). Las fuentes gubernamentales (Ministerio de Justicia, Oficina de Patentes, e-Gov y otras) se usaron bajo la licencia PDL 1.0 con atribucion y transformacion. No se menciona RLHF ni DPO en la informacion disponible; no hay datos publicados del numero de tokens de entrenamiento del modelo base ni del proceso completo.
+No se emplearon materiales de examen de 2024-2026, ni ítems de 行政書士, 弁理士 o 宅建 de 2024-25, ni elementos de COLIEE, JBE-QA, LawQA o cláusulas de prueba de OI-Contract. Las fuentes gubernamentales (法務省, 特許庁, e-Gov y otras) se usaron bajo 公共データ利用規約 第1.0版 (PDL1.0), con mención de la fuente y trabajo de edición y transformación. Se probaron dos métodos adicionales y no se adoptaron: el promediado de pesos de las rondas 1 y 2 y la destilación on-policy con las distribuciones del 27B, cuyas respuestas a menudo se cortaban antes de la respuesta final. La decodificación recomendada es sin modo thinking, con temperatura 0,7, top-p 0,8, top-k 20, min-p 0, penalización de presencia 1,5 y hasta 8.192 tokens nuevos (la decodificación greedy entra en bucles en respuestas largas).
 
 ## Capacidades
 
-- Generacion de texto en japones y respuesta a preguntas de derecho japones (normativa, jurisprudencia, contratos).
-- Razonamiento juridico con contexto recuperado: el modelo se diseno para recibir articulos de ley y resumenes de sentencias en el prompt (unos 2,5-3k caracteres por pregunta funciona mejor).
-- Resolucion de preguntas de examen de abogacia japonesa (司法試験 短答式) y de examenes profesionales relacionados (宅建, 行政書士, 弁理士).
-- Redaccion y revision de contratos, aunque con rendimiento limitado (ver seccion de limitaciones).
-- Multilingue limitado: la model card indica que el japones es el idioma soportado; el rendimiento en chino o ingles queda truncado en la documentacion disponible.
-- Hereda la torre de vision del modelo base, aunque no se ha evaluado ni se recomienda su uso.
-- Modo de pensamiento (etiquetas think) disponible pero desactivado por defecto; la documentacion recomienda mantenerlo apagado en hardware de borde.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y plantilla de chat propia de Qwen.
+- Generación de texto jurídico en japonés: respuestas a preguntas de examen de abogacía, redacción y revisión de contratos.
+- Razonamiento jurídico multi-paso con apoyo de contexto recuperado (estatutos, resúmenes de jurisprudencia, guías).
+- Respuesta a preguntas múltiples de materias administrativas: 宅建, 行政書士, 弁理士 短答 y de los conjuntos LawQA-JP y JBE-QA.
+- Revisión de contratos: puntuación por fila en borradores (OI-Contract Draft) y recall de listas de verificación (OI-Contract Review).
+- Soporte conversacional implícito: la model card muestra `llm.chat` y la API compatible con OpenAI del servicio alojado.
+- Capacidad de visión heredada del base, sin evaluar y no recomendada.
+- Modo thinking opcional mediante la etiqueta think del chat template (valor `enable_thinking`); desactivado por defecto y no recomendado en hardware de borde.
+- No se documenta tool calling ni function calling.
 
 ## Casos de uso
 
-- Atencion al ciudadano sobre derecho japones: el modelo gestiona consultas en japones sobre articulos de ley y jurisprudencia con recuperacion previa (unos 2,5-3k caracteres de contexto relevante por consulta), ofreciendo respuestas con referencias normativas que un profesional debe validar.
-- Preparacion de examenes de abogacia: con recuperacion de estatutos y casos, el modelo supera la nota de corte de la seccion 短答式 en las convocatorias 2024-2026 en promedio de cuatro ejecuciones, lo que lo hace util como herramienta de estudio y simulacion de preguntas.
-- Asistencia a la redaccion y revision de contratos: genera borradores y senala clausulas; los resultados medidos en OI-Contract Draft (0,613 de puntuacion por fila) y Review (0,170 de recall) lo sitúan como apoyo inicial que requiere revision humana.
-- Despliegue en portatil para usuarios legales: al ocupar unos 2,8 GB en Q4_K_M, cabe en un portatil y se ejecuta con llama.cpp u Ollama, lo que permite consultas legales sin conexion ni cuota de API.
-- Servicio de API propio o construido sobre el: el modelo es compatible con endpoints OpenAI y con el servido de vLLM, de modo que puede integrarse en un backend que añada su propia capa de recuperacion de normativa actualizada.
-- Automatizacion de respuestas de primer nivel en despachos o departamentos legales: el modelo filtra consultas frecuentes con fuentes normativas citadas y deriva a un profesional las que requieren juicio o matices.
-- Simulacion de preguntas de examenes 宅建 y 行政書士: los resultados publicados (32,8/29,0 sobre 50 y 0,641 de precision) lo hacen util como herramienta de practica, siempre con validacion de las respuestas correctas.
+- Preparación de exámenes de abogacía: el modelo alcanza puntuaciones medias de 96,8, 97,0 y 109,5 sobre 175 en los exámenes de 2024, 2025 y 2026 con recuperación ampliada, de modo que sirve para practicar preguntas de respuesta corta y revisar explicaciones con material citado.
+- Asistente jurídico de primera línea en japonés: alimentar el prompt con 2,5-3k caracteres de artículos y resúmenes de casos pertinentes permite obtener respuestas fundamentadas en derecho vigente, con 16k de contexto disponible.
+- Revisión de borradores de contratos: puntuaciones de 0,613 en OI-Contract Draft y 0,573 el modelo base sin ajustar, lo que lo hace útil como filtro previo para señalar cláusulas y listas de verificación antes de la revisión humana.
+- Despliegue en el borde o en portátiles: con Q4_K_M en 2,8 GB puede ejecutarse con Ollama o llama.cpp (`llama-server` con `--jinja -c 20480`) en equipos con GPU modesta, sin conexión a servicios en la nube.
+- Servicio de API compatible con OpenAI propio o alojado: el modelo se sirve con vLLM (`language_model_only=True`) o mediante la API de x-law.jp con recuperación integrada sobre estatutos, casos, directrices y ordenanzas municipales.
+- Evaluaciones y benchmarking reproducible: el modelo y su receta acompañan a XLaw-Bench (≥ 0.1.1, `--rag5 --rag-size large`), útil para medir la variación entre el servidor vLLM y llama.cpp (86,5 en 2024 con llama.cpp sin cuantizar frente a 96,8 con vLLM).
+- Divulgación y ayuda administrativa (宅建 y 行政書士): con recuperación estándar obtiene 32,8 y 29,0 sobre 50 en 宅建 2024 y 2025 y 0,641 de precisión en 行政書士 2024-25, lo que permite un asistente de consultas de trámites administrativos con aviso de revisión profesional.
 
 ## Benchmarks y rendimiento
 
-Examen de abogacia (司法試験 短答式), puntos sobre 175; media de cuatro ejecuciones con 8.192 tokens nuevos; examenes 2024-2026 excluidos del entrenamiento. Las notas de corte son 93 (2024), 81 (2025) y 99 (2026).
+Media de cuatro ejecuciones (semillas 0-3) con 8.192 tokens nuevos, según la model card; los exámenes de 2024-2026 están retenidos de todo el entrenamiento.
 
-| Recuperacion | Modelo | 2024 | 2025 | 2026 |
+| Recuperación | Modelo | 2024 (aprobado 93) | 2025 (aprobado 81) | 2026 (aprobado 99) |
 |---|---|---|---|---|
-| ampliada (aprox. 1,7x) | **XLaw-JP-4B** | **96,8** | **97,0** | **109,5** |
-| ampliada (aprox. 1,7x) | XLaw-JP-4B Q4_K_M (GGUF, llama.cpp) | 85,0 | 95,8 | 99,0 |
-| ampliada (aprox. 1,7x) | XLaw-JP-4B Q8_0 (GGUF, llama.cpp, 2 ejec.) | 86,0 | 92,0 | 93,5 |
-| estandar | XLaw-JP-4B | 84,5 | 90,3 | 99,8 |
-| estandar | Qwen3.5-4B sin ajustar | 68,3 | 73,8 | 69,0 |
-| estandar | XLaw-JP-27B (1 ejec.) | 115 | – | 116 |
+| amplia (≈1,7x) | XLaw-JP-4B | 96,8 | 97,0 | 109,5 |
+| amplia (≈1,7x) | XLaw-JP-4B Q4_K_M (GGUF, llama.cpp) | 85,0 | 95,8 | 99,0 |
+| amplia (≈1,7x) | XLaw-JP-4B Q8_0 (GGUF, llama.cpp, 2 ejec.) | 86,0 | 92,0 | 93,5 |
+| estándar | XLaw-JP-4B | 84,5 | 90,3 | 99,8 |
+| estándar | Qwen3.5-4B sin ajustar | 68,3 | 73,8 | 69,0 |
+| estándar | XLaw-JP-27B (1 ejec.) | 115 | – | 116 |
 
-Otros benchmarks (recuperacion estandar, mismos prompts para todos):
+Voto por mayoría sobre las mismas cuatro ejecuciones: 106 / 109 / 128 con recuperación amplia y 90 / 107 / 120 con recuperación estándar.
+
+Otros benchmarks (recuperación estándar; las filas de contrato a libro cerrado; mismos prompts para todos los modelos):
 
 | Benchmark | XLaw-JP-4B | Qwen3.5-4B sin ajustar | XLaw-JP-27B |
 |---|---|---|---|
-| 宅建 2024 / 2025, puntos /50 | **32,8 / 29,0** | 30,8 / 27,3 | aprueba |
-| 行政書士 2024-25, precision | **0,641** | 0,606 | aprueba |
-| 弁理士 短答 2024-25, precision | **0,342** | 0,329 | 0,473 |
-| LawQA-JP, precision | **0,720** | 0,707 | 0,818 |
-| JBE-QA, precision | **0,765** | 0,682 | MCC 0,537 |
-| OI-Contract Draft, puntuacion por fila (1 ejec.) | **0,613** | 0,573 | 0,769 |
-| OI-Contract Review, recall de checklist (1 ejec.) | **0,170** | 0,126 | 0,220 |
+| 宅建 2024 / 2025, puntos /50 | 32,8 / 29,0 | 30,8 / 27,3 | aprueba |
+| 行政書士 2024-25, exactitud | 0,641 | 0,606 | aprueba |
+| 弁理士 短答 2024-25, exactitud | 0,342 | 0,329 | 0,473 |
+| LawQA-JP, exactitud | 0,720 | 0,707 | 0,818 |
+| JBE-QA, exactitud | 0,765 | 0,682 | (MCC 0,537) |
+| OI-Contract Draft, puntuación por fila (1 ejec.) | 0,613 | 0,573 | 0,769 |
+| OI-Contract Review, recall de checklist (1 ejec.) | 0,170 | 0,126 | 0,220 |
 
-Notas de la model card: las filas GGUF se sirvieron con `llama-server` de llama.cpp con los mismos parametros de muestreo; el modelo sin cuantizar bajo llama.cpp obtuvo 86,5 en 2024 (2 ejecuciones), por lo que la diferencia con las filas de vLLM procede del stack de servido y no de la cuantizacion, y Q4_K_M no pierde practicamente nada frente a Q8_0. El modo de pensamiento esta desactivado; activarlo mejoro la nota de 2026 pero empeoro la de 2025 y alargo las respuestas unas 1,7 veces, por lo que no se recomienda en hardware de borde. JBE-QA se nutre de examenes pasados, incluidos los de 2019-2023 presentes en los datos de entrenamiento, por lo que su puntuacion puede estar inflada.
+Notas de la model card: las filas GGUF se sirvieron con `llama-server` con los mismos ajustes de muestreo; el modelo sin cuantizar bajo llama.cpp obtuvo 86,5 en 2024 (2 ejecuciones), por lo que la brecha con vLLM procede de la pila de servicio y no de la cuantización, y Q4_K_M no pierde apenas nada frente a Q8_0. Las cifras del 27B son medias de una ejecución de su propia model card. El modo thinking empeoró 2025 aunque mejoró 2026, con respuestas ≈1,7x más largas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 2,8 GB en Q4_K_M (pesos), aproximadamente 9 GB en bf16 sin cuantizar; el requisito de decodificacion con `max_model_len >= 16k` y hasta 8.192 tokens nuevos exige margen adicional de KV cache.
-- GPU recomendadas: no se indican GPU concretas en la informacion disponible. Por tamano, el modelo en bf16 cabe previsiblemente en A100 de 40/80 GB, H100 o RTX 4090 de 24 GB; en cuantizacion Q4_K_M puede ejecutarse en portatiles y, por tanto, en GPU de consumo.
-- Cabe en GPU de consumo: si, en cuantizacion Q4_K_M (2,8 GB), segun la propia model card ("runs on a laptop").
-- Opciones de despliegue: vLLM (con `language_model_only=True` y `max_model_len=16384`), llama.cpp con `llama-server -hf X-LawJapan/xlaw-jp-4b-GGUF:Q4_K_M --jinja -c 20480`, Ollama (`ollama run hf.co/X-LawJapan/xlaw-jp-4b-GGUF:Q4_K_M`), y API alojada en `https://api.x-law.jp/v1` con modelo `xlaw-jp-4b`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Parametros de decodificacion recomendados: thinking off, temperature 0,7, top-p 0,8, top-k 20, min-p 0, presence penalty 1,5, hasta 8.192 tokens nuevos. La decodificacion greedy entra en bucle en respuestas largas.
+- Pesos bf16 completos: repositorio de 9,3 GB (≈9 GB de safetensors), lo que requiere al menos ~10-12 GB de VRAM o de memoria unificada para caber sin cuantizar.
+- GGUF Q4_K_M: 2,8 GB, apto para portátiles y para GPU de consumo de ~4 GB de VRAM o de memoria compartida.
+- GGUF Q8_0: aproximadamente la mitad del tamaño bf16 (el repositorio no detalla su cifra) y práctica en GPU de ~8-10 GB.
+- GPU recomendadas: no se indican específicamente en la información disponible; el modelo está etiquetado como `edge`, de modo que está diseñado para consumo, no para aceleradores de centro de datos.
+- Opciones de despliegue: vLLM (`language_model_only=True, max_model_len=16384`), llama.cpp (`llama-server -hf X-LawJapan/xlaw-jp-4b-GGUF:Q4_K_M --jinja -c 20480`), Ollama (`ollama run hf.co/X-LawJapan/xlaw-jp-4b-GGUF:Q4_K_M`), biblioteca transformers y la API alojada en `https://api.x-law.jp/v1` (compatible con OpenAI).
+- Latencia y throughput: no disponibles; solo se conoce la magnitud de los cambios cualitativos (thinking ≈1,7x más de longitud, greedy entra en bucles).
+- Muestreo recomendado que afecta al coste: hasta 8.192 tokens nuevos por respuesta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (examen 2024 / 2026, recuperacion estandar) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (examen de abogacía, retenido) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| XLaw-JP-4B | 4,66 B | >= 16k recomendado | 84,5 / 99,8 | Apache 2.0 | Hugging Face (safetensors y GGUF) y API alojada |
-| Qwen3.5-4B sin ajustar | 4 B (base) | no disponible | 68,3 / 69,0 | Apache 2.0 (heredada) | Hugging Face |
-| XLaw-JP-27B | aprox. 27 B (segun nombre) | no disponible | 115 / 116 (1 ejec.) | no disponible en la informacion proporcionada | Hugging Face |
+| XLaw-JP-4B | ≈4,66 mil millones | ≈16k (`max_model_len` ≥ 16k) | 84,5-99,8 con recuperación estándar; 96,8-109,5 con amplia | Apache 2.0 | Hugging Face (safetensors, GGUF) y API alojada |
+| Qwen3.5-4B (base, sin ajustar) | Base de 4B | No disponible | 68,3 / 73,8 / 69,0 | Apache 2.0 | Hugging Face |
+| XLaw-JP-27B | 27B (aprox.) | No disponible | 115 (2024) y 116 (2026); LawQA-JP 0,818; 弁理士 0,473 | No disponible | Hugging Face |
 
-El modelo de 4B mejora al base Qwen3.5-4B en todos los benchmarks publicados, en especial en el examen de abogacia (+16,2 puntos en 2024 y +30,8 en 2026 con recuperacion estandar) y en JBE-QA (0,765 frente a 0,682). Frente al 27B del mismo autor, el 4B queda por debajo en casi todas las metricas, especialmente en 弁理士 (0,342 frente a 0,473) y en la redaccion de contratos (0,613 frente a 0,769), pero con una reduccion de tamano de aproximadamente 7 veces en cuantizacion Q4_K_M.
+El modelo de 4B mejora de forma consistente al Qwen3.5-4B sin ajustar en todos los benchmarks publicados y se aproxima al 27B en tareas con recuperación (LawQA-JP 0,720 frente a 0,818; JBE-QA 0,765 frente a MCC 0,537), a costa de una ventana de contexto documentada solo indirectamente y de una licencia específica no detallada para el modelo hermano de 27B.
 
 ## Limitaciones y advertencias
 
-- No es asesoramiento legal: la model card advierte de que las salidas deben revisarse por un profesional cualificado.
-- Claramente inferior a XLaw-JP-27B, sobre todo en derecho de patentes (弁理士) y redaccion de contratos; puede citar articulos o sentencias de forma incorrecta.
-- En preguntas dificiles, aproximadamente el 5% de las respuestas superan los 8.192 tokens sin llegar a una respuesta final.
-- La recuperacion es determinante: los resultados mejoran sustancialmente con unos 2,5-3k caracteres de articulos y resumenes de sentencias en el prompt; sin ella el rendimiento cae hacia el del modelo base.
-- La evaluacion publicada usa el repositorio XLaw-Bench >= 0.1.1 con `--rag5 --rag-size large`; otras configuraciones de recuperacion pueden dar resultados distintos.
-- JBE-QA puede estar inflado porque incluye preguntas de examenes pasados cuyas respuestas estan en los datos de entrenamiento.
-- Los resultados bajo llama.cpp difieren de los de vLLM (86,5 frente a 96,8 en 2024) por el stack de servido, no por la cuantizacion.
-- La decodificacion greedy genera bucles en respuestas largas; hay que usar muestreo con los parametros recomendados.
-- El modo de pensamiento (etiquetas think) esta desactivado por defecto y, activado, alarga las respuestas unas 1,7 veces con resultados mixtos; no se recomienda en hardware de borde.
-- La torre de vision esta presente pero no se ha evaluado; el modelo debe servirse como texto.
-- Idioma limitado al japones; el rendimiento en chino o ingles queda truncado en la informacion disponible pero no se documenta.
-- Licencia Apache 2.0: permite uso comercial, pero las fuentes gubernamentales usadas requieren atribucion (PDL 1.0) y la responsabilidad de revisar las salidas en produccion es del operador.
+- No es asesoramiento jurídico: la model card exige que un profesional cualificado revise las salidas.
+- La puntuación de JBE-QA puede estar inflada porque ese conjunto incluye exámenes anteriores de 2019-2023 cuyas respuestas sí están en los datos de entrenamiento.
+- El modelo solo cubre japonés (`ja`); no hay datos de rendimiento en otros idiomas.
+- La torre de visión del base no se ha modificado ni evaluado; usar el checkpoint como modelo de texto.
+- La recuperación condiciona un rendimiento muy variable: sin contexto adecuado las puntuaciones bajan de 96,8-109,5 a 84,5-99,8, y se recomienda incluir 2,5-3k caracteres de artículos y resúmenes por pregunta.
+- El modo thinking está desactivado por defecto; activarlo alarga las respuestas ≈1,7x y empeora el examen de 2025, por lo que no se recomienda en hardware de borde.
+- La decodificación greedy produce bucles en respuestas largas; hay que usar muestreo (temperatura 0,7, top-p 0,8, top-k 20, penalización de presencia 1,5).
+- El rendimiento depende de la pila de servicio: en llama.cpp el mismo modelo sin cuantizar logra 86,5 en 2024 frente a 96,8 en vLLM.
+- Riesgo de alucinación en citas y normas no recuperadas: la model card no aporta tasas de error específicas.
+- Licencia Apache 2.0 permitiría uso comercial del modelo, pero las fuentes gubernamentales se usan bajo PDL1.0 (versión 1.0), que exige atribución de la fuente; no hay indicaciones específicas sobre redistribución de los datos derivados.
+- Sesgos lingüísticos o jurídicos específicos: no disponibles en la documentación.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/X-LawJapan/xlaw-jp-4b
+- Modelo en Hugging Face: https://huggingface.co/X-LawJapan/xlaw-jp-4b
 - GGUF (llama.cpp / Ollama): https://huggingface.co/X-LawJapan/xlaw-jp-4b-GGUF
-- Modelo mayor de la misma familia: https://huggingface.co/X-LawJapan/xlaw-jp-27b
-- Conjunto de evaluacion: https://huggingface.co/datasets/X-LawJapan/xlaw-bench
+- Modelo mayor (27B): https://huggingface.co/X-LawJapan/xlaw-jp-27b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Servicio web y API: https://x-law.jp/ (API compatible con OpenAI en `https://api.x-law.jp/v1`, modelo `xlaw-jp-4b`)
+- Benchmark XLaw-Bench: https://huggingface.co/datasets/X-LawJapan/xlaw-bench
+- Tabla de clasificación de XLaw-Bench: https://huggingface.co/datasets/X-LawJapan/xlaw-bench
+- Servicio web y API alojada: https://x-law.jp/ (API compatible con OpenAI en `https://api.x-law.jp/v1`, modelo `xlaw-jp-4b`)

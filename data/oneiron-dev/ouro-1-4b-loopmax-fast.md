@@ -2,103 +2,95 @@
 
 ## Resumen
 
-Ouro-1.4B-LoopMax-Fast es un paquete de pesos pre-cuantizados y un runtime de inferencia en una sola GPU publicado por oneiron-dev (Oneiron Open Models) sobre el modelo base ByteDance/Ouro-1.4B y el drafter compartido haiquanlu/Ouro-1.4B-LoopMax. El objetivo no es un modelo nuevo, sino reducir el coste de despliegue de la decodificación especulativa con arquitectura de transformer en bucle (looped transformer): incorpora pesos ya cuantizados en dos niveles (W4A16 + cabeza FP8, y FP8 completo) junto con kernels Triton de Split-K fijo y CUDA Graphs estáticas para ejecutar la inferencia en una única RTX 4090.
+Ouro-1.4B-LoopMax-Fast es un paquete de inferencia y pesos pre-cuantizados publicado por oneiron-dev que ejecuta el modelo Ouro-1.4B de ByteDance junto con el drafter LoopMax de Haiquan Lu, Zigeng Chen y Xinchao Wang. Ouro es un transformer con bucle (looped transformer) de 1.400 millones de parametros y ventana de contexto no disponible en la informacion proporcionada. LoopMax reutiliza las capas del propio Ouro para proponer bloques de tokens que Ouro verifica en un solo paso, lo que acelera la decodificacion mediante decodificacion especulativa sin salir de un unico modelo.
 
-La relevancia práctica está en las cifras medidas por el autor: 537,90 tok/s (7,016x frente a BF16 autorregresivo) en el tier W4A16 + FP8 Head y 1012,94 tok/s (13,21x) con 2,64 GiB de memoria, frente a 76,66 tok/s del decodificado autorregresivo en BF16 sobre la misma GPU. Todo ello con paridad exacta declarada (1.0000) respecto a la versión de referencia y bajo licencia Apache-2.0.
+El aporte de este repositorio no es un modelo nuevo, sino un runtime en Python con kernels Triton, captura de grafos CUDA y dos ficheros de pesos cuantizados (W4A16 con cabeza FP8, y FP8). Segun la model card, sobre una unica RTX 4090 con 48 prompts, un usuario y decodificacion greedy, el modelo pasa de 76,66 tok/s con los pesos originales decodificando token a token a 1.012,94 tok/s con el fichero pequeno y LoopMax, un factor de 13,21x. De ese factor, 7,02x corresponden a LoopMax con los pesos originales intactos y el resto a la cuantizacion.
 
-El repositorio pesa 3,1 GB e incluye los ficheros de tokenizer copiados de ByteDance/Ouro-1.4B, pero no redistribuye los pesos BF16 originales, que deben descargarse de los repositorios upstream si se quiere operar en modo BF16 o cuantizar en tiempo de carga.
+Es relevante ahora porque demuestra que la decodificacion especulativa con drafter acoplado a las capas del modelo permite alcanzar mas de 1.000 tok/s en una GPU de consumo con menos de 3 GB de memoria, abriendo la inferencia de un modelo de 1.4B a entornos de un solo usuario con latencia muy baja. La contrapartida, explicitada por el autor, es que los pesos cuantizados no reproducen exactamente el texto original: en 48 problemas de prueba el fichero pequeno coincidio con el texto de los pesos originales en solo 11 y acerto uno menos. El modo bf16 (`--quant-mode bf16`) descarga los pesos originales, requiere unos 5 GB de VRAM y mantiene 7,02x de aceleracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (transformer en bucle) con decodificacion especulativa LoopMax de backbone compartido |
-| Parametros totales | 1,4B (segun el nombre del modelo base; no se detalla desglose) |
-| Parametros activos | no disponible |
+| Arquitectura | Looped transformer (Ouro-1.4B) con drafter acoplado LoopMax; runtime con kernels Triton y grafos CUDA |
+| Parametros totales | 1.400 millones (modelo base Ouro-1.4B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A16 + FP8 Head (INT4 simetrico grupo 128 empaquetado en int32 con escalas BF16, lm_head FP8-E4M3 por canal) y FP8 completo (FP8-E4M3 por canal en proyecciones lineales y lm_head); tambien BF16 y cuantizacion en tiempo de carga |
+| Tipos de cuantizacion | W4A16 con cabeza FP8 (`prequant/w4a16_fp8head`, 1,067 GiB) y FP8 (`prequant/fp8`); opcion bf16 sin cuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (prequant/w4a16_fp8head/weights.safetensors, prequant/fp8/weights.safetensors) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (pesos propios del runtime; los cuantizados solo cargan en este runtime, no en Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es ByteDance/Ouro-1.4B, un transformer en bucle de 24 capas segun se desprende de la descripcion de la cuantizacion (todas las proyecciones lineales de las 24 capas: q_proj/k_proj/v_proj concatenadas en w_qkv, o_proj, gate_proj/up_proj concatenadas en w_gu y down_proj). Sobre ese backbone se acopla el drafter LoopMax de backbone compartido de haiquanlu/Ouro-1.4B-LoopMax, que habilita decodificacion especulativa con k10 y k8 verificados en los benchmarks del autor.
+El modelo base es Ouro-1.4B de ByteDance, un transformer con bucle (looped transformer): las capas se aplican recurrentemente en lugar de apilar una capa distinta por paso, lo que permite reutilizar la misma matriz de pesos para el drafter. LoopMax, desarrollado por Haiquan Lu, Zigeng Chen y Xinchao Wang, es un drafter de decodificacion especulativa que comparte las capas de Ouro: propone un bloque de tokens y Ouro verifica el bloque completo en una pasada. El runtime de oneiron-dev garantiza que el texto emitido con drafting sea identico token a token al de la decodificacion secuencial, y usa kernels Triton, captura de grafos CUDA y compilacion de kernels en el primer arranque (los arranques posteriores cuestan menos de un segundo).
 
-El trabajo de oneiron-dev no modifica el entrenamiento: no hay datos de preentrenamiento, tokens vistos, composicion del dataset ni fases de RLHF/DPO en la informacion disponible. La aportacion tecnica es de sistema: kernels Triton con Split-K fijo, CUDA Graphs estaticas, cuantizacion INT4 simetrica por grupos de 128 con busqueda de recorte por MSE en cinco puntos para las escalas, y cuantizacion FP8-E4M3 por canal de salida con escalas FP32 para lm_head. Las proyecciones de atencion del drafter (d_qkv y o_proj) se cuantizan en ambos tiers, y embed_tokens junto con los pesos RMSNorm permanecen en BF16. Se anaden metodos OuroLoopMaxEngine.from_prequant() y save_prequant(), y el script fast_serve_ouro_loopmax.py carga por defecto los pesos pre-cuantizados del tier seleccionado.
+No hay datos de entrenamiento, numero de tokens, composicion del dataset ni etapas de RLHF o DPO en la informacion disponible; el repositorio es una cuantizacion y un runtime sobre los modelos upstream, no un entrenamiento. Los dos ficheros pre-cuantizados (W4A16 con cabeza FP8 y FP8) se generaron para evitar descargar y cuantizar los pesos completos en cada arranque. La cuantizacion es un cambio de modelo: altera la distribucion de pesos y por tanto el texto generado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y decodificacion especulativa con verificacion LoopMax (k10 y k8).
-- Razonamiento y matematicas basicas: los benchmarks del autor usan 32 prompts de GSM8K test, lo que indica capacidad de resolucion de problemas aritmeticos de varios pasos.
-- Razonamiento de sentido comun y preguntas de opcion multiple: 16 prompts de ARC-Challenge test en la evaluacion.
-- Conversacion multi-turno declarada por el pipeline_tag conversational del modelo base.
-- Inferencia de baja latencia en una sola GPU consumer (RTX 4090) con hasta 384 tokens generados por prompt a batch 1.
-- No se documenta soporte de tool calling, function calling, modo agente, vision, audio ni etiquetas think en la informacion disponible.
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional y autoregresiva en modo de un solo usuario.
+- Decodificacion especulativa con LoopMax que verifica bloques de tokens sin alterar la salida respecto a la decodificacion secuencial.
+- Razonamiento y generacion de codigo: no disponible en la informacion proporcionada (no se detallan capacidades especificas del modelo base).
+- Tool calling y function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no declarados en la model card).
+- Capacidades especiales: modo de cuantizacion seleccionable en el runtime (`w4a16_fp8head`, `fp8`, `bf16`), decodificacion greedy con `--min-match 10` y comparacion against autoregresivo con `--compare-ar`.
 
 ## Casos de uso
 
-- Servicio de generacion de texto en una sola GPU consumer: el tier W4A16 + FP8 Head ocupa 1,067 GiB de pesos y alcanza 1012,94 tok/s con 2,64 GiB de memoria en una RTX 4090, lo que permite desplegar un endpoint de chat o completado en hardware de gama alta de escritorio sin GPU de datacenter.
-- Prototipado de decodificacion especulativa: el repositorio incluye el drafter LoopMax y los kernels Triton, de modo que un equipo de investigacion puede reproducir y medir el speed-up frente a decodificacion autorregresiva con los mismos prompts sellados (ouro_loopmax_heldout_v1.jsonl) y el mismo script.
-- Evaluacion comparativa de cuantizacion: al ofrecer dos tiers pre-cuantizados (W4A16 + FP8 Head y FP8) mas BF16 y cuantizacion en tiempo de carga, sirve para medir el compromiso entre huella de memoria (1,067 GiB frente a 1,808 GiB frente a 3,422 GiB) y velocidad sin recompilar kernels.
-- Generacion de codigo y asistencia tecnica en local: un modelo de 1,4B con 24 capas y decodificacion rapida es adecuado para autocompletado y respuestas cortas en entornos de desarrollo con GPU unica, donde la latencia por token es el cuello de botella.
-- Resolucion de problemas aritmeticos y de opcion multiple en pipelines de evaluacion: los conjuntos GSM8K y ARC-Challenge usados en los benchmarks son representativos de tareas escolares y de razonamiento que el modelo puede atender en modo batch 1 con greedy decoding.
-- Investigacion sobre transformers en bucle: al mantener la arquitectura looped-transformer intacta y solo cambiar el formato de pesos, el repositorio permite estudiar el efecto de la cuantizacion INT4/FP8 en modelos recurrentes en profundidad sin tocar el codigo de entrenamiento.
-- Despliegue en entornos con restricciones de memoria: el tier FP8 (1,808 GiB) o el W4A16 (1,067 GiB) permiten cargar el modelo y el drafter en GPUs de 8-12 GB junto con el resto del stack, algo inviable con los 3,422 GiB de BF16 mas el drafter.
+- Generacion de texto de baja latencia en escritorio: con el fichero W4A16 + FP8 y LoopMax se superan 1.000 tok/s en una RTX 4090, lo que permite completar respuestas de cientos de tokens en decimas de segundo en aplicaciones interactivas de un solo usuario.
+- Prototipado de tecnicas de decodificacion especulativa: el runtime sirve de banco de pruebas para evaluar drafters acoplados a las capas del modelo, con comparacion directa frente a la decodificacion secuencial integrada en el script.
+- Asistentes conversacionales locales sin nube: el requisito de menos de 3 GB de VRAM permite ejecutar el modelo junto a otras aplicaciones en una GPU de consumo, manteniendo la conversacion en local.
+- Evaluacion de calidad de cuantizacion: el script permite lanzar los mismos 48 problemas con pesos cuantizados y con pesos bf16 para medir coincidencia textual y tasa de acierto antes de decidir la variante de despliegue.
+- Integracion en pipelines de generacion por lotes de un solo flujo: el runtime no es un servidor batcheado, por lo que encaja en procesos secuenciales como generacion de resumenes, etiquetado o completado en una unica GPU dedicada.
+- Investigacion sobre transformers con bucle: los modelos Ouro permiten estudiar la reutilizacion de capas y su efecto en la latencia y la calidad, comparando el modo bf16 con y sin LoopMax (7,02x de aceleracion con los pesos originales).
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en una RTX 4090, batch size 1, greedy decoding, 48 prompts sellados (32 GSM8K test y 16 ARC-Challenge test), hasta 384 tokens generados por prompt. La comparativa es contra la decodificacion autorregresiva del mismo runtime en la misma ejecucion.
+| Metrica | Original Ouro-1.4B (token a token) | W4A16 + FP8 Head con LoopMax | BF16 con LoopMax |
+|---|---|---|---|
+| Velocidad (tok/s) | 76,66 | 1.012,94 | no disponible en tok/s (7,02x sobre 76,66) |
+| Aceleracion relativa | 1x | 13,21x | 7,02x |
+| VRAM | no disponible | menos de 3 GB | unos 5 GB |
+| Coincidencia textual con pesos originales | referencia | 11 de 48 | identico por definicion |
+| Aciertos en la prueba | referencia | uno menos que la referencia | referencia |
 
-| Metrica | Valor |
-|---|---|
-| BF16 autorregresivo | 76,66 tok/s |
-| W4A16 + FP8 Head con LoopMax | 537,90 tok/s (7,016x frente a BF16 AR) |
-| W4A16 + FP8 Head, memoria | 2,64 GiB |
-| W4A16 + FP8 Head con LoopMax (variante FP8) | 1012,94 tok/s (13,21x frente a BF16 AR) |
-| Paridad con la referencia | 1.0000 exacta declarada |
-| Tamano pesos W4A16 + FP8 Head | 1,067 GiB (1092,98 MiB, 3,21x menor que BF16) |
-| Tamano pesos FP8 | 1,808 GiB (1851,32 MiB, 1,89x menor que BF16) |
-| Tamano pesos BF16 upstream | 3,422 GiB (2,672 GiB target + 0,750 GiB drafter) |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K accuracy) en la informacion disponible; las cifras anteriores son de rendimiento y memoria, no de precision de tarea.
+Condiciones de la medicion: una RTX 4090, 48 prompts, un usuario, decodificacion greedy, segun la model card. El factor de 13,21x combina LoopMax y la cuantizacion; con los mismos pesos en ambos lados, LoopMax aporto 7,02x sobre los originales y 5,66x sobre el fichero pequeno. La segunda variante pre-cuantizada, FP8, es mayor, mas lenta y puntuo peor en la prueba del autor, que recomienda empezar por la pequena. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,64 GiB en el tier W4A16 + FP8 Head segun la medicion del autor; 1,067 GiB de pesos para ese tier y 1,808 GiB para FP8, mas activaciones y KV cache.
-- GPU recomendada: RTX 4090, la unica GPU sobre la que se han publicado mediciones.
-- Cabe en GPU consumer: si, con margen amplio en tarjetas de 8 GB o superiores para los tiers cuantizados; el modo BF16 requiere descargar 3,422 GiB de pesos mas el drafter.
-- Opciones de despliegue: runtime propio con kernels Triton y CUDA Graphs estaticas (fast_serve_ouro_loopmax.py, OuroLoopMaxEngine.from_prequant()); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 537,90 tok/s en W4A16 + FP8 Head y 1012,94 tok/s en la variante FP8 con LoopMax, frente a 76,66 tok/s en BF16 autorregresivo, todo en RTX 4090 y batch 1.
-- El tier BF16 y la cuantizacion en tiempo de carga descargan los pesos de ByteDance/Ouro-1.4B y haiquanlu/Ouro-1.4B-LoopMax, por lo que requieren acceso a ambos repositorios upstream.
+- VRAM: menos de 3 GB con el fichero W4A16 + FP8 Head (1,067 GiB de pesos) y unos 5 GB en modo bf16 con los pesos originales.
+- GPU: NVIDIA con soporte de Triton y grafos CUDA; las mediciones se hicieron en una RTX 4090. No hay datos de otras GPU en la informacion disponible.
+- GPU de consumo: si cabe, con el tier cuantizado, en cualquier GPU NVIDIA con al menos 3 GB de VRAM libre (no se confirma prueba en modelos concretos).
+- Despliegue: el runtime propio `fast_serve_ouro_loopmax.py` con `torch`, `transformers`, `triton`, `safetensors` y `huggingface_hub`. Los pesos cuantizados no cargan en Transformers ni se menciona soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 1.012,94 tok/s en RTX 4090 con decodificacion greedy y un usuario; primer arranque con compilacion de kernels (espera adicional) y arranques posteriores en menos de un segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Velocidad medida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ouro-1.4B-LoopMax-Fast (este) | 1,4B | no disponible | 537,90-1012,94 tok/s en RTX 4090 (batch 1) | Apache-2.0 | Hugging Face, pesos pre-cuantizados |
-| ByteDance/Ouro-1.4B | 1,4B | no disponible | no disponible | Apache-2.0 | Hugging Face, pesos BF16 |
-| haiquanlu/Ouro-1.4B-LoopMax | drafter (0,750 GiB BF16) | no disponible | no disponible | Apache-2.0 | Hugging Face y GitHub |
+| Ouro-1.4B (ByteDance) | 1.400 M | no disponible | 76,66 tok/s en RTX 4090 token a token | no disponible | pesos originales en Hugging Face |
+| Ouro-1.4B-LoopMax (haiquanlu) | 1.400 M | no disponible | 7,02x sobre los originales con el runtime de oneiron | no disponible | drafter en Hugging Face |
+| Ouro-1.4B-LoopMax-Fast (oneiron-dev) | 1.400 M | no disponible | 1.012,94 tok/s en RTX 4090 | Apache 2.0 | Hugging Face, runtime y pesos cuantizados |
 
-No se dispone de datos de otros modelos de 1,4B comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables de 1,4B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cifras de rendimiento provienen de una unica GPU (RTX 4090), batch 1 y greedy decoding sobre 48 prompts; no hay mediciones con batch mayor, otras GPU ni decodificacion muestreada.
-- No hay datos de calidad de tarea (accuracy en GSM8K o ARC-Challenge), solo de velocidad y memoria; la paridad 1.0000 se refiere a la coincidencia de salidas con la referencia, no a la correccion de las respuestas.
-- Los benchmarks se limitan a dos tareas (aritmetica y opcion multiple); no se evalua codigo, multilingue ni conversacion abierta.
-- Los idiomas soportados no estan documentados; no se puede asumir cobertura multilingue.
-- La longitud de contexto no esta disponible, lo que impide planificar casos de uso con ventanas largas.
-- El runtime es propio (Triton + CUDA Graphs) y no se documenta integracion con servidores estandar como vLLM o TGI; el despliegue en produccion exige adaptar el script incluido.
-- El repositorio no incluye los pesos BF16: el modo BF16 y la cuantizacion en tiempo de carga dependen de la disponibilidad y de las revisiones concretas de los repositorios upstream.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica sobre sesgos ni evaluaciones de seguridad del modelo base en la documentacion disponible.
-- La licencia Apache-2.0 permite uso comercial, pero se debe conservar la atribucion y la declaracion de cambios respecto a ByteDance/Ouro-1.4B y haiquanlu/Ouro-1.4B-LoopMax.
+- Los pesos cuantizados producen un modelo ligeramente distinto: en la prueba del autor coincidieron con el texto de los pesos originales en 11 de 48 casos y acertaron uno menos. Si se necesita exactitud textual, usar `--quant-mode bf16`.
+- El runtime esta disenado para un usuario y una GPU NVIDIA; no es un servidor con batching.
+- Los ficheros cuantizados solo cargan con este runtime, no mediante Transformers.
+- El primer arranque compila los kernels GPU, con una espera adicional; los siguientes arrancan en menos de un segundo.
+- Las cifras de aceleracion se miden contra la decodificacion token a token del propio runtime, no contra otros motores de inferencia.
+- La variante FP8 es mayor, mas lenta y obtuvo peor resultado que la W4A16 + FP8 Head; el autor recomienda esta ultima.
+- Sesgos conocidos, riesgo de alucinacion e idiomas soportados: no disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos base upstream (ByteDance/Ouro-1.4B y haiquanlu/Ouro-1.4B-LoopMax), cuya licencia no figura en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oneiron-dev/Ouro-1.4B-LoopMax-Fast
+- Repositorio: https://huggingface.co/oneiron-dev/Ouro-1.4B-LoopMax-Fast
 - Modelo base: https://huggingface.co/ByteDance/Ouro-1.4B
 - Drafter LoopMax: https://huggingface.co/haiquanlu/Ouro-1.4B-LoopMax
-- Codigo LoopMax: https://github.com/haiquanlu/LoopMax
-- Paper LoopMax: https://arxiv.org/abs/2612.11533
+- Metadatos de la release en JSON: https://huggingface.co/oneiron-dev/Ouro-1.4B-LoopMax-Fast/resolve/main/oneiron-release.json
+- Referencia arXiv citada en las etiquetas: arXiv:2612.11533

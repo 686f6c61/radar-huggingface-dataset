@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "SergeiM89/customer-support-qwen35-9b-qlora",
+  "slug": "sergeim89-customer-support-qwen35-9b-qlora",
+  "author": "SergeiM89",
+  "url": "https://huggingface.co/SergeiM89/customer-support-qwen35-9b-qlora",
+  "created_at": "2026-12-27T14:21:33.000Z",
+  "updated_at": "2026-12-27T14:21:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qlora",
+    "customer-support",
+    "ru",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:adapter:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 80275624,
+  "storage_human": "80 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

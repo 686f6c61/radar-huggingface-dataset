@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Reflex-mmBERT-322M es un punto de control de investigación publicado por el usuario nnumbers en Hugging Face, desarrollado como modelo de decisión orientado a agentes y uso de herramientas (*tool use*). Está construido como un ajuste fino del modelo base jhu-clsp/mmBERT-base, un encoder multilingüe de la familia XLM-R/ModernBERT, y se distribuye con la librería `laya` y pesos en formato safetensors.
+Reflex-mmBERT-322M es un checkpoint de investigación publicado por el usuario nnumbers (con la etiqueta de licencia `nnumbers-open-model-license`) que se presenta como un "modelo de decisión" (*decision-model*) orientado a agentes y uso de herramientas (*tool-use*). Está construido como un ajuste fino sobre `jhu-clsp/mmBERT-base`, un encoder multilingüe derivado de ModernBERT, y se distribuye en formato safetensors con la librería `laya`. El pipeline declarado en el Hub es clasificación de texto (*text-classification*), por lo que su función principal es tomar una decisión o categorizar una entrada, no generar texto libre.
 
-Con 321.908.998 parámetros totales y un tamaño de repositorio de 0,7 GB, el modelo se plantea como una pieza ligera para clasificación de texto y toma de decisiones dentro de flujos agénticos, no como un modelo generativo de propósito general. Su relevancia actual reside en la tendencia a separar la "capa de decisión" (¿qué herramienta invocar?, ¿es necesario actuar?) de los modelos generativos grandes, lo que reduce coste y latencia en pipelines de agentes.
+El modelo tiene 321.908.998 parámetros (aproximadamente 322M), lo que lo sitúa en la categoría de encoders pequeños y eficientes, adecuados para inferencia de baja latencia en CPU o GPU de consumo. Declara soporte para inglés, español y portugués, y está asociado al artículo arXiv 2509.06888. El repositorio ocupa 0,7 GB y su acceso está restringido: requiere aceptar las condiciones en Hugging Face antes de descargarlo.
 
-El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es la `nnumbers-open-model-license`, una licencia personalizada de tipo "other" que debe revisarse antes de cualquier uso comercial.
+Su relevancia actual radica en la tendencia a usar encoders compactos como "cabezas de decisión" dentro de arquitecturas de agentes, donde un modelo grande genera planes o llamadas a herramientas y un clasificador ligero decide si continuar, detener o elegir entre acciones. Al ser un checkpoint de investigación con 0 descargas y 0 "likes" en el momento de la consulta, debe tratarse como material experimental y no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (familia mmBERT, derivada de ModernBERT/XLM-R) ajustado como modelo de decisión |
-| Parametros totales | 321.908.998 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en, es, pt |
-| Licencia | nnumbers-open-model-license (tipo "other") |
-| Formato de pesos | safetensors |
+| Arquitectura | Encoder tipo transformer (modernbert), ajustado desde jhu-clsp/mmBERT-base |
+| Parametros totales | 321.908.998 (aproximadamente 322M) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles, espanol, portugues (en, es, pt) |
+| Licencia | nnumbers-open-model-license (etiquetada como `other`) |
+| Formato de pesos | safetensors (libreria `laya`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `jhu-clsp/mmBERT-base`, un encoder multilingüe de la familia ModernBERT desarrollado por el grupo JHU-CLSP, caracterizado por atención eficiente con ventanas locales y globales, RoPE y una longitud de contexto ampliada respecto a BERT clásico. Sobre esa base, Reflex-mmBERT-322M se presenta como un *research checkpoint* ajustado para la tarea de clasificación de texto (`pipeline: text-classification`) con la etiqueta de "decision-model", es decir, un modelo entrenado para emitir decisiones discretas (por ejemplo, seleccionar una herramienta o determinar si una acción es necesaria) dentro de un sistema de agentes.
+El modelo parte de `jhu-clsp/mmBERT-base`, un encoder multilingüe de la familia ModernBERT desarrollada por JHU-CLSP. ModernBERT sustituye la atención completa clásica por atención con ventanas locales combinada con capas de atención global, e incorpora rotatory position embeddings (RoPE) y una arquitectura de encoder modernizada que permite contextos más largos y mayor eficiencia que BERT original. Sobre esa base, nnumbers ha realizado un ajuste fino para una tarea de clasificación/decision, tal como indica la etiqueta `base_model:finetune:jhu-clsp/mmBERT-base`.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO o supervisión específica. El repositorio referencia el paper arXiv:2509.06888, que presumiblemente documenta el enfoque "Reflex", pero los detalles concretos de ese procedimiento no están disponibles en la información proporcionada. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal más allá de las propias del backbone mmBERT.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas del ajuste. Tampoco se documenta si el ajuste empleó datos sintéticos de trayectorias de agentes o etiquetas de decisión (continuar/detener/llamar herramienta), aunque las etiquetas `reflex`, `decision-model`, `agents` y `tool-use` sugieren ese propósito. Cualquier afirmación sobre el proceso de entrenamiento más allá de lo indicado sería especulativa.
 
 ## Capacidades
 
-- Clasificación de texto multilingüe en inglés, español y portugués.
-- Toma de decisiones discretas orientada a agentes (selección de herramienta, enrutamiento de acciones).
-- Soporte declarado de *tool calling* / *function calling* a nivel de decisión (según las etiquetas del repositorio).
-- Integración en flujos agénticos de múltiples pasos como módulo de decisión ligero.
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones multi-turno por sí mismo.
-- Capacidades de visión, audio o modo de razonamiento explícito ("thinking"): no disponibles.
+- Clasificación de texto: es el pipeline declarado en el Hub, por lo que el modelo está pensado para asignar una etiqueta o categoría a una entrada de texto.
+- Decisión en bucles de agentes: las etiquetas `decision-model` y `agents` indican que puede usarse para decidir el siguiente paso en una trayectoria de agente (por ejemplo, continuar, detener o seleccionar una acción).
+- Soporte de uso de herramientas (*tool-use*): etiqueta explícita del modelo, orientada a decidir si invocar una herramienta o cuál invocar.
+- Multilingüe: declarado para inglés, español y portugués, heredado de la base mmBERT.
+- No se documentan capacidades de generación de texto libre, razonamiento matemático, visión, audio ni modo "thinking"; al ser un encoder de clasificación, no se esperan.
 
 ## Casos de uso
 
-- **Enrutamiento de herramientas en agentes**: el modelo clasifica la intención del usuario y decide qué herramienta invocar antes de pasar el control a un LLM generativo, reduciendo el número de llamadas costosas.
-- **Filtro previo de acciones en pipelines agénticos**: determinar si una petición requiere actuación externa (API, base de datos) o puede resolverse sin herramientas, ahorrando latencia y tokens.
-- **Clasificación de solicitudes de soporte en español, inglés y portugués**: aprovechando su cobertura trilingüe para etiquetar tickets por categoría o urgencia en entornos de atención al cliente.
-- **Detección de intención en asistentes conversacionales**: como primera etapa de un pipeline de NLU que decide entre respuesta directa, recuperación documental o escalado a humano.
-- **Módulo de decisión en sistemas multiagente**: asignar una tarea entrante al agente especializado correspondiente dentro de una arquitectura orquestada.
-- **Evaluación de investigación sobre modelos de decisión**: punto de control reproducible para estudiar el enfoque Reflex descrito en arXiv:2509.06888 y comparar estrategias de *tool use*.
+- Enrutamiento de peticiones en un agente: usar el modelo como clasificador que decide, dada la consulta del usuario y el estado de la conversación, si debe responder directamente, invocar una herramienta o pedir aclaración. Su tamaño de 322M permite evaluarlo en cada turno con baja latencia.
+- Control de parada en bucles multi-paso: en un pipeline de agente donde un LLM grande genera planes, este encoder puede clasificar si la tarea está completada o requiere otra iteración, reduciendo el número de llamadas al modelo grande.
+- Selección de herramienta (*tool routing*): dado un catálogo de funciones disponibles y la intención del usuario, clasificar qué herramienta es la más adecuada antes de construir la llamada.
+- Filtrado y moderación de entradas: al ser un clasificador multilingüe (en/es/pt), puede emplearse para etiquetar consultas entrantes por categoría o riesgo antes de pasarlas al modelo generativo.
+- Clasificación de tickets o correos en atención al cliente: asignar categoría o departamento a mensajes en inglés, español o portugués con un modelo pequeño desplegable en CPU.
+- Evaluación de investigación sobre decisiones de agentes: el checkpoint está asociado a un artículo arXiv y puede servir como línea base reproducible para comparar estrategias de decisión en agentes.
+- Detección de necesidad de escalado: clasificar conversaciones para determinar si deben derivarse a un humano o a un modelo mayor, integrado como paso previo en una arquitectura en cascada.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: con 321,9 M de parámetros, en FP16 el peso ocupa aproximadamente 0,65 GB; en FP32, unos 1,3 GB. Sumando activaciones y overhead, la inferencia cabe holgadamente en menos de 2 GB de VRAM.
-- **GPU recomendadas**: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090). Para despliegue en servidor, A100, H100 o L4 no son necesarias pero funcionan sin problema.
-- **Cabe en GPU consumer**: sí, en prácticamente cualquier GPU con más de 2 GB de VRAM; incluso puede ejecutarse en CPU con latencias aceptables para clasificación por lotes.
-- **Opciones de despliegue**: la librería declarada es `laya`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y al no ser un modelo generativo estos motores no son el objetivo natural. El despliegue habitual sería vía `transformers` o el runtime propio de `laya`.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: con 322M parámetros, en fp32 se requieren aproximadamente 1,3 GB de pesos; en fp16/bf16 unos 0,65 GB; en int8 unos 0,32 GB. La memoria total dependerá de la longitud de secuencia y del tamaño de lote.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre es suficiente; modelos como RTX 3060, RTX 4090, A100 o H100 pueden ejecutarlo sin problema, aunque para un encoder de este tamaño el uso de GPU de datacenter está sobredimensionado.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna (incluso GPUs integradas con suficiente memoria compartida) y también en CPU.
+- Opciones de despliegue: no se documentan opciones específicas; al ser un encoder en safetensors, es compatible en principio con frameworks de inferencia estándar (por ejemplo, ONNX Runtime o servidores de embeddings/clasificación), pero no hay confirmación en la información disponible sobre soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles; al ser un encoder de 322M se espera latencia de milisegundos por lote en GPU y de decenas de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Reflex-mmBERT-322M | 321,9 M | no disponible | Clasificacion / decision para agentes | nnumbers-open-model-license | Gated en Hugging Face |
-| jhu-clsp/mmBERT-base | ~307 M (base) | ampliado (familia ModernBERT) | Encoder multilingüe general | MIT (según el repositorio base) | Abierto |
-| XLM-RoBERTa base | ~278 M | 512 tokens | Encoder multilingüe general | MIT | Abierto |
-| mDeBERTa-v3-base | ~278 M | 512 tokens | Encoder multilingüe general | MIT | Abierto |
+| Reflex-mmBERT-322M | 322M | No disponible | Clasificacion / decision para agentes | nnumbers-open-model-license | Gated en Hugging Face |
+| jhu-clsp/mmBERT-base | No disponible en esta ficha | No disponible | Encoder multilingue base | No disponible en esta ficha | Publico en Hugging Face |
+| Encoders BERT-base multilingues (p. ej. familia BERT-base) | ~110M-180M | 512 tokens tipicos | Clasificacion de texto | MIT / Apache en la mayoria de variantes | Publicos |
 
-El punto diferencial de Reflex-mmBERT-322M frente a los encoders multilingües genéricos es su especialización declarada en decisión y *tool use*, aunque no hay datos públicos de rendimiento que permitan cuantificar la mejora. Frente al modelo base mmBERT, añade el ajuste específico para la tarea de decisión a cambio de una licencia más restrictiva y acceso condicionado.
+No se dispone de datos de rendimiento comparativo entre Reflex-mmBERT-322M y alternativas, por lo que la comparativa se limita a parámetros, tarea y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- **Acceso restringido**: el repositorio es *gated*; es imprescindible aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede bloquear automatizaciones de CI/CD.
-- **Licencia personalizada**: `nnumbers-open-model-license` (tipo "other"); no se han detallado en la información disponible las restricciones concretas para uso comercial, por lo que debe revisarse el texto completo de la licencia antes de desplegar en producción.
-- **Modelo de investigación**: etiquetado como *research-checkpoint*, sin métricas publicadas ni validación externa conocida; no debe asumirse robustez en producción sin evaluación propia.
-- **No generativo**: no produce texto libre; su uso requiere combinarlo con un modelo generativo o con lógica de negocio que interprete sus etiquetas.
-- **Cobertura lingüística limitada**: solo inglés, español y portugués; no hay soporte declarado para otras lenguas.
-- **Contexto no documentado**: se desconoce la longitud máxima de entrada efectiva, lo que impide planificar entradas largas con seguridad.
-- **Riesgo de sesgo y alucinación**: al ser un clasificador, el riesgo se traslada a falsos positivos/negativos en la selección de herramientas; no se han publicado análisis de sesgo.
-- **Sin adopción comunitaria**: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni issues resueltos.
+- Es un checkpoint de investigación con 0 descargas y 0 "likes": no hay evidencia pública de validación en producción.
+- No se han publicado benchmarks, por lo que su calidad frente a alternativas es desconocida.
+- Al ser un encoder de clasificación, no genera texto ni mantiene conversaciones; no debe usarse como sustituto de un LLM.
+- La longitud de contexto no está documentada; asumir la de la base mmBERT sin confirmación puede provocar errores en entradas largas.
+- Licencia `nnumbers-open-model-license` (etiquetada como `other`): las condiciones de uso comercial no se detallan en la información disponible y deben revisarse antes de cualquier despliegue.
+- Acceso restringido (gated): requiere aceptar condiciones en el Hub, lo que puede complicar la integración en pipelines automatizados.
+- Riesgo de sesgos y alucinación: no hay información sobre el dataset de ajuste; en un clasificador el riesgo se manifiesta como etiquetas erróneas, especialmente en dominios fuera de distribución.
+- El soporte multilingüe se declara para en/es/pt; otros idiomas no están garantizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nnumbers/Reflex-mmBERT-322M
-- Paper referenciado (arXiv:2509.06888): https://arxiv.org/abs/2509.06888
+- Modelo en Hugging Face: https://huggingface.co/nnumbers/Reflex-mmBERT-322M
+- Artículo asociado (arXiv): https://arxiv.org/abs/2509.06888
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base

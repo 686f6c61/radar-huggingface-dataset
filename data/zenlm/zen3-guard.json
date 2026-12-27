@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen3-guard",
   "created_at": "2026-02-24T09:24:08.000Z",
-  "updated_at": "2026-12-25T00:52:37.000Z",
+  "updated_at": "2026-12-27T00:58:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,6 @@
     "apache-2.0",
     "text-classification",
     "hanzo",
-    "zen3",
     "safety",
     "moderation",
     "content-classification",
@@ -36,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 157,
   "trending_score": 0,
   "parameters": 5779996672,
   "parameters_human": "5.78B",
@@ -53,8 +52,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zenlm/zen-guard-8b",
+  "renamed_at": "2026-12-27T15:11:53.145Z",
   "benchmarks": [],
   "sources": []
 }

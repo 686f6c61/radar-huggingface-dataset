@@ -2,107 +2,124 @@
 
 ## Resumen
 
-Kate - Qwen 27B - GGUF - SpedUp - Abliterated es una cuantización GGUF de 4 bits (IQ4_XS) del modelo ukisai/Swift-1.5-Qwen3.8-27b, publicada por el usuario sirfyyn. El autor parte de su propia cuantización previa (Katy) y le elimina la dirección de rechazo de los pesos, de modo que el modelo deja de negarse a peticiones que el original rechazaba por motivos de seguridad. Está pensado para ejecutarse en local con llama.cpp como agente doméstico persistente sobre una única GPU de 32 GB.
+Kate-Qwen-27B-GGUF-SpedUp-Abliterated es una cuantización GGUF en formato IQ4_XS de un modelo de 27.000 millones de parámetros derivado de ukisai/Swift-1.5-Qwen3.8-27b, publicado por el usuario sirfyyn. Sobre la base se ha aplicado un proceso de "abliteration" (eliminación de la dirección de rechazo en los pesos) que desactiva las negativas de seguridad del modelo original, y una cuantización "sanada" (healing) bloque a bloque frente al modelo BF16 de referencia.
 
-El modelo tiene 27.320.697.856 parámetros y se distribuye como cuantización IQ4_XS de 15,48 GB, acompañada de una cabeza de borrador DSpine para decodificación especulativa y de un codificador visual en BF16 (mmproj) que habilita entrada de imágenes. La versión v2 del archivo aplica un proceso de "sanado" (healing) bloque a bloque de la cuantización contra el BF16 original, con el objetivo de reducir la divergencia KL sin cambiar tipos de tensor ni velocidad.
+El paquete incluye además una cabeza de borrador (draft head) DSpine de bloques 16 para decodificación especulativa, una matriz de importancia y un codificador visual en BF16 que habilita entrada de imágenes. El autor reporta 174,0 tokens/s en tareas de agente con FLE Link 0.1.21 sobre una GPU de 32 GB (RTX PRO 4500 Blackwell), y una precisión del 85,8–87,0 % en 900 preguntas de imagen públicas.
 
-Su relevancia es doble: por un lado demuestra una técnica de corrección post-cuantización (ajuste de escalas fp16 y redondeo AdaRound por bloque) dentro del propio formato GGUF; por otro, es un ejemplo de modelo "abliterated" sin alineamiento de seguridad, lo que exige cautela en cualquier despliegue orientado a usuarios finales. La licencia es swift-open-license-1.0, derivada del modelo base.
+Es relevante para desarrolladores e investigadores que necesiten un modelo multimodal de ~27B ejecutable en GPU de consumo con cuantización de 4 bits, decodificación especulativa y sin filtros de rechazo, aunque su licencia y la eliminación de alineamiento de seguridad imponen restricciones importantes para uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen 3.8), con torre visual multimodal; cuantizado para llama.cpp |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (principal); DSpine draft head en Q4_K_M; mmproj en BF16 |
-| Idiomas soportados | no disponibles (la model card menciona tag "german", sin lista oficial) |
-| Licencia | swift-open-license-1.0 (etiquetada como "other") |
+| Arquitectura | Transformer denso (familia Qwen3.8, etiqueta `qwen3_8`); no disponible confirmar si MoE |
+| Parametros totales | ~27B (nombre del modelo y base; recuento no verificado por el repositorio) |
+| Parametros activos | No aplica / no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ4_XS (imatrix, receta R1-A, variante sanada A2); Q4_K_M para la cabeza DSpine |
+| Idiomas soportados | No disponibles (etiqueta `german` en el repo; el README no declara lista oficial) |
+| Licencia | swift-open-license-1.0 (etiqueta `license: other`) |
 | Formato de pesos | GGUF (llama.cpp) |
+
+Metadatos verificables del repositorio: tamaño total 33,2 GB; creado el 2026-11-16; actualizado el 2026-12-27; 8.143 descargas; 0 likes; pipeline `image-text-to-text`.
+
+Desglose de archivos publicado por el autor:
+
+| Archivo | Tamaño | Función |
+|---|---|---|
+| `kate-27b-IQ4_XS-imat-R1-A-heal-A2.gguf` | 15,48 GB | Kate v2, modelo principal sanado |
+| `kate-27b-IQ4_XS-imat-R1-A.gguf` | 15,48 GB | Kate v1, versión previa sin sanar |
+| `Qwen3.8-27B-DSpine-b16-Q4_K_M.gguf` | 1,17 GiB | Cabeza borrador DSpine, bloque 16 (weights de tencent, Apache-2.0) |
+| `kate-imatrix-A.gguf` | 27,3 MB | Matriz de importancia A |
+| `mmproj-kate-BF16.gguf` | 931 MB | Codificador visual (mmproj, BF16) para entrada de imagen con `-mm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ukisai/Swift-1.5-Qwen3.8-27b, un transformer denso de unos 27.300 millones de parámetros. Kate no reentrena el modelo: parte de la cuantización IQ4_XS de sirfyyn (Katy) y aplica dos transformaciones. La primera es una eliminación de la dirección de rechazo en los pesos (abliteration), que suprime el comportamiento de negativa aprendido en el alineamiento. La segunda, introducida en la v2, es un "healing" de la cuantización: para cada uno de los 64 bloques del decodificador se comparan las salidas del bloque cuantizado y del BF16 sobre 393.216 tokens de texto público de calibración (192 secuencias de 2.048 tokens) y se minimiza el error cuadrático medio normalizado entre ambas. Solo se ajustan la escala fp16 de superbloque (como d₀·exp(θ)) y, por cada código de 4 bits, si redondea al vecino inferior o superior de la rejilla (AdaRound con elección suave que se endurece a 0/1). No hay logits, ni modelo profesor adicional, ni retropropagación de extremo a extremo.
+El modelo base es ukisai/Swift-1.5-Qwen3.8-27b, sobre el que sirfyyn aplica un proceso de abliteration: eliminación de la dirección de rechazo de los pesos. Según la model card, el modelo conserva la torre de visión del base, convertida a GGUF como `mmproj` en BF16, byte a byte idéntica a la que usa el modelo hermano Katy. No se documenta el número de tokens de entrenamiento, la composición del dataset original ni si hubo RLHF o DPO en la base.
 
-El autor reporta que la v2 reduce la divergencia KL en texto reservado un 4,0 %, mejora en 5 de 8 tipos de texto y no empeora en ninguno, manteniendo tamaño, tipos de tensor y clase de velocidad. La decodificación especulativa se apoya en una cabeza DSpine de bloque 16 (tencent/Qwen3.8-27B-DSpine-b16, Apache-2.0, redistribuida sin cambios en Q4_K_M por aj9o9), lo que explica velocidades muy por encima del límite teórico de ancho de banda de memoria (unas 50 tok/s).
+La innovación técnica principal es el proceso de sanado de la cuantización (v2), descrito en la model card:
+
+- Se procesa un bloque decodificador cada vez (64 bloques en total). La versión cuantizada y la BF16 reciben la misma entrada: activaciones BF16 de 393.216 tokens de texto público de calibración (192 secuencias de 2.048 tokens).
+- La pérdida es el error cuadrático medio normalizado entre las salidas de ambos bloques; no intervienen logits, modelo profesor ni retropropagación de extremo a extremo.
+- En tensores IQ4_XS se ajustan la escala fp16 del superbloque (como d₀·exp(θ)) y, para cada código de 4 bits, si redondea a su vecino inferior o superior en la rejilla (AdaRound, con elección suave empujada a 0/1 duro).
+- Resultado declarado: divergencia KL en texto retenido de −4,0 %, mejor en 5 de 8 tipos de texto, peor en ninguno, rechazos sin cambios, mismo tamaño y tipos de tensor.
+
+La aceleración se apoya en decodificación especulativa mediante la cabeza DSpine de tencent (bloques 16, Q4_K_M) y en el motor FLE (fork de sirfyyn de llama.cpp).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento y tareas de agente con múltiples pasos (el autor lo usa como agente doméstico permanente).
-- Entrada de imágenes (image-text-to-text) mediante el codificador mmproj en BF16, activado con el flag `-mm`.
-- Decodificación especulativa con la cabeza DSpine incluida, para acelerar la inferencia en llama.cpp.
-- Comportamiento sin rechazo (abliterated): responde a peticiones que el modelo original rechazaba.
-- Soporte multilingüe: no disponible de forma detallada; la model card etiqueta "german".
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking con etiquetas think: no disponible en la información proporcionada.
+- Generación de texto conversacional (pipeline `conversational`).
+- Razonamiento de varios pasos y uso como agente de larga ejecución (el autor lo emplea como agente doméstico en una sola RTX PRO 4500 Blackwell).
+- Entrada multimodal de imagen y texto (`image-text-to-text`) mediante el codificador `mmproj-kate-BF16.gguf` con la opción `-mm`.
+- Sin filtros de rechazo: tras la abliteration, el modelo no rechaza peticiones que el original sí rechazaba por motivos de seguridad.
+- Decodificación especulativa con la cabeza DSpine incluida para acelerar inferencia en llama.cpp/FLE.
+- Capacidades de visión evaluadas por el autor: 85,8–87,0 % de aciertos en 900 preguntas de imagen públicas.
+- Soporte de tool calling, function calling o multilingüismo detallado: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agente local de automatización del sistema: el modelo se ejecuta de forma continua en una GPU de 32 GB y gestiona tareas de administración de la propia máquina, que es exactamente el escenario para el que el autor lo construyó y para el que eliminó la dirección de rechazo.
-- Asistente conversacional sin filtros de contenido: útil en entornos de investigación sobre alineamiento y comportamiento de modelos abliterated, donde se necesita comparar respuestas con y sin dirección de rechazo.
-- Procesamiento de documentos con imágenes: gracias al codificador visual (mmproj) y a la tarea image-text-to-text, puede responder preguntas sobre capturas, formularios o diagramas; el autor reporta entre 85,8 % y 87,0 % de acierto en 900 preguntas de imagen públicas.
-- Inferencia de altas prestaciones en una sola tarjeta: con la cabeza DSpine y decodificación especulativa alcanza 174,0 tok/s en tareas de agente con FLE Link 0.1.21 sobre 32 GB, adecuado para pipelines interactivos con latencia baja.
-- Experimentación con técnicas de cuantización: los archivos v1 y v2 con el mismo tamaño y tipos de tensor permiten comparar el efecto del healing bloque a bloque y medir divergencia KL frente al BF16.
-- Despliegue en local con llama.cpp / FLE: integrable en flujos de trabajo que ya usan GGUF, sin dependencia de servicios en la nube, para prototipos de agentes y automatizaciones personales.
-- Evaluación comparativa de cuantizaciones: el imatrix y los SHA-256 publicados permiten reproducir la receta y validar hashes en entornos de CI.
+- Agente de automatización local persistente: el autor lo ejecuta alrededor del reloj en una GPU de 32 GB para gestionar tareas del sistema; la ausencia de rechazos permite órdenes de administración que el base rechazaría, y la decodificación especulativa mantiene el throughput en 174–187 tok/s.
+- Inferencia multimodal en escritorio: añadiendo `-mm mmproj-kate-BF16.gguf` a la orden de arranque, el modelo responde preguntas sobre imágenes con precisión reportada de ~86 %, útil para análisis de capturas y documentos.
+- Procesamiento de documentos con OCR y descripción: al aceptar pares imagen-texto y mantener el contexto conversacional, encaja en pipelines que describen o extraen contenido de imágenes.
+- Evaluación de cuantización y técnicas de sanado por parte de investigadores: el repo publica tanto v1 como v2 del mismo tamaño y tipos de tensor, más la matriz de importancia, lo que permite reproducir la comparación de divergencia KL.
+- Generación de texto sin filtros en entornos controlados: investigación sobre comportamiento de modelos abliterated y estudio del efecto de la eliminación de la dirección de rechazo.
+- Despliegue con decodificación especulativa en llama.cpp: la cabeza DSpine y el motor FLE permiten experimentar con aceleración por borrador sin reentrenar el modelo principal.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor reportado |
-|---|---|
-| Velocidad en tareas de agente (FLE Link 0.1.21, 32 GB) | 174,0 tok/s |
-| Velocidad en setup de producción del autor | 187,0 tok/s |
-| Divergencia KL v2 frente a v1 (texto reservado) | −4,0 % |
-| Tipos de texto con mejora (v2) | 5 de 8 |
-| Tipos de texto con empeoramiento (v2) | 0 de 8 |
-| Acierto en 900 preguntas de imagen públicas | 85,8 % – 87,0 % |
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval ni GSM8K). Datos propios del autor sobre el modelo cuantizado:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Velocidad en tareas de agente | 174,0 tok/s | FLE Link 0.1.21, GPU de 32 GB |
+| Velocidad en tareas de agente | 187,0 tok/s | Configuración de producción del autor, mismas tareas |
+| Ancho de banda de memoria | ~50 tok/s como límite sin especulación | Según el autor, superado mediante decodificación especulativa y DSpine |
+| Divergencia KL (v2 vs BF16) | −4,0 % en texto retenido | Mejor en 5 de 8 tipos de texto, peor en ninguno |
+| Precisión visual | 85,8–87,0 % | 900 preguntas de imagen públicas |
 
 ## Requisitos de hardware
 
-- VRAM estimada para el archivo principal IQ4_XS: aproximadamente 15,5 GB de pesos más overhead de contexto y caché KV; el autor lo ejecuta en una RTX PRO 4500 Blackwell de 32 GB.
-- GPU recomendadas: RTX PRO 4500 Blackwell (32 GB) es el entorno de referencia del autor; tarjetas de 24 GB pueden alojar el modelo con contexto reducido; A100 y H100 quedan sobredimensionadas para esta cuantización pero son válidas.
-- Cabe en GPU de consumo de gama alta con 24 GB o más; en 16 GB no cabe el archivo principal completo.
-- Despliegue: llama.cpp y el fork FLE del autor; FLE Link (`flelink run kate-27b-dspine`) automatiza la instalación y descarga. No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 174,0 tok/s en tareas de agente con FLE Link 0.1.21 en 32 GB; 187,0 tok/s en el setup propio del autor. El límite teórico por ancho de banda de memoria sería de unas 50 tok/s, superado gracias a la decodificación especulativa con DSpine.
+- VRAM estimada: el archivo principal `kate-27b-IQ4_XS-imat-R1-A-heal-A2.gguf` ocupa 15,48 GB; el codificador visual 931 MB y la cabeza DSpine 1,17 GiB. Por encima de ~18–20 GB de VRAM se debería acomodar el conjunto con KV cache, aunque el autor no publica una cifra oficial de VRAM; la referencia es su GPU de 32 GB.
+- GPU recomendadas: RTX PRO 4500 Blackwell de 32 GB (equipo del autor). GPU con 24 GB como RTX 4090 puede ser insuficiente si se carga también el codificador visual y la cabeza especulativa; no disponible confirmación por parte del autor.
+- GPU de consumo: no disponible evidencia de ejecución estable en GPUs de 16 GB; el repo menciona en otro modelo (Tess) soporte para 32, 24 y 16 GB, pero no para Kate.
+- Opciones de despliegue: llama.cpp, el motor FLE de sirfyyn y FLE Link (`flelink run kate-27b-dspine`); etiqueta `endpoints_compatible` para endpoints compatibles.
+- Latencia y throughput: 174,0 tok/s (FLE Link 0.1.21) y 187,0 tok/s en producción del autor, en tareas de agente sobre 32 GB.
+- Herramienta de medida: `flelink bench --task pagoda --url http://127.0.0.1:8080 --share`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kate - Qwen 27B - GGUF - SpedUp - Abliterated | 27,3 B | no disponible | IQ4_XS (15,48 GB) | swift-open-license-1.0 | Abliterated, con healing v2, DSpine y vision |
-| Katy-27B-GGUF (mismo autor) | 27,3 B | no disponible | IQ4_XS | swift-open-license-1.0 | Cuantización original sin abliteration |
-| ukisai/Swift-1.5-Qwen3.8-27b (base) | 27,3 B | no disponible | BF16 | swift-open-license-1.0 | Modelo original con alineamiento de seguridad |
-| Tess-Qwen4-35B-A3B-FLE-GGUF (mismo autor) | 35 B (MoE, A3B) | no disponible | GGUF | no disponible | 239,5 tok/s en 32 GB, también abliterated |
+| Kate-Qwen-27B (este) | ~27B | No disponible | 174–187 tok/s en tareas de agente (32 GB); 85,8–87,0 % en 900 preguntas de imagen | swift-open-license-1.0 | GGUF en Hugging Face, 8.143 descargas |
+| ukisai/Swift-1.5-Qwen3.8-27b (base) | ~27B | No disponible | No disponible; es el BF16 de referencia y mantiene filtros de seguridad | No disponible en la información | En Hugging Face |
+| Katy-27B-GGUF (hermano del autor, sin abliteration) | ~27B | No disponible | No disponible | No disponible en la información | En Hugging Face |
+| tencent/Qwen3.8-27B-DSpine-b16 | Cabeza borrador | No aplica | No disponible | Apache-2.0 | En Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada.
+No hay comparativas cuantitativas con modelos de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: no rechaza peticiones que el original rechazaba por seguridad. No debe colocarse frente a usuarios que esperan un asistente alineado.
-- Riesgo elevado de respuestas dañinas, inexactas o inapropiadas en dominios sensibles; el autor declara explícitamente que la responsabilidad recae en quien lo usa.
-- Riesgo de alucinación inherente a un modelo de 27 B cuantizado a 4 bits, agravado por la supresión del alineamiento.
-- Idiomas soportados no documentados; solo hay un tag "german" sin lista oficial, por lo que el rendimiento multilingüe es incierto.
-- Longitud de contexto no disponible en la información proporcionada.
-- Licencia swift-open-license-1.0 (etiquetada "other"): es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
-- La cabeza DSpine es de terceros (tencent, Apache-2.0, redistribuida por aj9o9) y el codificador visual procede del modelo base; sus condiciones pueden diferir de las del modelo principal.
-- Proyecto privado publicado "tal cual": sin garantías de mantenimiento, soporte ni validación independiente.
-- El healing v2 se valida con divergencia KL y tasas de acierto en imagen, no con benchmarks estándar de razonamiento o código.
+- Riesgo de seguridad deliberado: el modelo no rechaza peticiones que el original rechazaba; el autor advierte explícitamente que no debe colocarse delante de usuarios que esperan un asistente con alineamiento de seguridad.
+- Licencia restrictiva: `swift-open-license-1.0` (etiqueta `license: other`); no está confirmado el permiso de uso comercial, hay que revisar el archivo LICENSE del repositorio.
+- Sesgos y calidad: no hay información sobre sesgos; la abliteration y el sanado pueden alterar el comportamiento en dominios concretos.
+- Alucinación: no hay datos de evaluación; el modelo mantiene el riesgo general de un modelo lingüístico de ~27B cuantizado a 4 bits.
+- Cuantización de 4 bits: aunque la v2 reduce la divergencia KL un 4,0 % respecto al BF16, sigue habiendo pérdida de precisión frente al original.
+- Idiomas: no se publica lista de idiomas soportados; la etiqueta `german` sugiere capacidad en alemán, pero no está verificada como lista exhaustiva.
+- Contexto: la longitud de ventana no está documentada; no conviene asumir valores de la familia Qwen sin verificación.
+- Cabeza DSpine ajena: es un peso de tencent/aj9o9 (Apache-2.0) redistribuido sin cambios; su licencia y la del modelo principal son distintas.
+- Requisitos de memoria: el conjunto de archivos (modelo, mmproj y cabeza DSpine) supera los 17,5 GB en disco/VRAM; planificar el hardware en consecuencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated
-- Modelo base: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Cuantización previa (Katy): https://huggingface.co/sirfyyn/Katy-27B-GGUF
-- Cabeza DSpine (tencent): https://huggingface.co/tencent/Qwen3.8-27B-DSpine-b16
-- Tess (modelo relacionado del autor): https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF
-- FLE Link: https://flelink.run
-- Repositorio FastLocalExperts: https://github.com/sirfyyn/FastLocalExperts
-- Modelos del autor: https://flelink.run/models/
-- Vídeo sobre el healing v2: https://youtu.be/C-rdeBlBsNo
-- Vídeo sobre DSpine y velocidad: https://youtu.be/6BXT-xaonhU
-- Paper referenciado (arXiv:2406.11717): https://arxiv.org/abs/2406.11717
-- Paper referenciado (arXiv:2004.10568): https://arxiv.org/abs/2004.10568
+- [Modelo en Hugging Face: sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated](https://huggingface.co/sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated)
+- [Modelo base: ukisai/Swift-1.5-Qwen3.8-27b](https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b)
+- [Modelo hermano: sirfyyn/Katy-27B-GGUF](https://huggingface.co/sirfyyn/Katy-27B-GGUF)
+- [Cabeza borrador: tencent/Qwen3.8-27B-DSpine-b16](https://huggingface.co/tencent/Qwen3.8-27B-DSpine-b16)
+- [FLE Link / flelink.run](https://flelink.run)
+- [Modelos del autor en flelink.run](https://flelink.run/models/)
+- [Repositorio del motor FLE: sirfyyn/FastLocalExperts](https://github.com/sirfyyn/FastLocalExperts)
+- [Video: Kate v2, healed block by block](https://youtu.be/C-rdeBlBsNo)
+- [Video: why Kate is this fast (DSpine)](https://youtu.be/6BXT-xaonhU)
+- [Modelo relacionado: sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF](https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF)
+- [Artículo referenciado: arxiv:2406.11717](https://arxiv.org/abs/2406.11717)
+- [Artículo referenciado: arxiv:2004.10568](https://arxiv.org/abs/2004.10568)

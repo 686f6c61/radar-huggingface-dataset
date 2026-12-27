@@ -67,7 +67,7 @@
     {
       "task": "Traffic forecasting, next 60 minutes",
       "dataset": "METR-LA",
-      "metric": "V19 + D2STGNN: MAE (mph)",
+      "metric": "V20: MAE (mph)",
       "value": 2.85
     },
     {
@@ -85,19 +85,19 @@
     {
       "task": "Traffic forecasting, next 60 minutes",
       "dataset": "PEMS-BAY",
-      "metric": "V19 + D2STGNN: MAE (mph)",
+      "metric": "V20: MAE (mph)",
       "value": 1.493
     },
     {
       "task": "Traffic forecasting, next 60 minutes",
       "dataset": "PEMS-BAY",
-      "metric": "V19 + history: MAE (mph)",
+      "metric": "V19 with history: MAE (mph)",
       "value": 1.469
     },
     {
       "task": "Traffic forecasting, next 60 minutes",
       "dataset": "PEMS-BAY",
-      "metric": "V19 + D2STGNN + history: MAE (mph)",
+      "metric": "V20 with history: MAE (mph)",
       "value": 1.44
     }
   ],

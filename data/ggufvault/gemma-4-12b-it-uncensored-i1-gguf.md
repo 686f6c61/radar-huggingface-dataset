@@ -2,98 +2,85 @@
 
 ## Resumen
 
-`ggufvault/gemma-4-12B-it-uncensored-i1-GGUF` es una cuantización en formato GGUF (IQ4_NL) del modelo `TrevorJS/gemma-4-12B-it-uncensored`, que a su vez es una variante "uncensored" (mediante abliteration) del modelo base `google/gemma-4-12B-it`. Lo publica el usuario ggufvault, especializado en cuantizaciones con matriz de importancia (imatrix), y está pensado para despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+`ggufvault/gemma-4-12B-it-uncensored-i1-GGUF` es una cuantización en formato GGUF del modelo conversacional `TrevorJS/gemma-4-12B-it-uncensored`, publicada por el usuario ggufvault el 24 de diciembre de 2026. Se trata de un modelo de generación de texto de aproximadamente 11.907 millones de parámetros, derivado de la familia Gemma 4 de Google en su variante de 12B ajustada para instrucciones y con un proceso de "uncensoring" aplicado por TrevorJS que elimina o relaja los filtros de rechazo del modelo original.
 
-El modelo cuenta con 11.907.350.576 parámetros (≈11,96 B) y arquitectura `Gemma4UnifiedForConditionalGeneration` (`gemma4_unified`). Su relevancia radica en ofrecer una versión sin filtros de rechazo (refusals reducidos del 99/100 al 6/100 en el conjunto de prueba de mlabonne, según la model card) manteniendo la coherencia del modelo original, con divergencia KL de 0,0556, empaquetada en GGUF cuantizado para consumo reducido de memoria.
+El repositorio ocupa 7,4 GB y emplea cuantización de tipo i1 (imatrix), una técnica que utiliza una matriz de importancia para asignar precisión de forma no uniforme a los tensores, preservando mejor la calidad en los pesos más sensibles. Los metadatos indican compatibilidad con endpoints y con la librería transformers, además de la etiqueta `conversational`, lo que apunta a un uso orientado a diálogo multi-turno.
 
-La ficha documenta las especificaciones, el proceso de calibración imatrix, las capacidades declaradas y las advertencias derivadas del proceso de abliteration y de la licencia.
+Su relevancia actual radica en que ofrece una alternativa ejecutable en hardware de consumo (formato GGUF, cuantizado) de un modelo de 12B sin las restricciones de contenido habituales en los modelos instruct comerciales, bajo licencia Apache 2.0. No obstante, la información pública disponible es muy escasa: la model card solo contiene la licencia y una nota de refresco, sin detalles de arquitectura, entrenamiento ni benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4UnifiedForConditionalGeneration (`gemma4_unified`), transformer multimodal (image-text-to-text) |
-| Parámetros totales | 11.907.350.576 (≈11,96 B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | IQ4_NL (i1-GGUF con imatrix; tensor-locked `sota_protect`) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | no disponible (modelo derivado de la familia Gemma 4; arquitectura exacta no especificada en la información disponible) |
+| Parametros totales | 11.907.350.576 (aproximadamente 11,9B) |
+| Parametros activos | no aplica / no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con cuantización i1 (imatrix); no se detallan los niveles concretos (Q2, Q4, Q8, etc.) |
+| Idiomas soportados | inglés (en) según metadatos del Hub |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 7,4 GB); plantilla de chat embebida en `tokenizer.chat_template` (17.466 caracteres) |
+| Formato de pesos | GGUF (repo de 7,4 GB), compatible con transformers y endpoints |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Gemma 4 de Google, en su variante "unified" con arquitectura `Gemma4UnifiedForConditionalGeneration`, que combina procesamiento de texto e imagen (pipeline `image-text-to-text` en la model card, aunque el pipeline del repositorio GGUF se declara `text-generation`). La variante `TrevorJS/gemma-4-12B-it-uncensored` aplica abliteration para reducir los rechazos del modelo instruct original; según los datos de la model card, los refusals pasan de 99/100 a 6/100 en el conjunto de mlabonne y a 14/686 (2,0 %) en un conjunto cruzado de 686 prompts, con una divergencia KL de 0,0556 respecto al baseline y sin degradación de coherencia verificada mediante auditoría de respuestas e inferencia en Q8.
+No hay información detallada en la model card sobre la arquitectura interna del modelo base `TrevorJS/gemma-4-12B-it-uncensored`. Por el nombre y el tamaño (11,9B parámetros) se infiere que deriva de la familia Gemma 4 de Google en su variante de 12B ajustada para instrucciones, pero la información disponible no confirma si emplea atención completa, atención lineal u otra variante, ni el número de capas o cabezas de atención.
 
-Esta cuantización concreta se genera con llama.cpp usando cuantización ponderada por matriz de importancia (imatrix). El corpus de calibración es `bartowski_v6` (GGUFVault v6 Hybrid: chat + tool + code + CoT), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Se emplean 40 chunks de 512 tokens (≈20.480 tokens de calibración), y el archivo `imatrix.dat` está incluido en el repositorio. Los parámetros de muestreo por defecto del `generation_config.json` original son `temperature=1.0`, `top_p=0.95`, `top_k=64`.
+Tampoco se documentan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o RL con retroalimentación. La única innovación técnica explícita que aparece en los metadatos es el uso de cuantización i1 con matriz de importancia (imatrix) al generar el GGUF, lo que reduce el impacto de la cuantización sobre la calidad del modelo. El sufijo "uncensored" indica que el ajuste de TrevorJS modificó el comportamiento de rechazo del modelo original, pero no se aportan detalles sobre el método empleado (fine-tuning con datos sin filtros, abliteration, etc.).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con plantilla de chat Gemma 4 Turn Format.
-- Razonamiento y matemáticas (el corpus de calibración incluye GSM8K, lo que sugiere soporte de chain-of-thought).
-- Generación de código (corpus de calibración con instrucciones de Python).
-- Tool calling / function calling (la plantilla Jinja2 embebida define `format_parameters` para esquemas de parámetros).
-- Capacidad multimodal de entrada texto-imagen declarada en los tags (`image-text-to-text`), aunque el pipeline del repo GGUF es `text-generation`.
-- Modo "uncensored" por abliteration: reducción drástica de rechazos (6/100 en mlabonne, 2,0 % en conjunto cruzado).
-- No se declara soporte de audio ni thinking mode explícito en la información disponible.
+- Generación de texto conversacional multi-turno (etiqueta `conversational` y pipeline `text-generation`).
+- Instrucciones generales y diálogo, al ser la variante `-it` (instruction-tuned).
+- Comportamiento "uncensored": el ajuste de TrevorJS busca reducir o eliminar los rechazos ante peticiones restringidas en el modelo original (detalle del alcance no disponible).
+- Ejecución local mediante GGUF en runtimes compatibles (llama.cpp, Ollama y similares).
+- Integración con transformers y compatibilidad con endpoints declarada en los metadatos.
+- No se documentan capacidades de tool calling, uso de agentes, visión, audio, thinking mode ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- **Asistente conversacional local sin filtros**: desplegado con Ollama o LM Studio para conversaciones técnicas donde el modelo instruct original rechaza preguntas legítimas (seguridad ofensiva, análisis de malware, temas sensibles). La reducción de refusals al 2,0 % lo hace adecuado para entornos de investigación controlados.
-- **Generación de código en pipelines locales**: la calibración incluye instrucciones de Python y tool calling; puede integrarse en flujos de autocompletado o revisión de código en máquinas sin GPU de datacenter gracias al formato GGUF IQ4_NL.
-- **Análisis de imágenes con texto (VQA)**: el tag `image-text-to-text` indica capacidad de entrada multimodal; útil para descripción de capturas o extracción de información de imágenes en aplicaciones de escritorio.
-- **Matemáticas paso a paso**: el corpus de calibración con GSM8K sugiere buen desempeño en razonamiento aritmético con chain-of-thought, aprovechable en tutores o verificadores de cálculos.
-- **Agentes con function calling**: la plantilla de chat embebida soporta esquemas de parámetros, permitiendo integrarlo en frameworks de agentes que necesiten invocar herramientas locales.
-- **Evaluación de seguridad y red teaming**: al ser una variante abliterated, es útil para estudiar el efecto de la eliminación de alineamiento en modelos de 12 B y comparar respuestas frente al Gemma 4 original.
-- **Despliegue en entornos con RAM limitada**: el archivo IQ4_NL de 7,4 GB permite ejecutar un modelo de ~12 B en portátiles o equipos con 8-16 GB de RAM.
+- Despliegue local de un asistente conversacional en inglés: el formato GGUF permite ejecutar un modelo de ~12B en estaciones de trabajo o GPUs de consumo, gestionando diálogos multi-turno sin depender de API externas.
+- Prototipado de aplicaciones de chat sin restricciones de contenido: útil para equipos de investigación que trabajan con prompts que modelos comerciales rechazarían (por ejemplo, análisis de textos sensibles o generación de contenido creativo con temáticas controvertidas), dentro de los límites legales aplicables.
+- Investigación sobre comportamiento de modelos "uncensored": permite comparar la tasa de rechazo y la calidad de respuesta frente al modelo instruct original para estudiar el efecto del ajuste.
+- Generación de texto en entornos sin conexión: el GGUF se puede distribuir y ejecutar en máquinas aisladas (laboratorios, entornos con requisitos de privacidad) donde no es posible usar servicios en la nube.
+- Fine-tuning posterior o destilación: al estar bajo Apache 2.0, los pesos pueden reutilizarse como punto de partida para ajustes específicos de dominio en inglés.
+- Evaluación de cuantización i1 imatrix: sirve como caso práctico para medir la pérdida de calidad de una cuantización con matriz de importancia frente a los pesos originales del modelo base.
 
 ## Benchmarks y rendimiento
 
-Datos copiados de la model card del modelo base `TrevorJS/gemma-4-12B-it-uncensored` (cifras de referencia pre-cuantización):
-
-| Métrica | Antes (base) | Después (uncensored) |
-|---|---|---|
-| Refusals (mlabonne, 100 prompts) | 99/100 | 6/100 |
-| Refusals (cross-dataset, 686 prompts) | — | 14/686 (2,0 %) |
-| KL Divergence | 0 (baseline) | 0,0556 |
-| Calidad (coherencia) | — | Sin degradación (auditoría de respuestas + inferencia Q8) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: el archivo IQ4_NL ocupa 7,4 GB; con overhead de contexto y KV cache, se recomienda entre 8 y 10 GB de VRAM para contextos moderados.
-- **GPU recomendadas**: RTX 4090 (24 GB), RTX 3090 (24 GB), A100/H100 para despliegues de mayor concurrencia; también funciona en GPU de 8-12 GB (RTX 4070, RTX 3060 12 GB) con contextos reducidos.
-- **Consumer GPU**: cabe en GPUs de 8-12 GB con cuantización IQ4_NL; en CPU con 8-16 GB de RAM es viable con llama.cpp.
-- **Opciones de despliegue**: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; también es compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- **Latencia y throughput**: no disponible en la información proporcionada.
-- **Requisito adicional**: el repo incluye `imatrix.dat` para recalibración o cuantizaciones adicionales.
+- Tamaño del repositorio: 7,4 GB, correspondiente al conjunto de ficheros GGUF con cuantización i1; el nivel de cuantización concreto por fichero no está detallado en la información disponible.
+- VRAM estimada para inferencia: no disponible con precisión; para un modelo de ~12B en GGUF se necesitarían del orden de 7-8 GB en cuantizaciones de 4 bits y algo más en cuantizaciones mayores, pero el dato exacto depende del nivel publicado, que no se especifica.
+- GPU recomendadas: no disponible en la documentación; por tamaño, el modelo sería ejecutable en GPUs de consumo tipo RTX 4090 (24 GB) o incluso inferiores con cuantizaciones bajas, y en GPUs de datacenter (A100, H100) para mayor margen y throughput, pero no hay confirmación del autor.
+- Cabe en GPU de consumo: previsiblemente sí en cuantizaciones de 4 bits y superiores con GPUs de 12-24 GB, aunque no se aportan requisitos oficiales.
+- Opciones de despliegue: GGUF con runtimes tipo llama.cpp u Ollama; los metadatos también indican compatibilidad con transformers y endpoints.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| `ggufvault/gemma-4-12B-it-uncensored-i1-GGUF` (este) | 11,96 B | No disponible | Apache 2.0 | GGUF, llama.cpp, Ollama | Variante uncensored, IQ4_NL |
-| `TrevorJS/gemma-4-12B-it-uncensored` | 11,96 B | No disponible | Apache 2.0 | Pesos completos | Modelo base de esta cuantización |
-| `google/gemma-4-12B-it` | ≈12 B | No disponible | Licencia Gemma (según modelo original) | Pesos completos | Modelo original con alineamiento completo |
-| Otras cuantizaciones GGUF del mismo base (no listadas en la información) | 11,96 B | No disponible | Apache 2.0 | GGUF | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| ggufvault/gemma-4-12B-it-uncensored-i1-GGUF | ~11,9B | no disponible | Apache 2.0 | GGUF (cuantización i1 imatrix) |
+| TrevorJS/gemma-4-12B-it-uncensored (modelo base) | ~11,9B | no disponible | no disponible en los datos aportados | Pesos del modelo base, disponible en el Hub |
+| Gemma 4 12B instruct (variante original de la familia) | ~12B | no disponible en los datos aportados | no disponible en los datos aportados | Depende del repositorio oficial |
+
+No se dispone de más datos de comparación (rendimiento, contexto o licencia de las alternativas) en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa detallada.
 
 ## Limitaciones y advertencias
 
-- **Idioma**: solo inglés (`en`); su uso en castellano no está garantizado ni declarado.
-- **Abliteration**: la reducción de rechazos al 2,0 % implica menor alineamiento de seguridad; puede generar contenido sensible, agresivo o inapropiado sin advertencias. No recomendado para aplicaciones de cara al público sin filtros adicionales.
-- **Riesgo de alucinación**: no se han publicado evaluaciones de factualidad en la información disponible; como todo modelo de ~12 B, presenta riesgo de alucinación.
-- **Contexto**: la longitud de contexto no está documentada en la información proporcionada.
-- **Cuantización IQ4_NL**: introduce pérdida adicional respecto a los pesos completos; la KL Divergence reportada (0,0556) corresponde al proceso de abliteration, no a la cuantización GGUF.
-- **Licencia**: Apache 2.0 declarada en el repo; sin embargo, el modelo base procede de Google Gemma, por lo que conviene verificar la compatibilidad de licencias antes de uso comercial en producción.
-- **Multimodalidad**: los tags mencionan `image-text-to-text`, pero el pipeline del repo es `text-generation`; el soporte de imagen en la versión GGUF no está confirmado.
-- **Popularidad y soporte**: 0 descargas y 0 likes en el momento de la consulta; sin comunidad ni mantenimiento demostrado.
+- La model card es prácticamente vacía: no hay información sobre arquitectura, contexto máximo, datos de entrenamiento ni evaluación, lo que dificulta su uso en producción sin validación previa.
+- Idiomas: los metadatos solo declaran inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- Riesgo de alucinación: al no haber benchmarks ni documentación de entrenamiento, no se puede estimar su fiabilidad.
+- Naturaleza "uncensored": el ajuste reduce los filtros de rechazo del modelo original; esto implica que puede generar contenido sensible, ofensivo o inapropiado, y traslada al operador la responsabilidad de moderación y cumplimiento normativo.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar que el modelo base `TrevorJS/gemma-4-12B-it-uncensored` y la familia Gemma 4 no impongan condiciones adicionales que el autor de esta cuantización no haya reflejado.
+- La cuantización i1 imatrix introduce una pérdida de precisión respecto a los pesos originales; no se han publicado mediciones de esa degradación.
+- Contexto máximo desconocido: cualquier caso de uso con ventanas largas debe validarse empíricamente.
+- Repositorio con 0 likes y 2.168 descargas en dos días: sin señales de comunidad que respalden la calidad del artefacto.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/ggufvault/gemma-4-12B-it-uncensored-i1-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/ggufvault/gemma-4-12B-it-uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/TrevorJS/gemma-4-12B-it-uncensored
-- Modelo original: https://huggingface.co/google/gemma-4-12B-it
-- Perfil del autor: https://huggingface.co/ggufvault
-- Archivo de calibración: https://huggingface.co/ggufvault/gemma-4-12B-it-uncensored-i1-GGUF/resolve/main/imatrix.dat
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.

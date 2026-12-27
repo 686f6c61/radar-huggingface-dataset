@@ -5,7 +5,7 @@
   "author": "sebast242",
   "url": "https://huggingface.co/sebast242/Agent-Venus-35BA3B-Q5-K-M-STRATA",
   "created_at": "2026-12-26T23:58:22.000Z",
-  "updated_at": "2026-12-27T00:04:41.000Z",
+  "updated_at": "2026-12-27T02:57:02.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -14,6 +14,7 @@
   "tags": [
     "shaetherlm",
     "agent-venus",
+    "vision",
     "qwen4",
     "qwen4-35b-a3b",
     "q5-k-m",
@@ -26,6 +27,7 @@
     "local-ai",
     "ai-agents",
     "tool-use",
+    "image-text-to-text",
     "text-generation",
     "region:us"
   ],

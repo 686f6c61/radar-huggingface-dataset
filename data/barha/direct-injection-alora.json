@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "barha/direct-injection-alora",
+  "slug": "barha-direct-injection-alora",
+  "author": "barha",
+  "url": "https://huggingface.co/barha/direct-injection-alora",
+  "created_at": "2026-12-22T09:12:36.000Z",
+  "updated_at": "2026-12-22T09:12:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "alora",
+    "granite-switch",
+    "security",
+    "prompt-injection",
+    "base_model:ibm-granite/granite-4.1-8b",
+    "base_model:adapter:ibm-granite/granite-4.1-8b",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 395912984,
+  "storage_human": "396 MB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-4.1-8b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Chasse à proximité de mon habitation - LPO",
+      "url": "https://www.lpo.fr/la-lpo-en-actions/mobilisation-citoyenne/refuges-lpo/fiches-conseils-refuges/chasse-a-proximite-de-mon-habitation",
+      "snippet": "Les chasseurs ont l’obligation de ne pas tirer en direction des habitations, routes, stades, voies SNCF, chemins, à portée de fusil, …Read more"
+    }
+  ]
+}

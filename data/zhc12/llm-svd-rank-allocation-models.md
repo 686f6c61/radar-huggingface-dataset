@@ -2,51 +2,51 @@
 
 ## Resumen
 
-`zhc12/llm-svd-rank-allocation-models` es una coleccion de modelos de lenguaje comprimidos mediante descomposicion en valores singulares (SVD) de baja jerarquia, publicada por el usuario zhc12 en Hugging Face. No es un modelo nuevo entrenado desde cero, sino un conjunto de variantes comprimidas de tres modelos base: Qwen3-8B, Llama-3-8B y Qwen2.5-7B. El objetivo del repositorio es comparar distintas estrategias de asignacion de rangos (rank allocation) bajo un mismo nivel de compresion.
+`zhc12/llm-svd-rank-allocation-models` es una coleccion de checkpoints de investigacion publicados por el usuario zhc12 que contiene versiones comprimidas mediante SVD de tres modelos base de unos 7-8 mil millones de parametros: Qwen3-8B, Llama-3-8B y Qwen2.5-7B. No es un modelo entrenado desde cero, sino un banco de experimentos sobre asignacion de rangos: a un mismo nivel de compresion (por ejemplo, eliminar el 60 % de los bytes de las proyecciones de atencion y MLP), cada carpeta aplica una estrategia distinta para decidir cuantas dimensiones de rango conservar en cada proyeccion lineal.
 
-El repositorio aplica un 60 % de compresion (y en algunas variantes un 40 %) sobre las proyecciones lineales de atencion y MLP, dejando sin comprimir los embeddings, las normas y la cabeza de lenguaje (LM head). Cada variante difiere en como se reparten los rangos entre proyecciones: asignacion uniforme, LEMS, ASVD, ZS-SVD, asignacion conjunta (joint), en dos etapas (two-stage) o con factores congelados (frozen-factor). El resultado es un banco de pruebas para investigacion en compresion de LLM, no un modelo listo para produccion.
+El paquete incluye metodos como `joint` (rangos y factores aprendidos conjuntamente), `two-stage`, `frozen-factor`, `uniform-pifa`, `lems`, `asvd-pifa` y `zs-svd-pifa`, entre otros, ademas de formatos de almacenamiento alternativos (PIFA, dos factores y denso). Es relevante para quienes investigan compresion de LLM, porque permite comparar de forma controlada distintas politicas de asignacion de rango a igual presupuesto de bytes, algo poco habitual en repositorios publicos.
 
-El repo ocupa 114,5 GB e incluye pesos en formato safetensors con tres esquemas de almacenamiento distintos (PIFA, dos factores y denso). La licencia es "other" con nombre "per-base-model", lo que implica que cada subcarpeta hereda las restricciones de su modelo base correspondiente.
+El repositorio ocupa 1690,9 GB, lo que refleja que contiene decenas de variantes, semillas y checkpoints FP32 adicionales. Las embeddings, las capas de normalizacion y la cabeza LM no se comprimen; solo las proyecciones lineales de atencion y MLP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B, Llama-3-8B y Qwen2.5-7B), con proyecciones lineales comprimidas por SVD de baja jerarquia |
-| Parametros totales | No disponible de forma agregada; los modelos base tienen 8B (Qwen3-8B), 8B (Llama-3-8B) y 7B (Qwen2.5-7B); tras compresion del 60 % en proyecciones de atencion y MLP, el total efectivo es menor pero no se reporta |
+| Arquitectura | Transformer decoder-only (heredada de los modelos base Qwen3-8B, Llama-3-8B y Qwen2.5-7B), con proyecciones lineales comprimidas por SVD |
+| Parametros totales | No disponible de forma exacta; modelos base de ~7-8B con entre el 40 % y el 80 % de los bytes de las proyecciones de atencion y MLP eliminados |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base) |
-| Tipos de cuantizacion | No disponible; los pesos se almacenan en safetensors con factores en precision de punto flotante (el codigo de carga usa double para la reconstruccion) |
+| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base: Qwen3-8B, Llama-3-8B o Qwen2.5-7B) |
+| Tipos de cuantizacion | No disponible; los pesos exportados en `model.safetensors` estan en FP16 y algunos checkpoints de entrenamiento en FP32 |
 | Idiomas soportados | No disponibles |
-| Licencia | other (license_name: per-base-model); cada subcarpeta hereda la licencia de su modelo base (Llama 3 tiene su propia licencia comunitaria) |
-| Formato de pesos | safetensors, con tres esquemas: PIFA (`rows`, `coef`, `order`), dos factores (`first.weight`, `second.weight`) y denso (`weight`) |
+| Licencia | per-base-model (licencia `other`; ver `LICENSE.md` del repo; las copias de Llama-3-8B heredan la licencia de Meta Llama 3) |
+| Formato de pesos | safetensors (con tres esquemas internos: PIFA, dos factores y denso) y `training_checkpoint_fp32.pt` en PyTorch |
 
 ## Arquitectura y entrenamiento
 
-Los modelos base son transformers decoder-only estandar: Qwen3-8B, Meta-Llama-3-8B y Qwen2.5-7B. Sobre ellos se aplica compresion SVD de baja jerarquia a las proyecciones lineales de atencion y MLP. El repositorio no entrena un modelo nuevo, sino que genera variantes comprimidas bajo distintas politicas de asignacion de rangos.
+La arquitectura subyacente es la de los modelos base referenciados (Qwen3-8B, Llama-3-8B y Qwen2.5-7B), es decir, transformers decoder-only con atencion completa y bloques MLP tipo SwiGLU. Sobre esa estructura, el repositorio aplica compresion de bajo rango por descomposicion en valores singulares: cada proyeccion `W` de dimension `d x n` se aproxima por un producto de rango `r`, y la innovacion del trabajo es como se elige `r` para cada proyeccion.
 
-Las variantes documentadas son: `joint` (rangos y factores aprendidos conjuntamente), `two-stage` (rangos aprendidos sobre factores congelados y despues factores entrenados con esos rangos), `frozen-factor` (solo etapa 1 de `two-stage`), `uniform-pifa` y `uniform-two-factor` (asignacion uniforme en dos formatos de almacenamiento), `lems` y `lems-pifa` (rangos LEMS publicados o buscados sobre el presupuesto en bytes de PIFA), `asvd-pifa` y `zs-svd-pifa` (rangos de ASVD o ZS-SVD escalados al presupuesto de bytes de PIFA), `native-asvd`, `native-zs-svd` y `native-lems` (salida del pipeline propio de cada metodo), y variantes `*_initial-lr` al 40 % de compresion con el primer ajuste de learning rate.
+Las estrategias de asignacion de rango cubiertas son: `joint` (rangos y factores optimizados conjuntamente), `two-stage` (primero se aprenden rangos con factores congelados y despues se entrenan los factores a esos rangos), `frozen-factor` (solo la primera etapa), `uniform-pifa` y `uniform-two-factor` (asignacion uniforme en dos formatos de almacenamiento), `lems` y `lems-pifa` (rangos de LEMS originales o buscados sobre el presupuesto de bytes PIFA), `asvd-pifa` y `zs-svd-pifa` (rangos de ASVD o ZS-SVD reescalados al presupuesto de bytes correspondiente) y variantes `native-*` que reproducen el pipeline original de cada metodo. Existen tambien carpetas `*_initial-lr` con el 40 % de compresion y la primera configuracion de tasa de aprendizaje.
 
-El almacenamiento PIFA representa cada proyeccion `W` (d x n) mediante `rows` (r x n) con r filas originales, `coef` ((d-r) x r) que expresa el resto de filas en funcion de ellas, y `order` con las posiciones de fila. El esquema de dos factores usa `second.weight` (d x r) multiplicado por `first.weight` (r x n). Los sesgos, cuando existen, se guardan como `<name>.second.bias` o `<name>.bias`. La reconstruccion a peso denso se hace con la funcion `weight()` incluida en la model card, y la configuracion y el tokenizer se toman del modelo base.
+Los tres formatos de almacenamiento son: PIFA (`rows`, `coef` y `order`, que guarda `r` filas originales y expresa el resto como combinacion lineal), dos factores (`second.weight` de `d x r` por `first.weight` de `r x n`) y denso (`weight` para modulos no factorizados). El autor incluye una funcion de Python para reconstruir el peso denso y copiarlo en el modelo base. No se proporcionan datos sobre el dataset de entrenamiento, el numero de tokens vistos ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base correspondiente (Qwen3-8B, Llama-3-8B o Qwen2.5-7B), sujetos a la degradacion introducida por la compresion.
-- Capacidades de codigo y matematicas del modelo base, no verificadas tras la compresion en la informacion disponible.
-- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada; depende del modelo base.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; depende del modelo base.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidad especial del repositorio: reconstruccion de pesos densos desde tres esquemas de almacenamiento comprimido (PIFA, dos factores, denso) para copiar en el modelo base.
+- Generacion de texto autoregresiva, heredada del modelo base (Qwen3-8B, Llama-3-8B o Qwen2.5-7B).
+- Razonamiento, codigo y matematicas en la medida en que lo soporte el modelo base.
+- Soporte de tool calling y function calling: depende del modelo base, no documentado en el repo.
+- Soporte de agentes y razonamiento multi-paso: depende del modelo base, no documentado en el repo.
+- Capacidades multilingues: no disponibles (el repo no documenta idiomas).
+- Capacidad especial: reconstruccion de pesos densos a partir de los formatos PIFA o de dos factores mediante la funcion `weight(f, name)` provista en la model card.
 
 ## Casos de uso
 
-- Investigacion en compresion de LLM: el repositorio permite comparar, a igual nivel de compresion (60 % o 40 %), el efecto de distintas politicas de asignacion de rangos (uniforme, LEMS, ASVD, ZS-SVD, joint, two-stage) sobre el rendimiento del modelo. Es adecuado porque todas las variantes parten de los mismos tres modelos base y usan el mismo presupuesto de bytes.
-- Estudio de metodos de asignacion de rangos: las variantes `native-*` frente a las `*-pifa` permiten aislar el efecto del pipeline propio de cada metodo frente al presupuesto en bytes de PIFA, util para validar si una politica de rangos es competitiva bajo una restriccion de almacenamiento comun.
-- Analisis de formatos de almacenamiento: la comparacion entre PIFA y dos factores (`uniform-pifa` frente a `uniform-two-factor`) permite evaluar el impacto del esquema de representacion en tamano y calidad de reconstruccion.
-- Reproduccion de experimentos de compresion SVD: el script de reconstruccion incluido permite convertir cualquier variante a pesos densos y cargarla en el modelo base con su configuracion y tokenizer originales, lo que facilita replicar evaluaciones.
-- Evaluacion de la degradacion por compresion en tareas concretas: al disponer de variantes al 60 % y al 40 % (`*_initial-lr`), se puede medir la curva de degradacion de razonamiento, codigo o matematicas segun el nivel de compresion.
-- Banco de pruebas para tecnicas de recuperacion de rendimiento: las variantes `joint` y `two-stage` entrenan factores o rangos tras la compresion, por lo que sirven para estudiar si el reentrenamiento parcial recupera calidad perdida.
-- Base para experimentos de despliegue con modelos comprimidos: las variantes pueden integrarse en pipelines de inferencia tras reconstruir los pesos densos, aunque no se documentan conversiones a GGUF ni cuantizaciones adicionales.
+- Investigacion en compresion de LLM: comparar politicas de asignacion de rango (uniforme, LEMS, ASVD, ZS-SVD, joint, two-stage) manteniendo fijo el presupuesto de bytes; es el proposito principal del repositorio.
+- Estudio de la relacion entre rango, rendimiento y almacenamiento: el archivo `models.tsv` lista cada variante con metodo, formato, tamano y sha256, lo que permite correlacionar tamano de archivo con calidad medida en validacion.
+- Integracion en pipelines de evaluacion: cargar una variante, reconstruir los pesos densos con la funcion provista y sustituirlos en el modelo base (config y tokenizer del base) para medir perplejidad o benchmarks.
+- Prototipado de modelos de ~7B en entornos con VRAM limitada: las variantes comprimidas al 60 % o 80 % reducen el tamano de las proyecciones y pueden caber en GPUs de consumo, aunque el autor no publica cifras de VRAM.
+- Reentrenamiento de factores: usar `training_checkpoint_fp32.pt` (19 carpetas, incluidos 15 modelos `joint` y los `lems-pifa`/`two-stage` de Qwen2.5-7B al 80 % con semillas 47 y 48) como punto de partida para ajustar los factores de bajo rango con datos propios.
+- Analisis de robustez de metodos SVD: comparar la salida `native-*` de ASVD, ZS-SVD y LEMS frente a las versiones reescaladas al mismo presupuesto de bytes (PIFA o dos factores), para aislar el efecto de la normalizacion del presupuesto.
+- Replicacion academica: usar las semillas y variantes `*_initial-lr` para estudiar sensibilidad a hiperparametros (tasa de aprendizaje) y reproducir resultados de un paper.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica. Como referencia, los modelos base de 7B-8B en precision de 16 bits requieren aproximadamente 14-16 GB de VRAM; las variantes comprimidas al 60 % en proyecciones de atencion y MLP reducen el numero de parametros efectivos, pero no se reporta el ahorro exacto ni la VRAM resultante.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano de los modelos base, caben en GPU de 16-24 GB (por ejemplo, RTX 4090, A10, L4) en precision reducida, y en A100/H100 con margen amplio, pero esto es una estimacion basada en el modelo base y no en datos del repositorio.
-- Cabe en consumer GPU: previsiblemente si en GPU de 24 GB tras cuantizacion adicional, pero no se documenta en la informacion disponible.
-- Opciones de despliegue: no se documentan en la model card. El flujo descrito es reconstruir los pesos densos con la funcion `weight()` y copiarlos en el modelo base, tras lo cual se podria usar cualquier runtime compatible con el modelo base (vLLM, llama.cpp, Ollama, TGI), aunque no se confirma en la informacion proporcionada.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: no documentada en el repositorio. Como referencia, un modelo base de ~7-8B en FP16 requiere aproximadamente 15-16 GB de VRAM; las variantes comprimidas reducen esa cifra en proporcion al porcentaje de bytes eliminados en las proyecciones (40 %, 60 % u 80 % de atencion y MLP), aunque el autor no publica medidas.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del modelo base, serian razonables A100 40/80 GB, H100 80 GB o RTX 4090 24 GB para FP16 sin comprimir.
+- ¿Cabe en consumer GPU?: previsiblemente si, en el modelo base en cuantizacion de 8 o 4 bits o en variantes fuertemente comprimidas, pero no hay datos confirmados en el repo.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI no estan documentados. Los pesos se exportan como `model.safetensors` con esquemas PIFA o dos factores, por lo que requieren una reconstruccion previa a denso (funcion `weight` de la model card) antes de cargarlos con un runtime estandar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zhc12/llm-svd-rank-allocation-models | 7B-8B base, comprimidos al 60 % (y 40 % en variantes `*_initial-lr`) en atencion y MLP | No disponible | Sin benchmarks publicados | other (per-base-model) | Hugging Face, repo de 114,5 GB |
-| Qwen/Qwen3-8B | 8B | No disponible en esta ficha | Modelo base de referencia | Licencia de Qwen3 | Hugging Face |
-| meta-llama/Meta-Llama-3-8B | 8B | 8K tokens (segun documentacion de Llama 3, no confirmado en esta fuente) | Modelo base de referencia | Llama 3 Community License | Hugging Face |
-| Qwen/Qwen2.5-7B | 7B | No disponible en esta ficha | Modelo base de referencia | Licencia de Qwen2.5 | Hugging Face |
-
-La comparativa es estructural: el repositorio no aporta metricas propias frente a los modelos base, por lo que no se puede afirmar su rendimiento relativo. Su valor diferencial es la comparacion interna entre politicas de asignacion de rangos, no frente a modelos externos.
+| `zhc12/llm-svd-rank-allocation-models` (variantes) | ~7-8B comprimidos (40-80 % de bytes eliminados en atencion y MLP) | No disponible | Sin benchmarks publicados | per-base-model | Hugging Face (repo de 1690,9 GB) |
+| Qwen/Qwen2.5-7B | ~7,6B | Depende de la version (no documentado aqui) | Referencia de la familia Qwen2.5 | Depende del repo base | Hugging Face |
+| meta-llama/Meta-Llama-3-8B | ~8B | 8192 tokens en la version base | Referencia de Llama 3 | Llama 3 Community License | Hugging Face (con gating) |
+| Qwen/Qwen3-8B | ~8B | No disponible aqui | Referencia de la familia Qwen3 | Depende del repo base | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados: se desconoce la degradacion real de calidad respecto a los modelos base a 60 % y 40 % de compresion.
-- La compresion elimina el 60 % de los bytes de las proyecciones de atencion y MLP; embeddings, normas y LM head no se comprimen, por lo que el ahorro total es menor que el 60 % nominal.
-- El repositorio ocupa 114,5 GB y contiene multiples variantes de tres modelos base; no es un unico modelo listo para descargar y usar.
-- Los pesos no estan en formato directamente cargable por runtimes estandar: requieren reconstruccion a peso denso con la funcion `weight()` y copia en el modelo base.
-- La licencia es "other" con nombre "per-base-model": cada subcarpeta hereda la licencia de su modelo base, incluida la Llama 3 Community License para la carpeta `Llama-3-8B/`, con sus restricciones de uso comercial.
-- No se documentan idiomas soportados, longitud de contexto ni cuantizaciones disponibles.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion proporcionada; heredados del modelo base y potencialmente amplificados por la compresion.
-- El repositorio se creo y actualizo en diciembre de 2026 segun los metadatos, con 0 descargas y 0 likes; no hay evidencia de validacion por la comunidad.
-- Los archivos se anaden mientras la subida esta en curso segun la model card, por lo que el contenido puede estar incompleto.
+- Sesgos conocidos: no documentados en el repo; los modelos heredan los sesgos de sus bases (Llama-3-8B, Qwen2.5-7B, Qwen3-8B).
+- Riesgo de alucinacion: no evaluado; la compresion SVD puede degradar la calidad de generacion, pero no hay cifras de perplejidad ni de tasas de error.
+- Limitaciones de contexto e idioma: no disponibles; dependen del modelo base y el repo no documenta ni contexto ni idiomas.
+- Restricciones de licencia: la licencia es `per-base-model` y las copias de Llama-3-8B heredan la Meta Llama 3 Community License, con sus restricciones de uso comercial; revisar `LICENSE.md` antes de cualquier despliegue productivo.
+- Caveat importante: los pesos en `model.safetensors` no son directamente cargables por un runtime estandar, porque usan formatos PIFA o de dos factores; hay que reconstruir el peso denso con la funcion `weight()` proporcionada y copiarlo en el modelo base.
+- Los checkpoints `training_checkpoint_fp32.pt` no incluyen estado del optimizador y estan en FP32, lo que incrementa sustancialmente el espacio en disco.
+- El repositorio tiene 0 descargas y 0 likes y fue creado hace pocos dias (22 de diciembre de 2026), por lo que no hay validacion comunitaria ni informes independientes de calidad.
+- El pipeline no esta definido y no hay demos ni aplicaciones asociadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zhc12/llm-svd-rank-allocation-models
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Modelo base Meta-Llama-3-8B: https://huggingface.co/meta-llama/Meta-Llama-3-8B
-- Modelo base Qwen2.5-7B: https://huggingface.co/Qwen/Qwen2.5-7B
-- Licencia del repositorio: LICENSE.md dentro del propio repositorio de Hugging Face
+- Modelo en Hugging Face: https://huggingface.co/zhc12/llm-svd-rank-allocation-models
+- Modelo base Qwen/Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Modelo base meta-llama/Meta-Llama-3-8B: https://huggingface.co/meta-llama/Meta-Llama-3-8B
+- Modelo base Qwen/Qwen2.5-7B: https://huggingface.co/Qwen/Qwen2.5-7B
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

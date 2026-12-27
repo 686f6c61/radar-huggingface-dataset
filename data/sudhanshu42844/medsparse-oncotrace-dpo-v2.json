@@ -5,7 +5,7 @@
   "author": "sudhanshu42844",
   "url": "https://huggingface.co/sudhanshu42844/medsparse-oncotrace-dpo-v2",
   "created_at": "2026-12-07T17:30:05.000Z",
-  "updated_at": "2026-12-07T17:30:40.000Z",
+  "updated_at": "2026-12-26T16:56:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 55,
+  "downloads_30d": 87,
   "trending_score": 0,
   "parameters": 40567000,
   "parameters_human": "40.6M",

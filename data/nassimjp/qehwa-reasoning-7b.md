@@ -2,82 +2,94 @@
 
 ## Resumen
 
-Qehwa-Reasoning-7B es un modelo de lenguaje conversacional de 7.615.616.512 parámetros alojado en Hugging Face por el usuario nassimjp. El repositorio contiene únicamente una conversión al formato GGUF, realizada con Unsloth, pensada para su ejecución en llama.cpp, tal y como indican las etiquetas del repositorio (gguf, llama.cpp, llama-cpp, unsloth) y la model card.
+Qehwa-Reasoning-7B es un modelo de lenguaje experimental de 7B parámetros derivado de Qwen2.5-7B, desarrollado por el usuario de Hugging Face nassimjp sobre el modelo base junaid008/qehwa-pashto-llm (denominado Qehwa), que proporciona la base de lengua pastún. El modelo incorpora un ajuste fino supervisado (SFT) con ejemplos de razonamiento estructurado del ecosistema Nazo, con el objetivo de dotar al pastún de capacidades de razonamiento lógico, análisis crítico y separación explícita entre razonamiento interno y respuesta final.
 
-La información pública disponible es mínima: no se documentan la arquitectura interna, el proceso de entrenamiento, los idiomas soportados ni la licencia. Las etiquetas apuntan a la familia Qwen2 como base, aunque la model card no lo confirma explícitamente más allá de la etiqueta `qwen2` y el nombre del archivo (`Qehwa-Nazo-7B-GGUF.Q8_0.gguf`).
+Es relevante porque el pastún está escasamente representado en los modelos de lenguaje de código abierto, y esta es una de las pocas iniciativas que combina una base lingüística específica para pastún (variante peshawari/pakistaní) con entrenamiento de razonamiento de estilo thinking. El modelo se publica como checkpoint intermedio en el paso 33.225 de 61.676 (~53,9 % del entrenamiento), por lo que sus capacidades de razonamiento y formato están todavía en desarrollo.
 
-Su relevancia radica en que ofrece una distribución en GGUF cuantizada Q8_0 lista para inferencia local con llama.cpp y, según las etiquetas, compatible con endpoints. Al tratarse de un modelo recién publicado (creado el 24 de diciembre de 2026) con 0 descargas y 0 likes, debe considerarse un artefacto sin validación comunitaria.
+La arquitectura es Qwen2ForCausalLM con 7.615.616.512 parámetros totales, licencia Apache 2.0 y pesos disponibles en formato safetensors y GGUF (cuantización Q8_0). El ajuste fino se realizó con Unsloth y TRL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `qwen2`, no confirmada en la model card) |
+| Arquitectura | Qwen2ForCausalLM (transformer decoder-only, base Qwen2.5-7B) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unico archivo publicado) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (archivo `Qehwa-Nazo-7B-GGUF.Q8_0.gguf`) |
+| Tipos de cuantizacion | Q8_0 (GGUF) |
+| Idiomas soportados | ps (pastún), en (inglés), ur (urdu) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers), GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo. La etiqueta `qwen2` del repositorio sugiere que deriva de la familia Qwen2, y el nombre del archivo GGUF incluye el identificador "Nazo", pero ninguno de estos datos se detalla en la model card. No consta si se trata de un transformer denso, si incorpora atención lineal o decodificación especulativa, ni qué innovaciones técnicas pudiera tener.
+El modelo parte de Qwen2.5-7B, un transformer decoder-only con atención completa estándar, y hereda la adaptación al pastún del modelo Qehwa de Junaid Aslam (junaid008/qehwa-pashto-llm). Sobre esa base se aplicó un ajuste fino supervisado (SFT) con ejemplos JSONL de razonamiento estructurado del ecosistema Nazo, entrenados con Unsloth y TRL. El formato de entrenamiento separa el razonamiento interno (delimitado por etiquetas think) de la respuesta final (delimitada por etiquetas final), con instrucciones de sistema del tipo "eres un asistente útil que piensa paso a paso antes de dar una respuesta final clara".
 
-Tampoco hay datos sobre el entrenamiento: se desconoce el número de tokens utilizados, la composición del dataset, si se aplicó RLHF, DPO o un modo de razonamiento con etiquetas think. La única información operativa es que la conversión a GGUF se realizó con la herramienta de Unsloth.
+El entrenamiento se encuentra en el paso 33.225 de 61.676 (~53,9 %), por lo que se trata de un checkpoint intermedio y no de un modelo final. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF o DPO. El autor indica que la calidad del razonamiento, la disciplina de formato y la precisión factual siguen en desarrollo, y que los benchmarks originales de Qehwa pertenecen al modelo base y no evaluan a este derivado.
 
 ## Capacidades
 
-- Generación de texto conversacional (el repositorio está etiquetado como `conversational`).
-- Ejecución de la plantilla de chat mediante el flag `--jinja` en llama.cpp.
-- Razonamiento: el nombre del modelo incluye "Reasoning", pero no se documenta ni se describe un modo de razonamiento ni el uso de etiquetas think.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio, modo thinking): no disponibles.
+- Generación de texto conversacional en pastún, con soporte declarado de inglés y urdu.
+- Razonamiento estructurado en modo thinking: traza de razonamiento interna seguida de respuesta final separada mediante etiquetas think y final.
+- Análisis lógico y pensamiento crítico (objetivo declarado del entrenamiento SFT; capacidades emergentes en el checkpoint actual).
+- Seguimiento de instrucciones multi-turno en formato conversacional.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni matemáticas avanzadas.
+- Capacidades multilingües limitadas al pastún (variantes peshawari/pakistaní y afgana), inglés y urdu.
 
 ## Casos de uso
 
-- Asistente de chat local sin conexión: el archivo GGUF Q8_0 puede ejecutarse con `llama-cli -hf nassimjp/Qehwa-Reasoning-7B --jinja` en una máquina con GPU de consumo, lo que permite un asistente conversacional privado sin depender de servicios en la nube.
-- Prototipado rápido de aplicaciones conversacionales: al estar etiquetado como `endpoints_compatible`, puede desplegarse tras un endpoint compatible para probar prompts y flujos de diálogo antes de invertir en un modelo mayor.
-- Evaluación comparativa de modelos con razonamiento: el nombre indica una orientación al razonamiento, por lo que puede servir como punto de partida para validar con preguntas de matemáticas y lógica si el modelo cumple lo que sugiere su nombre.
-- Integración en pipelines de generación de texto con llama.cpp: al ser GGUF, encaja en cadenas que ya usan llama.cpp o bindings como llama-cpp-python para tareas de resumen, redacción o clasificación simple.
-- Inferencia en entornos con memoria limitada: la cuantización Q8_0 reduce el peso de los 7.6B de parámetros respecto a pesos en fp16, lo que permite desplegarlo en GPUs de consumo con alrededor de 8-10 GB de VRAM.
-- Fine-tuning posterior y redistribución en GGUF: al haberse convertido con Unsloth, el formato es adecuado para equipos que quieran re-cuantizarlo a Q4_K_M u otras variantes y distribuirlo internamente.
+- Asistencia conversacional en pastún: atención a usuarios pastunohablantes en su idioma nativo, aprovechando la base Qehwa para generar respuestas en pastún peshawari con registro coloquial.
+- Educación y tutoría en pastún: explicación paso a paso de conceptos con traza de razonamiento visible, útil para depurar por qué el modelo llega a una conclusión.
+- Análisis crítico de afirmaciones: evaluación de argumentos y distinción entre repetición y evidencia, tal como se ejemplifica en los datos de entrenamiento del autor.
+- Investigación en PLN de bajos recursos: punto de partida para experimentos de adaptación de razonamiento a idiomas con poca cobertura, como banco de pruebas para técnicas SFT con Unsloth.
+- Prototipado local en GGUF Q8_0: integración en entornos con llama.cpp u Ollama para pruebas de despliegue en hardware de consumo, dado el tamaño de ~8 GB del repositorio.
+- Evaluación comparativa de hablantes nativos: recogida de juicios de fluidez y corrección dialectal en pastún para validar el checkpoint antes de que finalice el entrenamiento.
+- Base para ajuste adicional: al estar bajo Apache 2.0, puede servir como punto de partida para fine-tuning específico de dominio en pastún.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor advierte explícitamente de que los resultados de benchmarks de Qehwa pertenecen al modelo base y no deben interpretarse como evaluación de Qehwa-Reasoning-7B.
+
+La única comparación cualitativa disponible es una prueba con el prompt de historia de Peshawar, que muestra:
+
+| Dimension | Base Qehwa | Qehwa-Reasoning-7B (step 33.225) |
+|---|---|---|
+| Forma de respuesta | 3 frases breves, sin traza think | Traza think + esquema multi-sección |
+| Errores factuales | Fecha de fundación incorrecta (1883), inexactitudes geográficas | Alucinaciones extrapoladas, entidades corruptas, viñetas repetidas |
+| Fraseo en pastún | Pastún conversacional breve y llano | Prosa más larga con deriva de traducción inglés-primero en la traza think |
+| Diagnóstico | Cobertura factual débil preexistente | El SFT amplifica los huecos de la base en lugar de eliminarlos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 7.6B de parámetros en Q8_0, aproximadamente 8-9 GB de VRAM para el archivo de pesos, más overhead de contexto (el tamaño del repo es de 8.1 GB).
-- GPU recomendadas: no hay recomendaciones del autor; por tamaño, cabe en GPUs de 12-16 GB como RTX 3060 12 GB, RTX 4070, RTX 4080 o RTX 4090, y en GPUs de datacenter como A100 o H100 sin problema.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 12 GB o más de VRAM (o en 8 GB si se re-cuantiza a Q4_K_M, no publicado en este repo).
-- Opciones de despliegue: llama.cpp (`llama-cli -hf nassimjp/Qehwa-Reasoning-7B --jinja`), llama-cpp-python, y cualquier servidor compatible con GGUF; las etiquetas indican compatibilidad con endpoints.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: ~15 GB en fp16/bf16 para 7.6B parámetros; ~8-9 GB con cuantización Q8_0; ~5 GB con cuantizaciones de 4 bits (no publicadas en el repo, pero habituales en llama.cpp).
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para fp16 sin problemas; RTX 3090/4080 (16-24 GB) suficientes para Q8_0.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB o superiores con Q8_0; en GPUs de 8 GB con cuantizaciones de 4 bits.
+- Opciones de despliegue: transformers (safetensors), llama.cpp y Ollama con el GGUF Q8_0; vLLM y TGI son compatibles con el formato safetensors de Qwen2, aunque no se documentan pruebas específicas.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay datos de rendimiento ni de arquitectura confirmada para comparar con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Idiomas foco | Licencia | Estado |
+|---|---|---|---|---|---|
+| Qehwa-Reasoning-7B | 7.6B | no disponible | ps, en, ur | Apache 2.0 | Checkpoint intermedio (53,9 %) |
+| junaid008/qehwa-pashto-llm (base) | ~7.6B | no disponible | ps, en | no disponible | Modelo base completado |
+| Qwen2.5-7B (origen) | 7.6B | 128K tokens (según documentación de Qwen2.5) | multilingüe (29+ idiomas, sin pastún nativo) | Apache 2.0 | Modelo final |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qehwa-Reasoning-7B | 7.615.616.512 | no disponible | no disponible | GGUF Q8_0 en Hugging Face |
-| Alternativas de 7B | no disponible | no disponible | no disponible | no disponible |
+La ventaja diferencial de Qehwa-Reasoning-7B frente a Qwen2.5-7B es la adaptación al pastún y el formato de razonamiento estructurado; su desventaja es el estado incompleto del entrenamiento y la ausencia de benchmarks propios. No se conocen otros modelos de razonamiento específicos para pastún en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La model card es mínima: no documenta arquitectura, dataset, licencia, idiomas ni contexto, por lo que cualquier uso en producción requiere validación previa.
-- Riesgo de alucinación: no hay evaluación publicada de fiabilidad ni benchmarks.
-- Sesgos conocidos: no disponibles; al desconocerse los datos de entrenamiento no se pueden evaluar.
-- Restricciones de licencia: no disponibles, lo que impide confirmar si se permite uso comercial. Conviene contactar con el autor antes de usar el modelo en productos.
-- El repositorio tiene 0 descargas y 0 likes y solo un archivo publicado (Q8_0); la reproducibilidad y el mantenimiento no están contrastados.
-- Las etiquetas `qwen2` y `conversational` y el nombre "Reasoning" no están respaldados por documentación explícita en la model card; no deben tomarse como garantías.
-- No se publican variantes cuantizadas más agresivas (Q4, Q5), lo que limita su uso en GPUs por debajo de 8 GB.
+- Checkpoint intermedio: entrenado solo hasta el paso 33.225 de 61.676 (~53,9 %); el autor lo describe como un "modelo niño, no un experto".
+- Riesgo elevado de alucinación: la prueba con "historia de Peshawar" muestra alucinaciones extrapoladas (fechas imposibles, entidades corruptas) y huecos factuales heredados del modelo base.
+- Disciplina de formato incompleta: las etiquetas think y final pueden no respetarse de forma consistente.
+- Deriva lingüística: el razonamiento interno tiende al inglés antes de producir la respuesta en pastún, lo que puede degradar la fluidez.
+- Cobertura factual y de conocimiento limitada en pastún, heredada de Qehwa.
+- Longitud de contexto no documentada: no conviene asumir la ventana de Qwen2.5 sin verificación.
+- Licencia Apache 2.0 permite uso comercial, pero la calidad del modelo no está validada para producción.
+- No hay evaluación independiente de seguridad, sesgos ni robustez.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nassimjp/Qehwa-Reasoning-7B
-- Unsloth (herramienta de conversión): https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/nassimjp/Qehwa-Reasoning-7B
+- Modelo base Qehwa: https://huggingface.co/junaid008/qehwa-pashto-llm
+- No se han encontrado papers, blogs ni repositorios adicionales en la información disponible.

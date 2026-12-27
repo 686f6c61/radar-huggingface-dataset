@@ -2,88 +2,111 @@
 
 ## Resumen
 
-TangCongCacData no es un modelo de lenguaje único, sino un repositorio agregado de datos y artefactos para la aplicación de lectura Tàng Công Các (FreeBook). Lo mantiene el usuario raikiri1498 y agrupa los recursos que la app descarga bajo demanda: modelos de síntesis de voz (TTS), diccionarios de traducción vietnamita-chino y modelos auxiliares de filtrado de nombres. El pipeline declarado en Hugging Face es text-to-speech y el repositorio contiene pesos en formato ONNX y GGUF, además de ficheros de texto y plist.
+TangCongCacData es un repositorio de datos y artefactos publicado por el usuario raikiri1498 en Hugging Face, no un modelo entrenado de propósito general. Su función es servir como almacen único de los recursos que la aplicación de lectura Tàng Công Các (FreeBook) descarga bajo demanda: modelos y voces de síntesis de voz (NghiTTS, VieNeu-TTS v3, vtts, ViPocket-TTS, DongLao-TTS), música y ambientes de fondo, diccionarios de traducción VietPhrase y Phiên âm, así como modelos de filtrado de nombres propios (LAC 2.1.2 de Baidu, un modelo NER derivado de hfl/rbt4 y una tabla de nombres japoneses).
 
-El dato de parámetros reportado (145.947.328) corresponde a los safetensors presentes en el repositorio, pero no describe un transformer monolítico: el contenido es una mezcla de componentes heterogéneos (motores TTS como VieNeu-TTS v3 y NghiTTS, el modelo LAC 2.1.2 de Baidu para filtrado de nombres, diccionarios VietPhrase y tablas de nombres japoneses). Por tanto, las cifras de arquitectura, contexto o entrenamiento propias de un LLM no son aplicables a este repositorio.
+El repositorio agrega contenido procedente de tres repositorios anteriores del mismo autor, replicado byte a byte (verificado con sha256), y lo organiza en directorios por tipo de recurso. Las etiquetas de pipeline lo clasifican como `text-to-speech`, los idiomas declarados son vietnamita, chino, inglés y japonés, y los metadatos del Hub reportan 39.750.594 parámetros en los pesos almacenados, con un tamaño total de repositorio de 3,4 GB.
 
-Su relevancia es práctica: centraliza en un único punto de descarga todos los recursos que antes estaban repartidos en tres repositorios distintos, con verificación sha256 y anclaje por commit para que los clientes ya instalados no tengan que volver a descargar datos. Es útil para quienes mantienen o auditan la app FreeBook, no como modelo para evaluación general.
+Su relevancia es logística más que algorítmica: concentra en una sola revisión todo lo que necesita el cliente FreeBook (descarga vía `resolve/<revision>/<ruta>`, fijado de commits con sha256 e integración mediante CI con Trusted Publisher/OIDC), y deja explícita la licencia de cada componente, varios de ellos restringidos a uso no comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Agregado de artefactos heterogéneos (modelos TTS, modelo LAC 2.1.2 de filtrado de nombres, diccionarios y tablas); no es un transformer único |
-| Parametros totales | 145.947.328 (según safetensors del repo; suma de componentes, no de un modelo único) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica a un repositorio de datos y modelos TTS) |
-| Tipos de cuantizacion | no disponible; el repo incluye ONNX, GGUF y artefactos Core ML (nano-coreml, nano-static) |
-| Idiomas soportados | vi, zh, en, ja |
-| Licencia | other (cada componente conserva su licencia de origen: Apache-2.0, MIT y CC BY-NC 4.0 para la voz Ngọc Huyền) |
-| Formato de pesos | safetensors, ONNX, GGUF, Core ML, plist, txt, json |
+| Arquitectura | No disponible (repositorio agregador de múltiples artefactos: modelos TTS, modelos de etiquetado de nombres, diccionarios y audios) |
+| Parámetros totales | 39.750.594 según los metadatos del Hub sobre los pesos almacenados |
+| Parámetros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible; el repositorio contiene formatos Core ML, ONNX y GGUF, entre otros artefactos |
+| Idiomas soportados | vietnamita (vi), chino (zh), inglés (en), japonés (ja) |
+| Licencia | `other`; cada componente conserva su licencia de origen (Apache-2.0, MIT, CC BY 4.0, CC0 1.0 y CC BY-NC 4.0) |
+| Formato de pesos | Core ML, ONNX y GGUF; además ficheros JSON, plist, TXT y sumas sha256 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta el entrenamiento de un modelo propio. Su contenido se compone de artefactos de terceros y propios reorganizados: los motores TTS NghiTTS (licencia MIT) y VieNeu-TTS v3 (Apache-2.0) con sus variantes common, nano, nano-coreml, nano-static y turbo; el modelo LAC 2.1.2 de Baidu (Apache-2.0) reformateado para el filtrado de nombres; y el diccionario VietPhrase junto con reglas de traducción rápida y tablas de pronunciación. La model card describe el proceso de consolidación desde tres repositorios anteriores, con copia byte a byte verificada mediante sha256.
+TangCongCacData no describe el entrenamiento de un modelo propio. Es un contenedor curado de artefactos heterogéneos con un esquema de directorios documentado: `tts/nghitts/`, `tts/vieneu/` (variantes `common/`, `nano/`, `nano-coreml/`, `nano-static/` y `turbo/`), `tts/vtts/`, `tts/vipocket/`, `tts/donglao/`, `tts/music/`, `translate/`, y `name-filter/` con `lac/`, `ner/` y `NameFilterJapaneseNames.json`. Cada subdirectorio incluye su propio README con procedencia, licencia y, en varios casos, fichero `SHA256SUMS`.
 
-La innovación técnica relevante no está en el modelado sino en la ingeniería de distribución: la app resuelve ficheros por ruta y revisión, ancla por commit los componentes críticos (VieNeu, Core ML, voces vtts, LAC, modelo de predicción de nombres latinos y tabla de nombres japoneses) y usa `main` para los recursos actualizables (NghiTTS, diccionarios). Un flujo de CI del repositorio buudvh/FreeBook publica directamente en `tts/vieneu/nano-static/` mediante Trusted Publisher con OIDC.
+Los componentes incorporan modelos de terceros: NghiTTS de nghimestudio, VieNeu-TTS y sea-g2p de Phạm Nguyễn Ngọc Bảo, vtts de tuanpmt, ViPocket-TTS de HoaPham98, DongLao-TTS de DongLaoAI, LAC 2.1.2 de Baidu y un ajuste adicional sobre `hfl/rbt4` de HFL. Una voz concreta (Ngọc Huyền) fue entrenada por FreeBook a partir del dataset `pnnbao-ump/ngochuyen_voice`. El repositorio detalla la composición de datos, la licencia y la suma sha256 de cada artefacto, y describe que la aplicación fija commits concretos para las dependencias críticas (VieNeu, Core ML, voces vtts, LAC, modelo predictor de nombres latinos y tabla de nombres japoneses) mientras usa `main` para NghiTTS, diccionarios y reglas de traducción.
+
+La integración operativa se realiza por CI (`vieneu-nano-static.yml` del repositorio `buudvh/FreeBook`), que actualiza `tts/vieneu/nano-static/`, `tts/music/` y las notas de atribución mediante un Trusted Publisher con OIDC.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en vietnamita mediante los motores NghiTTS y VieNeu-TTS v3, con variantes optimizadas para Core ML y modelos nano.
-- Voces adicionales vietnamita-inglés en el directorio vtts (nu-en, nam-1, Ngọc Huyền).
-- Traducción y romanización vietnamita-chino mediante VietPhrase, reglas de traducción rápida y tablas de pronunciación (phienam).
-- Filtrado y predicción de nombres: modelo LAC 2.1.2 reformateado y tabla translit_latin.json para nombres latinos.
-- Soporte de tabla de nombres japoneses con conmutador de preferencia en la app.
-- No incluye generación de texto libre, razonamiento, código, matemáticas ni visión.
-- No dispone de tool calling ni de capacidades de agente.
-- Idiomas cubiertos por los recursos: vietnamita, chino, inglés y japonés.
+- Contenido listo para descarga por una aplicación de lectura: modelos TTS y perfiles de voz en vietnamita, diccionarios de traducción chino-vietnamita y de transliteración (VietPhrase, Phiên âm), y reglas de traducción rápida.
+- Modelos de reconocimiento y filtrado de nombres propios, incluyendo el modelo LAC 2.1.2 reformateado con un fichero `translit_latin.json` para predecir nombres latinos y un modelo NER derivado de `hfl/rbt4`.
+- Tabla de nombres japoneses (`NameFilterJapaneseNames.json`) destinada al interruptor de "prioridad a nombres japoneses" de la aplicación.
+- Soportes de modelizado múltiple: versiones Core ML y ONNX orientadas a ejecución local en dispositivos Apple / móviles, además de GGUF.
+- Biblioteca de 77 pistas de música y ambientes de fondo.
+- Conjunto de recursos de pronunciación: acrónimos, palabras no vietnamitas y transcripción de japonés.
 
 ## Casos de uso
 
-- Lectura por voz de novelas y textos en vietnamita: la app usa NghiTTS o VieNeu-TTS para convertir el texto en audio; los modelos nano y Core ML reducen el coste en dispositivos Apple.
-- Traducción asistida chino-vietnamita de obras literarias: VietPhrase y las reglas de traducción rápida permiten preprocesar y romanizar términos antes de mostrarlos al lector.
-- Normalización de nombres propios en traducciones: el modelo LAC y translit_latin.json detectan y clasifican nombres para evitar traducciones erróneas de entidades.
-- Localización de nombres japoneses en textos traducidos: la tabla NameFilterJapaneseNames.json y el conmutador de la app priorizan la lectura correcta de nombres nipones.
-- Distribución y actualización de recursos en clientes móviles: el anclaje por commit y la verificación sha256 permiten actualizar voces o diccionarios sin invalidar cachés ya descargadas.
-- Auditoría y replicación del entorno de la app FreeBook: al centralizar los artefactos con sus licencias y sumas de verificación, facilita la revisión de procedencia y el cumplimiento legal.
-- Integración de TTS vietnamita en otros proyectos: los pesos ONNX y GGUF pueden reutilizarse fuera de la app, respetando la licencia de cada componente.
+- Lectura por voz de novelas en vietnamita: la aplicación descarga los modelos TTS (NghiTTS, VieNeu-TTS, vtts, ViPocket, DongLao) y las voces desde este repositorio y las ejecuta localmente para narrar texto sin depender de servicios en la nube.
+- Traducción china-vietnamita de novelas por reglas: `translate/vietpharse.txt`, `phienam.txt`, `pronouns.txt` y `QuickTranslateRules.txt` alimentan el traductor de la aplicación para preservar nombres y términos con consistencia entre capítulos.
+- Filtrado automatizado de nombres propios: `name-filter/lac/` y `name-filter/ner/` identifican y normalizan entidades de personas o lugares en el texto de entrada antes de la traducción o de la síntesis de voz.
+- Normalización de nombres japoneses: `NameFilterJapaneseNames.json` permite aplicar una política de prioridad a nombres de origen japonés en las lecturas traducidas del chino.
+- Generación de ambientes y música de fondo durante la lectura: las 77 pistas de `tts/music/` se seleccionan y reproducen según el contexto narrativo o el estado de la aplicación.
+- Despliegue de TTS local en iOS o macOS: las variantes `nano-coreml` y `nano-static` permiten empaquetar modelos Core ML y actualizarlos desde el Hub con comprobación de sha256 y fijado de revisión.
+- Pipeline CI de distribución de recursos: el flujo con OIDC de `buudvh/FreeBook` publica variantes TTS y notas de atribución en el repositorio, de modo que las versiones de la aplicación descargan contenido alineado con cada commit.
+- Auditoría de licencias de terceros: el repositorio reúne las licencias por carpeta, lo que facilita el inventario legal de componentes en la aplicación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de modelos TTS y de clasificación de nombres de pequeño tamaño, el consumo es muy inferior al de un LLM; las variantes nano y Core ML están pensadas para ejecución en dispositivo.
-- GPU recomendadas: no disponible. Los formatos ONNX y Core ML sugieren despliegue en CPU y en hardware Apple (Neural Engine); no se documentan requisitos de GPU dedicada.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de los componentes, aunque no se aportan cifras oficiales.
-- Opciones de despliegue: ONNX Runtime, Core ML y motores compatibles con GGUF; el repositorio no documenta servidores como vLLM o TGI.
+- VRAM estimada: no disponible. El repositorio agrupa modelos de tamaño heterogéneo y las arquitecturas concretas de cada uno no constan en los metadatos; los artefactos Core ML y ONNX están orientados a dispositivos Apple y clientes móviles, mientras los GGUF permiten ejecución en CPU o GPU según el gestor de inferencia.
+- GPU recomendadas: no disponibles. La biblioteca incluye formatos optimizados para hardware Apple (Core ML) y para ejecución portable (ONNX, GGUF), por lo que la elección depende del submodelo requerido.
+- Compatibilidad con GPU de consumo: no disponible; las variantes `nano` y `nano-coreml` se destinan a las versiones de la aplicación en dispositivos personales, con el detalle de rendimiento no documentado.
+- Opciones de despliegue: descarga por HTTP desde `https://huggingface.co/raikiri1498/TangCongCacData/resolve/<revision>/<ruta>`; ejecución local mediante Core ML (en macOS/iOS), ONNX Runtime y llama.cpp u otros cargadores GGUF según el submodelo. No se documentan despliegues específicos con vLLM, TGI u Ollama.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 3,4 GB; la aplicación descarga solo los ficheros necesarios.
+- Integridad: los artefactos fijados incluyen sha256 y tamaño, lo que permite validación en el cliente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TangCongCacData | Agregado de TTS, diccionarios y filtros | 145.947.328 (suma de componentes) | no aplica | other (mixta por componente) | Hugging Face, 82 descargas |
-| VieNeu-TTS (raikiri1498/VieNeu-TTS) | TTS vietnamita | no disponible | no aplica | Apache-2.0 | Hugging Face (origen incluido aquí) |
-| NghiTTS (raikiri1498/nghitts) | TTS vietnamita | no disponible | no aplica | MIT | Hugging Face (origen incluido aquí) |
-| LAC 2.1.2 (Baidu) | Etiquetado léxico / nombres | no disponible | no aplica | Apache-2.0 | Incluido reformateado en este repo |
+No se dispone de comparativas directas: TangCongCacData es un paquete de recursos de aplicación y no un modelo aislado. La siguiente tabla resume los componentes citados en la model card y su licencia:
+
+| Componente | Origen | Licencia |
+|---|---|---|
+| NghiTTS | nghimestudio | Apache-2.0 |
+| VieNeu-TTS v3 y sea-g2p | Phạm Nguyễn Ngọc Bảo | Apache-2.0 |
+| vtts (voz Ngọc Huyền) | tuanpmt / FreeBook sobre `pnnbao-ump/ngochuyen_voice` | Apache-2.0 / CC BY-NC 4.0 |
+| ViPocket-TTS | HoaPham98 | CC BY-NC 4.0 |
+| DongLao-TTS | DongLaoAI | MIT |
+| LAC 2.1.2 | Baidu | Apache-2.0 |
+| NER (`hfl/rbt4` ajustado) | HFL / FreeBook | Apache-2.0 |
+| Música de fondo | Kevin MacLeod y autores en Freesound | CC BY 4.0 / CC0 1.0 |
+
+Para comparativa de rendimiento con modelos TTS o de etiquetado externos no se han publicado datos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje general: no debe evaluarse con benchmarks de razonamiento, código o matemáticas.
-- La cifra de parámetros agregada puede inducir a error; no representa un único modelo entrenado.
-- La licencia global es "other" y cada componente tiene condiciones distintas: la voz Ngọc Huyền es CC BY-NC 4.0 y solo permite uso no comercial; el resto es Apache-2.0 o MIT.
-- El uso comercial del conjunto requiere revisar componente a componente las licencias incluidas en tts/vieneu/LICENSE, name-filter/lac/LICENSE, tts/nghitts/README.md y tts/vtts/README.md.
-- La tabla de nombres japoneses incorpora material de mecab-ipadic con su propia licencia, recogida en el repositorio de la app.
-- Los recursos están orientados a la app FreeBook; su reutilización externa exige respetar rutas, revisiones y sumas de verificación.
-- No se documentan sesgos, tasas de alucinación ni evaluación de calidad de las voces o traducciones.
-- La cobertura lingüística se limita a vietnamita, chino, inglés y japonés.
+- No es un modelo unitario entrenado desde cero: es un repositorio de recursos con dependencias de terceros, por lo que su calidad funcional depende de cada componente individual.
+- La licencia global es `other`, con restricciones específicas: las voces derivadas de datasets `ngochuyen_voice` y ViPocket-TTS están marcadas CC BY-NC 4.0 y solo pueden usarse en contextos no comerciales.
+- La licencia de los diccionarios `translate/` (VietPhrase, pronunciación Han-Viet, pronombres y reglas rápidas) figura como no determinada en la model card original, lo que añade incertidumbre para uso comercial.
+- El uso de la tabla de nombres japoneses arrastra la licencia de mecab-ipadic (Nara Institute of Science and Technology), que debe respetarse.
+- Los modelos etiquetados como TTS pueden presentar limitaciones de idioma, cantidad y calidad de voces, y sesgos derivados de los datasets de entrenamiento; no constan evaluaciones.
+- La cobertura lingüística se limita a los idiomas declarados (vi, zh, en, ja); no hay soporte documentado para otros.
+- No se documentan criterios de validación de calidad, latencia ni huella de memoria por componente; para producción conviene validar cada artefacto por separado.
+- El repositorio fija algunas dependencias por revisión y usa `main` para otras, lo que puede hacer que distintas versiones de la aplicación consuman contenidos desincronizados si no se actualizan las referencias.
+- No se documenta el impacto de la arquitectura de cada submodelo, por lo que las estimaciones de recursos deben calcularse por componente.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/raikiri1498/TangCongCacData
-- Repositorio de origen NghiTTS: https://huggingface.co/raikiri1498/nghitts
-- Repositorio de origen VieNeu-TTS: https://huggingface.co/raikiri1498/VieNeu-TTS
-- Dataset de origen VietPhrase: https://huggingface.co/datasets/raikiri1498/vietpharse
-- Repositorio de la app FreeBook: https://github.com/buudvh/FreeBook
+- Repositorio en Hugging Face: https://huggingface.co/raikiri1498/TangCongCacData
+- Repositorios de origen citados:
+  - https://huggingface.co/raikiri1498/nghitts
+  - https://huggingface.co/raikiri1498/VieNeu-TTS
+  - https://huggingface.co/datasets/raikiri1498/vietpharse
+- Proyectos de terceros citados:
+  - https://github.com/nghimestudio/nghitts
+  - https://github.com/pnnbao97/VieNeu-TTS
+  - https://github.com/pnnbao97/sea-g2p
+  - https://github.com/tuanpmt/vtts
+  - https://huggingface.co/datasets/pnnbao-ump/ngochuyen_voice
+  - https://huggingface.co/mahpaoh/ViPocket-TTS-v2
+  - https://github.com/DongLaoAI/donglao-tts
+  - https://github.com/baidu/lac
+  - https://huggingface.co/hfl/rbt4
+  - https://incompetech.com (Kevin MacLeod, música de fondo)

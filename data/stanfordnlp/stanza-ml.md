@@ -2,84 +2,81 @@
 
 ## Resumen
 
-Stanza-ml es el paquete de modelos de procesamiento del lenguaje natural de la Universidad de Stanford (Stanford NLP Group) para el idioma malayalam (codigo ISO 639-1: `ml`). Forma parte del proyecto Stanza, una coleccion de herramientas de analisis linguistico que cubre desde la tokenizacion y el etiquetado morfosintactico hasta el analisis sintactico de dependencias y el reconocimiento de entidades nombradas. El repositorio corresponde a la version 1.16.0 del modelo, etiquetada como `v1.16.0`, y se publica bajo licencia Apache 2.0.
+Stanza for Malayalam (ml) es el paquete de modelos lingüísticos del proyecto Stanza (Stanford NLP) para el idioma malabar (malayalam), publicado en Hugging Face bajo el identificador `stanfordnlp/stanza-ml`. No es un modelo generativo: es un conjunto de modelos de etiquetado de tokens (`token-classification`) y análisis sintáctico que cubren el pipeline lingüístico de Stanza para este idioma, desde la segmentación de palabras hasta la dependencia sintáctica y el reconocimiento de entidades.
 
-El modelo se distribuye a traves de la libreria Python `stanza` y se especializa en la tarea de `token-classification`, es decir, el etiquetado de tokens para tareas de analisis linguistico como el POS tagging y el reconocimiento de entidades. El malayalam es una lengua dravidica hablada en el estado de Kerala (India) por mas de 35 millones de personas, con una morfologia aglutinante y un sistema de escritura propio (malayalam script), lo que la convierte en un caso de estudio relevante para el NLP de bajos recursos.
+El propósito es ofrecer un análisis lingüístico preciso y eficiente de texto en malabar dentro del ecosistema Stanza, que expone modelos de última generación para muchas lenguas con una interfaz común. El repositorio ocupa aproximadamente 0,1 GB y está versionado como v1.16.0, con licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas.
 
-La relevancia actual del modelo radica en que ofrece una via practica y reproducible para incorporar analisis linguistico de calidad en malayalam dentro de pipelines de NLP, sin necesidad de entrenar modelos desde cero. Su integracion con la libreria Stanza permite ejecutar el pipeline completo con una API uniforme junto al resto de idiomas soportados por el proyecto.
+Es relevante para desarrolladores e investigadores que necesitan procesamiento de lenguaje natural para malabar (un idioma dravídico con alfabeto propio y recursos computacionales limitados) utilizando una librería mantenida y con interfaz uniforme respecto a otros idiomas de Stanza.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de la libreria Stanza para token-classification; la model card no especifica la arquitectura interna) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | no disponible (modelos de token classification y análisis lingüístico dentro del pipeline de Stanza) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | malayalam (`ml`) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | malabar (ml) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (distribuido a traves de la libreria Stanza; el repo ocupa 0.0 GB segun la informacion de Hugging Face) |
+| Formato de pesos | no disponible (repositorio de Stanza, librería `stanza`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna del modelo, el numero de parametros, el volumen de datos de entrenamiento ni el proceso de ajuste (por ejemplo, si se empleo aprendizaje supervisado sobre treebanks o tecnicas de transferencia entre idiomas). La unica informacion tecnica explicita es que se trata de un modelo de la libreria Stanza orientado a `token-classification` para malayalam, version 1.16.0.
+La información disponible no detalla la arquitectura interna del modelo (tipo de red, tamaño de capas, mecanismo de atención) ni los datos de entrenamiento empleados (número de tokens, composición del corpus, uso de anotaciones humanas). El paquete se distribuye dentro del proyecto Stanza, que agrupa modelos de análisis lingüístico para múltiples idiomas; en el caso de malabar, el pipeline cubre tareas de segmentación, etiquetado morfosintáctico, análisis de dependencias y reconocimiento de entidades.
 
-El proyecto Stanza, del que este modelo forma parte, se describe en su documentacion como una coleccion de herramientas precisas y eficientes para el analisis linguistico de muchas lenguas humanas, cubriendo desde texto crudo hasta analisis sintactico y reconocimiento de entidades. La model card indica que el repositorio y la tarjeta se generaron automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que explica la ausencia de detalles especificos de entrenamiento en la ficha.
+No se han publicado en la información proporcionada detalles sobre innovaciones técnicas como decodificación especulativa, atención lineal u otras. El modelo se actualiza de forma automática mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la versión etiquetada en este repositorio es v1.16.0.
 
 ## Capacidades
 
-- Etiquetado de tokens (`token-classification`) para malayalam, orientado a tareas de analisis linguistico como el POS tagging y el reconocimiento de entidades nombradas.
-- Integracion con el pipeline de Stanza, que permite encadenar tokenizacion, analisis morfosintactico y analisis sintactico de dependencias sobre texto en malayalam.
-- Procesamiento de texto en escritura malayalam.
-- Soporte multilingue a nivel de proyecto: Stanza cubre numerosos idiomas, aunque este repositorio concreto solo incluye el modelo para `ml`.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes; el modelo es exclusivamente de analisis linguistico.
+- Análisis lingüístico de texto en malabar: segmentación de palabras, etiquetado de partes de la oración, análisis morfológico y dependencias sintácticas.
+- Reconocimiento de entidades nombradas (NER) mediante etiquetado de tokens.
+- Procesamiento de texto sin formato como entrada para producir anotaciones estructuradas.
+- Interfaz uniforme con el resto de idiomas de Stanza, lo que facilita pipelines multilingües.
+- No es un modelo generativo: no produce texto, no razona de forma abierta ni ejecuta tool calling.
+- Capacidades multilingües: limitadas al malabar en este repositorio concreto.
 
 ## Casos de uso
 
-- Analisis morfosintactico de textos en malayalam: el modelo permite etiquetar cada token con su categoria gramatical, lo que resulta util para construir corpus anotados, analizar frecuencias de categorias o alimentar sistemas de busqueda linguistica en malayalam.
-- Reconocimiento de entidades nombradas en documentos en malayalam: se puede emplear para extraer nombres de personas, organizaciones y lugares de noticias o documentos administrativos, facilitando tareas de indexacion y extraccion de informacion.
-- Preprocesamiento para pipelines de NLP en malayalam: al formar parte de Stanza, el modelo se integra en cadenas de procesamiento que incluyen tokenizacion y analisis de dependencias, sirviendo como base para tareas posteriores como clasificacion de texto o traduccion automatica.
-- Investigacion linguistica computacional sobre lenguas dravidicas: el modelo proporciona anotaciones reproducibles para estudios de morfologia y sintaxis del malayalam, con la ventaja de estar bajo licencia Apache 2.0.
-- Construccion de sistemas de analisis de opinion o mineria de texto en malayalam: el etiquetado de tokens y entidades permite enriquecer representaciones de texto antes de aplicar clasificadores o modelos de sentimiento.
-- Normalizacion y estructuracion de datos en malayalam: en procesos de digitalizacion de documentos, el modelo ayuda a identificar y etiquetar componentes linguisticos para su posterior almacenamiento estructurado.
-- Docencia y formacion en NLP: al ser un modelo abierto y facil de instalar via `stanza`, se puede usar en cursos y talleres para ensenar tecnicas de anotacion linguistica en lenguas de bajos recursos.
+- Análisis sintáctico de corpus en malabar: extraer árboles de dependencias y etiquetas morfosintácticas de textos para investigación lingüística o construcción de datasets anotados.
+- Reconocimiento de entidades en documentos: identificar personas, organizaciones y lugares en noticias o textos administrativos en malabar para indexación y búsqueda.
+- Preprocesamiento para pipelines de NLP: segmentar y anotar texto en malabar antes de alimentar modelos posteriores de clasificación, traducción o recuperación de información.
+- Construcción de corpus anotados: generar anotaciones automáticas que luego se revisan manualmente, acelerando la creación de recursos para un idioma con escasez de datos.
+- Sistemas de búsqueda y recuperación: usar las anotaciones para enriquecer índices con información morfológica y de entidades en aplicaciones de búsqueda documental en malabar.
+- Análisis de opiniones y contenido: aplicar etiquetado de tokens y dependencias para extraer sujetos, objetos y relaciones en reseñas o publicaciones en malabar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La model card no especifica el tamano del modelo ni los requisitos de memoria; el repositorio en Hugging Face ocupa 0.0 GB segun los metadatos, lo que sugiere que los pesos se distribuyen a traves de la libreria Stanza y no como ficheros de pesos en el propio repositorio.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la via documentada es la libreria Python `stanza`, que permite cargar el pipeline de malayalam y ejecutarlo en CPU o GPU segun la configuracion del entorno. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que estan orientadas a modelos generativos y no aplican a este tipo de modelo de token-classification.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa aproximadamente 0,1 GB, por lo que la huella en memoria es pequeña y compatible con CPU.
+- GPU recomendadas: no se especifican; al tratarse de modelos de análisis lingüístico de tamaño reducido, es viable en CPU y en GPU consumer de gama baja.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con unos pocos GB de VRAM; no se dispone de mediciones concretas.
+- Opciones de despliegue: librería Stanza (Python), con modelos descargados desde Hugging Face; no se documentan soportes específicos para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| stanfordnlp/stanza-ml | Malayalam | token-classification | no disponible | no disponible | Apache 2.0 | Hugging Face / libreria Stanza |
-| Modelos de Stanza para otros idiomas (mismo proyecto) | Multiples | token-classification y pipeline linguistico | no disponible | no disponible | Apache 2.0 | Hugging Face / libreria Stanza |
-| Otras herramientas de NLP para malayalam (por ejemplo, modelos especificos de POS tagging o NER) | Malayalam | token-classification | no disponible | no disponible | variable | variable |
+| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-ml | Malabar (ml) | Análisis lingüístico / token classification | Apache 2.0 | Hugging Face (repo Stanza) |
+| Otros modelos de Stanza para lenguas dravídicas | Varios | Análisis lingüístico | Apache 2.0 | Hugging Face (repositorio Stanza) |
+| Modelos de NLP específicos para malabar | Malabar | No disponible | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de datos concretos de modelos alternativos comparables para malayalam (parametros, contexto, rendimiento o licencia), por lo que la comparativa se limita a senalar la existencia de alternativas sin cifras verificables.
+No se dispone de datos comparativos de rendimiento entre alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo; al tratarse de un modelo entrenado sobre datos linguisticos, puede reflejar sesgos presentes en los corpus utilizados, pero no se dispone de informacion especifica.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, ya que el modelo es de etiquetado de tokens; sin embargo, puede producir etiquetas incorrectas en dominios o registros alejados de los datos de entrenamiento.
-- Limitaciones de idioma: el modelo solo cubre malayalam (`ml`); no debe esperarse un rendimiento adecuado en otros idiomas.
-- Limitaciones de contexto: no se especifica la longitud maxima de secuencia soportada; los textos largos pueden requerir segmentacion previa.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; conviene revisar las obligaciones de la licencia en produccion.
-- Advertencia de produccion: el repositorio se genera automaticamente (`hugging_stanza.py`) y la model card no incluye detalles de entrenamiento ni evaluacion; para uso critico se recomienda validar el rendimiento sobre datos propios del dominio objetivo.
-- El modelo esta etiquetado como `token-classification`, por lo que no debe utilizarse para tareas generativas ni de razonamiento.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica de forma directa al no ser un modelo generativo, aunque las anotaciones automáticas pueden contener errores.
+- Limitaciones de contexto o idioma: el modelo cubre únicamente malabar (ml); no se documenta capacidad multilingüe dentro de este repositorio.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribución y avisos correspondientes; no se identifican restricciones adicionales.
+- Caveats para producción: el repositorio se actualiza automáticamente y la versión del modelo (v1.16.0) debe fijarse explícitamente para reproducibilidad; no se documentan métricas de calidad ni benchmarks en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-ml
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio de Stanza: https://github.com/stanfordnlp/stanza

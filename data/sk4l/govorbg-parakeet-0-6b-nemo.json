@@ -5,7 +5,7 @@
   "author": "sk4l",
   "url": "https://huggingface.co/sk4l/GovorBG-Parakeet-0.6B-NeMo",
   "created_at": "2026-12-21T20:11:59.000Z",
-  "updated_at": "2026-12-21T20:13:00.000Z",
+  "updated_at": "2026-12-26T22:40:16.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 15,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

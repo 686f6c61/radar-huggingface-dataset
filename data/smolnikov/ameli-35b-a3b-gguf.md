@@ -2,103 +2,134 @@
 
 ## Resumen
 
-Ameli-35B-A3B es un modelo de lenguaje multimodal de tipo mezcla de expertos (MoE) desarrollado por el centro de investigación de Smolnikov (Kirill Smolnikov / CapyAgent). Con 35.000 millones de parámetros totales y solo 3.000 millones activos por token, está diseñado para ofrecer la velocidad de un modelo compacto con la calidad de un modelo de mayor tamaño. Su enfoque principal es el ruso, aunque también soporta inglés, y está orientado a tareas agénticas con uso de herramientas, razonamiento multi-paso y capacidades de visión.
+Ameli-35B-A3B es un modelo de lenguaje multimodal y "agentico" de arquitectura MoE (mixture of experts) desarrollado por el centro de investigacion de Smolnikov (Kirill Smolnikov / CapyAgent). La version publicada aqui es la cuantizacion GGUF `Q4_K_M` de la release v0.9, pensada para ejecucion local con llama.cpp y con un proyector de vision independiente (`mmproj`). El modelo combina 35.505 millones de parametros totales con aproximadamente 3B parametros activos por token y 256 expertos, lo que le permite mantener velocidades propias de modelos mucho mas pequenos.
 
-La versión publicada en este repositorio es la v0.9 en formato GGUF, con una cuantización Q4_K_M de 21,91 GB que incluye un proyector de visión separado (`mmproj`). El modelo incorpora Native MTP (multi-token prediction) con 20 tensores y `nextn_predict_layers=1`, lo que permite decodificación especulativa nativa y un aumento significativo del throughput. La arquitectura emplea 256 expertos con enrutamiento disperso.
+Su relevancia actual radica en que ofrece un perfil poco comun: prioridad explicita por el ruso, soporte multimodal (image-text-to-text), tool calling y comportamiento agentico (seleccion de herramientas, recuperacion de errores, ejecucion en sandbox) bajo licencia Apache-2.0, todo empaquetado en un GGUF de 21,91 GB que cabe en una GPU de 24 GB. Ademas incorpora Native MTP (multi-token prediction) integrado en el propio GGUF, lo que incrementa el throughput en llama-server.
 
-La relevancia de este lanzamiento radica en su rendimiento declarado en tareas de código, instrucciones y function calling, con cifras como 87,8% en HumanEval, 93,1% en GSM8K y 83,80% de Macro AST en BFCL v3 Non-Live. Todo ello bajo licencia Apache-2.0, lo que facilita su uso comercial y su despliegue en hardware de consumo gracias al formato GGUF y a su reducido número de parámetros activos.
+El modelo base de partida es `Qwen/Qwen3.6-35B-A3B`, sobre el que el autor aplica adaptadores rsLoRA y entrenamiento posterior con GSPO. La longitud de contexto oficial no aparece declarada en la informacion disponible, aunque los experimentos de benchmark se ejecutaron con `ctx=40960`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con 256 expertos, vision encoder y Native MTP |
-| Parametros totales | 35B (aproximado, segun model card); el campo safetensors del repo indica 446.571.248 |
-| Parametros activos | 3B por token |
-| Longitud de contexto | 40.960 tokens (configuracion de evaluacion con `ctx=40960`) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); proyectores de vision en Q8_0 y BF16 |
-| Idiomas soportados | Ruso (prioritario), ingles |
+| Arquitectura | MoE (mixture of experts) tipo transformer, con 256 expertos y Native MTP; derivada de Qwen3.6-35B-A3B |
+| Parametros totales | 35.505.251.456 (35,5B) |
+| Parametros activos | ~3B por token (segun la model card) |
+| Longitud de contexto | No disponible (los benchmarks se ejecutaron con ctx=40960) |
+| Tipos de cuantizacion | GGUF Q4_K_M con imatrix v7; proyectores vision mmproj Q8_0 y BF16; adaptador BF16 rsLoRA publicado aparte para cuantizaciones personalizadas (Q8_0, EXL2, AWQ, FP8) |
+| Idiomas soportados | Ruso (prioritario) e ingles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con `mmproj` separado para vision |
+| Formato de pesos | GGUF (llama.cpp) |
+| Tamano de fichero principal | 21,91 GB (`Ameli-35B-A3B-Q4_K_M.gguf`) |
+| Projector vision | `mmproj` Q8_0 (614 MB) o BF16 (903 MB) |
+| Capacidades declaradas | Agente, tool use, multimodal image-text-to-text, Native MTP |
+| Fecha de creacion / actualizacion | 2026-12-08 / 2026-12-27 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de tipo MoE con 256 expertos y 3.000 millones de parametros activos por token, lo que reduce el coste computacional por token frente a un modelo denso de 35B. Incorpora un proyector de vision (`mmproj`) para entrada de imagenes y Native MTP con 20 tensores (`nextn_predict_layers=1`), que habilita decodificacion especulativa nativa y eleva el throughput declarado hasta 371,1 tok/s con MTP frente a 274,1 tok/s en `llama-server` basico.
+Ameli-35B-A3B es una mezcla de expertos con 256 expertos, 35,5B parametros totales y aproximadamente 3B activos por token. La model card indica que parte de `Qwen/Qwen3.6-35B-A3B` y que el ajuste se realizo mediante un adaptador rsLoRA acumulativo, que el autor publica por separado en `smolnikov/Ameli-35B-A3B-LoRA` junto con un script `merge_to_bf16.py` para regenerar pesos BF16 o producir cuantizaciones propias (EXL2, AWQ, FP8, Q8_0). El paquete GGUF incorpora 20 tensores correspondientes a Native MTP (`nextn_predict_layers=1`), lo que habilita decodificacion multi-token especulativa dentro de llama-server con `--spec-type draft-mtp`.
 
-El entrenamiento se realizo en varias fases: SFT con BF16 rsLoRA, seguido de GSPO orientado a precision, y finalmente GSPO con conciencia de seguridad y longitud, empleando `DAPO clip-higher` y muestreo de importancia a nivel de secuencia. La cuantizacion Q4_K_M se genero con `imatrix v7`. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni la composicion exacta del dataset.
+El entrenamiento descrito es multi-etapa: SFT con rsLoRA en BF16, seguido de una etapa de optimizacion con GSPO orientada a exactitud, y finalmente una fase de GSPO con criterios de seguridad y penalizacion por longitud, usando `DAPO clip-higher` y sequence-level importance sampling. La cuantizacion se genero con `imatrix v7` sobre el modelo fusionado. La model card tambien reporta un "gate" interno de evaluacion agentica llamado Agent80 (tool_select 24/25, no_tool_safety 17/20, error_recovery 15/15, sandbox_exec 20/20) y una prueba de identidad de 20/20 sin fugas ni caracteres CJK.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ruso e ingles, con prioridad declarada para el ruso.
-- Generacion de codigo: 87,8% en HumanEval y 89,4% en MBPP (pass@1 base).
-- Razonamiento matematico: 93,1% en GSM8K, 72,8% en MATH-500 y 81,6% en MGSM en ruso.
-- Vision: entrada de imagenes mediante proyector `mmproj` (Q8_0 o BF16), con verificacion 5/5 en las pruebas del autor.
-- Tool calling y function calling: 83,80% Macro AST y 85,32% Micro AST en BFCL v3 Non-Live, con 93,75% en categorias simple y 94,50% en multiple.
-- Comportamiento agente multi-paso: gate Agent80 con 76/80 (95,0%), incluyendo 100% en recuperacion de errores (15/15) y ejecucion en sandbox (20/20).
-- Seguimiento de instrucciones: 75,05% Prompt Strict y 80,70% Inst Strict en IFEval.
-- Modo de razonamiento con formato deepseek (`--reasoning-format deepseek`) y etiquetas think.
-- Control de identidad y seguridad: Identity 20/20 con 0 fugas y 0 salidas CJK en las pruebas declaradas.
+- Generacion de texto conversacional, con prioridad por el idioma ruso y buen soporte de ingles.
+- Razonamiento matematico: GSM8K al 93,10% y MATH-500 al 72,80% (segun el autor).
+- Generacion de codigo: HumanEval 87,8%, HumanEval+ 84,1%, MBPP 89,4%, MBPP+ 74,6%.
+- Instrucciones complejas: IFEval 75,05% / 80,70% y IFBench 42,67% / 43,31%.
+- Tool calling / function calling verificado en BFCL v3 Non-Live (macro AST 83,80%, micro AST 85,32%; simple 93,75%, multiple 94,50%, irrelevance 81,25%).
+- Comportamiento agentico: seleccion de herramientas, rechazo seguro cuando no hace falta herramienta, recuperacion de errores y ejecucion en sandbox (datos de Agent80 del autor).
+- Capacidades multimodales de tipo image-text-to-text mediante el proyector `mmproj` (el autor reporta 5/5 en pruebas de vision).
+- Decodificacion multi-token (Native MTP) integrada, orientada a reducir latencia.
+- No se menciona explícitamente un modo de "thinking" en la informacion disponible; la model card solo cita que la ejecucion de benchmarks uso `--reasoning-format deepseek` como parametro del servidor.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en ruso: el modelo puede mantener conversaciones multi-turno con hasta 40.960 tokens de contexto y prioriza el ruso, lo que lo hace adecuado para mercados rusoparlantes con necesidad de contexto largo.
-- Agentes de automatizacion con herramientas: su gate Agent80 (95,0%) y su rendimiento en BFCL v3 (83,80% Macro AST) permiten integrarlo en flujos que seleccionan herramientas, recuperan errores y ejecutan acciones en sandbox.
-- Generacion de codigo en produccion: con 87,8% en HumanEval y 89,4% en MBPP, puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o revisar parches, especialmente en entornos con recursos limitados por sus 3B activos.
-- Asistencia matematica y educativa: 93,1% en GSM8K y 81,6% en MGSM-ru lo habilitan para tutoria de problemas aritmeticos y razonamiento paso a paso en ruso.
-- Procesamiento de documentos con imagenes: la entrada multimodal via `mmproj` permite extraer informacion de capturas, formularios o diagramas y combinarla con texto en un mismo flujo.
-- Despliegue en hardware de consumo: la cuantizacion Q4_K_M de 21,91 GB cabe en GPU de 24 GB o en Mac de 32 GB, lo que permite prototipado local de agentes sin infraestructura dedicada.
-- Traduccion y generacion bilingue ru-en: con soporte declarado para ambos idiomas, puede emplearse en tareas de localizacion y generacion de contenido bilingue.
+- Atencion al cliente en ruso: el modelo esta entrenado con prioridad sobre ruso y soporta conversaciones multi-turno; con el proyector de vision puede atender consultas con capturas o imagenes adjuntas. Su politica de "no_tool_safety" es relevante para flujos donde no siempre hay que invocar una herramienta.
+- Agentes con llamadas a herramientas: BFCL v3 lo situa como un modelo competente en seleccion de funciones (simple 93,75%, multiple 94,50%), ideal para asistentes que deban decidir entre APIs disponibles en cada turno.
+- Generacion de codigo en pipelines de CI/CD: HumanEval+ de 84,1% y MBPP+ de 74,6% lo hacen util como asistente de codigo en servidores modestos, siempre que se valide el codigo generado con tests.
+- Orquestacion agentica en sandbox: el autor reporta 20/20 en `sandbox_exec`, lo que permite plantear bucles donde el modelo escribe y ejecuta codigo en un entorno aislado para tareas de data processing o scripting.
+- Documentos e imagenes: al ser image-text-to-text, admite OCR u analisis de capturas en flujos internos (informes, tickets, documentacion escaneada) con el `mmproj` Q8_0 de 614 MB.
+- Asistentes de programacion con tool calling: integrable en editores o CLIs usando llama-server en modo chat completions, gracias a que la model card menciona endpoints compatibles y soporte de tool calls.
+- Generacion de altas tasas en local: 274,1 tok/s en llama-server sin MTP y 371,1 tok/s con Native MTP (730 ms de latencia media, segun el autor en RTX PRO 6000 Blackwell) lo hacen util para prototipos que requieran gran volumen de generacion.
+- Razonamiento matematico en ruso: MGSM (ru) 81,60% y GSM8K 93,10% lo convierten en opcion razonable para asistente educativo o resolucion de ejercicios en ruso.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor para `Ameli-35B-A3B-Q4_K_M` con `temperature=0.0` y `llama-server` sobre NVIDIA RTX PRO 6000 Blackwell (`ctx=40960`, `--spec-type draft-mtp`):
+Los resultados los declara el autor, sin verificacion independiente (`verified: false` en el model-index). Se ejecutaron con `Ameli-35B-A3B-Q4_K_M.gguf` en `llama-server` sobre NVIDIA RTX PRO 6000 Blackwell, `slots=2`, `ctx=40960`, `--spec-type draft-mtp`, `--reasoning-format deepseek` y `temperature=0.0`.
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| GSM8K (1.319 tareas) | Accuracy | 93,10% |
-| MBPP / MBPP+ (378 tareas) | pass@1 Base / Plus | 89,4% / 74,6% |
-| HumanEval / HumanEval+ (164 tareas) | pass@1 Base / Plus | 87,8% / 84,1% |
-| BFCL v3 Non-Live (1.240 casos) | Macro / Micro AST | 83,80% / 85,32% |
-| MGSM-ru (250 tareas) | Accuracy | 81,60% |
-| IFEval (541 prompts) | Prompt / Inst Strict | 75,05% / 80,70% |
-| MATH-500 | Accuracy | 72,80% |
-| IFBench | Prompt / Inst Strict | 42,67% / 43,31% |
+| Benchmark | Split / tamano | Metrica | Resultado |
+|---|---|---|---|
+| GSM8K | 1.319 tareas | Accuracy | 93,10% (1228/1319) |
+| MATH-500 | completo | Accuracy | 72,80% |
+| MGSM (ru) | completo | Accuracy | 81,60% |
+| HumanEval | 164 tareas | pass@1 base | 87,80% |
+| HumanEval+ | 164 tareas | pass@1 plus | 84,10% |
+| MBPP | 378 tareas | pass@1 base | 89,40% |
+| MBPP+ | 378 tareas | pass@1 plus | 74,60% |
+| IFEval | completo | Prompt Strict | 75,05% |
+| IFEval | completo | Inst Strict | 80,70% |
+| IFBench | allenai/IFBench_test | Prompt Strict | 42,67% |
+| IFBench | allenai/IFBench_test | Inst Strict | 43,31% |
+| BFCL v3 Non-Live | completo | macro AST | 83,80% |
+| BFCL v3 Non-Live | completo | micro AST | 85,32% |
 
-Rendimiento declarado: 274,1 tok/s en `llama-server` basico y 371,1 tok/s con Native MTP, con 730 ms de latencia media en NVIDIA Blackwell G4.
+Resultados adicionales (no formales) que el autor cita en la model card:
+
+| Prueba interna | Resultado |
+|---|---|
+| Agent80 (gate agentico) | 76/80 = 95,0% |
+| tool_select | 24/25 |
+| no_tool_safety | 17/20 |
+| error_recovery | 15/15 = 100% |
+| sandbox_exec | 20/20 = 100% |
+| Identity | 20/20 (0 fugas, 0 CJK) |
+| Vision (mmproj) | 5/5 |
+
+Throughput y latencia declarados (NVIDIA RTX PRO 6000 Blackwell, llama-server): 274,1 tok/s sin MTP y 371,1 tok/s con Native MTP; latencia media 730 ms.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 22 GB para el GGUF Q4_K_M (21,91 GB) mas el proyector de vision (614 MB en Q8_0 o 903 MB en BF16).
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (usada en la evaluacion oficial), A100, H100; tambien cabe en GPU de 24 GB como RTX 4090.
-- Consumer GPU: si, en tarjetas de 24 GB (RTX 3090, RTX 4090) con la cuantizacion Q4_K_M; en Mac de 32 GB o mediante offload a CPU+RAM.
-- Opciones de despliegue: `llama-server` / llama.cpp (formato nativo), con soporte de `--spec-type draft-mtp` y `--reasoning-format deepseek`. No se indica soporte para vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: 274,1 tok/s sin MTP y 371,1 tok/s con Native MTP; 730 ms de latencia media en la configuracion de evaluacion.
+- VRAM para inferencia: el fichero principal Q4_K_M pesa 21,91 GB; con los KV cache y overhead de llama-server se recomienda disponer de al menos 24 GB de VRAM. El proyector visual Q8_0 suma 614 MB (903 MB en BF16).
+- GPU recomendadas: cualquier GPU con 24 GB o mas, como RTX 4090, RTX A6000, L40S o RTX PRO 6000. El autor reporto sus benchmarks en RTX PRO 6000 Blackwell.
+- GPU de consumo: si cabe en tarjetas con 24 GB de VRAM. Para GPUs de 16 GB o menos sera necesario offload a CPU+RAM; la model card menciona explicitamente "24 GB GPU / 32 GB Mac / CPU+RAM offload" como escenarios objetivo.
+- Opciones de despliegue: llama.cpp y llama-server (biblioteca y flags citados: `--spec-type draft-mtp`, `--reasoning-format deepseek`, `slots=2`); el modelo esta marcado como `endpoints_compatible`. No se documenta vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: 274,1 tok/s base y 371,1 tok/s con Native MTP en RTX PRO 6000 Blackwell; latencia media de 730 ms segun el autor.
+- Vision: requiere cargar adicionalmente el fichero `mmproj` en llama-server; se recomienda la variante Q8_0 para reducir tamano.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Ameli-35B-A3B v0.9 | 35B | 3B | 40.960 | Apache-2.0 | MoE multimodal, prioridad ruso, MTP nativo |
-| Ameli-9B | 9B | 9B (denso) | no disponible | Apache-2.0 | Referencia interna del autor; Ameli-35B-A3B supera en IFBench +20,3 p.p. y MBPP +15,3 p.p. |
-| Modelos densos 27B-32B | 27B-32B | 27B-32B | no disponible | no disponible | El autor declara que Ameli-35B-A3B es casi 5 veces mas rapido |
+Comparativa basada en los modelos mencionados en la propia informacion disponible; no hay datos de terceros en la ficha.
 
-No se dispone de datos de benchmarks de terceros para una comparacion homogenea con modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Comentario |
+|---|---|---|---|---|---|
+| Ameli-35B-A3B v0.9 (Q4_K_M) | 35,5B / ~3B activos | No disponible (benchmarks con 40960) | Apache-2.0 | GGUF en HF + adaptador LoRA BF16 | Prioridad ruso, multimodal, agentico, Native MTP |
+| Ameli-9B | No disponible | No disponible | Apache-2.0 | Coleccion de la familia Ameli | Segun el autor, Ameli-35B-A3B supera a Ameli-9B en IFBench (+20,3 p.p.), MBPP/MBPP+ (+15,3/+14,3 p.p.) |
+| Ameli-27B (denso, referido en la model card) | 27B | No disponible | Apache-2.0 | Coleccion de la familia Ameli | El autor indica que 35B-A3B es ~5x mas rapido que modelos densos de 27B-32B |
+| Qwen3.6-35B-A3B | 35,5B | No disponible | No disponible en la ficha | Disponible en HF (base de la LoRA) | Es el modelo base sobre el que se construye Ameli-35B-A3B |
+
+Para otros modelos comparables de la misma categoria (por ejemplo, otros MoE de ~30B activos con licencia Apache-2.0) no hay datos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El campo de parametros totales en safetensors del repo (446.571.248) no coincide con los 35B declarados en la model card; conviene verificar el checkpoint antes de usarlo en produccion.
-- Modelo con prioridad clara por el ruso; el rendimiento en otros idiomas distintos del ingles no esta documentado.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false`).
-- Riesgo de alucinacion inherente a modelos generativos, especialmente en MATH-500 (72,8%) e IFBench (42,67% Prompt Strict), donde el margen de mejora es amplio.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no documenta sesgos especificos ni evaluaciones de seguridad externas.
-- El soporte de despliegue documentado se limita a llama.cpp; no se confirma compatibilidad con vLLM, TGI u otros servidores.
-- El contexto maximo verificado en evaluacion es de 40.960 tokens; no se especifica si el modelo soporta ventanas mayores.
+- Los benchmarks declarados estan marcados como no verificados (`verified: false`): los valores provienen del autor.
+- Los idiomas oficialmente soportados son ruso e ingles. Para castellano u otros idiomas el rendimiento no esta evaluado en la informacion disponible.
+- La ventana de contexto no se declara en la model card; los experimentos mencionados usan 40960 tokens, pero no es un limite oficial confirmado.
+- Modelo derivado de Qwen3.6-35B-A3B: los sesgos y comportamiento residual del modelo base pueden persistir, aunque no hay informacion especifica de sesgos en esta ficha.
+- Riesgo de alucinacion esperable en modelos de lenguajes; aunque el autor reporta pruebas de "Identity" (20/20) y "no_tool_safety" (17/20), estos indicadores son internos y no sustituyen validacion externa.
+- La cuantizacion Q4_K_M introduce perdida respecto a BF16; para tareas sensibles a precision es recomendable regenerar el modelo con el adaptador DNA LoRA publicado y cuantizaciones mayores (Q8_0, FP8, EXL2, AWQ).
+- La licencia Apache-2.0 permite uso comercial siempre que se conserven los avisos de copyright y la licencia; verificar si Qwen3.6-35B-A3B (modelo base) tiene condiciones adicionales que se propaguen (no disponibles en la informacion proporcionada).
+- El proyector vision debe cargarse aparte; sin `mmproj` el modelo se comporta solo como texto. La variante Q8_0 de mmproj conserva "Vision + Native MTP" segun el autor.
+- El modo MTP requiere `llama-server` con flag `--spec-type draft-mtp`; otros runtimes (vLLM, Ollama, TGI) no estan documentados en esta ficha.
+- El modelo es una release v0.9: el autor no documenta soporte LTS ni garantias de mantenimiento; la actualizacion mas reciente en el Hub es del 2026-12-27.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/smolnikov/Ameli-35B-A3B-GGUF
-- Coleccion Ameli: https://huggingface.co/collections/smolnikov/ameli-russian-multimodal-agentic-models-6b16ce3c5dc8a72960567fc1
-- Hub Ameli: https://huggingface.co/smolnikov/ameli
-- GitHub: https://github.com/smolnikov-k/ameli
-- Demo: https://ameliai.ru
-- Benchmarks JSON: https://huggingface.co/smolnikov/Ameli-35B-A3B-GGUF/blob/main/benchmarks_public.json
+- Hugging Face del GGUF: https://huggingface.co/smolnikov/Ameli-35B-A3B-GGUF
+- Adaptador LoRA BF16: https://huggingface.co/smolnikov/Ameli-35B-A3B-LoRA
+- Coleccion familia Ameli: https://huggingface.co/collections/smolnikov/ameli-russian-multimodal-agentic-models-6b16ce3c5dc8a72960567fc1
+- Hub de la familia: https://huggingface.co/smolnikov/ameli
+- Repositorio GitHub: https://github.com/smolnikov-k/ameli
+- Demo / prueba: https://ameliai.ru
+- Benchmarks publicos JSON (referenciado en la model card): `./benchmarks_public.json` dentro del repositorio del modelo
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B

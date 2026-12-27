@@ -2,119 +2,107 @@
 
 ## Resumen
 
-Nitro-35B-A3B-R11 es un fine-tune de tipo LoRA del modelo Egzakta/Kvark-Sparkle-2.0-35B-A3B, un MoE disperso de Qwen4 con 35.000 millones de parámetros totales y 3.000 millones activos por token. Lo publica RDW Labz y el repositorio actúa como model card y registro de evaluación: no aloja pesos. El modelo combina un tronco de lenguaje de 40 capas (30 Gated DeltaNet de atención lineal y 10 de atención indexada/completa) con un codificador de visión de 27 capas y una tabla de embeddings n-gram PLE de 20,5B parámetros heredada del modelo base.
+RDW Nitro 35B-A3B R11 es un ajuste fino (finetune) de tipo sparse MoE desarrollado por RDW Labz sobre el modelo base `Egzakta/Kvark-Sparkle-2.0-35B-A3B` (Apache-2.0), un modelo Qwen4 de 35 000 millones de parámetros totales con 3 000 millones activos y un codificador de visión de 27 capas. El repositorio distribuye el checkpoint BF16 R11 (105 GB repartidos en tres ficheros safetensors), el adaptador LoRA (`adapter_r11/`), la cabeza de borrador DFlash2 (`dflash2/`) y builds cuantizados GGUF y NVFP4.
 
-La relevancia de R11 radica en que el autor lo empaqueta dentro de un stack de servicio propio (RDW Strata, motor Rust con decodificación especulativa DFlash2, caché KV en INT8 y bancos de adaptadores especialistas) y publica métricas internas que sitúan el sistema enrutado en un 74,08% frente al 67,21% del checkpoint en modo greedy sobre el arnés eval150. El autor reporta 420,9 tokens/s en un único stream sobre una RTX 5090 con contexto de 262.144 tokens, aunque ninguna de esas cifras procede de un leaderboard público.
+El modelo resuelve tareas de razonamiento, matemáticas, generación de código y comprensión de imagen y texto dentro de una ventana de contexto de 262 144 tokens, con un pipeline declarado por el autor de 420,9 tok/s en decodificación sobre el motor nativo RDW-Hybrid. Su relevancia inmediata radica en que el autor publica, junto con el modelo, un ecosistema de tres repositorios (modelo, bancos de especialistas y motor servidor compatible con OpenAI) y un montaje en un solo comando para GPU RTX 5090 o RTX 4090.
 
-La licencia es propietaria (RDW Commercial License 1.0) sobre porciones upstream Apache-2.0, el idioma declarado es únicamente inglés y la modalidad es image-text-to-text. Es un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, pensado para quien quiera desplegar el stack Stratas completo.
+El modelo está orientado únicamente al inglés y se publica bajo una licencia propia, RDW Commercial 1.0, distinta de la licencia Apache-2.0 del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (`qwen4_moe`), MoE disperso con 40 capas: 30 Gated DeltaNet (atención lineal) + 10 de atención indexada/completa |
-| Parametros totales | 35B (más tabla PLE de 20,5B en RAM de host) |
-| Parametros activos | 3B por token (256 expertos enrutados, 8 activos + 1 compartido por capa) |
-| Longitud de contexto | 262.144 tokens servidos (incluye reserva de 8 tokens) |
-| Tipos de cuantizacion | Backend IQ CUDA en el motor RDWQwen4; fallback GGUF con runtimes tipo llama.cpp; no se detallan niveles concretos de cuantización |
-| Idiomas soportados | Inglés (`en`) únicamente |
-| Licencia | RDW Commercial License 1.0 (`other`, upstream Apache-2.0) |
-| Formato de pesos | No disponible: el repositorio no aloja pesos; el motor de referencia usa backend Qwen4_fast IQ sobre safetensors y hay fallback GGUF |
-| Tamano oculto | 2048 (16 cabezas de atención, head_dim 256, 2 cabezas KV) |
-| Vocabulario | 248.320 tokens |
-| Vision | Codificador de 27 capas, patch 16; entrada de imagen y vídeo muestreado |
-| Cabezas extra | Cabeza MTP; cabeza borrador DFlash2 (`Qwen4-35B-A3B-Dflash2`) |
-| Modelo base | Egzakta/Kvark-Sparkle-2.0-35B-A3B (Apache-2.0), derivado de Qwen4-35B-A3B |
-| Profesor de datos | DeepSeek-V4.1-Flash-1214 (MIT) |
+| Arquitectura | Transformer MoE disperso (sparse MoE) de familia Qwen4, con codificador de visión de 27 capas y cabeza de borrador DFlash2 para decodificación especulativa |
+| Parametros totales | 35B (según el autor) |
+| Parametros activos | 3B (según el autor) |
+| Longitud de contexto | 262 144 tokens |
+| Tipos de cuantizacion | BF16 (checkpoint principal), GGUF (incluido imatrix), NVFP4 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | RDW Commercial 1.0 (licencia propia del autor); modelo base en Apache-2.0 |
+| Formato de pesos | safetensors (BF16, `model-00001..3-of-00003.safetensors`), LoRA adapter, GGUF, NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El tronco es un transformer híbrido lineal: 40 capas donde 30 son Gated DeltaNet (atención lineal con estado recurrente) y 10 mantienen atención indexada o completa. El MoE tiene 256 expertos enrutados por capa con activación top-8 más un experto compartido, lo que da 3B activos sobre 35B totales; el tamaño oculto es 2048 con 16 cabezas y 2 cabezas KV. La tabla PLE de 20,5B parámetros n-gram se inserta en la capa 2 y se mantiene en RAM de host, no en VRAM. El codificador de visión de 27 capas procesa parches de 16 píxeles y admite imagen y vídeo muestreado.
+El modelo es un MoE disperso de arquitectura Qwen4 con 35B de parámetros totales y 3B activos por token, lo que reduce el coste de cálculo por token respecto a un modelo denso equivalente. Incluye un codificador de visión de 27 capas (pipeline `image-text-to-text`) y una cabeza de borrador DFlash2 (`dflash2/`) destinada a decodificación especulativa, además de una tabla PLE de n-gramas que reside en la memoria del sistema host. El autor menciona también la etiqueta `mtp` (multi-token prediction) y una capa denominada `rdw-strata`.
 
-R11 es un LoRA de rango 64 y alpha 128 aplicado al tronco de lenguaje, entrenado sobre trazas de razonamiento y de uso de herramientas verificadas por otros modelos y generadas en parte con DeepSeek-V4.1-Flash-1214 como profesor. El entrenamiento consumió 160 pasos, 5.477 secuencias y 6.924.255 tokens, con 57.016.320 parámetros entrenables y una pérdida final de 0,1464. Expertos, routers, codificador de visión, cabeza MTP y tabla PLE se heredan sin cambios del modelo base. Sobre el checkpoint se publican además adaptadores especialistas (bancos LoRA) para conmutación de habilidad, selección de herramientas, enrutado de peticiones, extracción de cláusulas contractuales, consulta de directorios de empresa, código Python y matemáticas/ciencias, que solo tienen sentido dentro del motor Strata.
+El entrenamiento parte de `Egzakta/Kvark-Sparkle-2.0-35B-A3B` (Apache-2.0) y se realiza como finetune con un adaptador LoRA (`adapter_r11/`) más la cabeza de borrador. El repositorio publica GGUF con matriz de importancia (imatrix) y NVFP4. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en cadenas verificadas por trazas de entrenamiento (modo alto esfuerzo disponible en los carriles de matemáticas y ciencias).
-- Comprensión de imagen y vídeo muestreado mediante codificador de visión de 27 capas en modalidad image-text-to-text.
-- Selección de herramientas a partir de un catálogo (`portable`, 97,62 sobre 84 casos internos) y enrutado de peticiones (`route`, 98,67 sobre 75 casos).
-- Conmutación entre habilidades (`switch`, 100 sobre 140 casos).
-- Extracción de cláusulas contractuales (`cuad`, 64,45 de token F1 en 48 casos).
-- Generación de código Python verificado mediante ejecución (`python09`, 90 sobre 20 casos ejecutables).
-- Matemáticas y ciencia de opción múltiple en carriles de alto esfuerzo (86,67 y 85 sobre 15 y 20 casos).
-- Decodificación especulativa DFlash2 y uso de cabeza MTP en el motor de referencia.
-- Contexto largo de 262.144 tokens con caché KV en INT8.
-- No hay soporte declarado de audio ni de idiomas distintos del inglés.
+- Generación de texto y razonamiento con una ventana de 262 144 tokens.
+- Razonamiento matemático de alta dificultad (el autor reporta 97,6 % en MATH-500 y resultados en GPQA-D y AIME).
+- Generación y reparación de código, con soporte de tareas SWE-bench (el autor reporta 86,20 % en SWE-bench Verified).
+- Señales de tool calling y de flujo agéntico: el router público enruta herramientas y matemáticas de alto esfuerzo al banco `all`, y código/SWE al banco `python09`.
+- Comprensión de imagen y texto mediante el codificador de visión de 27 capas.
+- Modo de razonamiento controlable: el ejemplo de la model card usa `chat_template_kwargs.enable_thinking=false`, lo que indica la existencia de etiquetas think.
+- Decodificación especulativa mediante la cabeza DFlash2 y predición multi-token (`mtp`).
+- Enrutado entre bancos de especialistas (`r11`, `python09`, `cuwarm1`, `all`) y caché de prefijo (prefix-cache-v2) en el motor RDW-Hybrid.
+- Soporte multilingüe: únicamente inglés.
 
 ## Casos de uso
 
-- Atención al cliente de nivel técnico en inglés: la ventana de 262.144 tokens permite arrastrar historiales extensos y documentación, y el carril `route` (98,67 interno) delega la petición al submodelo adecuado por tipo de consulta.
-- Automatización de agentes con herramientas: el carril `portable` (97,62 sobre 84 casos de selección de herramientas desde catálogo) es adecuado para enrutar peticiones a APIs concretas dentro de un pipeline agéntico, con la advertencia de que esos números son internos del autor.
-- Revisión documental de contratos en inglés: el carril `cuad` extrae cláusulas con 64,45 de token F1, valor suficiente para un pre-filtrado que después revise un humano, no para decisión automática.
-- Asistencia de programación en Python dentro de CI/CD: el carril `python09` puntuó 90 sobre 20 casos ejecutables; el modelo encaja como generador que se valida con ejecución real antes de fusionar cambios.
-- Análisis de documentación con imágenes: el codificador de visión de 27 capas permite procesar capturas de pantalla, diagramas o fotogramas de vídeo muestreado junto a texto en la misma petición.
-- Enrutado de peticiones en un gateway LLM propio: integrado en el frontend HTTP compatible con OpenAI del motor Strata, el modelo puede decidir a qué especialista o modelo externo mandar cada entrada, reportando la decisión en la cabecera `x-nitro-adapter`.
-- Evaluación comparativa reproducida internamente: para equipos que quieran replicar el arnés eval150, el modelo sirve de línea base (67,21% ponderado, 99/150 sin ponderar) frente a Qwen4-35B-A3B (67,50%, 99/150).
+- Asistente de repositorio y tareas SWE: con 262 144 tokens de contexto, el modelo puede cargar grandes bases de código y resolver incidencias de tipo SWE-bench; el autor reporta 86,20 % en SWE-bench Verified sobre las 500 tareas completas.
+- Generación de código en producción: puede exponerse tras un servidor compatible con OpenAI (API en `/v1/chat/completions`), enrutando peticiones de código al banco `python09` y fijando el banco por trayectoria para mantener caliente la caché de prefijo.
+- Atención matemática de alto esfuerzo: para problemas de análisis verificado, la cabeza de borrador y el enrutado a `all` permiten reducir la latencia en respuestas que requieren cadenas de razonamiento largas, con MATH-500 reportado al 97,6 %.
+- Análisis de contratos y documentos técnicos: el router público envía contratos al banco `cuwarm1`, lo que permite uso especializado sin entrenar un modelo propio.
+- Revisión de imagen y texto: con el codificador de visión de 27 capas, el modelo sirve para describir capturas de pantalla, diagramas técnicos o documentación escaneada y convertirlos en código o resúmenes.
+- Inferencia en local con GPU de consumo: con builds GGUF e imatrix y el motor RDW-Hybrid, puede desplegarse en una RTX 4090 (sm_89) o RTX 5090 (sm_120), con al menos 48 GB de RAM de sistema para la tabla PLE.
+- Despliegue agéntico con herramientas: las etiquetas del repositorio y el enrutado a `all` indican soporte para flujos multi-paso con llamada a funciones, útil para automatizar pipelines de consulta y ejecución.
 
 ## Benchmarks y rendimiento
 
-Todas las cifras son mediciones internas de RDW Labz; ninguna es resultado de leaderboard público. El modelo nunca se ha comparado con MMLU, HumanEval o GSM8K en la información disponible.
+Datos publicados por el autor en la model card:
 
-| Prueba | Resultado | Contexto de medición |
+| Benchmark | Resultado | Observaciones |
 |---|---|---|
-| Live Hybrid replay | 87,76/100 ponderado por ejemplo (75,81 de media por carril) | Replay interno de 450 casos, 18 dic 2026 |
-| Peer scorecard | 91,11/100 compuesto equiponderado, 81/90 correctos | Comparativa entre pares de tres dominios, 90 casos, 18 dic 2026 |
-| eval150 | 67,21% ponderado, 99/150 sin ponderar | Arnés interno de 150 ítems, 22 dic 2026; Qwen4-35B-A3B de fábrica da 67,50%, 99/150 |
-| Sistema con especialistas enrutados | 74,08% frente a 67,21% de R11 greedy | Mismo arnés eval150 |
-| bench2 screen | 27/28 con enrutado por categoría semántica; 25/28 por defecto | Suite interna de cribado de 28 tareas, 24 dic 2026 |
-| Velocidad de decodificación | 420,9 tokens/s en un stream | Una RTX 5090 (32 GB), motor Rust RDW Strata, contexto de 262.144 tokens |
-| Carril `switch` | 100 | 140 casos |
-| Carril `portable` | 97,62 | 84 casos |
-| Carril `route` | 98,67 | 75 casos |
-| Carril `cuad` | 64,45 token F1 | 48 casos |
-| Carril `company` | 35,71 | 28 casos; el carril más débil |
-| Carril `python09` | 90 | 20 casos ejecutables |
-| Carriles `math` y ciencia | 86,67 y 85 | 15 y 20 casos |
+| MATH-500 | 97,6 % | Conjunto completo, según el autor |
+| HumanEval | 93,9 % | Conjunto completo, según el autor |
+| GPQA-D | 71,2 % greedy · 81,3 % maj@8 | Según el autor |
+| MMLU-Pro | 81,2 % | Según el autor |
+| SWE-bench Verified | 86,20 % | Run 2, Docker, 500 tareas completas, según el autor |
+| Decodificación | 420,9 tok/s | Medición del autor en el motor RDW-Hybrid |
+
+No se dispone de resultados de benchmarks para los modelos comparables que se citan en la sección siguiente, por lo que no se puede establecer una comparación cuantitativa con ellos con los datos proporcionados.
 
 ## Requisitos de hardware
 
-- El autor no publica tamaños de fichero ni cuantizaciones concretas; para un MoE de 35B totales, la estimación de VRAM depende de la cuantización elegida y no está verificada por el autor.
-- La tabla PLE de 20,5B parámetros vive en RAM de host en el motor de referencia, por lo que se necesita RAM de sistema adicional a la VRAM.
-- Configuración de referencia medida: una RTX 5090 de 32 GB sustenta 262.144 tokens de contexto y 420,9 tokens/s en un único stream.
-- No se reportan números para A100, H100 ni otras GPU; no disponible.
-- No se indica si cabe en GPU de consumo con pesos completos en precisión nativa; sí cabe en RTX 5090 según la medición del autor, mediada por su motor y su cuantización IQ.
-- Despliegue recomendado: motor nativo Rust RDW Strata (`rdwqwen4`, stack RDW Hybrid), con backend CUDA Qwen4_fast IQ, especulación DFlash2, caché KV INT8 y frontend HTTP compatible con OpenAI en `/v1/chat/completions`.
-- Los runtimes de la familia llama.cpp son solo un fallback de compatibilidad para ficheros GGUF: no implementan la especulación MTP/DFlash2, ni la PLE en RAM, ni los carriles especialistas, ni la ruta de visión validada, y ninguna cifra de la ficha se midió con ellos.
-- Latencia estimada: no disponible; solo se publica throughput de decodificación de un stream.
+- VRAM estimada: el checkpoint BF16 ocupa 105 GB; con cuantización GGUF o NVFP4 la huella es menor, pero el autor no publica la VRAM exacta de cada build.
+- GPU recomendadas por el autor: RTX 5090 (sm_120) y RTX 4090 (sm_89) para el motor RDW-Hybrid; se requiere CUDA 13 cuBLAS (`libcublas.so.13` y `libcublasLt.so.13`).
+- Memoria del sistema: al menos 48 GB de RAM de sistema, porque la tabla PLE de n-gramas reside en el host.
+- Opciones de despliegue: motor nativo RDW-Hybrid con servidor compatible con OpenAI y router público; también se ofrecen builds GGUF y NVFP4. No se indica soporte explícito de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Throughput: 420,9 tok/s en decodificación (según el autor, en el motor RDW-Hybrid). La latencia por petición no se detalla.
+- Requisitos de software adicionales: Linux x86_64, `huggingface_hub>=0.30`, `jinja2`, `tokenizers` y `numpy`.
+- Descarga adicional: `setup_stack.py` obtiene del repositorio `chenwainuo/Qwen4-35B-A3B-qwen4_fast` un pack IQ base (~27,4 GB, con verificación SHA-256) que contiene el tronco `.q4iq`, la tabla PLE y el pack DFlash2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad de pesos | Benchmarks comparables |
-|---|---|---|---|---|---|---|
-| RDWLabz/Nitro-35B-A3B-R11 | 35B (+20,5B PLE) | 3B | 262.144 | RDW Commercial 1.0 (upstream Apache-2.0) | No aloja pesos en este repo | Solo evaluación interna; eval150 67,21% |
-| Egzakta/Kvark-Sparkle-2.0-35B-A3B | 35B | 3B | No disponible | Apache-2.0 | No disponible | No disponible; es el modelo base |
-| Qwen4-35B-A3B | 35B | 3B | No disponible | Apache-2.0 | No disponible | eval150 67,50%, 99/150 (medido en el mismo arnés) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| RDW Nitro 35B-A3B R11 | 35B totales / 3B activos | 262 144 | RDW Commercial 1.0 | Hugging Face (repo de 227,4 GB) |
+| `Egzakta/Kvark-Sparkle-2.0-35B-A3B` (modelo base) | 35B totales / 3B activos | no disponible | Apache-2.0 | Hugging Face |
+| `chenwainuo/Qwen4-35B-A3B-qwen4_fast` (pack IQ upstream) | 35B totales / 3B activos (no detallado) | no disponible | no disponible | Hugging Face |
 
-La comparación solo es posible con el modelo base y su upstream; no hay datos públicos de terceros de la categoría (MoE de 35B con 3B activos y visión) recogidos en la información disponible.
+No hay otros modelos comparables identificados en la información proporcionada; no se dispone de resultados de benchmark de las alternativas para comparar el rendimiento.
 
 ## Limitaciones y advertencias
 
-- Restricción de licencia: RDW Commercial License 1.0 es una licencia `other` con condiciones propias; es obligatorio leer el fichero LICENSE antes de cualquier uso comercial. Las porciones upstream son Apache-2.0.
-- Fichas y pesos: el repositorio es solo model card y registro de evaluación; los pesos congelados no están alojados aquí, y el stack que los sirve (RDW-Hybrid, especialistas) está en repositorios separados del mismo autor.
-- Validación mínima: cero descargas y cero likes en el momento de la consulta; no hay terceros independientes que hayan reproducido las cifras.
-- Sin resultados de leaderboard público: las métricas del arnés eval150, Live Hybrid y peer scorecard son internas del autor, por lo que no son comparables con resultados estándar de MMLU, HumanEval o GSM8K.
-- El 74,08% del sistema con especialistas no es una puntuación del checkpoint: depende de los bancos de adaptadores y del enrutado del runtime recomendado; con el checkpoint en modo greedy es 67,21%.
-- Sólo inglés: no hay cobertura declarada de castellano ni de otros idiomas.
-- Carriles débiles: `company` (35,71 sobre 28 casos) y `cuad` (64,45 token F1) requieren revisión humana; no son aptos para automatización sin supervisión.
-- Fallback degradado: los runtimes tipo llama.cpp con GGUF no reproducen las capacidades aquí anunciadas (especulación, PLE en RAM, especialistas, visión validada).
-- Riesgo de alucinación no cuantificado: no se publican tasas de error ni evaluaciones de fidelidad en dominio abierto; el entrenamiento se basa en trazas verificadas por modelos y puede heredar sesgos del modelo base y del profesor DeepSeek-V4.1-Flash-1214.
-- Consumo de memoria híbrido: hay que contar con RAM de host para la PLE de 20,5B además de la VRAM; las cifras totales de sistema no se publican.
-- Modelo muy reciente (creado el 18 de diciembre de 2026, actualizado el 24 de diciembre de 2026): el ecosistema de herramientas y la documentación están todavía en evolución.
+- El modelo solo está entrenado y documentado en inglés; no se declara soporte de otros idiomas.
+- Los resultados de benchmarks son los publicados por el autor y no están verificados de forma independiente; algunos vienen de conjuntos completos y otros usan configuraciones específicas (greedy o maj@8), por lo que no son comparables entre sí.
+- Riesgo de alucinación no cuantificado: no se han publicado tasas de error de calibración ni evaluaciones de seguridad.
+- Licencia RDW Commercial 1.0 para el finetune, con un `LICENSE-APACHE-2.0` del upstream; hay que revisar las condiciones de redistribución y de uso comercial antes de desplegar.
+- Requisitos de sistema no triviales: Linux x86_64, CUDA 13, al menos 48 GB de RAM de host y descarga total cercana a los 100 GB con el pack IQ adicional, además de un repositorio de 227,4 GB.
+- El despliegue recomendado depende de otros dos repositorios (modelo, especialistas y motor) y de un pack de terceros; no es un modelo autocontenido.
+- El recuento de parámetros no está verificado en la información de Hugging Face y no debe inferirse a partir del tamaño del repositorio.
+- No se detallan sesgos, datos de entrenamiento ni composición del dataset.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11
-- Licencia RDW Commercial License 1.0: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11/blob/main/LICENSE
-- Modelo base Egzakta/Kvark-Sparkle-2.0-35B-A3B: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
-- Motor de referencia RDW-Hybrid: https://huggingface.co/RDWLabz/RDW-Hybrid
-- Catálogo de especialistas Nitro-Specialists-R11: https://huggingface.co/RDWLabz/Nitro-Specialists-R11
+- Hugging Face: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11
+- Licencia: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11/blob/main/LICENSE
+- Licencia upstream Apache-2.0: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11/blob/main/LICENSE-APACHE-2.0
+- Modelo base: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
+- Repositorio de especialistas: https://huggingface.co/RDWLabz/Nitro-Specialists-R11
+- Motor y servidor: https://huggingface.co/RDWLabz/RDW-Hybrid
+- Pack IQ upstream: https://huggingface.co/chenwainuo/Qwen4-35B-A3B-qwen4_fast
+- Builds GGUF: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11/tree/main/gguf
+- Build NVFP4: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11/tree/main/nvfp4

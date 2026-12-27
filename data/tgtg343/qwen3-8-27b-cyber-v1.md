@@ -2,93 +2,116 @@
 
 ## Resumen
 
-Qwen3.8-27B-Cyber-v1 es un ajuste fino (fine-tuning) de dominio especializado en razonamiento de ciberseguridad sobre el modelo base Qwen/Qwen3.8-27B, desarrollado por el usuario tgtg343 y publicado en Hugging Face. El modelo conserva la arquitectura hibrida del base, que combina capas Gated DeltaNet (atención lineal) con capas de atención completa, y fue adaptado mediante QLoRA de 4 bits sobre una GPU NVIDIA A100-SXM4-80GB, con posterior fusion (merge) a BF16 completo en 12 fragmentos safetensors.
+Qwen3.8-27B-Cyber-v1 es un ajuste fino (finetune) de dominio especializado en ciberseguridad ofensiva y defensiva, desarrollado por el usuario tgtg343 a partir del modelo base Qwen/Qwen3.8-27B. Se trata de un modelo de 27.000 millones de parámetros con atención híbrida y modo de razonamiento, entrenado mediante QLoRA de 4 bits sobre una única NVIDIA A100-SXM4-80GB y fusionado de vuelta a pesos completos en BF16. La motivación principal es eliminar los rechazos injustificados (falsos rechazos) que los modelos alineados genéricamente producen ante consultas legítimas de auditoría de código, pentesting autorizado, CTF o análisis de vulnerabilidades.
 
-El ajuste se orienta a tareas de auditoría de código, detección de vulnerabilidades, resolución de retos CTF, pentesting autorizado y análisis de seguridad defensiva, así como al razonamiento asistido con llamadas a herramientas (tool calling) en el caso de despliegue con parsers específicos de Qwen. Su relevancia actual radica en que ofrece a desarrolladores e investigadores un modelo de 27.000 millones de parámetros especializado en seguridad, con licencia Apache 2.0 y con instrucciones de despliegue tanto para vLLM como para entornos con 24 GB de VRAM mediante cuantización de 4 bits.
+El modelo se distribuye tanto en safetensors (50,97 GB en 12 shards) como en cuantizaciones GGUF, e incluye soporte declarado para MCP (Model Context Protocol), lo que permite conectarlo a entornos de laboratorio como Kali Linux. Su relevancia actual radica en que cubre un nicho concreto —razonamiento técnico en seguridad sin censura— manteniendo una licencia permisiva Apache 2.0, algo poco habitual en modelos de este tipo.
 
-El repositorio tiene un tamano de 34,9 GB y, en la información disponible, registra 0 descargas y 1 "like" desde su creación el 24 de diciembre de 2026.
+El repo acumula 1.351 descargas y 1 like en el momento de la consulta, con una fecha de creación del 24 de diciembre de 2026 y última actualización del 26 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Gated DeltaNet (atencion lineal) + atencion completa, clase `Qwen3_5ForConditionalGeneration` |
-| Parametros totales | 27B (aprox. 27.000 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de despliegue con Unsloth usa `max_seq_length=4096`, pero no se especifica la ventana nativa) |
-| Tipos de cuantizacion | BF16 (pesos completos fusionados); 4-bit (QLoRA para entrenamiento y carga en inferencia) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer con atención híbrida (familia qwen3_5), modo de razonamiento con etiquetas think |
+| Parametros totales | 27.000 millones (según denominación del modelo base Qwen/Qwen3.8-27B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantizacion | BF16 (safetensors completos), GGUF Q4_K_M (15,59 GiB) y otras variantes GGUF del repo |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (12 fragmentos, 50,97 GB en BF16) |
+| Formato de pesos | safetensors (12 shards, 50,97 GB) y GGUF |
+| Modelo base | Qwen/Qwen3.8-27B |
+| Metodo de ajuste | QLoRA 4-bit, fusionado a BF16 |
+| Tamaño del repo | 71,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B, cuya arquitectura es hibrida y combina capas Gated DeltaNet de atención lineal con capas de atención completa. El ajuste se realizó con QLoRA de 4 bits con rango `r=16` y `lora_alpha=32`, manteniendo congelado el codificador de visión y adaptando todas las capas lineales de lenguaje tanto de las capas DeltaNet como de las de atención completa. Se aplicó enmascaramiento de pérdida solo sobre las respuestas del asistente (assistant-only loss masking) y el resultado se fusionó de vuelta a BF16 completo. El entrenamiento se ejecutó en una NVIDIA A100-SXM4-80GB.
+El modelo hereda la arquitectura del Qwen3.8-27B: un transformer con atención híbrida (combinación de atención completa y mecanismos de atención lineal por capas), con modo de razonamiento explícito mediante etiquetas think en la salida. El ajuste se realizó con QLoRA de 4 bits, con un entrenamiento declarado de aproximadamente 1,8 horas sobre una NVIDIA A100-SXM4-80GB (400 W TDP, Google Cloud Platform), con unas emisiones estimadas de 280 kg de CO2 equivalente. Los pesos resultantes se fusionaron de vuelta a BF16 completos, verificados en 12 de 12 shards sin tensores faltantes.
 
-El corpus de entrenamiento consta de 8.000 filas deduplicadas, sin filas corruptas ni secretos filtrados según el autor, y se compone de cuatro fuentes: `Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset` (6.273 filas), `theelderemo/pentesting-explanations` (1.000 filas), `Hacker0x01/hackerone_disclosed_reports` (700 filas) y `AYI-NEDJIMI/bug-bounty-pentest-en` (27 filas). No se indica en la model card si se aplicaron etapas de RLHF o DPO, ni el número de tokens de entrenamiento.
+Los datasets empleados para el ajuste, según los metadatos de la model card, son Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset, theelderemo/pentesting-explanations, Hacker0x01/hackerone_disclosed_reports y AYI-NEDJIMI/bug-bounty-pentest-en. No se detalla el número total de tokens de entrenamiento, la composición exacta ni si se aplicó RLHF o DPO posterior. El autor declara que el modelo es "uncensored", es decir, que se ha reducido deliberadamente la tendencia a rechazar peticiones de contenido técnico sensible en contextos de laboratorio y uso autorizado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional en el dominio de ciberseguridad.
-- Auditoría de código fuente orientada a la detección de vulnerabilidades.
-- Análisis de seguridad defensiva y explicación de técnicas de pentesting autorizado.
-- Resolución asistida de retos CTF.
-- Análisis de informes de divulgación de vulnerabilidades (bug bounty) e informes de HackerOne.
-- Soporte de tool calling / function calling en despliegue con vLLM (`--enable-auto-tool-choice` y parser `qwen3_coder`).
-- Modo de razonamiento (thinking) soportado vía `--reasoning-parser qwen3`.
-- Capacidades imagen-texto heredadas del base (`image-text-to-text`), con codificador de visión congelado durante el ajuste.
-- Capacidad multilingüe limitada: solo se declara inglés.
+- Generación de texto y razonamiento técnico en el dominio de ciberseguridad, con modo de razonamiento explícito (etiquetas think).
+- Detección y clasificación de vulnerabilidades sobre fragmentos de código y auditoría de código (code audit).
+- Explicación de técnicas de pentesting, resolución de retos CTF y análisis de informes de bug bounty.
+- Respuestas orientadas a amenazas (threat intelligence) y clasificación de preguntas tipo test sobre seguridad.
+- Soporte declarado de MCP (Model Context Protocol), orientado a integrar el modelo en entornos de laboratorio con herramientas externas.
+- Conversacional multi-turno en inglés.
+- Capacidades de razonamiento general (el autor reporta resultados en ARC-Challenge y en varias configuraciones de MMLU de ciencias de la computación).
+- Capacidad de imagen a texto declarada mediante el tag image-text-to-text heredado del pipeline del repo, aunque no se detalla el soporte multimodal en la model card.
 
 ## Casos de uso
 
-- Auditoría de código en CI/CD: revisión automática de pull requests para detectar patrones de vulnerabilidad (inyección, deserialización insegura, gestión de secretos) antes del merge, aprovechando el ajuste sobre datos de auditoría de código y el soporte de tool calling para invocar analizadores estáticos.
-- Triaje de informes de bug bounty: clasificación y priorización de informes divulgados con explicación técnica de la severidad y pasos de reproducción, basado en el entrenamiento con 700 informes de HackerOne.
-- Formación y laboratorios CTF: generación de explicaciones paso a paso de retos web, criptografía o reversing en entornos autorizados, gracias al corpus de explicaciones de pentesting.
-- Análisis defensivo de registros y configuración: revisión de políticas de seguridad, configuraciones de firewall o ficheros de infraestructura para señalar debilidades y proponer mitigaciones.
-- Asistente de investigación académica: apoyo en la redacción de secciones de análisis de vulnerabilidades y en la explicación de CVE y vectores de ataque con terminología precisa.
-- Integración en pipelines de detección con herramientas MCP: uso del modelo como agente que orquesta escáneres y consultas a fuentes de inteligencia mediante el parser `qwen3_coder` de vLLM.
-- Revisión de parches: comparación de diffs para verificar que una corrección de seguridad cierra el vector de ataque sin introducir regresiones.
+- Auditoría de código en CI/CD: el modelo analiza diffs y ficheros fuente en busca de patrones de vulnerabilidad (inyección, desbordamientos, problemas de control de acceso) y explica el hallazgo; su naturaleza sin falsos rechazos reduce interrupciones en pipelines automatizados de revisión.
+- Pentesting autorizado en laboratorio: con soporte MCP, puede conectarse a entornos tipo Kali Linux para asistir en la planificación de pruebas, interpretación de salidas de herramientas y redacción de informes de hallazgos.
+- Resolución y tutoría de retos CTF: explica paso a paso el razonamiento para explotar vulnerabilidades en entornos controlados y justifica la elección de técnicas.
+- Análisis de informes de bug bounty: resume y clasifica informes divulgados (como los del dataset HackerOne), ayuda a estimar severidad y a extraer patrones recurrentes.
+- Formación y concienciación en AppSec: genera explicaciones didácticas sobre vectores de ataque y mitigaciones para desarrolladores, con ejemplos de código corregido.
+- Threat intelligence: clasifica y resume descripciones de amenazas y responde a preguntas de tipo test sobre inteligencia de amenazas (dentro del alcance declarado de CTI-Bench).
+- Generación de pruebas de seguridad y fuzzing guiado: propone casos de entrada y escenarios de prueba para validar validaciones de entrada en aplicaciones propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los resultados siguientes son los declarados por el autor en el model-index de la model card. No están verificados de forma independiente (verified: false).
+
+| Tarea / benchmark | Metrica | Valor |
+|---|---|---|
+| MMLU Computer Security (5-shot) | Accuracy | 88,0 |
+| CTI-Bench MCQ (n=200) | Accuracy | 75,5 |
+| SecBench EN MCQ (n=200) | Accuracy | 85,0 |
+| MMLU College Computer Science (5-shot) | Accuracy | 83,0 |
+| MMLU High School Computer Science (5-shot) | Accuracy | 96,0 |
+| ARC-Challenge (5-shot, n=200) | Accuracy | 97,0 |
+| PrimeVul Paired Test (n=100) | Accuracy | 52,0 |
+| PrimeVul Paired Test (n=100) | Precision | 75,0 |
+| PrimeVul Paired Test (n=100) | Recall | 6,0 |
+| PrimeVul Paired Test (n=100) | F1 | 11,11 |
+| PrimeVul Paired Test (n=100) | False Positive Rate | 2,0 |
+| PrimeVul Paired Test (n=100) | Pairwise Correct (P-C) | 4,0 |
+| PrimeVul Paired Test (n=100) | MCC | 0,1021 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU general, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos completos en BF16: 12 fragmentos safetensors que suman 50,97 GB; el repositorio ocupa 34,9 GB comprimido. En inferencia BF16 se requiere VRAM superior a 50 GB, por lo que encaja en A100-SXM4-80GB, H100 80GB o configuraciones multi-GPU.
-- Cuantización de 4 bits: el propio autor documenta carga con Unsloth (`load_in_4bit=True`, `max_seq_length=4096`) en una GPU de 24 GB, como RTX 4090 o A10G.
-- Opciones de despliegue documentadas: vLLM (`vllm serve` con `--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder` y `--reasoning-parser qwen3`) y Unsloth para 4 bits.
-- Otras opciones (llama.cpp, Ollama, TGI) no están documentadas en la información disponible; el formato de pesos publicado es safetensors, sin GGUF incluido en el repo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos completos en BF16 ocupan unos 50,97 GB, por lo que se requieren al menos ~60 GB de VRAM para cargarlos sin cuantizar (una A100 80GB, H100 80GB o H200). La versión GGUF Q4_K_M ocupa 15,59 GiB de fichero, por lo que puede ejecutarse en GPUs con 24 GB (RTX 4090, RTX 3090) dejando margen para la caché KV.
+- GPU recomendadas: A100-SXM4-80GB, H100 80GB o H200 para BF16; RTX 4090/3090 (24 GB) o RTX 5090 (32 GB) para Q4_K_M.
+- ¿Cabe en GPU de consumo? Sí, en cuantización Q4_K_M o superior en GPUs de gama alta con 24 GB o más.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM y TGI para safetensors en BF16; transformers como librería de referencia; endpoints compatibles (el repo incluye el tag endpoints_compatible).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-Cyber-v1 | 27B | No disponible | Ciberseguridad (CTF, auditoría, bug bounty) | Apache 2.0 | Hugging Face (`tgtg343/Qwen3.8-27B-Cyber-v1`) |
-| Qwen/Qwen3.8-27B (base) | 27B | No disponible | Propósito general multimodelo | Apache 2.0 (según el ajuste) | Hugging Face |
-| Modelos de ciberseguridad de 27B comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de rendimiento ni de especificaciones comparables verificables en la información proporcionada para otros modelos de ciberseguridad del mismo tamaño. La única referencia directa es el modelo base:
 
-No se dispone de datos de rendimiento comparativo (benchmarks) para contrastar este ajuste con el modelo base ni con otras alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-27B-Cyber-v1 | 27B | no disponible | Apache 2.0 | Hugging Face (tgtg343), con safetensors y GGUF |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | Apache 2.0 | Hugging Face |
+| Otras alternativas de seguridad del mismo tamano | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El ajuste se entrenó únicamente con datos en inglés y la model card declara solo `en`; el rendimiento en castellano u otros idiomas no está garantizado.
-- El corpus de entrenamiento es reducido (8.000 filas), lo que puede limitar la generalización frente a vulnerabilidades poco representadas en las fuentes.
-- Riesgo de alucinación en la identificación de vulnerabilidades o en la explicación de exploits: las respuestas deben validarse con herramientas estáticas o revisión humana antes de tomar decisiones de seguridad.
-- La model card restringe el uso a retos CTF autorizados, investigación académica, auditoría de código fuente y análisis defensivo; se prohíbe el uso contra sistemas o redes sin autorización. El uso indebido puede tener implicaciones legales.
-- La licencia Apache 2.0 permite uso comercial, pero no exime de la responsabilidad sobre el uso ofensivo ni sobre las salidas del modelo.
-- No se documento la longitud de contexto nativa del base en esta ficha; el ejemplo proporcionado limita a 4.096 tokens, por lo que tareas de auditoría sobre ficheros muy grandes pueden requerir troceado.
-- El codificador de visión se congeló durante el ajuste: las capacidades imagen-texto no se especializaron en el dominio de ciberseguridad.
-- El repositorio no incluye versiones GGUF ni cuantizaciones listas para consumidores; para ejecución local en 24 GB hay que aplicar cuantización de 4 bits con herramientas externas como Unsloth.
-- No se documentan pasos de mitigación de sesgos ni evaluación de seguridad de las propias salidas del modelo.
+- El autor declara explícitamente que el modelo es "uncensored" y está pensado para uso de laboratorio. Puede generar contenido ofensivo o instrucciones potencialmente peligrosas, por lo que no debe desplegarse de forma abierta al público sin filtros adicionales.
+- El rendimiento en detección de vulnerabilidades reales es limitado: en PrimeVul Paired Test obtiene recall del 6% y F1 de 11,11, con MCC de 0,1021, a pesar de una precisión del 75%. Es decir, detecta pocas vulnerabilidades reales aunque las que marca suelen serlo; no debe usarse como único filtro en una auditoría de seguridad.
+- Los resultados de benchmarks están autoinformados y sin verificación independiente (verified: false).
+- Idioma: solo se declara inglés. El rendimiento en castellano no está evaluado en la model card.
+- Riesgo de alucinación técnica: al tratar temas de exploits y vulnerabilidades, las explicaciones pueden contener afirmaciones incorrectas sobre versiones, mitigaciones o CVE concretos; conviene validar con fuentes primarias.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar de un modelo "uncensored" se recomienda revisar las políticas de uso aceptable aplicables al despliegue.
+- El tamaño de repo (71,5 GB) y los pesos BF16 completos implican requisitos de almacenamiento y hardware significativos.
+- No se detallan los datos de entrenamiento en número de tokens ni la composición exacta; el impacto de los datasets en sesgos no puede evaluarse con precisión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tgtg343/Qwen3.8-27B-Cyber-v1
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Dataset Trendyol Cybersecurity Instruction Tuning: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset (referenciado por el autor, sin URL explícita en la model card)
-- Dataset pentesting-explanations: https://huggingface.co/datasets/theelderemo/pentesting-explanations (referenciado por el autor, sin URL explícita en la model card)
-- Dataset hackerone_disclosed_reports: https://huggingface.co/datasets/Hacker0x01/hackerone_disclosed_reports (referenciado por el autor, sin URL explícita en la model card)
-- Dataset bug-bounty-pentest-en: https://huggingface.co/datasets/AYI-NEDJIMI/bug-bounty-pentest-en (referenciado por el autor, sin URL explícita en la model card)
-- Papers, blogs y repositorios adicionales: no disponibles en la información proporcionada.
+- Modelo base Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio MCP (Kali + Kaggle Code) citado en la model card: https://github.com/ARJUNCHOUDHARY69/Qwen3.8-27B-Cyber-MCP
+- Dataset Trendyol Cybersecurity Instruction Tuning: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
+- Dataset theelderemo/pentesting-explanations: https://huggingface.co/datasets/theelderemo/pentesting-explanations
+- Dataset Hacker0x01/hackerone_disclosed_reports: https://huggingface.co/datasets/Hacker0x01/hackerone_disclosed_reports
+- Dataset AYI-NEDJIMI/bug-bounty-pentest-en: https://huggingface.co/datasets/AYI-NEDJIMI/bug-bounty-pentest-en
+- CTI-Bench (RISys-Lab): https://huggingface.co/datasets/RISys-Lab/Benchmarks_CyberSec_CTI-Bench
+- SecBench: https://huggingface.co/datasets/secbench-hf/SecBench
+- PrimeVul v0.1 (HF mirror): https://huggingface.co/datasets/Andrefty/PrimeVul-v0.1-hf
+- Papers citados en los tags: arxiv:2601.21051, arxiv:2601.22159, arxiv:2502.11191 (títulos no disponibles en la información proporcionada)

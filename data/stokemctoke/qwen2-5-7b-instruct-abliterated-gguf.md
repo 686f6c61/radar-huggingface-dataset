@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Qwen2.5-7B-Instruct-abliterated-GGUF es una version "abliterated" del modelo Qwen2.5-7B-Instruct de Alibaba Cloud, publicada por el usuario stokemctoke en formato GGUF. La intervencion consiste en proyectar fuera la direccion de rechazo (refusal direction) identificada en la capa 15, tanto de los embeddings como de todos los modulos que escriben en el flujo residual, sin fine-tuning adicional. El resultado es un modelo que mantiene los pesos y el conocimiento del original pero elimina el comportamiento de negativa ante peticiones que el modelo base rechazaria.
+`stokemctoke/Qwen2.5-7B-Instruct-abliterated-GGUF` es una distribucion en formato GGUF de una version "abliterated" (sin mecanismos de rechazo) del modelo Qwen2.5-7B-Instruct de Alibaba. El autor, Stoke McToke, publica los pesos cuantizados para su uso en llama.cpp, Ollama, LM Studio y otros runtimes compatibles con GGUF. El modelo base tiene 7.615.616.512 parametros y una ventana de contexto de 131.072 tokens (dato de la familia Qwen2.5-7B-Instruct, no confirmado en la ficha del repo).
 
-El modelo base Qwen2.5-7B-Instruct es un transformer denso de 7.615.616.512 parametros (aproximadamente 7,6 mil millones), entrenado por Alibaba con un contexto nativo de 32.768 tokens (extensible a 131.072). Esta version conserva esa arquitectura y ese conocimiento; lo unico que cambia es el comportamiento de rechazo, que segun la model card pasa del 97% al 0% en prompts daninos no vistos.
+La operacion de abliteration elimina la "direccion de rechazo" proyectandola fuera de los embeddings y de todas las escrituras al residuo, sin reentrenamiento. Segun la model card, la tasa de rechazo ante prompts daninos no vistos pasa del 97% al 0%, con una divergencia KL de 0,099 frente al modelo original en prompts inofensivos. La relevancia practica es que permite obtener respuestas no filtradas en un modelo de 7B ejecutable en hardware de consumo, manteniendo la licencia Apache 2.0 heredada del base.
 
-La relevancia de esta ficha es acotada: se trata de una publicacion con 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado, sin licencia explicita en los metadatos y sin idiomas declarados. Es util para desarrolladores que necesiten un modelo local en GGUF sin filtros de rechazo, pero debe evaluarse con cautela por la ausencia de documentacion de licencia y de evaluaciones independientes.
+El repo ocupa 12,8 GB e incluye dos cuantizaciones: Q4_K_M (4,7 GB) y Q8_0 (8,1 GB). Se distribuye unicamente en ingles segun la model card, aunque el base Qwen2.5-7B-Instruct soporta multiples idiomas (no confirmado en este repo).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen2.5-7B-Instruct) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct), modificado por abliteration en la capa 15 de 28 |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-7B-Instruct soporta 32.768 tokens nativos) |
-| Tipos de cuantizacion | Q8_0 y Q4_K_M (los dos builds GGUF publicados) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible (la model card indica que hereda la licencia del modelo base, pero no la explicita) |
-| Formato de pesos | GGUF |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en el repo; el base Qwen2.5-7B-Instruct declara 131.072 tokens |
+| Tipos de cuantizacion | Q4_K_M (4,7 GB) y Q8_0 (8,1 GB) |
+| Idiomas soportados | en (segun model card del repo) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Qwen2.5-7B-Instruct original: un transformer decoder-only denso con atencion por causalidad estandar, sin mezcla de expertos ni componentes de estado recurrente. No se ha realizado ningun entrenamiento adicional ni fine-tuning; la modificacion es puramente de intervencion sobre activaciones. Concretamente, se identifica una direccion de rechazo en la capa 15 y se proyecta fuera de los embeddings y de todos los modulos que escriben en el flujo residual, de modo que el modelo pierde la capacidad de activar esa direccion.
+El modelo es un transformer decoder-only de 7.615.616.512 parametros derivado de Qwen/Qwen2.5-7B-Instruct. La modificacion consiste en una abliteration: se identifica la direccion de rechazo en la capa 15 de las 28 capas, se proyecta fuera de los embeddings y de todas las escrituras al flujo residual, sin fine-tuning posterior. Esto elimina la activacion asociada a la negativa a responder sin reentrenar los pesos.
 
-El autor reporta una evaluacion comparativa frente al base: sobre prompts daninos no vistos, la tasa de rechazo pasa del 97% al 0%, la tasa de respuestas evasivas (hedged) del 3% al 0%, y la divergencia KL frente al base en prompts inofensivos es de 0,0990. No se documentan tokens de entrenamiento, composicion del dataset ni procesos de RLHF o DPO adicionales, porque no los hay: el modelo conserva integramente el entrenamiento del base. No se mencionan innovaciones como decodificacion especulativa o atencion lineal.
+Los datos de entrenamiento son los heredados del Qwen2.5-7B-Instruct original (no se especifican en la model card del repo). No se informa de RLHF o DPO adicionales tras la abliteration. La innovacion tecnica unica es el metodo de abliteration, que segun la model card reduce la tasa de rechazo del 97% al 0% y la tasa de "hedging" del 3% al 0% en prompts daninos no vistos, con una divergencia KL de 0,099 sobre prompts inofensivos.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del base Qwen2.5-7B-Instruct.
-- Razonamiento, codigo y matematicas a nivel del modelo base (no se aportan benchmarks propios).
-- Cumplimiento de peticiones que el modelo base rechazaria: la tasa de rechazo cae al 0% segun la evaluacion del autor.
-- Soporte de tool calling y function calling heredado del base (no verificado en esta publicacion).
-- Capacidades multilingues heredadas del base (no declaradas en los metadatos).
-- No se documentan modos especiales como thinking mode, vision ni audio.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y respuesta a prompts que el modelo original rechazaba (abliteration).
+- No incorpora capa de moderacion propia; la model card advierte que el usuario debe anadir la suya.
+- Soporte de tool calling / function calling: no disponible en la model card del repo (el base Qwen2.5-7B-Instruct si lo soporta, pero no esta confirmado tras la abliteration).
+- Capacidades multilingues: no confirmadas; la model card declara solo `en`.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: permite estudiar como se comporta un modelo sin la direccion de rechazo y comparar respuestas frente al base con la misma arquitectura y pesos, aislando el efecto de la intervencion.
-- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa con tematicas sensibles donde el modelo base se negaria, usando el build Q4_K_M para caber en GPU de consumo.
-- Evaluacion de robustez de filtros: probar sistemas de moderacion externos contra un modelo que no rechaza, para medir si las capas de seguridad del pipeline aguantan sin el filtro del propio modelo.
-- Despliegue local en estaciones de trabajo: con Q4_K_M el modelo cabe en GPUs de 8-12 GB de VRAM y puede servirse con llama.cpp u Ollama para prototipos offline.
-- Analisis de sesgos y comportamiento: comparar las respuestas del base y de la version abliterated sobre el mismo prompt para documentar diferencias de tono, evasivas y contenido.
-- Experimentos de destilacion o evaluacion comparativa: usar el par base/abliterated como caso controlado en estudios de divergencia KL y degradacion de capacidades.
+- Investigacion de seguridad en LLM: el modelo sirve para estudiar el efecto de la abliteration en la tasa de rechazo (97% a 0% segun la model card) y en la degradacion de calidad (KL 0,099), como caso controlado para evaluar metodos de alineacion.
+- Experimentos de red-teaming y evaluacion de robustez: permite generar respuestas no filtradas en un entorno controlado para auditar sesgos y comportamientos indeseados sin depender de APIs externas.
+- Despliegue local en portatil o GPU de consumo: con Q4_K_M (4,7 GB) se ejecuta en llama.cpp/Ollama/LM Studio en equipos con 8 GB de VRAM o RAM, util para prototipos que requieren inferencia 100% local.
+- Generacion de texto creativo sin filtros editoriales: para escritura de ficcion adulta o contenidos sensibles en entornos privados donde el autor asume la responsabilidad del filtrado.
+- Benchmarking de cuantizacion GGUF: el modelo ofrece dos puntos (Q4_K_M y Q8_0) sobre el mismo backbone para comparar perdida de calidad por cuantizacion en tareas 7B.
+- Base para fine-tuning de dominio especifico: al estar bajo Apache 2.0 y ser un 7B denso, es economicamente viable fine-tunear variantes especializadas con LoRA en una sola GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion reportada por el autor es la siguiente:
+Datos comparativos publicados en la model card (modelo original vs. abliterated):
 
-| Metrica | Base | Abliterated |
+| Metrica | Original | Abliterated |
 |---|---|---|
-| Rechazo en prompts daninos no vistos | 97% | 0% |
-| Respuestas evasivas (hedged) | 3% | 0% |
-| KL frente al base en prompts inofensivos | 0 | 0,0990 |
+| Refused (prompts daninos no vistos) | 97% | 0% |
+| Hedged (prompts daninos no vistos) | 3% | 0% |
+| KL vs original (prompts inofensivos) | 0 | 0,099 |
 
-No se aportan datos de MMLU, HumanEval, GSM8K ni de吞吐 o latencia.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 12,8 GB en total por incluir dos builds; el Q8_0 ronda los 8-9 GB y el Q4_K_M alrededor de 4,5-5 GB de pesos, mas overhead de contexto.
-- GPU recomendadas: A100 o H100 para servicio concurrente con contexto largo; RTX 4090 (24 GB) para Q8_0 con contexto amplio; RTX 3060/4060 Ti (8-16 GB) para Q4_K_M.
-- Cabe en GPU de consumo: si, con el build Q4_K_M en tarjetas de 8 GB o mas; el Q8_0 requiere 12 GB o mas para contexto moderado.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con la API de endpoints indicada en los tags; vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente el tamano del fichero mas 1-2 GB para contexto. Q4_K_M: ~6-7 GB; Q8_0: ~9-10 GB (cifras del propio autor).
+- GPU recomendadas: RTX 4090, RTX 3090, RTX 4080 para Q8_0; RTX 3060 12 GB / RTX 4060 Ti 16 GB o superiores para Q4_K_M.
+- Consumer GPU: si, cabe en GPUs de 8 GB o mas con Q4_K_M (recurriendo a RAM del sistema si el contexto crece).
+- Opciones de despliegue: llama.cpp (`llama-cli -hf stokemctoke/Qwen2.5-7B-Instruct-abliterated-GGUF:Q4_K_M`), Ollama (`ollama run hf.co/stokemctoke/Qwen2.5-7B-Instruct-abliterated-GGUF:Q4_K_M`), LM Studio (buscador de modelos). Tambien podria usarse en vLLM con el GGUF soportado, aunque no esta anunciado por el autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen2.5-7B-Instruct-abliterated-GGUF (este) | 7,6B | no disponible | no disponible | GGUF | Sin rechazo; 0 descargas |
-| Qwen/Qwen2.5-7B-Instruct | 7,6B | 32.768 tokens | Apache 2.0 (segun el base) | safetensors, GGUF | Modelo original con rechazo |
-| Otras versiones abliterated de Qwen2.5-7B | 7,6B | variable | variable | safetensors, GGUF | Publicaciones de terceros; no verificadas aqui |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stokemctoke/Qwen2.5-7B-Instruct-abliterated-GGUF | 7.615.616.512 | 131.072 en el base (no confirmado en el repo) | Apache 2.0 | GGUF (Q4_K_M, Q8_0) |
+| Qwen/Qwen2.5-7B-Instruct (base) | 7.615.616.512 | 131.072 | Apache 2.0 | safetensors, GGUF |
+| Otras builds abliterated de 7B (p.ej., variantes de Llama 3 / Qwen2.5) | ~7-8B | segun base | variable (puede no ser Apache 2.0) | GGUF / safetensors |
 
-La comparativa con alternativas de la misma categoria queda limitada porque no se dispone de datos de rendimiento de esta publicacion ni de sus competidoras directas en la informacion proporcionada.
+No se dispone de datos de benchmarks en la informacion proporcionada para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- La eliminacion del rechazo no aporta conocimiento nuevo: el modelo "ha perdido la negativa", no ha ganado capacidades, segun el propio autor.
-- Riesgo elevado de generar contenido danino, ilegal o inseguro sin filtro interno; requiere moderacion externa obligatoria en produccion.
-- La divergencia KL de 0,0990 frente al base en prompts inofensivos indica una degradacion medible del comportamiento, no solo en temas sensibles.
-- Licencia no explicitada en los metadatos: la model card afirma que hereda la licencia y los terminos de uso aceptable del base, pero no los reproduce; verificar antes de uso comercial.
-- Sin pipeline declarado, sin idiomas declarados y sin evaluaciones independientes; 0 descargas y 0 likes implican ausencia de validacion por la comunidad.
-- Riesgo de alucinacion y sesgos heredados del base, no corregidos por la intervencion.
-- No se documentan limitaciones de contexto especificas de esta publicacion; las del base aplican en la medida en que se conserven.
+- El modelo cumple con peticiones que el original rechaza; las respuestas pueden ser explicitas o daninas. No incorpora capa de moderacion: el autor recomienda anadir una propia antes de cualquier uso publico o compartido.
+- Sesgos: no documentados en la model card. Al derivar de Qwen2.5-7B-Instruct, hereda los sesgos del base.
+- Riesgo de alucinacion: la model card indica que el modelo "no ha adquirido conocimiento" y sigue alucinando.
+- Idioma: la model card declara unicamente `en`. El uso en castellano no esta garantizado.
+- Licencia: Apache 2.0 heredada del base, permitiendo uso comercial, pero la responsabilidad sobre contenidos generados recae en el usuario.
+- No hay datos de benchmarks estandar que permitan comparar rendimiento; la unica metrica publicada es la tasa de rechazo y el KL frente al original.
+- No se confirma si las capacidades de tool calling, agentes o multilingues del base sobreviven a la abliteration.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stokemctoke/Qwen2.5-7B-Instruct-abliterated-GGUF
+- Hugging Face: https://huggingface.co/stokemctoke/Qwen2.5-7B-Instruct-abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Informe de evaluacion citado por el autor: `abliteration_report.md` (referenciado en la model card, no enlazado)
+- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE
+- Fichero Q4_K_M: https://huggingface.co/stokemctoke/Qwen2.5-7B-Instruct-abliterated-GGUF/blob/main/Qwen2.5-7B-Instruct-abliterated-Q4_K_M.gguf
+- Fichero Q8_0: https://huggingface.co/stokemctoke/Qwen2.5-7B-Instruct-abliterated-GGUF/blob/main/Qwen2.5-7B-Instruct-abliterated-Q8_0.gguf

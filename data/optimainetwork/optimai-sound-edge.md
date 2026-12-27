@@ -2,101 +2,102 @@
 
 ## Resumen
 
-OptimAI Sound Edge es un modelo pequeño de generacion de efectos de sonido (foley) a partir de texto, orientado a ejecucion en el dispositivo (on-device) y en navegador. Lo desarrolla OptimAI (optimai.studio) como parte de la familia OptimAI Edge de modelos reducidos para creadores. El modelo resuelve la generacion de efectos de sonido estéreo a 48 kHz sin GPU ni servidor: el repositorio ocupa unos 0,1 GB y el paquete completo con dependencias ronda los 118 MB.
+OptimAI Sound Edge es un modelo de generacion de efectos de sonido (text-to-audio / foley) desarrollado por OptimAI, pensado para ejecutarse en el propio dispositivo sin GPU ni servidor. Genera efectos de sonido a 48 kHz mono a partir de una descripcion textual en ingles, con duraciones de 1 a 10 segundos por clip. Es un fine-tuning del tokenizador de audio MOSS-Audio-Tokenizer-Nano de OpenMOSS-Team, complementado con el encoder Sentence-Transformers `paraphrase-multilingual-MiniLM-L12-v2` para interpretar la descripcion de entrada.
 
-Tecnicamente, es un ajuste fino de dos modelos base de OpenMOSS y Sentence Transformers: el tokenizador/decoder de audio MOSS-Audio-Tokenizer-Nano y el codificador de texto multilingüe paraphrase-multilingual-MiniLM-L12-v2, ambos reducidos y adaptados. El modelo se distribuye en formato ONNX y se ejecuta con `onnxruntime` o `onnxruntime-web` sobre WebAssembly, lo que permite generar efectos de sonido directamente en una pagina web o en aplicaciones sin conexion.
+Su relevancia reside en el despliegue: todo el modelo ocupa 118 MB en ONNX y corre tanto en Python (onnxruntime) como en navegador via onnxruntime-web sobre WebAssembly y WebGPU, lo que permite generar sonidos offline y mantener las peticiones en el dispositivo del usuario. El pipeline distribuido en cuatro ficheros (reader, student y cuatro decoders encadenados) usa un student que convierte ruido en codigos de audio en 8 pasos, mas un mecanismo de repulsion (`people.json`) que reduce voces no solicitadas.
 
-Su relevancia actual radica en que propone una alternativa local y ligera a los modelos de text-to-audio en la nube, con licencia Apache 2.0 y uso comercial permitido, y con un pipeline documentado de cuatro grafos ONNX (lector, student y cuatro decoders) que los desarrolladores pueden integrar en flujos de produccion creativa sin infraestructura de servidores.
+La licencia es Apache 2.0 y se distribuye como repositorio ONNX de 0,2 GB. El autor reporta una tasa de resultados usables del 91,7% sobre 1.100 peticiones fuera de entrenamiento, evaluada de forma automatica (no por personas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline ONNX de grafos encadenados: codificador de texto (`reader.onnx`), modelo `student.onnx` de difusion por pasos sobre ruido (8 pasos) y decoder de audio en cuatro piezas (`decoder-0.onnx` a `decoder-3.onnx`), derivado de MOSS-Audio-Tokenizer-Nano |
+| Arquitectura | Pipeline ONNX de textos a codigos de audio a waveform: lector de texto + modelo student de difusion/muestreo en 8 pasos + 4 decoders neuronales (basado en MOSS-Audio-Tokenizer-Nano) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (limitado por duracion: 1 a 10 segundos de audio por peticion) |
-| Tipos de cuantizacion | no disponible (formato ONNX; el tamaño del repo es de 0,1 GB) |
-| Idiomas soportados | Ingles (en) y multilingüe: entrenado con descripciones en 17 idiomas, aunque solo el ingles esta medido |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada: descripcion textual de una o dos frases) |
+| Tipos de cuantizacion | no disponible (pesos ONNX empaquetados en ficheros `.onnx.data` externos) |
+| Idiomas soportados | ingles y multilingue (evaluado en 17 idiomas en la metrica de voces no deseadas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`reader.onnx`, `student.onnx`, `decoder-0.onnx` a `decoder-3.onnx`) y metadatos en `sound.json` |
+| Formato de pesos | ONNX con datos externos (`reader.onnx`, `student.onnx`, `decoder-0.onnx` a `decoder-3.onnx`, `people.json`, `sound.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline de generacion de audio condicionada por texto. La descripcion textual se codifica mediante un modelo derivado de `paraphrase-multilingual-MiniLM-L12-v2` (que ademas fue reentrenado). A continuacion, el modulo `student.onnx` convierte ruido en codigos de audio en 8 pasos, y cuatro grafos `decoder-0.onnx` a `decoder-3.onnx` sintetizan el audio estéreo a 48 kHz a partir de esos codigos. En navegador, para ahorrar memoria, los dos ultimos decoders se ejecutan en fragmentos superpuestos segun el plan definido en `sound.json` (lead-in y pieza). La salida es audio estéreo a 48 kHz con duraciones de entre 1 y 10 segundos.
+El modelo se organiza como una cadena de grafos ONNX. El componente `reader.onnx` codifica la descripcion textual; `student.onnx` transforma ruido en codigos de audio en 8 pasos de muestreo; y los cuatro decoders (`decoder-0.onnx` a `decoder-3.onnx`) convierten esos codigos en la forma de onda final a 48 kHz. Este esquema de student de 8 pasos mas decoders es caracteristico de los modelos de generacion de audio modernos basados en tokenizacion para representar el audio de forma compacta y reconstruirla de forma fiel.
 
-El componente de audio deriva de `MOSS-Audio-Tokenizer-Nano` de OpenMOSS, reducido y reentrenado por OptimAI. El modelo maestro fue `MOSS-SoundEffect-v2.0` (OpenMOSS, Apache 2.0), y el ajuste se realizo mediante destilacion hacia el modelo `student`. El autor indica que el modelo fue entrenado con peticiones en 17 idiomas y evaluado con 1.100 peticiones reservadas fuera de entrenamiento, mediante un comprobante automatico (no silencioso, no cortado y coherente con la descripcion), no una prueba de escucha humana.
+El entrenamiento parte de un fine-tuning sobre `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano`, con la descripcion interpretada por `paraphrase-multilingual-MiniLM-L12-v2`. No se detallan el numero de tokens de entrenamiento ni la composicion exacta del dataset. Se incorpora ademas un mecanismo de guia negativa por vocabulario (`people.json`): a partir del tercer paso de muestreo, la generacion se empuja en direccion opuesta a las frases "speech, people talking, crowd voices" cuando la peticion no solicita explicitamente personas, reduciendo voces no pedidas de ~12% a ~10%. Los decoders finales se ejecutan en piezas solapadas segun el plan de `sound.json` para mantener la memoria baja en navegador.
 
 ## Capacidades
 
-- Generacion de efectos de sonido (foley) a partir de descripciones en texto, con salida estéreo a 48 kHz.
-- Control de duracion: entre 1 y 10 segundos por sonido.
-- Reproducibilidad y variacion de tomas mediante semilla (`seed`) para generar varias versiones de un mismo efecto.
-- Entrenado para aceptar descripciones en 17 idiomas, aunque las mediciones se realizaron sobre todo en ingles.
-- Ejecucion on-device: en Python con `onnxruntime` y en navegador con `onnxruntime-web` sobre WebAssembly, sin GPU ni servidor.
-- Recomendacion de prompt: describir uno o dos eventos en orden, indicando objeto y lugar (por ejemplo, "glass bottle rolls on a concrete floor").
-- No genera voz, canto ni musica; su dominio son los efectos de sonido y ambientes.
+- Generacion de efectos de sonido a partir de descripciones en texto (foley): puertas, pasos, lluvia, teclas, multitudes, etc., con una o dos acciones por peticion.
+- Salida a 48 kHz, mono (el fichero tiene dos canales identicos), con duraciones de 1 a 10 segundos.
+- Generacion de multiples tomas de un mismo sonido variando la `seed`.
+- Ejecucion offline y on-device (sin GPU ni servidor), tanto en Python (onnxruntime) como en navegador (onnxruntime-web sobre WebAssembly y WebGPU).
+- Interpretacion de descripciones en ingles, con soporte multilingue heredado del modelo de texto base.
+- Reduccion de voces no deseadas mediante la guia negativa `people.json`.
+- No se reporta tool calling, function calling ni comportamiento de agente.
 
 ## Casos de uso
 
-- Produccion audiovisual y trailers: generar efectos concretos (puerta chirriando y cerrándose de golpe, lluvia sobre techo de hojalata) sin banco de efectos ni licencias adicionales, gracias a la salida estéreo a 48 kHz y al control de duracion de 1 a 10 segundos.
-- Videojuegos indie y prototipado rapido: crear tomas de foley de forma iterativa cambiando la semilla para obtener variaciones de pasos, punteros o impactos, integrándolo en el pipeline de assets sin depender de servicios externos.
-- Redes sociales y videos cortos: generar ambientes de fondo (lluvia, calle, aula, multitud, naturaleza) on-device para editoriales que trabajan en local y necesitan efectos breves de 1 a 10 segundos.
-- Aplicaciones web offline o con privacidad por diseño: ejecutar el pipeline ONNX/WASM en el navegador del usuario, manteniendo las descripciones en el dispositivo y evitando el coste de servidores de text-to-audio.
-- Edicion en dispositivos sin GPU: portatiles, furgonetas de rodaje o puestos sin acelerador grafico pueden usar el modelo porque funciona sobre CPU con `onnxruntime`, en un paquete de unos 118 MB.
-- Herramientas de accesibilidad y educativas: sintetizar sonidos descriptivos (pasos, lluvia, pájaros) a partir de texto para explicaciones o actividades interactivas en local.
-- Integracion en SDKs de terceros: al estar los grafos ONNX y el plan de decoders documentados en `sound.json`, un desarrollador puede integrar el modelo en su propio runtime o en una app nativa con ONNX Runtime.
+- Efectos de sonido para cortometrajes y trailers: el modelo genera ambientes concretos (una puerta que cruje, pisadas en grava) en menos de 10 segundos, aprovechables como borradores rapidos antes de una sesion de foley profesional.
+- Integracion en motores de juego y pipelines de produccion de contenido: la generacion offline evita dependencias de servidor y permite crear sonidos variados (cambiar `seed`) para que el mismo evento no suene identico.
+- Aplicaciones web o moviles que deben funcionar sin conexion: al correr en WebAssembly/WebGPU con un paquete de 118 MB, el modelo se puede empaquetar y ejecutar en el cliente sin exponer las peticiones.
+- Edicion de video social: generacion de ambientes de fondo (lluvia, calles, salas, multitudes) para clips cortos sin recurrir a bancos de sonido.
+- Prototipado rapido de foley en DAWs o herramientas de animacion: dado que la salida es a 48 kHz mono y el modelo permite pedir varias tomas, sirve para preseleccionar ideas.
+- Accesibilidad y demos generativas: demos en paginas web que sintetizan sonidos a la carta con latencia de 0,6 a 1,4 segundos por sonido adicional en un portatil de escritorio (Chrome sobre Apple M1 Pro).
+- Generacion de sonidos para fleets de dispositivos edge, donde no se dispone de GPU ni conectividad fiable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor informa de dos metricas propias de calidad y velocidad, sin comparativa frente a otros modelos:
+No se han publicado resultados de benchmarks clasicos (tipo MMLU, HumanEval o GSM8K) en la informacion disponible. Si se reportan metricas propias de evaluacion automatica:
 
 | Metrica | Resultado | Notas |
 |---|---|---|
-| Tasa de resultados utiles | ~91 de 100 (91,7 / 91,2 / 91,1 en tres arranques aleatorios) | Sobre 1.100 peticiones fuera de entrenamiento; comprobacion automatica, no escucha humana |
-| Tasa en sonidos con tono (campanas, timbres, bocinas, silbatos) | ~77 de 100 utiles | Peor caso documentado; tambien los vehiculos en paso |
-| Velocidad en escritorio (Apple M1 Pro, navegador) | 5 s de audio en ~2,6 s la primera vez y ~2,1 s despues | Memoria maxima de la pagina: 738 MB |
-| Rendimiento en movil | no disponible | Segun el autor, aun no medido |
+| Resultados usables | 91,7% (91,7 / 91,2 / 91,1 en tres inicializaciones aleatorias) | Sobre 1.100 peticiones fuera de entrenamiento; comprobacion automatica (no silencio, no corte, coincidencia con la descripcion). No es un test de escucha humana. |
+| Voces no solicitadas | ~10% de los sonidos sin peticion de personas | Sobre 1.532 peticiones en 17 idiomas; antes de `people.json` era ~12% |
+| Modelos evaluadores | MOSS-Audio-8B-Instruct y Qwen3-Omni-30B-A3B-Instruct | Dos modelos abiertos de escucha; no hubo juicio humano |
+| Latencia (escritorio, Chrome/M1 Pro) | 5 s de audio: 1,6-3,6 s primera vez, 0,6-1,4 s siguientes; 10 s de audio: 2,1-3,3 s y 1,0-2,1 s | Rango bajo en maquina tranquila, alto en maquina muy cargada; student y decoders en WebGPU |
+| Latencia (1 hilo de CPU, sin GPU) | 5 s de audio: 6 s primera vez, 4 s siguientes | Sin chip grafico |
+| Memoria en navegador | Hasta 820 MB extra sobre pagina vacia (10 s, 5 visitas, 3 sonidos cada una) | Es necesario pasar el runtime como bytes (`ort.env.wasm.wasmBinary`); no medido en telefono |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo ejecuta sobre CPU con `onnxruntime` o `onnxruntime-web`. El paquete completo ocupa unos 118 MB y el repo 0,1 GB.
-- GPU recomendadas: no requiere GPU. El autor no documenta requisitos de GPU.
-- Cabe en hardware consumer: si; funciona en escritorio y se ejecuta en navegador via WebAssembly. En un Apple M1 Pro (CPU) sintetiza 5 s de audio en ~2,1-2,6 s. No hay datos publicados para telefonos.
-- Opciones de despliegue: `onnxruntime` en Python (el repo incluye `example.py`), `onnxruntime-web` en navegador con WebAssembly. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este pipeline ONNX.
-- Latencia y throughput estimados: ~2,1-2,6 s por cada 5 s de audio en Apple M1 Pro en navegador; pico de memoria medido de 738 MB. No hay mediciones en otros equipos.
+- Inferencia en Python con onnxruntime y numpy: probablemente suficiente con CPU de escritorio; no se reporta VRAM porque el modelo no requiere GPU.
+- Navegador: funciona con WebAssembly (1 hilo de CPU, sin GPU: 5 s de audio en 6 s la primera vez y 4 s despues) y con WebGPU para mayor velocidad (Chrome sobre Apple M1 Pro: 1,6-3,6 s para 5 s de audio la primera vez).
+- GPU dedicadas (A100, H100, RTX 4090): no son necesarias; el modelo esta disenado para edge y no se ofrecen requisitos de VRAM.
+- Memoria en navegador: hasta ~820 MB adicionales sobre una pagina vacia en el peor momento para clips de 10 s.
+- Opciones de despliegue: `onnxruntime` en Python y `onnxruntime-web` (WebAssembly/WebGPU) en navegador. No se mencionan soporte para vLLM, llama.cpp ni Ollama (no aplica a este tipo de modelo).
+- Configuracion WebGPU recomendada: `storageBufferCacheMode: "lazyRelease"` y `extra: { ep: { webgpuexecutionprovider: { maxNumPendingDispatches: "2" } } }`; los pesos externos se pasan como `externalData`.
+- Planificacion de decoders: los dos ultimos decoders se ejecutan en piezas solapadas segun `decoder.plan` en `sound.json` (lead-in, piece) para limitar el pico de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / duracion | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamano | Ejecucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OptimAI Sound Edge | Text-to-audio ONNX on-device (student + decoder) | no disponible (repo de 0,1 GB) | 1 a 10 s por efecto | Apache 2.0 | Hugging Face, ONNX + WASM |
-| MOSS-SoundEffect-v2.0 (OpenMOSS) | Text-to-audio; modelo maestro de este | no disponible en la informacion | no disponible en la informacion | Apache 2.0 | Hugging Face |
-| MOSS-Audio-Tokenizer-Nano (OpenMOSS) | Tokenizador/decoder de audio (base) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| paraphrase-multilingual-MiniLM-L12-v2 (Sentence Transformers) | Codificador de texto multilingüe (base) | no disponible en la informacion | no disponible | Apache 2.0 | Hugging Face |
+| OptimAI Sound Edge | Efectos de sonido (foley) | 118 MB (repo 0,2 GB) | On-device (CPU/WebGPU) | Apache 2.0 | Hugging Face |
+| MOSS-Audio-Tokenizer-Nano (OpenMOSS-Team) | Tokenizador de audio (base) | no disponible | no disponible | no disponible | Hugging Face |
+| MOSS-Audio-8B-Instruct | Modelo de audio con escucha | 8B (aproximado por nombre) | Servidor/GPU | no disponible | Hugging Face |
+| Qwen3-Omni-30B-A3B-Instruct | Modelo omni (usado como evaluador) | 30B (MoE) | Servidor/GPU | no disponible | Hugging Face |
 
-El resto de datos comparativos (tamaños exactos, evaluaciones cuantitativas, latencias) no esta disponible en la informacion proporcionada.
+No hay datos de rendimiento comparativos directos entre estos modelos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Alcance limitado a efectos de sonido y ambientes: no genera voz, canto ni musica, por lo que no debe emplearse como modelo de text-to-speech ni de generacion musical.
-- Debilidad conocida en sonidos con tono: campanas, timbres, bip, bocinas, silbatos y sting musicales cortos salen apagados o ruidosos (~77 de 100 utiles). Tambien empeora en vehiculos pasando.
-- Duracion restringida: 1 a 10 segundos por sonido, lo que limita ambientes o secuencias largas sin concatencion externa.
-- Eventos compuestos: con dos eventos en una misma peticion es posible que uno se pierda.
-- Multilingüismo poco verificado: aunque se entreno con descripciones en 17 idiomas, las mediciones se hicieron en ingles y el rendimiento en otros idiomas es menos seguro.
-- La tasa de ~91/100 se obtuvo con comprobaciones automaticas (no silencioso, no cortado, coherente con la descripcion), no con pruebas de escucha humana; puede sobreestimar la utilidad percibida.
-- Riesgo de alucinacion sonora y de desviaciones respecto a la descripcion: si una toma no encaja, el autor recomienda probar otra semilla, lo que exige un bucle de seleccion en produccion.
-- Sin mediciones en movil: no hay datos de rendimiento ni de memoria en telefonos.
-- Licencia Apache 2.0 con credenciales a terceros (MOSS-Audio-Tokenizer-Nano y MiniLM-L12-v2); el uso comercial esta permitido, pero conviene revisar `NOTICE.txt` para cumplir con las obligaciones de atribucion.
-- Modelo recien publicado (creado el 2026-12-24, 0 descargas y 0 likes en el momento de la ficha): sin validacion independiente de la comunidad.
+- Duracion limitada a 1-10 segundos por sonido y salida mono (dos canales identicos).
+- Voces no pedidas: aparece una voz en aproximadamente 1 de cada 3 sonidos de animales y 1 de cada 5 de vehiculos, dibujos animados, campanas y stingers cortos; cambiar la semilla a menudo no lo evita. Se recomienda escuchar antes de usar.
+- Lugares concurridos (calles, mercados, cafes) pueden incluir personas aunque no se pidan.
+- Punto debil en sonidos con tono: campanas, carillones, pitidos, bocinas y silbatos generan resultados pobres.
+- La evaluacion es automatica (dos modelos abiertos, MOSS-Audio-8B-Instruct y Qwen3-Omni-30B-A3B-Instruct) y no se ha hecho un test de escucha humana; las cifras deben tomarse con cautela.
+- La reduccion de voces mediante `people.json` es opcional: si se omite, el comportamiento vuelve al anterior (~12% de voces no pedidas).
+- La memoria del navegador no se ha medido en moviles; las pruebas se limitan a escritorio (Chrome/M1 Pro).
+- Licencia Apache 2.0: permite uso comercial, con las obligaciones habituales (incluir aviso de copyright y sin garantia).
+- Al ser un modelo basado en un tokenizador y en un student de 8 pasos, la fidelidad acustica frente a modelos de audio de mayor tamano no se reporta; la tasa del ~91% de usables se definio con comprobaciones automaticas sencillas (no silencio, no corte, coincidencia con la descripcion).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/optimainetwork/OptimAI-Sound-Edge
-- Muestras de audio del autor: https://huggingface.co/optimainetwork/OptimAI-Sound-Edge/resolve/main/samples/door.mp3 (y `rain.mp3`, `footsteps.mp3`, `waves.mp3`, `keyboard.mp3`, `crowd.mp3` en la misma carpeta)
-- Licencia: https://huggingface.co/optimainetwork/OptimAI-Sound-Edge/blob/main/LICENSE
-- Aviso de atribucion: https://huggingface.co/optimainetwork/OptimAI-Sound-Edge/blob/main/NOTICE.txt
+- Hugging Face: https://huggingface.co/optimainetwork/OptimAI-Sound-Edge
 - Sitio del autor: https://optimai.studio
-- onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web
-- Modelo base de audio: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano
-- Modelo base de texto: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+- Modelo base (tokenizador): OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano (Hugging Face)
+- Modelo de texto base: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (Hugging Face)
+- onnxruntime-web (npm): https://www.npmjs.com/package/onnxruntime-web
+- Ejemplos de audio en el repo: https://huggingface.co/optimainetwork/OptimAI-Sound-Edge/resolve/main/samples/door.mp3, .../rain.mp3, .../footsteps.mp3, .../waves.mp3, .../keyboard.mp3, .../crowd.mp3

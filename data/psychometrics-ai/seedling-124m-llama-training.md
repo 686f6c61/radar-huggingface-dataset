@@ -2,84 +2,83 @@
 
 ## Resumen
 
-Seedling-124m-llama-training es el repositorio de estado de entrenamiento (checkpoint reanudable) del modelo seedling-124m-llama, desarrollado por psychometrics-ai dentro de un proyecto didactico de psicometria aplicada a modelos de lenguaje. No contiene pesos listos para inferencia, sino el archivo `latest.pt` con los pesos, el estado del optimizador AdamW, la posicion del data-loader y el estado del generador de numeros aleatorios en el paso 76.293, lo que permite reanudar el entrenamiento exactamente donde se interrumpio.
+El repositorio `psychometrics-ai/seedling-124m-llama-training` no contiene un modelo listo para inferencia, sino el estado de entrenamiento necesario para reanudar el entrenamiento del modelo `seedling-124m-llama` desde el punto en el que se detuvo. Lo publica la organizacion `psychometrics-ai` y se enmarca en el proyecto Seedling, orientado a la ensenanza y el analisis psicometrico del aprendizaje de modelos de lenguaje de escala pequena (124 millones de parametros, segun el nombre).
 
-El modelo base es un transformer tipo Llama de aproximadamente 124 millones de parametros, entrenado sobre un flujo de 40.000 millones de tokens derivado de un mix de FineWeb. Su relevancia es acotada: se trata de una pieza de un proyecto educativo y de investigacion sobre medicion psicometrica de LLMs, no de un modelo orientado a produccion. La licencia MIT y el codigo abierto del pipeline de tokenizacion y entrenamiento facilitan su uso como referencia reproducible.
+El paquete incluye el fichero `latest.pt` (estado final en el paso 76.293 con pesos del modelo, estado del optimizador AdamW, posicion del data loader y estado del generador aleatorio) junto con registros de configuracion, metricas de entrenamiento, evaluaciones de validacion cada 250 pasos, resumenes de atencion y verificaciones de conversion de cada checkpoint. Su relevancia radica en la reproducibilidad: el autor publica el manifiesto de datos y permite reconstruir exactamente el flujo de tokens con el que se entreno el modelo.
 
-El repositorio ocupa 1,5 GB y fue creado el 18 de diciembre de 2026. No registra descargas ni likes, y no declara idiomas soportados ni pipeline de inferencia.
+La arquitectura y el tamano se deducen del nombre del proyecto (variante llama de 124M), pero la model card no detalla hiperparametros, datos concretos ni resultados de rendimiento. Para usar el modelo en inferencia, el autor remite al repositorio `psychometrics-ai/seedling-124m-llama`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (según el nombre del modelo y el codigo de entrenamiento asociado) |
-| Parametros totales | Aproximadamente 124 millones (indicado en el nombre del modelo) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible (el nombre indica variante llama; la model card no especifica detalles) |
+| Parametros totales | 124 millones (segun el nombre del repositorio) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio contiene un checkpoint PyTorch, no pesos cuantizados) |
+| Tipos de cuantizacion | No disponible (se distribuye como checkpoint PyTorch `.pt`) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`latest.pt`, cargado con `torch.load(path, weights_only=False)`) |
+| Formato de pesos | PyTorch (`latest.pt`, cargado con `torch.load(path, weights_only=False)`) mas ficheros JSON/JSONL de configuracion y logs |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Llama, según se deduce del sufijo del identificador y de la ruta `seedling/llama` en el repositorio de codigo. El entrenamiento se realizo hasta el paso 76.293 sobre un flujo de 40.000 millones de tokens construido con `tokenization.py --source fineweb-mix --tokens 40e9`, que lee versiones fijadas de los datasets para reconstruir exactamente la misma secuencia de tokens. El documento y el manifiesto de datos son compartidos con los demas modelos Seedling y se encuentran en el repositorio seedling-124m-gpt2-training.
+El autor publica unicamente el estado de entrenamiento, no una descripcion arquitectonica completa. El identificador indica una implementacion tipo LLaMA de 124 millones de parametros, entrenada durante 76.293 pasos con el optimizador AdamW. El flujo de datos se construye a partir de una mezcla denominada `fineweb-mix` con un objetivo de 40.000 millones de tokens (`--tokens 40e9`), segun el comando de tokenizacion documentado, y el manifiesto de datos y el orden de los documentos son compartidos con el resto de modelos Seedling (publicados en el repositorio `seedling-124m-gpt2-training`). La model card no indica si hubo fases de ajuste fino con RLHF o DPO, ni describe innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-El checkpoint `latest.pt` incluye pesos del modelo, estado del optimizador AdamW, posicion del data-loader y estado del generador aleatorio, lo que garantiza una reanudacion determinista del entrenamiento. No se dispone de informacion sobre la composicion detallada del dataset, el regimen de entrenamiento (por ejemplo, si hubo RLHF o DPO) ni innovaciones tecnicas adicionales.
+El repositorio tambien incluye instrumentacion exhaustiva del entrenamiento: `run/metrics.jsonl` registra perdida de entrenamiento, tasa de aprendizaje, norma del gradiente y throughput en cada paso; `run/evals.jsonl` guarda la perdida de validacion cada 250 pasos con perdida por posicion y muestras de texto; `run/attention/` contiene resumenes de atencion cada 250 pasos y `run/verification/` la comprobacion de conversion de cada checkpoint. El codigo de entrenamiento y del modelo esta en el repositorio de GitHub del autor, en la ruta `part2-how-llms-learn/seedling/llama`.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva como modelo de lenguaje base.
-- Capacidad de continuar el entrenamiento desde el paso 76.293 mediante el script `training.py --size small --resume`.
-- Reproducibilidad del flujo de tokens de entrenamiento mediante el script de tokenizacion incluido.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- No se documenta soporte multilingue especifico.
+- Reanudacion exacta del entrenamiento: el checkpoint permite continuar desde el paso 76.293 con estado completo de AdamW y del data loader.
+- Reproduccion del flujo de tokens: el script `tokenization.py` reconstruye el flujo de datos a partir de versiones fijadas de los datasets.
+- Analisis del entrenamiento: las metricas y evaluaciones por paso permiten estudiar dinamica de aprendizaje, gradientes, atencion y perdida por posicion.
+- No se documentan capacidades de inferencia (generacion de texto, codigo, matematicas, tool calling, agentes, vision o audio) en esta model card.
 
 ## Casos de uso
 
-- Investigacion educativa sobre entrenamiento de LLMs: el checkpoint permite reproducir el proceso de entrenamiento desde el paso 76.293 con el mismo flujo de datos, util para cursos y talleres sobre entrenamiento de modelos.
-- Estudios de psicometria aplicada a modelos de lenguaje: el proyecto Seedling esta orientado a medir propiedades psicometricas de LLMs, por lo que este checkpoint sirve como sujeto de evaluacion en experimentos de medicion.
-- Analisis de estabilidad del entrenamiento: al incluir el estado completo del optimizador y del data-loader, permite estudiar la dinamica de convergencia y el efecto de reanudaciones sobre la perdida.
-- Reentrenamiento con datos modificados: partiendo del checkpoint se puede continuar el entrenamiento con un flujo de tokens distinto para comparar el efecto de cambios en los datos.
-- Reproduccion de experimentos academicos: la fijacion de versiones de datasets y el estado aleatorio permiten replicar resultados de forma exacta.
-- Base para modelos derivados de bajo coste: con 124 millones de parametros, el modelo puede ajustarse finamente en hardware modesto para tareas especificas de investigacion.
+- Investigacion educativa sobre entrenamiento de LLM: permite inspeccionar perdida, tasa de aprendizaje y norma del gradiente paso a paso para explicar empiricamente como aprende una red de 124M de parametros.
+- Reentrenamiento o continuacion de un run interrumpido: cargar `latest.pt` en `runs/small/` y ejecutar `python training.py --size small --resume` para prolongar el entrenamiento sin perder el estado del optimizador ni la posicion del data loader.
+- Estudios de reproducibilidad: al fijar versiones de los datasets y el manifiesto de documentos, otros grupos pueden regenerar el mismo flujo de tokens y contrastar resultados.
+- Analisis psicometrico del aprendizaje: los resumenes de atencion y las evaluaciones cada 250 pasos permiten medir la evolucion de representaciones internas y detectar fenomenos como la formacion de cabezas de atencion o grokking.
+- Comparacion entre arquitecturas: el proyecto Seedling incluye una variante GPT-2 del mismo tamano (`seedling-124m-gpt2-training`) que comparte flujo de datos, lo que permite aislar el efecto de la arquitectura en igualdad de condiciones.
+- Auditoria de checkpoints: `run/verification/` documenta la conversion de cada checkpoint, util para validar integridad de pesos antes de reanudar o distribuir el modelo.
+- Ensenanza universitaria o cursos de IA: el codigo y los registros completos sirven de laboratorio para practicas de entrenamiento con hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona que los registros `run/evals.jsonl` contienen perdida de validacion cada 250 pasos, pero no se aportan valores concretos ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Por el tamano de 124 millones de parametros, un checkpoint en precision completa (fp32) ocuparia aproximadamente 0,5 GB de pesos; el repositorio de 1,5 GB incluye ademas el estado del optimizador AdamW.
-- GPU recomendadas: no disponible. El entrenamiento se ejecuta con `--size small`, lo que sugiere que cabe en GPU de consumo, aunque no se especifican modelos concretos.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 124 millones de parametros, aunque no se confirma en la documentacion.
-- Opciones de despliegue: no se documentan opciones de inferencia (vLLM, llama.cpp, Ollama, TGI). El repositorio esta pensado para reanudar entrenamiento con PyTorch, no para servir el modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: no disponible en la model card. En terminos generales, un modelo de 124M de parametros en precision FP32 ocupa aproximadamente 0,5 GB en pesos y, con estado del optimizador AdamW en FP32, del orden de 1,5 GB (coherente con el tamano del repositorio de 1,5 GB); esta cifra es una estimacion derivada del nombre del modelo y del tamano del repositorio, no un dato publicado.
+- GPU recomendadas: no especificadas. Dado el tamano, cualquier GPU consumer con mas de 4 GB de VRAM seria suficiente para reanudar el entrenamiento o inferir en FP32; no se documentan configuraciones concretas (A100, H100, RTX 4090, etc.).
+- Cabe en GPU consumer: si, previsiblemente, segun la estimacion anterior.
+- Opciones de despliegue: el repositorio esta disenado para entrenamiento con PyTorch (`torch.load` + scripts propios). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. Los registros de `metrics.jsonl` incluyen throughput real del entrenamiento, pero no se publican valores en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| seedling-124m-llama-training | ~124 M | No disponible | MIT | Checkpoint de entrenamiento en Hugging Face |
-| seedling-124m-llama | ~124 M | No disponible | MIT (segun el proyecto) | Repositorio de modelo en Hugging Face |
-| seedling-124m-gpt2-training | ~124 M | No disponible | MIT (segun el proyecto) | Checkpoint de entrenamiento en Hugging Face |
-| GPT-2 (124M) | 124 M | 1.024 tokens | MIT | Pesos publicados por OpenAI |
+| Modelo | Parametros | Contexto | Datos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| seedling-124m-llama-training | 124M | No disponible | fineweb-mix, 40e9 tokens previstos | MIT | Checkpoint de entrenamiento en HF |
+| seedling-124m-llama | 124M | No disponible | Compartido con la serie Seedling | MIT (segun la serie) | Repositorio de modelo en HF |
+| seedling-124m-gpt2-training | 124M | No disponible | Mismo manifiesto de datos | MIT (segun la serie) | Checkpoint de entrenamiento en HF |
 
-La comparativa se limita a los modelos del propio proyecto Seedling y a GPT-2 como referencia de tamano similar; no se dispone de datos de rendimiento para comparar.
+La comparativa se limita a las variantes de la propia serie Seedling porque la model card no cita alternativas externas. No se dispone de datos de rendimiento que permitan comparar con otros modelos de 124M.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo listo para inferencia: es un estado de entrenamiento que debe cargarse con `torch.load(path, weights_only=False)` y no con las utilidades habituales de modelos.
-- No se declaran idiomas soportados ni datos de evaluacion, por lo que no hay garantias de calidad en ninguna tarea.
-- No se documenta el dataset de entrenamiento mas alla de la referencia a FineWeb y al manifiesto compartido, lo que limita el analisis de sesgos.
-- Riesgo de alucinacion no evaluado; al ser un modelo base de 124 millones de parametros, es previsible una calidad limitada en generacion.
-- La licencia MIT permite uso comercial, pero no se ofrece ninguna garantia sobre el comportamiento del modelo.
-- El proyecto tiene caracter educativo y de investigacion; no se recomienda su uso en produccion sin evaluacion adicional.
-- La fecha de creacion del repositorio (diciembre de 2026) y la ausencia de descargas o likes indican que se trata de un artefacto reciente y poco validado por la comunidad.
+- Este repositorio no es un modelo listo para uso directo: son datos de entrenamiento (pesos + optimizador + estado del data loader). Para inferencia hay que cargar `psychometrics-ai/seedling-124m-llama`.
+- Al cargar `latest.pt` con `weights_only=False` se ejecuta deserializacion arbitraria de Python: util solo con ficheros provenientes de fuentes de confianza.
+- Licencia MIT: no se documentan restricciones de uso comercial, pero la ausencia de informacion sobre datos, sesgos o evaluaciones en seguridad impide garantizar un uso responsable sin un analisis propio.
+- Sesgos conocidos y riesgo de alucinacion: no disponibles; no hay evaluaciones publicadas en la model card.
+- Idiomas soportados y longitud de contexto: no disponibles.
+- El modelo tiene un objetivo didactico y de investigacion; los registros de evaluacion muestran perdida de validacion, pero no existe evidencia publica de calidad en tareas aplicadas.
+- No se especifica el numero de pasos finales del entrenamiento ni si el proceso se completo segun el plan de 40.000 millones de tokens.
 
 ## Enlaces
 
-- Repositorio del checkpoint: https://huggingface.co/psychometrics-ai/seedling-124m-llama-training
-- Repositorio del modelo: https://huggingface.co/psychometrics-ai/seedling-124m-llama
-- Repositorio del checkpoint GPT-2 del proyecto: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-training
-- Codigo de entrenamiento: https://github.com/mistr3ated/ai-psychometrics/tree/main/part2-how-llms-learn/seedling/llama
+- Repositorio Hugging Face: https://huggingface.co/psychometrics-ai/seedling-124m-llama-training
+- Modelo asociado: https://huggingface.co/psychometrics-ai/seedling-124m-llama
+- Manifiesto de datos compartido: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-training
+- Codigo del modelo y entrenamiento: https://github.com/mistr3ated/ai-psychometrics/tree/main/part2-how-llms-learn/seedling/llama

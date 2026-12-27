@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "DevQuasar/inclusionAI.Ling-3.3-flash-GGUF",
+  "slug": "devquasar-inclusionai-ling-3-3-flash-gguf",
+  "author": "DevQuasar",
+  "url": "https://huggingface.co/DevQuasar/inclusionAI.Ling-3.3-flash-GGUF",
+  "created_at": "2026-12-27T15:52:21.000Z",
+  "updated_at": "2026-12-27T15:55:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "image-text-to-text",
+    "base_model:inclusionAI/Ling-3.3-flash",
+    "base_model:quantized:inclusionAI/Ling-3.3-flash",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 451553520,
+  "parameters_human": "451.6M",
+  "storage_bytes": 909250784,
+  "storage_human": "909 MB",
+  "context_length": null,
+  "base_model": "inclusionAI/Ling-3.3-flash",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

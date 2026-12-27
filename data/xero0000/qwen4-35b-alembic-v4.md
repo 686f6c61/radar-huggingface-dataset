@@ -2,110 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-Alembic-v4 es un ajuste fino (fine-tune) local del modelo MoE Qwen4-35B-A3B, publicado por el usuario xero0000 bajo licencia Apache 2.0. El autor lo describe como una version con 3B parametros activos y 56.4B parametros totales (incluyendo PLE), entrenada integramente en tres GPU de consumo heterogeneas (RTX 3060 Ti de 8 GB, RTX 2080 SUPER de 8 GB y RTX 3080 de 10 GB, 26 GB de VRAM en total) sin coste de entrenamiento en la nube.
+Qwen4-35B-Alembic-v4 es un ajuste fino (fine-tuning) del modelo MoE Qwen4-35B-A3B publicado por el usuario xero0000. Segun la model card, el modelo fue entrenado en local sobre tres GPU de consumo heterogeneas (RTX 3060 Ti de 8 GB, RTX 2080 SUPER de 8 GB y RTX 3080 de 10 GB, 26 GB de VRAM total) sin coste de entrenamiento en la nube, aplicando un regimen que el autor denomina PivotRL con doble verificador on-policy. El objetivo declarado es mejorar la generacion de kernels CUDA/Triton y las demostraciones formales en el compilador antt, manteniendo cadenas de razonamiento mucho mas cortas que el modelo base.
 
-El modelo se presenta como especializado en generacion de codigo de kernels GPU (CUDA/Triton), verificacion formal (lenguaje AnTT) y razonamiento matematico, mediante un pipeline de RLVR con doble verificador denominado PivotRL y un sistema de "cartuchos" PLE dispersos que se mantienen en RAM del host en lugar de VRAM. La propuesta principal del autor es reducir la longitud de la cadena de razonamiento (etiquetas think) de forma drastica para abaratar y acelerar la resolucion de tareas, manteniendo precision en verificadores estrictos.
+Segun la model card, el modelo base Qwen4-35B-A3B tiene 3B parametros activos y 56,4B parametros totales incluyendo PLE (Parameter Level Embeddings), y Alembic-v4 se distribuye con dos "cartuchos" GGUF de dominio (CUDA/Triton y antt/mates) de 16,75 MiB que se cargan en RAM del host y se enrutan mediante un auto-router IDF-EMA de coste O(1). La relevancia inmediata es que el autor reporta superar al Qwen4-35B-A3B alojado en precision completa con un presupuesto de contexto de 16K usando solo 4K de contexto y cuantizacion 4-bit, y con un coste por tarea entre 9x y 126x menor.
 
-Es relevante ahora porque propone una metodologia reproducible de ajuste fino y despliegue de un MoE de gran tamano en hardware de consumo con coste cero de nube. No obstante, el repositorio no registra descargas ni valoraciones, el autor es individual y las cifras de rendimiento provienen exclusivamente de la model card y del codigo del propio autor, sin evaluaciones independientes.
+La model card solo declara ingles como idioma soportado y licencia Apache 2.0, y la version v4 se apoya en la version previa Alembic-v3 del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con PLE, segun la model card |
-| Parametros totales | 56.4B (incluyendo PLE), segun la model card; el ID indica 35B |
-| Parametros activos | 3B |
-| Longitud de contexto | Hasta 128K segun las pruebas de velocidad del autor (64K y 128K) |
-| Tipos de cuantizacion | 4 bits UD-IQ4_XS citado para la variante v3; GGUF como formato de distribucion adicional |
-| Idiomas soportados | Ingles (campo language: en) |
+| Arquitectura | Mezcla de expertos (MoE) derivada de Qwen4-35B-A3B, con PLE (Parameter Level Embeddings) y LoRA mas cartuchos de dominio PLE |
+| Parametros totales | 56,4B (modelo base Qwen4-35B-A3B con PLE, segun la model card) |
+| Parametros activos | 3B (modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | 128K evaluado en local (170,2 tok/s con FlashKV Sparse y MTP4); 64K a 190,5 tok/s; los benchmarks se ejecutaron con presupuesto de 4K |
+| Tipos de cuantizacion | 4-bit tipo UD-IQ4_XS (usado en Alembic-v3 y en la demo local de v4); safetensors y GGUF listados en los tags |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors y GGUF (tamano del repositorio: 1.4 GB) |
+| Formato de pesos | safetensors, GGUF (incluye cartuchos GGUF de dominio de 16,75 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un MoE con 3B parametros activos, y de la version previa xero0000/Qwen4-35B-Alembic-v3. Sobre esa base, el autor aplica un ajuste fino LoRA y un esquema de refuerzo on-policy denominado PivotRL con dos verificadores: uno para compilacion y correccion numerica de kernels (CUDA/Triton, comprobacion FP32 con tolerancia 1e-4, cebado con NaN y formas dinamicas) y otro para demostraciones formales verificadas con el compilador AnTT (sin huecos ni axiomas).
+El modelo es un fine-tuning de tipo LoRA sobre Qwen4-35B-A3B, un transformer con mezcla de expertos de 3B parametros activos y 56,4B totales segun la model card. Sobre el modelo base se anaden dos cartuchos PLE de dominio aislados estrictamente por area (CUDA/Triton y antt/mates), de 16,75 MiB cada uno, que residen en RAM del host y se seleccionan mediante un auto-router basado en IDF-EMA con coste O(1) y 0 MiB de VRAM. El autor denomina a este esquema Zero-VRAM Sparse PLE Domain Cartridges.
 
-La innovacion tecnica declarada son los "cartuchos" PLE (Parametric LoRA Extension) dispersos por dominio: dos ficheros GGUF de 16.75 MiB cada uno, uno para CUDA/Triton y otro para AnTT y matematicas, cargados en RAM del host con 0 MiB de VRAM y seleccionados mediante un enrutador IDF-EMA de coste O(1) que se activa con la opcion `--ple-router auto`. El autor afirma que este diseno evita interoperabilidad cruzada entre dominios. El entrenamiento se realizo con el propio stack del autor (ese-moe-trainer) y la inferencia con su Expert Streaming Engine (ESE). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+Segun la model card, el entrenamiento se realizo integramente en local con On-Policy Dual-Verifier PivotRL, una variante de RLVR con dos verificadores (kernel CUDA/Triton en Modal NVIDIA A10G y compilador formal antt) ejecutada con el trainer propio ese-moe-trainer. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO convencional. El autor destaca la compresion de las cadenas de razonamiento: la mediana de la cadena think baja de 35.698 caracteres en el modelo alojado con 16K a 3.485 caracteres en Alembic-v4, un factor de 10,2x.
 
 ## Capacidades
 
-- Generacion de texto tecnico, razonamiento y codigo.
-- Generacion y depuracion de kernels CUDA y Triton (benchmark KernelBench L1 y L2, incluida fusion multi-operacion).
-- Verificacion formal: produccion de pruebas AnTT compilables sin huecos ni axiomas.
-- Razonamiento matematico y resolucion de problemas de ingenieria de kernels.
-- Modo de razonamiento con etiquetas think, comprimido segun el autor (mediana de 3,485 caracteres frente a 35,698 en el modelo base alojado).
-- Enrutado automatico por dominio mediante el auto-router IDF-EMA y cartuchos PLE, con telemetria en `/v1/ese/telemetry`.
-- Inferencia local fragmentada entre GPU de distintas capacidades (streaming de expertos).
-- Generacion de codigo en streaming con salida GGUF compatible con runners estandar.
-- No se documentan capacidades multimodales (vision, audio) ni tool calling o function calling en la informacion disponible.
+- Generacion de texto y razonamiento en ingles.
+- Generacion de kernels CUDA y Triton optimizados, evaluados en KernelBench L1 y L2 (fusion multi-operador, formas dinamicas, tolerancia estricta FP32 1e-4).
+- Demostraciones formales verificadas por el compilador antt (pruebas sin huecos ni axiomas, n=32 y n=68 segun la model card).
+- Modo de razonamiento extendido mediante etiquetas think, con cadenas de razonamiento significativamente mas cortas que el modelo base.
+- Enrutado automatico entre dominios (CUDA/Triton y formal/mates) mediante el auto-router IDF-EMA, con interferencia cruzada nula declarada.
+- Inferencia con el motor Expert Streaming Engine (ESE), que incluye FlashKV Sparse y MTP4 (decodificacion especulativa con 4 tokens).
+- Entrenamiento local adicional mediante ese-moe-trainer, orientado a mejora de kernels y pruebas formales.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Generacion de kernels CUDA o Triton en local: el modelo esta ajustado sobre KernelBench con verificador de compilacion, por lo que resulta adecuado para iterar prototipos de kernels en una estacion de trabajo sin depender de nube; el autor reporta 55.0% en estricto 1e-4 con presupuesto de 4K tokens.
-- Aprendizaje y demostraciones de refinamiento matemático: la modalidad de razonamiento corta y verificada permite aplicar extraccion de codigo o compilacion directa en tutoriales y pruebas automaticas.
-- Verificacion formal asistida: la integracion con el compilador AnTT y el cartucho especifico (56.25% pass@1 en n=32, militarmente reproducible por el autor) permite esbozar pruebas formales y comprobarlas con el compilador real, util en entornos de documentacion de seguridad y aulas.
-- Automatizacion de laboratorios de evaluacion de kernels: con salida estructurada y telemetria del auto-router, el modelo sirve para montar un banco de pruebas local que compare propuestas de kernels frente a verificarores estrictos.
-- Despliegue en estaciones de trabajo con GPU de consumo heterogéneas: el streaming de expertos de ESE permite servir el MoE con 3B activos en 26 GB de VRAM, escenario util para equipos de investigacion con presupuesto limitado.
-- Investigacion sobre entrenamiento RLVR local: el repositorio del autor incluye trainer y scripts; el modelo como checkpoint intermedio de la serie Alembic puede servir de referencia para reproducir el pipeline.
-- Nodos de desarrollo personales: el formato GGUF facilita la carga con llama.cpp u otros runners para tareas de generacion de codigo de forma totalmente offline.
+- Generacion de kernels CUDA o Triton para optimizacion de operadores: el modelo resuelve KernelBench con 55,0% en estricto 1e-4 y 60% en fusion L2 con cartucho activo, por lo que es adecuado para proponer implementaciones de referencia en pipelines de optimizacion.
+- Verificacion formal automatizada: con 56,25% en AnTT-32 (pruebas verificadas por el compilador antt) puede generar borradores de pruebas que despues se validan automaticamente.
+- Despliegue en infraestructura de bajo coste: al ejecutarse en 4-bit sobre GPUs de consumo (8-10 GB) con el motor ESE y cartuchos en RAM, permite servir un MoE de 56,4B totales sin infraestructura de datacenter.
+- Evaluacion comparativa de modelos MoE: util como referencia local para contrastar con Qwen4-35B-A3B y qwen4-max en tareas de codigo de bajo nivel.
+- Razonamiento tecnico con presupuesto de contexto restringido: las cadenas de razonamiento 10,2x mas cortas reducen tokens y latencia en tareas donde el limite de contexto es de 4K.
+- Experimentacion en RLVR y verificacion automatica: la combinacion de doble verificador (compilador CUDA y compilador formal antt) sirve como caso de estudio reproducible para entrenamiento en local con ese-moe-trainer.
+- Formacion y prototipado en local: el autor documenta un coste de 0,00053 USD en electricidad por tarea resuelta en la demo L1 #46, lo que facilita iteraciones sin coste de API.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen exclusivamente de la model card del autor (verificador aislado en Modal NVIDIA A10G y compilador antt). No se han obtenido evaluaciones independientes.
+Los datos siguientes provienen exclusivamente de la model card, evaluados en un verificador aislado Modal NVIDIA A10G con PyTorch 2.16 y Triton 3.9, presupuesto 4K o 16K segun la fila.
 
-| Modelo | Presupuesto | Estricto 1e-4 | fast_1 L1/L2 | AnTT-32 pass@1 | Mediana CoT (caracteres) |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B alojado (full precision) | 4K | 12.5% | 7.5% (0% / 15%) | 50.0% | 12,506 |
-| Qwen4-35B-A3B alojado (full precision) | 16K | 47.5% | 32.5% (15% / 50%) | 46.9% | 35,698 |
-| Alembic-v3 (UD-IQ4_XS, local) | 4K | 50.0% | 30.0% (20% / 40%) | 46.9% | 3,547 |
-| Alembic-v4 sin cartuchos | 4K | 52.5% | 30.0% (10% / 50%) | 46.9% | 3,807 |
-| Alembic-v4 con cartuchos PLE | 4K | 55.0% | 35.0% (10% / 60%) | 56.25% | 3,485 |
-| Qwen4-Max alojado (frontier) | 4K | 37.5% | 27.5% (10% / 45%) | 62.5% | 11,841 |
-| Qwen4-Max alojado (frontier) | 16K | 72.5% | 55.0% (35% / 75%) | 71.9% | 16,516 |
+| Modelo | Presupuesto | KB compilado | Estricto 1e-4 | fast_1 (L1 / L2) | AnTT-32 pass@1 | Mediana CoT (caracteres) | Speedup mediano |
+|---|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B alojado (precision completa) | 4K | 17,5% | 12,5% | 7,5% (0% / 15%) | 50,0% | 12.506 | 1,00x |
+| Qwen4-35B-A3B alojado (precision completa) | 16K | 55,0% | 47,5% | 32,5% (15% / 50%) | 46,9% | 35.698 | 1,06x |
+| Alembic-v3 (UD-IQ4_XS, local) | 4K | 80,0% | 50,0% | 30,0% (20% / 40%) | 46,9% | 3.547 | 1,01x |
+| Alembic-v4 solo LoRA (cartuchos desactivados) | 4K | 85,0% | 52,5% | 30,0% (10% / 50%) | 46,9% | 3.807 | 1,025x |
+| Alembic-v4 + doble cartucho PLE (auto-router) | 4K | 77,5% | 55,0% | 35,0% (10% / 60%) | 56,25% | 3.485 | 1,054x |
+| qwen4-max alojado (frontera) | 4K | 37,5% | 37,5% | 27,5% (10% / 45%) | 62,5% | 11.841 | 1,05x |
+| qwen4-max alojado (frontera) | 16K | 77,5% | 72,5% | 55,0% (35% / 75%) | 71,9% | 16.516 | 1,22x |
 
-Nota: la tabla agrupa resultados de KernelBench L1+L2 con estricto 1e-4, fusion multi-operacion L2 (`fast_1`) y pruebas AnTT (n=32), segun lo publicado en la model card. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
+Resultados adicionales reportados en la model card:
 
-El autor tambien reporta throughput autoreportado de 190.5 tok/s a 64K y 170.2 tok/s a 128K en sus tres GPU de consumo, con FlashKV Sparse y MTP4.
+| Metrica | Alembic-v4 (4-bit local) | Qwen4-35B-A3B alojado 16K | qwen4-max alojado 16K |
+|---|---|---|---|
+| L2 fast_1 (n=20) | 60,0% | 50,0% | 75,0% |
+| AnTT-32 pass@1 | 56,25% | 46,9% | 71,9% |
+
+En la demo de KernelBench L1 #46 (Average_Pooling_3D): Alembic-v4 resolvio en 26,74 s, 2.095 tokens y 0,00053 USD de electricidad con max_err 1e-7; Qwen4-35B-A3B alojado consumio 162,57 s y 16.384 tokens sin emitir codigo; qwen4-max consumio 156,32 s, 14.497 tokens y 0,06676 USD con error de compilacion de Triton. Rendimiento declarado con ese_auto_tuner en local: 190,5 tok/s a 64K y 170,2 tok/s a 128K. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el autor ejecuta en tres GPU de consumo con 26 GB totales (8 + 8 + 10 GB) mediante streaming de expertos; no se publica un minimo de VRAM unico. El modelo base MoE de 3B activos y 56.4B totales no encaja en una unica GPU de consumo si se carga completo en VRAM.
-- GPU recomendadas: las reportadas por el autor son RTX 3060 Ti (8 GB), RTX 2080 SUPER (8 GB) y RTX 3080 (10 GB); una GPU profesional (>24 GB) reduce la fragmentacion, aunque no se dan cifras especificas.
-- GPU de consumo: encaja en configuraciones multi-GPU de consumo mediante el motor ESE; no hay datos de que quepa en una unica GPU de consumo en VRAM completa.
-- Despliegue: Expert Streaming Engine (ESE) del autor (incluye interfaz Studio y perfiles .launch.txt); existe distribucion en formato GGUF, por lo que es compatible con runners GGUF estandar; no se detallan vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput estimados: 190.5 tok/s a 64K y 170.2 tok/s a 128K con auto-tuner del autor; en la prueba destacada de KernelBench L1 #46, 26.74 s y 2,095 tokens en local frente a 162.57 s y 16,384 tokens en el modelo alojado.
-- Los cartuchos PLE anaden 16.75 MiB por dominio en RAM del host con 0 MiB de VRAM adicional segun el autor.
+- VRAM para inferencia: la model card no publica una cifra exacta; el autor ejecuta un MoE de 3B activos en 4-bit (UD-IQ4_XS) sobre un conjunto de 26 GB totales de VRAM, y los cartuchos PLE anaden 0 MiB de VRAM. El repositorio ocupa 288 GB en disco (contiene safetensors, GGUF y cartuchos).
+- GPU recomendadas segun el autor: RTX 3060 Ti 8 GB, RTX 2080 SUPER 8 GB y RTX 3080 10 GB combinadas; el verificador remoto usa NVIDIA A10G.
+- Cabe en GPU de consumo: si, en configuracion multi-GPU de 8-10 GB por tarjeta segun la model card; no se especifica si cabe en una sola GPU de 8-24 GB.
+- Opciones de despliegue: Expert Streaming Engine (ESE) del autor, con perfil editable .launch.txt, ese_auto_tuner.py y telemetria de cartuchos; el repo publica pesos en GGUF y safetensors. El autor no menciona vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 190,5 tok/s a 64K y 170,2 tok/s a 128K con FlashKV Sparse y MTP4; 26,74 s por tarea en L1 #46 en 4-bit local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Alembic-v4 (este modelo) | 56.4B totales / 3B activos | hasta 128K | 55.0% estricto 1e-4; 56.25% AnTT (n=32), segun autor | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen4-35B-A3B (base) | 35B (A3B) | 16K citado en pruebas | 47.5% estricto 1e-4; 46.9% AnTT, segun autor | Apache 2.0 | Publicado por Qwen |
-| Qwen4-Max | no disponible | 16K citado | 72.5% estricto 1e-4; 71.9% AnTT, segun autor | no disponible | Modelo alojado |
-| Alembic-v3 | 3B activos | no disponible | 50.0% estricto; 46.9% AnTT | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Estricto 1e-4 (4K / 16K) | AnTT-32 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Alembic-v4 (este) | 56,4B totales, 3B activos | 128K (bench a 4K) | 55,0% / no evaluado | 56,25% | Apache 2.0 | HF, pesos GGUF y safetensors |
+| Qwen4-35B-A3B (base) | 56,4B totales, 3B activos | 16K en el benchmark | 12,5% / 47,5% | 50,0% / 46,9% | no disponible en la informacion facilitada | Modelo base en HFQ |
+| Alembic-v3 (predecesor) | 56,4B totales, 3B activos | 4K en el benchmark | 50,0% / no evaluado | 46,9% | Apache 2.0 | HF |
+| qwen4-max (frontera) | no disponible | 16K en el benchmark | 37,5% / 72,5% | 62,5% / 71,9% | no disponible | Alojado |
 
-Todas las cifras de esta comparativa proceden de la model card del autor; no existen evaluaciones independientes que confirmen la comparacion.
+La comparativa se limita a los datos de la model card: Alembic-v4 con cartuchos supera a Qwen4-35B-A3B en estricto 1e-4 a 4K (55,0% frente a 12,5%) y a igualdad de 16K en el modelo base (47,5%), mientras que qwen4-max solo supera a Alembic-v4 cuando dispone de 16K de presupuesto.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son autoreportados por un autor individual y se miden con su propio verificador; no se han publicado evaluaciones independientes.
-- Repositorio recien creado con 0 descargas y 0 valoraciones en el momento de la ficha: no hay validacion comunitaria.
-- El campo de idiomas declara solo ingles; no se documenta soporte multilingue ni calidad garantizada en otros idiomas.
-- La ficha no documenta comportamiento en tool calling, function calling, agentes o razonamiento multi-paso; no asumir esas capacidades.
-- No se especifica la composicion del dataset de entrenamiento, lo que impide evaluar riesgos de sobreajuste a los verificadores utilizados por el autor.
-- Riesgo de alucinacion en codigo y demostraciones formales: aunque haya verificadores, el filtrado solo se aplica en entrenamiento; se recomienda ejecutar siempre el codigo generado y recompilar las pruebas.
-- Requisitos de hardware no estandar: el autor utiliza su propio motor (ESE) y su propio trainer para reproducir las velocidades citadas; con otros motores de inferencia el rendimiento puede diferir.
-- Los cartuchos PLE requieren comprobar su compatibilidad con el runner GGUF elegido; los datos publicados sobre telemetria dependen de ESE.
-- Licencia Apache 2.0: uso comercial permitido, pero la licencia del modelo base Qwen4-35B-A3B debe verificarse por separado antes de produccion.
-- La model card incluye terminos y referencias del ecosistema del autor (ESE, PivotRL, AnTT) cuya madurez no se documenta en el repositorio.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no evaluado en la model card; las metricas disponibles se basan en verificadores deterministas (compilador CUDA y antt) y no en evaluaciones humanas de veracidad.
+- Idioma: solo se declara ingles; no hay evidencia de rendimiento en castellano u otros idiomas.
+- Presupuesto de contexto: los resultados publicados corresponden a 4K de contexto; no hay benchmarks a 64K o 128K mas alla de las cifras de rendimiento.
+- Licencia: Apache 2.0 segun la model card; no consta la licencia del modelo base Qwen4-35B-A3B en la informacion facilitada, lo que conviene verificar antes de uso comercial.
+- Verificabilidad de las cifras: todas las metricas proceden del autor (descargas 6.395, likes 2); no se han replicado de forma independiente. El propio texto indica que los recuentos de parametros son no verificados.
+- Dependencia de componentes propietarios del autor: el despliegue optimizado depende del Expert Streaming Engine, ese-moe-trainer y los cartuchos PLE; no hay documentacion de compatibilidad con otros motores.
+- Evaluacion en kernel y demostracion formal: son tareas acotadas que no garantizan calidad en generacion de texto general, tool calling, razonamiento matematico general ni agentes.
+- Tamano del repositorio: 288 GB, considerable para descarga y despliegue.
+- Restricciones de produccion: no se documentan SLA, cuantizacion oficial alternativa, ni resultados de seguridad y robustez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xero0000/Qwen4-35B-Alembic-v3
-- Modelo base: Qwen/Qwen4-35B-A3B (no se incluye URL directa en la informacion proporcionada)
-- Repositorio del motor de inferencia: https://github.com/xero00000/expert-streaming-engine
-- Repositorio del trainer: https://github.com/xero00000/ese-moe-trainer
-- Trazas de evaluacion y verificador: carpeta `evals/` del repositorio del modelo (citada en la model card)
-- Cartuchos PLE: `cartridges/alembic_v4_cuda_triton_cartridge.gguf` y `cartridges/alembic_v4_antt_math_cartridge.gguf` (en el repositorio del modelo)
-- Video de comparacion: `media/alembic_v4_launch.mp4` (en el repositorio del modelo)
+- Modelo en Hugging Face: https://huggingface.co/xero0000/Qwen4-35B-Alembic-v4
+- Version previa: https://huggingface.co/xero0000/Qwen4-35B-Alembic-v3
+- Motor de inferencia ESE: https://github.com/xero00000/expert-streaming-engine
+- Trainer local: https://github.com/xero00000/ese-moe-trainer
+- Comunidad Discord: https://discord.gg/A7cHGupjKx
+- Cartucho CUDA/Triton: cartridges/alembic_v4_cuda_triton_cartridge.gguf (en el repositorio del modelo)
+- Cartucho antt/mates: cartridges/alembic_v4_antt_math_cartridge.gguf (en el repositorio del modelo)
+- Trazas de evaluacion: evals/launch_video_race_l1_46.json (en el repositorio del modelo)
+- Modelo base: Qwen/Qwen4-35B-A3B (referenciado en la model card; sin URL directa proporcionada)

@@ -1,95 +1,91 @@
 # Xylolabs/Spark-X2.6-4B-tt-model
 
 ## Resumen
+Spark-X2.6-4B-tt-model es un paquete de despliegue para hardware Tenstorrent Blackhole que permite ejecutar el modelo XHToken/Spark-X2.6-4B (4.000 millones de parametros) sobre un chip Blackhole P150. Lo mantiene Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent, y se apoya en `tensix-runner`, `tensix-kernels` y `ttnn==0.83.0` para exponer un servidor HTTP compatible con la API de OpenAI.
 
-Spark-X2.6-4B-tt-model es un paquete de despliegue creado por Xylolabs que permite ejecutar el modelo base XHToken/Spark-X2.6-4B (4.000 millones de parametros) sobre hardware Tenstorrent Blackhole, en concreto una unica chip P150. No se trata de un modelo nuevo, sino de una distribucion lista para produccion que incluye manifiesto, scripts de instalacion y pesos cuantizados en bfp8 (8,91 GB), servida mediante un servidor HTTP compatible con la API de OpenAI.
+El modelo subyacente es un modelo de generacion de texto de 4B con modo de razonamiento opcional (desactivado por defecto). La aportacion de este repositorio es la compilacion de pesos en formato bfp8 (8,91 GB) y la integracion con el gestor `tt-model-manager`, de forma que un usuario con una placa Blackhole P150 pueda lanzar inferencia con unos pocos comandos.
 
-El paquete combina tensix-runner y tensix-kernels sobre ttnn 0.83.0 y se integra con tt-model-manager para descargar, arrancar y verificar el modelo con comandos simples. Por su naturaleza, esta ficha se centra en el artefacto de despliegue: el modelo subyacente es un transformer de 4B para generacion de texto, pero la informacion publicada no detalla su arquitectura interna ni los datos de entrenamiento.
-
-Su relevancia es acotada pero concreta: ofrece una via reproducible para ejecutar un LLM de 4B sobre aceleradores Tenstorrent con cuantizacion bfp8 nativa, con metricas de rendimiento publicadas (TTFT de 125 ms, 47 tokens/s con un usuario) y una ventana maxima de 4.224 tokens. El proyecto es comunitario y no esta afiliado a Tenstorrent Inc.
+Es relevante porque demuestra una ruta de inferencia funcionando sobre aceleradores de tenstorrent fuera del ecosistema GPU habitual, con metricas medibles (TTFT de 125 ms, 47 tok/s a 1 usuario, ISL 512 / OSL 128) y soporte de tool calling. El bundle se actualizo el 27 de diciembre de 2026 con mejoras de manejo de resultados de herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle de arquitectura no disponible; modelo base XHToken/Spark-X2.6-4B) |
-| Parametros totales | 4B (segun el nombre del modelo) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 4.224 tokens (limite configurado en el servidor: `max_model_len = 4224`) |
-| Tipos de cuantizacion | bfp8 |
+| Arquitectura | Transformer (arquitectura interna detallada no disponible; derivada del modelo base XHToken/Spark-X2.6-4B) |
+| Parametros totales | 4.000 millones (segun nombre del modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | `max_model_len = 4224` tokens en el servidor desplegado |
+| Tipos de cuantizacion | bfp8 (Block Floating Point de 8 bits) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto: Apache-2.0; pesos sujetos a la licencia del modelo base: Apache-2.0) |
-| Formato de pesos | Pesos bfp8 cargados desde el repositorio complementario (8,91 GB); safetensors/GGUF no confirmado en la informacion disponible |
+| Licencia | Apache-2.0 (scripts y manifiesto; pesos bajo Apache-2.0 heredados de XHToken/Spark-X2.6-4B) |
+| Formato de pesos | bfp8 en directorio `bfp8/`, 8,91 GB (checkpoint `8766860fe81b`); no safetensors ni GGUF en este paquete |
 
 ## Arquitectura y entrenamiento
+El paquete no documenta la arquitectura interna del modelo base. Se sabe que es un transformer de 4.000 millones de parametros con un modo de razonamiento opcional activable mediante `chat_template_kwargs.enable_thinking` (la model card menciona etiquetas think). La inferencia se ejecuta con `tensix-runner` y `tensix-kernels` sobre `ttnn==0.83.0`, con las revisiones fijadas en `install.sh`.
 
-El modelo base XHToken/Spark-X2.6-4B es un modelo de generacion de texto de 4B parametros. La model card del paquete de despliegue no documenta la arquitectura interna (tipo de atencion, capas, dimensiones), el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se publican detalles sobre innovaciones tecnicas del modelo base.
-
-Lo que si esta documentado es la infraestructura de ejecucion: los pesos se compilan y ejecutan mediante tensix-runner y tensix-kernels sobre ttnn 0.83.0, con cuantizacion bfp8 (formato de coma flotante de 8 bits nativo de Tenstorrent) y una compilacion inicial de kernels TT-NN que tarda aproximadamente 7 minutos, seguida de arranques posteriores de unos 48 segundos. La ejecucion se realiza en una chip Blackhole P150, medida en un QuietBox 2 con 4 chips Blackhole p300c a 180 W de TDP.
+Los pesos se cuantizan a bfp8 (Block Floating Point), un formato de 8 bits que reduce el peso a 8,91 GB, apto para caber en la memoria de un solo chip Blackhole P150. No se publican detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni sobre fases de RLHF/DPO en la informacion disponible.
 
 ## Capacidades
-
-- Generacion de texto en modo unico (servidor OpenAI-compatible con `max_num_seqs = 1`).
-- Soporte de herramientas (tool calling): la model card incluye el comando de verificacion `tt-model check --tools`.
-- Razonamiento y codigo: no hay informacion publicada que documente capacidades especificas; dependen del modelo base XHToken/Spark-X2.6-4B.
-- Multilingue: no disponible.
-- Modo thinking, vision y audio: no disponibles.
-- Despliegue mediante API HTTP compatible con OpenAI en el puerto 20000.
+- Generacion de texto en un servidor HTTP compatible con la API de OpenAI.
+- Tool calling / function calling nativo: el paquete admite `tt-model check --tools` y, segun el changelog, devuelve resultados de herramientas en el formato propio del modelo y conserva las etiquetas de herramientas en las respuestas.
+- Modo de razonamiento opcional activable por peticion (`enable_thinking`), desactivado por defecto.
+- Diferenciacion de errores: rechaza peticiones mal formadas con mensajes claros.
+- Concurrencia limitada: el servidor es de peticion unica (`max_num_seqs = 1`).
+- Capacidades multilingues: no disponibles en la documentacion.
+- Vision, audio o multimodal: no soportado (pipeline text-generation).
 
 ## Casos de uso
-
-- Inferencia local sobre aceleradores Tenstorrent: el paquete permite ejecutar un modelo de 4B en una chip Blackhole P150 mediante `tt-model serve`, idoneo para entornos con hardware Tenstorrent y requisitos de soberania o control del stack.
-- Prototipado de aplicaciones con API OpenAI: al exponer un servidor HTTP compatible, se puede conectar un cliente estandar (SDKs de OpenAI) y cambiar el endpoint al modelo local sin modificar el codigo de aplicacion.
-- Asistentes conversacionales de un solo usuario: con `max_num_seqs = 1` y 4.224 tokens de contexto, es adecuado para herramientas personales, scripts de escritorio o asistentes CLI donde hay una peticion activa a la vez.
-- Soporte de funciones y agentes sencillos: la verificacion `--tools` indica soporte de tool calling, suficiente para cadenas de una o varias llamadas en tareas de automatizacion de bajo volumen.
-- Evaluacion comparativa frente a GPU: las metricas de TTFT (125 ms) y throughput (47,06 tokens/s) permiten medir la viabilidad de Blackhole frente a aceleradores convencionales en tareas de inferencia interactiva.
-- Entorno de investigacion y docencia: la reproducibilidad del paquete (commits fijados en `install.sh`, `ttnn==0.83.0`) facilita experimentos educativos o de investigacion sobre cuantizacion bfp8 y ejecucion sobre tenstorrent.
-- Servicio de generacion de texto por lotes con un solo usuario: adecuado para pipelines internos de resumen o clasificacion de baja concurrencia donde el coste energetico (63,2 W medidos) sea relevante.
+- Despliegue en placas Tenstorrent Blackhole P150: ejecutar inferencia de un modelo 4B en hardware especializado sin GPU, mediante `tt-model pull` y `tt-model serve`, algo util para pruebas academicas o entornos aislados donde no hay CUDA.
+- Prototipos de agentes con tool calling: activar `tt-model check --tools` para validar el bucle de seleccion de funciones y verificacion de resultados en respuesta; el changelog documenta soporte explicito.
+- Tareas de razonamiento con modo thinking: activar `enable_thinking` por peticion para obtener cadenas de razonamiento en problemas de logica o matematicas sencillos, dentro del limite de 4.224 tokens de contexto.
+- Evaluacion comparativa de cuantizacion bfp8: comparar la fidelidad de las respuestas frente al modelo base original (siguiendo los KL divergence y answer-check accuracy enlazados en el modelo `Xylolabs/Spark-X2.6-4B-Tenstorrent-Tensix`).
+- Automatizacion de pruebas de calidad en CI de modelos: el servidor HTTP unico permite scripts reproducibles para verificar que un cambio en `tensix-kernels` no degrada la generacion.
+- Servidor de desarrollo personal: con 47 tok/s a un usuario y 125 ms de TTFT, el modelo queda dentro de un rango aceptable para asistencia en tiempo real de un unico operador, por ejemplo en un entorno de investigacion interna.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se publican metricas de inferencia medidas en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0):
-
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | Prompt processing | Generacion (tok/s) | Potencia (W) | J/tok | Notas |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 125,0 | 4.096,6 tok/s | 47,06 | 63,2 | 1,307 | 1 chip bfp8 (d4096: 45,09) |
+| p150 | 512 | 128 | 1 | 125,0 | 4.096,6 | 47,06 | 63,2 | 1,307 | 1 chip bfp8 (d4096: 45,09) |
 
-El autor remite a Xylolabs/Spark-X2.6-4B-Tenstorrent-Tensix para datos de divergencia KL y exactitud en comprobaciones de respuesta.
+Medido en QuietBox 2 (4 placas Blackhole p300c, TDP 180 W, `ttnn==0.83.0`). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Hardware: una chip Tenstorrent Blackhole P150; Linux x86_64; TT-KMD >= 2.11; tt-model-manager; SFPI 7.96.0 (se provisiona si es necesario en el venv del bundle).
-- Pesos: 8,91 GB en bfp8; descarga mediante `tt-model pull ... --with-weights`.
-- VRAM: no disponible en el sentido de VRAM convencional; el modelo se ejecuta sobre la memoria de la chip Blackhole.
-- GPU: no aplica; el paquete esta orientado a Tenstorrent Blackhole, no a GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: no disponible (no se documenta ejecucion sobre GPU en esta informacion).
-- Opciones de despliegue: tt-model-manager (`tt-model serve`), servidor HTTP compatible con OpenAI en el puerto 20000, ttnn 0.83.0, tensix-runner y tensix-kernels. vLLM aparece como etiqueta del modelo, pero no se documenta su uso en la card.
-- Concurrencia: una sola peticion simultanea (`max_num_seqs = 1`); contexto maximo de 4.224 tokens.
-- Arranque: primera ejecucion ~7 minutos (compila kernels TT-NN) en 4 nucleos de Ryzen 9 9950X; siguientes ~48 segundos.
-- Consumo: 63,2 W medidos en el perfil p150.
+- Chip Tenstorrent Blackhole P150 (1 unidad) como minimo.
+- Sistema operativo Linux x86_64.
+- Controlador TT-KMD >= 2.11.
+- `tt-model-manager` instalado y SFPI 7.96.0 (que `install.sh` instala en el venv del bundle si falta).
+- Entorno de referencia: QuietBox 2 con 4 placas Blackhole p300c (TDP 180 W) y CPU Ryzen 9 9950X (si bien el primer arranque compila kernels TT-NN; el siguiente tardo 48 s en 4 nucleos).
+- No requiere GPU NVIDIA; no es aplicable VRAM/GGUF/llama.cpp/vLLM clasicos en este paquete, aunque se etiqueta con vllm por compatibilidad de formatos.
+- Memoria: peso bfp8 de 8,91 GB, mas contexto; debe caber en la SRAM/DRAM disponible del chip Blackhole P150.
+- Latencia observada: TTFT 125 ms con ISL 512; 47,06 tok/s de generacion; 63,2 W y 1,307 J por token.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni resultados de calidad para situarlo frente a alternativas de 4B como Qwen, Llama o Gemma; la comparacion solo cabria en terminos de hardware y despliegue, no de rendimiento del modelo.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---:|---|---|---|
+| Xylolabs/Spark-X2.6-4B-tt-model | 4B | 4.224 | Apache-2.0 | Hugging Face (bundle bfp8) | Despliegue especifico para Blackhole P150 |
+| XHToken/Spark-X2.6-4B | 4B | no disponible | Apache-2.0 | Hugging Face | Modelo base original, puede ejecutarse en GPU convencionales |
+| Xylolabs/Spark-X2.6-4B-Tenstorrent-Tensix | 4B | no disponible | Apache-2.0 | Hugging Face | Contiene pesos bfp8 y metricas KL |
+
+No se dispone de datos publicos sobre modelos de 4B comparables con rendimiento medido en esta ficha, por lo que la comparativa se limita a las variantes del mismo modelo.
 
 ## Limitaciones y advertencias
-
-- Servidor monousuario: `max_num_seqs = 1` impide atender peticiones concurrentes.
-- Ventana de contexto corta: `max_model_len = 4224` limita tareas que requieran contextos largos.
-- Primera puesta en marcha lenta: la compilacion de kernels TT-NN requiere unos 7 minutos; el arranque en frio no es inmediato.
-- Dependencias estrictas: TT-KMD >= 2.11, Linux x86_64, ttnn 0.83.0 y commits fijados en `install.sh`; actualizar componentes puede romper la compatibilidad.
-- Sesgos y alucinaciones: no hay informacion publicada sobre sesgos del modelo base ni tasas de alucinacion; deben evaluarse antes de produccion.
-- Idiomas: no disponibles; no se puede asumir cobertura multilingue sin verificar el modelo base.
-- Licencia: scripts y manifiesto Apache-2.0; los pesos siguen la licencia de XHToken/Spark-X2.6-4B (Apache-2.0). Debe verificarse la licencia y las condiciones de uso comercial del modelo base.
-- Soporte: proyecto comunitario independiente; no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc. Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Ausencia de benchmarks de calidad: no se publican MMLU, HumanEval ni GSM8K, lo que impide validar su rendimiento frente a alternativas.
+- Servidor pensado para peticion unica (`max_num_seqs = 1`), por lo que no escala a carga multiusuario concurrente.
+- Ventana de contexto efectiva restringida a `max_model_len = 4224` tokens, suficiente para tareas cortas pero no para documentos extensos.
+- La primera ejecucion compila los kernels TT-NN; la puesta en marcha inicial puede tardar varios minutos.
+- Requiere hardware Tenstorrent Blackhole P150 especifico y Linux x86_64 con TT-KMD >= 2.11; no hay soporte documentado para otras GPU o sistemas operativos.
+- Las etiquetas think y el modo razonamiento estan desactivados por defecto; si el solicitante no pasa `enable_thinking`, no se obtiene cadena de razonamiento.
+- Riesgo de alucinacion y sesgos: no evaluado ni documentado en la card; el modelo base pesa 4B parametros, lo que habitualmente implica mayor propension a errores factuales que modelos mas grandes.
+- Idiomas y sesgos culturales: no disponibles, por lo que debe validarse el comportamiento en castellano antes de uso en produccion.
+- Aviso de marca: proyecto comunitario de Xylolabs, no afiliado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas suyas.
+- Descargas y validacion en el momento de la consulta: 0 descargas y 0 likes, por lo que no hay evidencia publica de uso en produccion; conviene auditar el bundle antes de desplegarlo en entornos criticos.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Spark-X2.6-4B-tt-model
+- Hugging Face del paquete: https://huggingface.co/Xylolabs/Spark-X2.6-4B-tt-model
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Pesos Tenstorrent/Tensix: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Tenstorrent-Tensix
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq (activos del autor): https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Pesos y metricas: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Tenstorrent-Tensix
+- `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
+- Repo de cuantizacion (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- `tt-model-manager`: https://github.com/tenstorrent/tt-model-manager

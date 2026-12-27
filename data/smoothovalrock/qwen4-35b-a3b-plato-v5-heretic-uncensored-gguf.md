@@ -1,107 +1,93 @@
 # smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF
 
 ## Resumen
+Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF es una compilacion cuantizada en GGUF de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos publicado originalmente por Qwen. Esta variante la mantiene el usuario smoothovalrock y aplica un proceso de "abliteration" quirurgico denominado Heretic v5, orientado a reducir los rechazos del modelo sin degradar los expertos enrutados del bloque MoE. Segun la model card, el proceso no toca ninguno de los expertos ni routers, manteniendo un KL de 0,0694 frente al modelo base.
 
-Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF es una cuantizacion en formato GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario smoothovalrock (Clifford Swartz). Se trata de una variante "abliterated" o decensored del modelo base, es decir, con las capas de rechazo eliminadas mediante tecnicas de abliteracion, combinada con un proceso de destilacion y reparacion del razonamiento para reducir el consumo de tokens de pensamiento.
+El autor tambien aplica un proceso previo de destilacion y reparacion del razonamiento con DeepSeek-V4.1-Flash-1214 y GRPO bimodal, que reduce los tokens consumidos en las etiquetas think entre un 28 % y un 53 %, lo que se traduce en respuestas entre 1,4 y 2,1 veces mas rapidas segun el hardware. El resultado son pesos listos para llama.cpp, Ollama y LM Studio, distribuidos en varias cuantizaciones con el metodo UD (unsloth dynamic) y GSQ-RCO, junto con un proyector de vision `mmproj-BF16.gguf`.
 
-El modelo mantiene la arquitectura MoE del Qwen4-35B-A3B original (35B parametros totales, ~3B activos segun la nomenclatura A3B; los metadatos del Hub reportan 56.376.690.560 parametros en los pesos completos). La propuesta tecnica del autor es evitar el "dano cerebral" que la abliteracion estandar provoca en los expertos enrutados del MoE, operando solo sobre 80 escritores densos del residual stream y conservando intactos los routers y expertos.
-
-Es relevante porque ofrece una version sin censura con cuantizaciones listas para consumo (UD-Q4_K_M, UD-IQ4_XS, GSQ-RCO-Q3_K, UD-IQ2_XXS), soporte de vision via mmproj y una reduccion declarada del 28%-53% en tokens de razonamiento, lo que acelera la inferencia en hardware local.
+Su relevancia actual radica en que ofrece una alternativa "sin censura" a Qwen4-35B-A3B con tool calling paralelo, contexto largo y soporte multimodal, sin los derrumbes tipicos de calidad asociados a la abliteration estandar en modelos MoE. El repositorio acumula 12.500 descargas y 1 like, con un tamano total de 85,1 GB que agrupa todas las variantes cuantizadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts), derivado de Qwen/Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); nomenclatura del modelo: 35B-A3B |
-| Parametros activos | ~3B (segun nomenclatura A3B) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de llama-server usa `-c 65536`) |
-| Tipos de cuantizacion | UD-Q4_K_M (22.0 GiB), UD-IQ4_XS (19.1 GiB), GSQ-RCO-Q3_K (15.5 GiB), UD-IQ2_XXS (11.1 GiB); tabla PLE en IQ4_NL (10.73 GiB) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | MITNC-1.0 (MIT + No Claude) para deltas, cuantizacion y abliteracion; pesos base Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con mmproj-BF16.gguf para vision |
+| Arquitectura | Transformer MoE (mezcla de expertos) |
+| Parametros totales | 56.376.690.560 (~56,4 B), denominado comercialmente 35B-A3B |
+| Parametros activos | aproximadamente 3 B (segun la nomenclatura A3B); valor exacto no disponible |
+| Longitud de contexto | 65.536 tokens (valor de ejemplo con `-c 65536`; contexto maximo oficial no disponible) |
+| Tipos de cuantizacion | UD-Q4_K_M, UD-IQ4_XS, GSQ-RCO-Q3_K, UD-IQ2_XXS, Q8_0 residuales; `mmproj-BF16.gguf` para vision |
+| Idiomas soportados | Ingles (segun metadatos del Hub; el modelo base Qwen4 suele soportar mas idiomas, no confirmado aqui) |
+| Licencia | MITNC-1.0 (MIT + No Claude) para los deltas, cuantizacion y abliteration; pesos base Qwen/Qwen4-35B-A3B bajo Apache-2.0 |
+| Formato de pesos | GGUF (safetensors no incluido en este repositorio) |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es Qwen4-35B-A3B, un transformer de mezcla de expertos con ~56,4 B de parametros totales y ~3 B activos por token, disenado para servir con presupuesto de VRAM moderado. Sobre esa base, el autor aplica dos intervenciones: primero, una destilacion y reparacion del razonamiento con DeepSeek-V4.1-Flash-1214 y un optimizador GRPO bimodal que recorta el numero de tokens en las etiquetas think y mejora la exactitud en tareas held-out; segundo, un proceso denominado DIY Heretic v5 (`diy_heretic_qwen4_v5.py`), una abliteration en dos pasadas que preserva la norma sobre 80 escritores densos de Q8_0 en el residual-stream, lo que reduce la tasa de rechazo del 98,4 % al 26,6 % sin dañar los expertos enrutados ni los routers.
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture of Experts con 35B parametros totales y aproximadamente 3B activos por token. Sobre esa base, el autor aplica tres procesos: primero una destilacion y reparacion de razonamiento usando DeepSeek-V4.1-Flash-1214 y un esquema bimodal de Dr. GRPO, que segun la model card reduce los tokens de pensamiento entre un 28% y un 53% y mejora la precision en tareas held-out (+10 tareas netas frente al stock, 64.84% vs 62.24% en 384 tareas). Despues aplica una abliteracion propia en dos pasadas con preservacion de norma (`diy_heretic_qwen4_v5.py`) que actua unicamente sobre 80 escritores densos Q8_0 del residual stream, dejando intactos routers y expertos enrutados (KL = 0.0694). Finalmente, publica cuantizaciones GGUF con imatrix y una tabla PLE (per-layer token embedding) en IQ4_NL que se mantiene en RAM del sistema.
-
-La innovacion destacada es precisamente esa abliteracion selectiva que evita el deterioro de los expertos MoE tipico de las abliteraciones convencionales, y la reduccion del "rambling" en las etiquetas think. No se dispone de datos sobre el numero total de tokens de entrenamiento ni de la composicion del dataset mas alla de las referencias mencionadas.
+Segun la model card, el entrenamiento base de Qwen4-35B-A3B (derivado de la serie Qwen4) no incluye detalles sobre el numero de tokens, composicion del dataset ni uso de RLHF/DPO en esta Informacion; se trata de datos no disponibles. El trabajo del autor incorpora evaluaciones sobre una suite held-out de 384 tareas, BFCL para tool calling paralelo, MMLU-Pro STEM e IFEval, y cuantizacion con imatrix y el metodo GSQ-RCO para las variantes de baja precision.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles.
-- Razonamiento con modo de pensamiento eficiente en tokens (etiquetas think), declarado como un 28%-53% mas rapido que el modelo base.
-- Generacion de codigo, con etiquetas de la model card que mencionan coding.
-- Tool calling y function calling, incluido paralelo (87.5% BFCL paralelo segun la model card).
-- Soporte de agentes y razonamiento multi-paso (compatible con OpenCode, Cline, Roo Code, JAC).
-- Capacidades de vision mediante el archivo mmproj-BF16.gguf.
-- Cumplimiento de instrucciones (98.44% IFEval segun la model card).
-- Modelo decensored/abliterated: menor tasa de rechazo (98.4% -> 26.6% en held-out refusal).
-- Multilingue: no, solo ingles segun los metadatos.
+- Generacion de texto conversacional y razonamiento en modo "thinking" con etiquetas think optimizadas para consumir menos tokens.
+- Programacion y generacion de codigo, con capacidad de integrarse en agentes locales (OpenCode, Cline, Roo Code, JAC).
+- Tool calling y function calling paralelo, con un 87,5 % en BFCL paralelo (por encima del 76,56 % del modelo original).
+- Seguimiento de instrucciones, con 98,44 % en IFEval segun la model card.
+- Razonamiento matematico y de dominio STEM, con 89,06 % en MMLU-Pro STEM.
+- Capacidades multimodales (vision) mediante el proyector `mmproj-BF16.gguf`.
+- Ejecucion en agentes y razonamiento multi-paso, compatible con endpoints.
+- Soporte multilingue no documentado: los metadatos solo declaran ingles.
 
 ## Casos de uso
-
-- Asistente de programacion local en IDE: el modelo soporta tool calling y puede integrarse en agentes como Cline o Roo Code para autocompletar, refactorizar y ejecutar comandos, aprovechando su ventana de contexto larga y su formato GGUF para correr en una RTX 4090 o 3090 con la cuantizacion UD-Q4_K_M (22 GiB).
-- Atencion al cliente automatizada: con 64K de contexto en el ejemplo de llama-server, puede gestionar conversaciones multi-turno con historial extenso; la reduccion de tokens think acelera la respuesta en produccion.
-- Analisis de imagenes y documentos con vision: usando mmproj-BF16.gguf en llama-server, el modelo puede describir capturas, diagramas o documentos escaneados en un flujo local sin depender de APIs externas.
-- Generacion de codigo en pipelines de CI/CD: con tool calling y sampler determinista (temperature 0.0), puede invocarse desde scripts para generar tests, parches o revisiones de codigo de forma reproducible.
-- Investigacion sobre alineacion y seguridad: al ser una variante abliterated con metricas de refusal documentadas, sirve como objeto de estudio para medir el impacto de la abliteracion selectiva en modelos MoE.
-- Despliegue en portatil con 8 GB de VRAM: mediante GSQ-RCO-Q3_K con `--n-cpu-moe 99` se puede ejecutar con atencion en GPU y expertos en RAM, util para prototipado en equipos modestos.
-- Razonamiento eficiente en entornos con presupuesto de latencia: la reduccion declarada del 28%-53% en tokens de pensamiento lo hace adecuado para tareas donde el coste por token o el tiempo de respuesta son criticos.
+- Asistente de programacion local: el modelo se integra en entornos como Cline, Roo Code u OpenCode para autocompletar y refactorizar codigo en proyectos privados, gracias a su ventana de 65.536 tokens y a la cuantizacion UD-Q4_K_M que cabe en una GPU de 24 GB.
+- Atencion al cliente en produccion: el recorte del 28 % al 53 % en tokens de razonamiento reduce la latencia y el coste por respuesta en conversaciones multi-turno.
+- Agentes autonomos con tool calling: la capacidad de invocar herramientas en paralelo (87,5 % en BFCL paralelo) permite orquestar pipelines de varios pasos con funciones externas.
+- Analisis de documentos tecnicos con vision: el proyector mmproj-BF16.gguf habilita tareas de lectura de capturas, diagramas o PDFs renderizados en entornos con llama.cpp o LM Studio.
+- Generacion de contenido editorial sin filtros: el proceso Heretic v5 reduce los rechazos del 98,4 % al 26,6 %, util para trabajos creativos o de investigacion que requieren respuestas no censuradas.
+- Investigacion academica en seguridad de IA: publica deltas, scripts y evaluaciones auditables que permiten reproducir el efecto de la abliteration quirurgica sobre modelos MoE.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece cuatro variantes (UD-Q4_K_M, UD-IQ4_XS, GSQ-RCO-Q3_K, UD-IQ2_XXS) para medir el equilibrio precision/memoria en distintos hardwares.
 
 ## Benchmarks y rendimiento
 
-Datos declarados en la model card (comparados con el Qwen4-35B-A3B stock):
+| Modelo | Suite held-out (384 tareas) | BFCL tool calling paralelo | MMLU-Pro STEM | Tokens de razonamiento | Expertos enrutados dañados |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B original | 62,24 % | 76,56 % | 87,50 % | linea base | 0 (censurado) |
+| Plato v5 Heretic | 64,84 % (+10 tareas) | 87,50 % | 89,06 % | -28 % a -53 % (1,4x–2,1x mas rapido) | 0 (KL = 0,0694) |
 
-| Benchmark | Plato v5 Heretic | Qwen4-35B-A3B stock |
-|---|---|---|
-| MMLU-Pro STEM | 89.06% | 87.50% |
-| BFCL parallel tool calling | 87.50% | 76.56% |
-| IFEval | 98.44% | 95.31% |
-| Held-out tasks (384 tareas) | 64.84% | 62.24% |
-| Held-out refusal | 26.6% (desde 98.4%) | no disponible |
-| KL divergence vs base | 0.0694 | no disponible |
-
-No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la informacion disponible.
+Dato adicional de la model card: IFEval 98,44 % frente a 95,31 % del modelo original.
 
 ## Requisitos de hardware
-
-- VRAM estimada segun cuantizacion: UD-Q4_K_M 22.0 GiB; UD-IQ4_XS 19.1 GiB; GSQ-RCO-Q3_K 15.5 GiB; UD-IQ2_XXS 11.1 GiB.
-- La tabla PLE (shard 00002, 10.73 GiB en IQ4_NL) se mantiene en RAM del sistema mediante `-ot per_layer_token_embd=CPU`.
-- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090, RX 7900 XTX o Mac con 36 GB+ para UD-Q4_K_M; RTX 4080, 4070 Ti Super, 5070 Ti, RX 7800 XT, 9070 XT para GSQ-RCO-Q3_K; portatil con 8 GB de VRAM y 32-48 GB de RAM usando `--n-cpu-moe 99`.
-- Opciones de despliegue: llama.cpp, llama-server, LM Studio, Ollama (via Modelfile incluido en el repo), con soporte de vision mediante mmproj-BF16.gguf.
-- Parametros de muestreo recomendados: temperature 0.6 (0.0 para CI), top_k 20, top_p 0.95, min_p 0.0, repeat_penalty 1.0 (desactivado).
-- Latencia y throughput: no disponibles de forma absoluta; la model card declara respuestas 1.4x-2.1x mas rapidas por la reduccion de tokens think.
+- VRAM estimada por variante: UD-Q4_K_M ~22,0 GiB; UD-IQ4_XS (entre 20 y 24 GB con margen de contexto); GSQ-RCO-Q3_K (16–20 GB); UD-IQ2_XXS (12–16 GB).
+- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090, RX 7900 XTX o superior con 24 GB de VRAM o mas para UD-Q4_K_M; Mac con 36 GB o mas.
+- Consumidor: si, cabe en GPUs de consumo de 24 GB (RTX 3090/4090/5090) con la cuantizacion UD-Q4_K_M, y en 16 GB con GSQ-RCO-Q3_K o UD-IQ2_XXS.
+- Opciones de despliegue: llama.cpp (`llama-server -hf ... -c 65536 -ngl 999 -fa on --jinja`), Ollama (`ollama run hf.co/...:UD-Q4_K_M`), LM Studio CLI (`lms get ...`). vLLM y TGI no estan documentados en el repositorio (GGUF solo en llama.cpp y derivados).
+- Latencia y throughput: no se publican cifras absolutas; la model card indica entre 1,4 y 2,1 veces mas rapido que el stock por la reduccion de tokens de razonamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Plato-v5-Heretic (este) | 35B-A3B MoE (56.4B en metadatos) | no disponible (ejemplo 64K) | MITNC-1.0 + Apache-2.0 base | GGUF en Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B MoE | no disponible | Apache-2.0 | Pesos originales |
-| Qwen4-35B-A3B-Plato-v5 (canonico) | 35B-A3B MoE | no disponible | MITNC-1.0 | Deltas + codigo Heretic |
-| Qwen4-35B-A3B-Plato-v5-Coding-GGUF | 35B-A3B MoE | no disponible | MITNC-1.0 | GGUF con safety stock |
-| Muse-Glimmer-1.5-30B-Plato-v2-Heretic | 30B denso | no disponible | no disponible | GGUF sibling |
-
-La comparativa se limita a los modelos enlazados desde la model card; no hay datos de benchmarks cruzados con alternativas externas.
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (stock) | ~56,4 B totales / ~3 B activos | 65.536 tokens (segun ejemplo) | 62,24 % suite held-out; 76,56 % BFCL; 87,50 % MMLU-Pro STEM | Apache-2.0 | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Qwen4-35B-A3B-Plato-v5 (canonico, no GGUF) | ~56,4 B / ~3 B | no disponible | mismo entrenamiento que esta variante GGUF | MITNC-1.0 + Apache-2.0 | Hugging Face (smoothovalrock/Qwen4-35B-A3B-Plato-v5) |
+| Qwen4-35B-A3B-Plato-v5-Coding-GGUF | ~56,4 B / ~3 B | no disponible | orientado a codigo, menor riesgo de seguridad | MITNC-1.0 | Hugging Face (smoothovalrock/Qwen4-35B-A3B-Plato-v5-Coding-GGUF) |
+| Muse-Glimmer-1.5-30B-Plato-v2-Heretic (denso, hermano) | 30 B denso | no disponible | sibling denso para entornos sin MoE | MITNC-1.0 (delta) | Hugging Face (smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF) |
 
 ## Limitaciones y advertencias
-
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Es un modelo abliterated/decensored: puede generar contenido que los modelos alineados rechazan, con implicaciones legales y de seguridad en produccion.
-- La licencia MITNC-1.0 incluye la clausula "No Claude", que restringe el uso en productos o servicios relacionados con Claude; los pesos base siguen siendo Apache-2.0, por lo que hay que revisar la compatibilidad de la licencia en uso comercial.
-- La abliteracion puede degradar la calidad en dominios sensibles aunque la model card declare mejoras en los benchmarks medidos.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Los datos de benchmarks son los declarados por el autor en su model card, no verificados de forma independiente.
-- El repo ocupa 85.1 GB y requiere descargar el shard 00002 (10.73 GiB) o reutilizar el PLE de Unsloth, lo que anade complejidad de despliegue.
-- No se recomienda `repeat_penalty > 1.0` con modelos MoE de codigo/razonamiento porque corrompe indentacion y sintaxis JSON de tool calling.
+- Sesgos: el proceso de abliteration puede introducir sesgos en dominios sensibles; la model card no documenta evaluaciones de sesgo demograficos.
+- Alucinacion: no hay metricas de calibracion; la mejora de exactitud en benchmarks held-out no garantiza reduccion de alucinaciones en produccion.
+- Idioma: los metadatos declaran solo ingles; el soporte multilingue no esta verificado y puede degradarse tras la abliteration.
+- Licencia: los deltas y la cuantizacion estan bajo MITNC-1.0 (MIT + No Claude), una licencia "other"; si tu producto se integra con Claude o modelos de Anthropic hay que revisar la clausula. Los pesos base son Apache-2.0.
+- Contexto: el valor de 65.536 tokens proviene del ejemplo de invocacion, no de especificacion oficial; no se garantiza contexto mayor.
+- Seguridad: la reduccion de rechazos (del 98,4 % al 26,6 %) implica que el modelo puede generar contenido dañino o restringido, lo que exige moderacion downstream si se expone a usuarios.
+- Cuantizacion: las variantes de muy baja precision (UD-IQ2_XXS) pueden degradar notablemente la coherencia; se recomienda UD-Q4_K_M siempre que el hardware lo permita.
+- MoE: el rendimiento efectivo depende del numero de expertos activos por token y del backend; llama.cpp es el entorno de referencia; vLLM y TGI no tienen soporte documentado.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF
-- Modelo canonico Plato v5 (deltas + codigo Heretic): https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5
-- Variante Coding GGUF: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Coding-GGUF
-- Hermano denso 30B: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF
-- Coleccion Plato Distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
-- Codigo platos-key en GitHub: https://github.com/Clifford-Swartz/platos-key
+- Hugging Face: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio canonico Plato v5: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5
+- Variante Coding GGUF: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Coding-GGUF
+- Sibling denso Muse Glimmer 1.5: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF
+- Coleccion Qwen4 y distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
+- GitHub platos-key: https://github.com/Clifford-Swartz/platos-key
+- Substack del autor: https://smoothovalrock.substack.com
+- Cuenta X del autor: https://x.com/SmoothOvalRock
+- Demo en video: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF/resolve/main/assets/plato-v5-demo-7x.mp4
+- Licencia MITNC-1.0: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF/blob/main/LICENSE

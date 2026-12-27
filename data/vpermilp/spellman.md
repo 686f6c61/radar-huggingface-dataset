@@ -2,103 +2,121 @@
 
 ## Resumen
 
-spellman es un modelo de detección de idioma optimizado para texto cirílico, desarrollado por vpermilp. No es un transformer generativo, sino un clasificador de texto basado en fastText con una innovación notable: la red entrenada se pliega algebraicamente en una única tabla de búsqueda int8 de 7,9 MB, de modo que la inferencia consiste en búsquedas de hash sin multiplicaciones de matrices. Cubre 30 idiomas: 21 de escritura cirílica (incluyendo lenguas minoritarias como yakuto, tuvano, udmurto, komi, mari, osetio o checheno), 5 latinos (inglés, español, francés, portugués, alemán) y 4 enrutados por script sin columnas propias (mandarín, japonés, hindi, árabe).
+spellman es un detector de idioma multilingüe desarrollado por vpermilp que cubre 42 idiomas, con un sesgo explícito hacia lenguas de escritura cirílica poco representadas (yakuto, tuvano, udmurto, komi, mari, osetio, checheno, entre otras). El modelo se distribuye como un runtime en Rust (`spellman` / `spellman-detector`) y un artefacto de pesos en Hugging Face de solo 8,39 MB, empaquetado como una única tabla de consulta en int8.
 
-El problema que resuelve es concreto: los detectores de idioma convencionales fallan en textos cortos, tuits, comentarios y pares cercanos como ruso/ucraniano. spellman reporta un 98,74% de precisión en un mix retenido de 718.647 filas, un 95,06% en textos de 20 caracteres o menos y un 72,04% en palabras sueltas, con un rendimiento de aproximadamente 3,3 µs por documento en un núcleo de CPU (unos 0,5 µs en 14 núcleos sobre Apple M4 Max).
+Su relevancia radica en dos factores. Primero, la cobertura: la mayoría de detectores comerciales desconocen más de veinte lenguas cirílicas, y spellman las modela de forma explícita junto con detección sensible a la escritura (`kaz_Cyrl` frente a `kaz_Latn`, `srp_Cyrl` frente a `srp_Latn`, etc.). Segundo, la eficiencia: la red entrenada se pliega algebraicamente en una tabla `[262145 × 32]` de int8 con una escala f32 por columna, de modo que la inferencia consiste en búsquedas en tabla sin multiplicaciones de matrices, con 0,38 µs por documento en un núcleo de Apple M4 Max.
 
-Es relevante ahora por su eficiencia extrema y su cobertura de lenguas cirílicas de bajos recursos, un nicho desatendido por los detectores dominantes. El modelo se consume a través del runtime Rust del proyecto (crate o CLI), no como checkpoint autónomo, porque el featurizador vive en el runtime.
+La versión actual es la v17 (24 de diciembre de 2026), que amplía la v16 de 30 a 42 idiomas: 32 columnas entrenadas y 10 idiomas enrutados por escritura sin columnas propias.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | fastText plegado en tabla de búsqueda int8 (clasificador lineal sobre n-gramas con hash) |
-| Parametros totales | 7.864.410 (tabla P de 262145×30 más escalas y sesgo) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (clasificación por documento, sin ventana definida) |
-| Tipos de cuantizacion | int8 con escalas f32 por columna de idioma (formato único de distribución) |
-| Idiomas soportados | 30: 21 cirílicos, 5 latinos y 4 enrutados por script |
+| Arquitectura | Clasificador lineal de n-gramas plegado en tabla de consulta (estilo fastText), sin matmul en inferencia |
+| Parámetros totales | 8.388.704 (según metadatos del Hub; tabla `P` de 262145×32 en int8 más 32 escalas f32 y 32 sesgos) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada por documento con características de n-gramas de caracteres 1-5, palabras completas y bigramas de palabras |
+| Tipos de cuantización | int8 (tabla plegada con una escala f32 por columna de idioma); el resto de variantes (f16, int8-row, fp8) fueron eliminadas del repositorio el 2026-10-01 |
+| Idiomas soportados | 42: 21 de escritura cirílica, 11 latinos y 10 enrutados por escritura (ver detalle abajo) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (model.safetensors) más model.json como contrato del runtime |
+| Formato de pesos | safetensors (`model.safetensors`) más contrato de runtime `model.json` |
+
+Idiomas entrenados en cirílico (21): ruso, ucraniano, bielorruso, búlgaro, macedonio, serbio (cirílico y latino), kazajo (cirílico y latino), kirguís, tayiko, uzbeko (cirílico y latino), tártaro, bashkir, chuvasio, yakuto, tuvano, mongol, osetio, checheno, udmurto, mari de pradera y komi-zyrian.
+
+Idiomas entrenados en latino (11): inglés, español, francés, portugués, alemán, azerbaiyano (latino y cirílico), turco, italiano, polaco, turcomano (latino y cirílico) y rumano.
+
+Idiomas enrutados por escritura sin columna de modelo (10): mandarín, japonés, hindi, árabe, armenio, georgiano, coreano, griego, hebreo y tailandés.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de idioma tipo fastText: características consistentes en n-gramas de caracteres de orden 1 a 5, claves de palabra completa y de bigrama de palabras, con canonicalización previa, proyectadas mediante hash con signo (fmix32) en 2^18 cubos. La red entrenada se pliega algebraicamente en una sola tabla de pesos P de dimensión 262145×30, almacenada como int8 con una escala f32 por columna de idioma y un sesgo de clase. La inferencia es pura búsqueda en tabla, sin matmul, lo que explica la latencia de microsegundos. El archivo model.json define el orden de idiomas, la semilla e identificador de hash, la configuración de n-gramas, los indicadores de canonicalización y léxicos, y el umbral de confianza θ = 0,67 por debajo del cual la detección se marca como incierta.
+El modelo sigue el esquema de un clasificador lineal sobre características dispersas de n-gramas, al estilo de fastText, pero con un paso de plegado posterior: la matriz de pesos entrenada se contrae algebraicamente en una tabla de búsqueda indexada por el hash de la característica y almacenada en int8 con una escala f32 por columna de idioma. Las características son n-gramas de caracteres del 1 al 5 con canonicalización, claves de palabra completa y bigramas de palabras, con hash con signo (`fmix32`) sobre 2^18 cubetas. La salida produce idioma, escritura, confianza e indicador `is_uncertain` (umbral `theta = 0.679`, ajustado por F1 de detección de errores). `Detector::detect` devuelve `None` cuando la entrada no contiene letras de una escritura soportada. La fila de la tabla es de 32 bytes, y las 6 clases latinas adicionales más las 3 escrituras latinas digráficas ocuparon las ranuras restantes sin penalización de velocidad respecto a la v16.
 
-El entrenamiento se realizó sobre un mix de 4,2 millones de filas y 26 idiomas publicado junto con su receta byte-exacta y una tabla de licencias por fuente. Las fuentes incluyen ventanas de línea de FineWeb-2, Tatoeba, corpus comunitarios y paralelos por idioma, un carril de redes sociales, un carril verificado de enunciados cortos y seis datasets de crawl abiertos (vpermilp/lid-*) construidos para el proyecto con sitios de noticias y bibliotecas más Telegram y VK para yakuto, tuvano, komi, mari, osetio y udmurto. Cada fuente pasa un filtro de higiene de detección de idioma y los idiomas gemelos se arbitran por ortografía y vocabulario, descartando filas cuyas letras o palabras pertenecen al gemelo de la etiqueta. La versión v16 (4 de octubre de 2026) introdujo compuertas ortográficas y léxicas de gemelos, retiró un carril de 41.000 tuits etiquetados como ruso que era mayoritariamente ucraniano, sustituyó el ruso corto por fuentes de chat y foro, y garantiza por construcción que los ficheros de referencia queden fuera del entrenamiento.
+El entrenamiento se realizó íntegramente en Rust sobre una mezcla de 5,65 millones de filas y 32 idiomas, publicada con su receta y tabla de licencias upstream en el repositorio de datos `vpermilp/spellman`. Las fuentes combinan la base comercialmente limpia de la v16 con FineWeb-2, Wikipedia, CLASSLA-web.sr 2.0, corpus de Telegram y foros, y corpus de reseñas para los idiomas nuevos y digráficos. El kazajo en latino se deriva de forma determinista desde kazajo cirílico limpio en tres ortografías, sin fuga entre escrituras. Todos los conjuntos de evaluación, incluido FLORES-200 `devtest`, quedan excluidos del entrenamiento por construcción. Hiperparámetros documentados: 10 épocas, `lexical_dropout = 0.2`, `short_augment_frac = 0.15`. No se documenta RLHF ni DPO, dado que no es un modelo generativo.
 
 ## Capacidades
 
-- Detección de idioma sobre texto libre con 30 etiquetas, incluyendo 21 lenguas de escritura cirílica.
-- Clasificación robusta en textos muy cortos: tuits, comentarios, palabras sueltas y pares de palabras.
-- Distinción fina entre pares cercanos como ruso/ucraniano/bielorruso y entre lenguas túrquicas cirílicas (kazajo, kirguís, tártaro, bashkir, chuvasio, yakuto, tuvano).
-- Enrutado por script para mandarín, japonés, hindi y árabe sin columnas de modelo dedicadas.
-- Salida con umbral de confianza calibrado (θ = 0,67) que marca detecciones inciertas y predice errores.
-- Procesamiento por líneas en lote mediante la CLI (`--lines`).
-- Integración como crate Rust (`SingleDetector::from_hub`) y carga de pesos desde el Hub.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un clasificador.
+- Clasificación de idioma a nivel de documento y por líneas (`--lines`) o salida JSON (`--json`).
+- Cobertura de 42 idiomas, con 21 lenguas cirílicas entre ellas, incluidas yakuto, tuvano, udmurto, komi-zyrian, mari de pradera, osetio y checheno.
+- Detección sensible a la escritura: devuelve variantes como `kaz_Cyrl`/`kaz_Latn`, `uzn_Cyrl`/`uzn_Latn`, `srp_Cyrl`/`srp_Latn`, `azj_Latn`/`azj_Cyrl`, `tuk_Latn`/`tuk_Cyrl`.
+- Salida con etiquetas NLLB (`res.nllb()`, p. ej. `rus_Cyrl`) y BCP 47 (`res.bcp47()`, p. ej. `ru-Cyrl`).
+- Puntuación de confianza por detección y marca `is_uncertain` bajo el umbral `theta = 0.679`.
+- Manejo explícito de entradas sin escritura soportada: `detect` devuelve `None`.
+- Consumo mediante biblioteca Rust (`spellman_detector::Detector`) y CLI (`spellman --model hf:vpermilp/spellman detect`).
+- No es un modelo generativo: no soporta tool calling, agentes, visión, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Moderación y enrutado de contenido multilingüe: clasificar comentarios y publicaciones en tiempo real para dirigirlos al equipo o al modelo lingüístico adecuado, aprovechando la latencia de 3,3 µs por documento en un solo núcleo.
-- Filtrado de corpus para entrenamiento: etiquetar y limpiar grandes volúmenes de texto raspado antes de incluirlos en datasets, con la ventaja de que el modelo cubre lenguas cirílicas de bajos recursos que otros detectores confunden con ruso.
-- Análisis de redes sociales en ruso y ucraniano: distinguir ambas lenguas en tuits y comentarios cortos, escenario donde el modelo reporta un 96,55% en tuits rusos silvestres frente al 82,73% de GlotLID v3.
-- Enrutado lingüístico en pipelines de atención al cliente: detectar el idioma de mensajes breves de usuario para seleccionar plantillas, respuestas o modelos downstream, con un 95,82% en enunciados reales de 19 caracteres o menos.
-- Investigación en lenguas minoritarias: identificar yakuto, tuvano, udmurto, komi, mari, osetio o checheno en corpus comunitarios y de Telegram/VK, tarea para la que existen pocas alternativas.
-- Preprocesamiento en buscadores y sistemas de recuperación: etiquetar documentos por idioma antes de indexar, con throughput de aproximadamente 0,5 µs por documento en 14 núcleos.
-- Control de calidad de datasets paralelos: verificar que cada segmento de un corpus alineado está realmente en el idioma declarado y descartar pares mal etiquetados.
+- Enrutado de idioma en pipelines de traducción: antes de invocar un modelo NLLB o similar, spellman etiqueta el idioma y la escritura por línea (`--lines`) con latencias de submicrosegundo por documento, lo que permite elegir el par de traducción correcto incluso en corpus mezclados.
+- Moderación de contenido multilingüe: clasificación por idioma de comentarios y mensajes para aplicar políticas por región; la utilidad en lenguas cirílicas menores evita que el contenido en yakuto o tuvano caiga en un cubo genérico «ruso» y sea moderado con reglas incorrectas.
+- Limpieza y deduplicación de corpus de entrenamiento: filtrado de conjuntos con mezcla de idiomas para separar docker de idiomas de escrituras latina y cirílica, con la confianza y `is_uncertain` como criterio de descarte para documentos ambiguos.
+- Análisis de redes sociales: detección de idioma en publicaciones cortas (tuberas, foros, Telegram), con precisión reportada del 96,93 % en tuits rusos y del 97,19 % en Tatoeba de 20 caracteres o menos; el umbral de incertidumbre permite descartar mensajes demasiado cortos para decidir.
+- Procesamiento de documentos digitalizados en Europa del Este y Asia Central: clasificación de expedientes, correos y formularios por idioma y escritura, útil en sistemas de archivo y búsqueda documental multilingüe.
+- Integración en motores de búsqueda y sistemas de recomendación: asignación de idioma a nivel de documento para filtrar resultados, aplicar boosts por idioma del usuario o seleccionar analizadores y stopwords específicos.
+- Análisis lingüístico y de patrimonio cultural: identificaciones de lenguas cirílicas minoritarias para proyectos de digitalización de corpus, con la salida en etiquetas NLLB y BCP 47 que encajan con las convenciones de bases de datos lingüísticas.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | spellman (v16) | fastText lid.176 | GlotLID v3 |
-|---|---|---|---|
-| Mix retenido (718.647 filas) | 98,74% | 81,97% | 92,92% |
-| Textos de ≤20 caracteres (59.932) | 95,06% | no disponible | no disponible |
-| Tatoeba fuera de dominio (37.051) | 99,08% | no disponible | 99,25% |
-| Palabras sueltas (escalera Tatoeba) | 72,04% | no disponible | 43,9% |
-| Pares de palabras | 89,78% | no disponible | no disponible |
-| Tríos de palabras | 95,37% | no disponible | no disponible |
-| Tuits rusos silvestres (2.606) | 96,55% | no disponible | 82,73% |
-| COSMUS ruso etiquetado (2.713) | 99,15% | 99,37% | 98,82% |
-| Enunciados cortos reales (574, ≤19 caracteres) | 95,82% | no disponible | 71,25% |
-| Ruso literario (2.000 frases) | 98,40% | no disponible | no disponible |
+Precisión reportada por el autor (v17, 2026-12-24):
 
-Rendimiento: aproximadamente 3,3 µs por documento en lote y 6,7 µs en modo individual sobre un núcleo; unos 0,5 µs por documento en 14 núcleos (Apple M4 Max). El modelo afirma ser unas 100 veces más rápido que los detectores comparados. En la comparación contra la versión v14 sobre las mismas filas, el ucraniano sube de 96,1% a 98,6% y los textos de 20 caracteres o menos de 92,4% a 97,6%; el ruso silvestre baja ligeramente de 96,78% a 96,55% y el literario de 98,95% a 98,40%.
+| Evaluación | Precisión |
+|---|---|
+| Mezcla de prueba retenida (974.743 filas, todos los registros) | 97,88 % |
+| FLORES-200 `devtest` (19 cortes, 19.228 filas) | 99,90 % |
+| Escalera palabra / par / triplete de FLORES-200 | 70,81 % / 88,19 % / 94,24 % |
+| Tatoeba (37.051 filas, fuera de dominio) | 99,01 % |
+| Tatoeba ≤20 caracteres (1.567 filas) | 97,19 % |
+| Escalera palabra / par / triplete de Tatoeba | 70,49 % / 89,22 % / 95,17 % |
+| Tuits rusos reales (2.606, etiquetas auditadas) | 96,93 % |
+| Ruso real con etiquetas de oro COSMUS (2.713, no visto) | 99,45 % |
+| Emisiones cortas reales (574, ≤19 caracteres) | 96,17 % (67,28 % en una sola palabra) |
+| Ruso literario (2.000 frases, novela retenida) | 98,90 % |
+
+Rendimiento medido en Apple M4 Max:
+
+| Benchmark | Resultado |
+|---|---|
+| Tatoeba, un núcleo | 0,38 µs/documento |
+| Tatoeba, todos los núcleos (14) | 0,04 µs/documento |
+| Documento corto individual | ~331 ns/documento |
+| Carga del modelo | ~1,9 ms |
+
+No se proporcionan comparativas con otros detectores de idioma en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo es de 7,9 MB en int8 y opera íntegramente en CPU.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
-- Cabe en cualquier equipo, incluidos sistemas embebidos y contenedores de recursos mínimos.
-- Despliegue mediante el crate Rust `spellman` o la CLI `spellman detect`, cargando pesos desde el Hub (`hf:vpermilp/spellman`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia: aproximadamente 3,3 µs por documento en un núcleo y 0,5 µs en 14 núcleos; 6,7 µs en modo individual.
-- Memoria: el repositorio ocupa 0,2 GB, pero el artefacto de inferencia es de 7,9 MB.
+- La inferencia no requiere GPU: la tabla completa ocupa 8,39 MB en int8 y la carga del modelo ronda 1,9 ms, por lo que cabe en caché L2/L3 de cualquier CPU moderno.
+- Memoria necesaria: del orden de la decena de MB de RAM, sin necesidad de VRAM dedicada. Ejecutable en cualquier máquina, contenedor o entorno de funciones serverless con Rust.
+- CPU objetivo observada: Apple M4 Max (0,38 µs/documento en un núcleo, 0,04 µs/documento con 14 núcleos). No se publican mediciones en x86-64 ni en ARM para servidores.
+- Opciones de despliegue: biblioteca y CLI en Rust (`spellman` / `spellman-detector`), con descarga del artefacto desde el Hub mediante `--model hf:vpermilp/spellman`. No hay soporte documentado para vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia, porque no es un modelo generativo y el featurizador vive en el runtime Rust.
+- Latencia y throughput: ~331 ns por documento corto, 0,38 µs por documento en el conjunto Tatoeba en un solo núcleo; el rendimiento escala de forma casi lineal con los núcleos en la medición de 14 núcleos (0,04 µs/documento).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Precisión mix retenido | Precisión palabras sueltas | Velocidad relativa |
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|---|
-| spellman v16 | fastText plegado int8 | 30 (21 cirílicos) | MIT | 98,74% | 72,04% | ~100× |
-| fastText lid.176 | fastText | 176 | MIT | 81,97% | no disponible | referencia |
-| GlotLID v3 | fastText/red neuronal | más de 1.600 | no disponible en la información | 92,92% | 43,9% | más lento |
+| spellman v17 | Detector de idioma (tabla de n-gramas en int8) | 42 (21 cirílicos + 11 latinos + 10 enrutados) | No aplica | MIT | Hub de Hugging Face + runtime Rust | 97,88 % en mezcla interna; 99,90 % en FLORES-200; ~0,38 µs/doc |
+| fastText lid.176 | Detector de idioma (n-gramas + softmax) | 176 | No aplica | MIT | Distribución oficial de fastText | No disponible en la información proporcionada |
+| CLD3 (cld3) | Detector de idioma basado en red neuronal sobre n-gramas | ~100 | No aplica | Apache 2.0 | Biblioteca de Chromium | No disponible en la información proporcionada |
+| langdetect (naive Bayes sobre n-gramas) | Detector de idioma estadístico | 55 | No aplica | Apache 2.0 | Python (Paquete PyPI) | No disponible en la información proporcionada |
 
-spellman gana en el mix retenido, tuits rusos silvestres, enunciados cortos y palabras sueltas, mientras GlotLID mantiene una ligera ventaja en frases limpias fuera de dominio (99,25% frente a 99,08%). En el conjunto COSMUS ruso limpio los tres quedan dentro de 0,6 puntos porcentuales. La cobertura de spellman es mucho menor que la de lid.176 o GlotLID, pero está especializada en el espacio cirílico.
+No hay métricas compatibles de los modelos citados en la información disponible, por lo que la comparación cuantitativa de precisión no puede realizarse con rigor.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes.
-- Cobertura limitada a 30 idiomas; fuera de ese conjunto no hay detección fiable.
-- Rendimiento bajo en palabras sueltas (72,04%), aunque superior al de GlotLID v3 (43,9%).
-- El umbral de confianza θ = 0,67 marca incertidumbre, pero no elimina los errores; las detecciones por debajo deben tratarse con cautela.
-- Requiere el runtime Rust del proyecto: no es un checkpoint autónomo utilizable con librerías genéricas de transformers.
-- Los idiomas enrutados por script (mandarín, japonés, hindi, árabe) se identifican por escritura, no por modelo, por lo que no distingue variedades dentro de cada script.
-- Riesgo de confusión entre lenguas gemelas en textos muy cortos pese a las compuertas ortográficas y léxicas de la v16.
-- Licencia MIT, que permite uso comercial sin restricciones documentadas; las fuentes de entrenamiento no incluyen licencias NC según la auditoría de agosto de 2026, aunque algunas fuentes usan la etiqueta de licencia del propio uploader.
-- El modelo se publicó en agosto de 2026 y no registra descargas ni valoraciones en el Hub, por lo que la validación externa es escasa.
+- No es un modelo generativo: no produce texto, no admite tool calling, ni puedes usarse para tareas de razonamiento o código.
+- El rendimiento cae drásticamente en entradas de una sola palabra: 70,49 % en la escalera de Tatoeba y 67,28 % en emisiones cortas reales, frente al 99,01 % del conjunto Tatoeba completo. Para texto muy corto hay que tratar la salida como distribuida, no como etiqueta absoluta.
+- Los 10 idiomas enrutados por escritura (mandarín, japonés, hindi, árabe, armenio, georgiano, coreano, griego, hebreo, tailandés) no tienen columnas de modelo propias: la decisión se toma por la escritura detectada, no por discriminación estadística entre idiomas que comparten alfabeto.
+- La confianza debe filtrarse con el umbral `theta = 0.679`; por debajo, `is_uncertain` marca la predicción, y el consumidor debería tratar el caso como indeterminado en lugar de forzar la etiqueta.
+- El featurizador está implementado en el runtime Rust, por lo que no es trivial consumir los pesos desde otros ecosistemas (Python, Java) sin replicar la canonicalización de n-gramas y el esquema de hash `fmix32` sobre 2^18 cubetas.
+- No se publican evaluaciones en x86-64 ni en GPU; las cifras de latencia son de Apple M4 Max y pueden diferir en otros procesadores.
+- El autor reconoce haberse encontrado problemas de ruido de etiquetas en iteraciones previas (versión v16), con un conjunto de tuits mayoritariamente en ucraniano etiquetado como ruso que fue retirado; conviene validar calidad en el dominio propio antes de usar el modelo en producción.
+- No se documentan sesgos específicos por idioma o registro, ni el impacto en variedades diatópicas dentro de cada código de idioma.
+- Licencia MIT: el uso comercial está permitido, pero el entrenamiento se apoyó en fuentes con condiciones propias (FineWeb-2, Wikipedia, CLASSLA-web.sr 2.0, Telegram, foros) cuya tabla de licencias upstream se publica en el repositorio de datos; conviene revisarla si el uso comercial es crítico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vpermilp/spellman
-- Repositorio del proyecto: https://github.com/vpermilp/spellman
-- Benchmarks y metodología: https://github.com/vpermilp/spellman/blob/main/docs/benchmarks.md
-- Dataset de entrenamiento: https://huggingface.co/datasets/vpermilp/spellman
+- Repositorio de datos y receta de entrenamiento: https://huggingface.co/datasets/vpermilp/spellman
+- Runtime y CLI en Rust: https://github.com/vpermilp/spellman
+- Versión anterior (v16, 30 idiomas): etiqueta `v16` en el repositorio de GitHub
+- Paper, blog o demo: no disponible en la información proporcionada

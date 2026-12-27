@@ -2,69 +2,69 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-XQ-EXL3 es una cuantizacion de precision mixta del modelo base Qwen/Qwen4-35B-A3B, publicada por IndrasMirror. El modelo original es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, orientado a tareas de imagen-texto-a-texto (pipeline image-text-to-text). Esta version cuantizada convierte los 10.240 expertos enrutados a formato EXL3, asignando a cada uno una tasa de bits individual entre 2,5 y 6 bits.
+Qwen4-35B-A3B-XQ-EXL3 es una cuantizacion mixta en EXL3 del modelo MoE Qwen4-35B-A3B de Qwen, publicada por el usuario IndrasMirror. La particularidad de esta version es que cada uno de los 10.240 expertos enrutados se cuantiza de forma independiente con una tasa de bits propia entre 2,5 y 6 bits, lo que permite dos variantes (15,4 GiB y 19,0 GiB de expertos) pensadas para caber en una GPU RTX 40 de 24 GB.
 
-El resultado son dos ficheros de un solo archivo cada uno (15,4 GiB y 19,0 GiB de expertos, 32,8 GB y 36,7 GB de repo respectivamente) pensados para caber en una tarjeta RTX 40 con 24 GB. La relevancia inmediata reside en que permite ejecutar un MoE de 35B con ventana de contexto de 128K en hardware de consumo, con velocidades declaradas de 285 a 769 tokens por segundo en una RTX 4090 segun el tipo de tarea.
+El repositorio anade un fichero de "uncensoring" independiente de 656 KB que el motor Xolotl-Ada aplica en tiempo de ejecucion sustrayendo direcciones en las capas 8 a 33, de modo que sin ese fichero el modelo se comporta como el Qwen4 original. El pipeline declarado es image-text-to-text, por lo que conserva la torre de vision, el tokenizador y los borradores especulativos (MTP y DFlash 2) dentro de los ficheros de modelo.
 
-La licencia es Apache-2.0, heredada del modelo base, y el modelo no incluye modificaciones de censura. El motor de ejecucion necesario es Xolotl-Ada, un proyecto que extiende el motor Basalt para el formato EXL3.
+Es relevante porque demuestra que un MoE de 35B totales y 3B activos puede servirse en una GPU de consumo con contexto de hasta 524.288 tokens manteniendo una fidelidad alta frente a Q8_0 (KL de 0,032 en 13 textos para la variante de 19 GiB). El coste es la dependencia de un motor propio (Xolotl-Ada) y de un formato de pesos no estandar (.xolotl).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con torre de vision y drafters MTP y DFlash 2 incluidos |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (por token) |
-| Longitud de contexto | 131.072 tokens (max-context configurable; probado hasta 112.829 tokens) |
-| Tipos de cuantizacion | EXL3 de precision mixta, 2,5 a 6 bits por experto (dos ficheros: 15,4 GiB y 19,0 GiB de expertos); KV cache int8 o fp16 |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.xolotl` (formato propio de Xolotl-Ada; no es GGUF ni safetensors estandar). Incluye tabla n-gram de ~11 GB por fichero que permanece en disco |
-| Tamano del repo | 69,4 GB |
-| Expertos enrutados | 10.240 |
-| Expertos en memoria | 15,4 GiB (fichero 15GiB) / 19,0 GiB (fichero 19GiB) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y bloques GDN; incluye torre de vision, MTP drafter y DFlash 2 drafter |
+| Parametros totales | 35B (segun la denominacion del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B |
+| Longitud de contexto | Hasta 524.288 tokens con `--max-context` y KV int8; 131.072 en el ejemplo de arranque por defecto |
+| Tipos de cuantizacion | EXL3 de precision mixta por experto (2,5 a 6 bits), KV int8 opcional, vision dinamica |
+| Idiomas soportados | Ingles y chino (en, zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.xolotl` (formato propietario de Xolotl-Ada); fichero de uncensoring `.abl2`; overrides y LoRA en GGUF y `.lst` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un Mixture-of-Experts con 10.240 expertos enrutados sobre un modelo base de 35B de parametros totales y 3B activos. Ademas del bloque de expertos, el fichero incluye la torre de vision, el tokenizer y dos drafters especulativos: MTP y DFlash 2 (de RadixArk, Apache-2.0). El enrutamiento declarado por el autor es "muy cercano a uniforme", hasta el punto de que una referencia Q8_0 ejecutada en dos tarjetas distintas arroja una divergencia KL de 0,087 sobre los 16 textos de evaluacion.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 10.240 expertos enrutados y 3B parametros activos por token. Dividir la cuantizacion experto a experto permite asignar mas bits a los expertos mas sensibles y menos a los redundantes, lo que reduce el error de cuantizacion frente a una rejilla uniforme. La model card reporta una tabla comparativa frente a Q8_0: la variante de 15 GiB obtiene KL de 0,039 en 13 textos con un 94,4 % de coincidencia en el token top, y la de 19 GiB baja a 0,032 y 95,0 %. Sobre los 16 textos completos los valores son 0,134 y 0,130 respectivamente, con un 90,8 % y un 91,3 % de coincidencia.
 
-No se ha realizado entrenamiento propio: se trata de una cuantizacion post-entrenamiento. Todo el contenido del fichero excepto los expertos proviene byte a byte del fichero NVFP4 de Basalt (jesdga/Qwen4-35B-A3B-Basalt, Apache-2.0). Los expertos se recompilaron en EXL3 (formato de turboderp-org/exllamav3) con tasas de bits individuales por experto entre 2,5 y 6 bits, mediante el motor Basalt/Basalt-Ada de Indras-Mirror. La evaluacion se hizo sobre 32.752 posiciones de texto reservado (codigo, sesiones de agente, razonamiento y web) comparando contra Q8_0 del mismo motor. No consta uso de RLHF, DPO ni ajuste adicional.
+El autor advierte de que tres de los 16 textos son transcripciones de sesiones de agente que el propio Q8_0 predice mal, y que al ser el enrutado tan uniforme, incluso Q8_0 en dos tarjetas distintas difiere en 0,087 en esa metrica, por lo que el ultimo valor de KL debe leerse contra esa referencia y no contra cero. Respecto al entrenamiento original del modelo base (numero de tokens, composicion del dataset, RLHF o DPO) no hay informacion disponible en la model card. La cuantizacion incluye alrededor de 11 GB de tabla de n-gramas que permanece en el almacenamiento y no se carga en VRAM.
+
+El proceso de uncensoring se aplica en una fase posterior: el fichero `.abl2` elimina hasta dos direcciones de la salida de cada bloque de atencion o GDN y de cada bloque de expertos, en las capas 8 a 33, en tiempo de ejecucion. El propio autor cuantifica el efecto: sobre 100 prompts daninos, las respuestas rechazadas pasan de 95 sin el fichero a 0 con el fichero, con un coste de degradacion de KL de 0,039 a 0,051 en la variante de 15 GiB. Opcionalmente se pueden mezclar fine-tunes de terceros (Swift-Qwen4-35B-A3B, Kvark-Sparkle-2.1 y Unbound v1.2) mediante variables de entorno, sin VRAM adicional ni coste por token.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con soporte de modo de pensamiento del modelo base.
-- Codigo y tareas de agente con pruebas ocultas: el autor reporta la suite Gauntlet v3-small (6 tareas, 10 turnos cada una, contexto de 128K, temperatura 1,0).
-- Entrada de imagen: pipeline image-text-to-text con torre de vision incluida y `--vision dynamic` en el servidor.
-- Tool calling y function calling a traves de las APIs compatibles con OpenAI y Anthropic expuestas por Xolotl-Ada.
-- Decodificacion especulativa con MTP y DFlash 2 (borradores verificados contra el modelo).
-- Modo de lectura de prompts largos: 12.097 a 14.824 tokens por segundo al leer prompts de 32K en la RTX 4090.
+- Generacion de texto autoregresiva con contexto muy largo, hasta 524.288 tokens con KV en int8.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text), con torre de vision incluida y modo de resolucion dinamica.
+- Razonamiento en modo "thinking" (la model card menciona etiquetas think) con modo desactivable.
+- Decodificacion especulativa integrada mediante MTP drafter y DFlash 2 drafter, con verificacion de los borradores contra el modelo.
+- Soporte de salida estructurada con rendimiento notablemente superior al de conversacion abierta.
+- Compatibilidad con APIs OpenAI y Anthropic en el servidor Xolotl-Ada.
+- Capacidad modificada de seguir instrucciones daninas al cargar el fichero `.abl2` de uncensoring.
 - Multilingue limitado a ingles y chino.
 
 ## Casos de uso
 
-- Asistente de codigo en local con contexto de 128K: el fichero de 15 GiB mantiene todos los expertos en tarjeta, lo que permite ventanas largas en una RTX 4090 a 321-378 tokens por segundo de decodificacion en sesiones de agente.
-- Revision de repositorios y logs extensos: la tasa de lectura de prompts de 12.000 tokens por segundo sobre prompts de 32K permite procesar incidencias largas sin fragmentacion forzada.
-- Generacion de salida estructurada (JSON, esquemas): el modelo alcanza 694-769 tokens por segundo en modo structured output, adecuado para pipelines que deben emitir respuestas con esquema.
-- Agente autónomo con integracion de herramientas: el servidor expone APIs OpenAI y Anthropic, de modo que agentes existentes pueden apuntar a `localhost:8160` sin cambiar el codigo cliente.
-- Analisis imagen-texto en local: la torre de vision integrada habilita descripcion y pregunta-respuesta sobre imagenes en hardware de consumo, sin enviar datos fuera.
-- Prototipado de investigacion sobre MoE: la precision mixta por experto (2,5-6 bits) facilita estudiar efectos de cuantizacion heterogenea comparando los dos ficheros y la referencia NVFP4 de Basalt.
-- Evaluacion de rendimiento con documentacion exhaustiva: el autor publica KL, coincidencia de token top, velocidades y resultados de tareas, util para calibrar metricas propias contra una referencia.
+- Servicio local de chat en una estacion de trabajo con RTX 4090: la variante de 15 GiB cabe en 24 GB y ofrece 280-341 tok/s en conversacion y prosa, lo que permite ejecutar un asistente generalista sin dependencia de nube.
+- Analisis de repositorios completos: con 524.288 tokens de contexto y 12.000-13.000 tok/s leyendo un prompt de 32K, el modelo puede ingerir codebases enteras para explicar arquitectura, detectar dependencias o resumir cambios.
+- Generacion de salidas estructuradas (JSON, herramientas): la cifra de 769 tok/s en salida estructurada duplica el rendimiento de conversacion, lo que lo hace apto para ingestas de datos y pipelines de extraccion.
+- Agentes de multiples pasos con trazas largas: la model card evalua explicitamente transcripciones de sesiones de agente, y la ventana extendida permite mantener el historial completo de la sesion.
+- Despliegue de investigacion sobre texto chino-ingles: es uno de los pocos MoE cuantizados de 35B con soporte declarado para ambos idiomas y con documentacion de calidad de cuantizacion frente a Q8_0.
+- Evaluacion de tecnicas de uncensoring y red-teaming: el fichero `.abl2` permite comparar el comportamiento seguro frente al no seguro con un simple interruptor sobre el mismo modelo.
+- Generacion de codigo asistida con leer y explicar imagenes de diagramas o capturas de pantalla, aprovechando la torre de vision.
 
 ## Benchmarks y rendimiento
 
-El autor no reporta MMLU, HumanEval ni GSM8K. Presenta metricas de calidad de cuantizacion (KL y coincidencia de token top frente a Q8_0) y de velocidad y tareas de agente.
+No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si publica metricas propias de fidelidad de cuantizacion y de velocidad:
 
-| Fichero | Tamano | Expertos | KL, 13 textos | Mismo token top, 13 textos | KL, 16 textos | Mismo token top, 16 textos |
+| Fichero | Tamano | Expertos | KL (13 textos) | Top token (13) | KL (16) | Top token (16) |
 |---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-XQ-EXL3-15GiB | 32,8 GB | 15,4 GiB | 0,039 | 94,4 % | 0,134 | 90,8 % |
-| Qwen4-35B-A3B-XQ-EXL3-19GiB | 36,7 GB | 19,0 GiB | 0,032 | 95,0 % | 0,130 | 91,3 % |
-| Basalt NVFP4 (comparacion) | 34,4 GB | 16,9 GiB | 0,044 | 94,0 % | 0,151 | 90,2 % |
+| XQ-EXL3 15GiB | 32,8 GB | 15,4 GiB | 0,039 | 94,4 % | 0,134 | 90,8 % |
+| XQ-EXL3 19GiB | 36,7 GB | 19,0 GiB | 0,032 | 95,0 % | 0,130 | 91,3 % |
+| Basalt NVFP4 (referencia) | 34,4 GB | 16,9 GiB | 0,044 | 94,0 % | 0,151 | 90,2 % |
 
-Referencia: Q8_0 sobre 32.752 posiciones de texto reservado. El autor advierte que el Q8_0 de control, ejecutado en dos tarjetas distintas, arroja 0,087 de KL sobre los 16 textos, por lo que la ultima columna debe leerse contra ese valor y no contra cero. Tres de los 16 textos son transcripciones de agente que Q8_0 predice mal y dominan la media.
+La referencia de KL es Q8_0 sobre 32.752 posiciones de texto reservado (codigo, sesiones de agente, razonamiento y web). Tras aplicar el fichero de uncensoring, la 15 GiB pasa de KL 0,039 a 0,051 (13 textos) y la 19 GiB de 0,036 a 0,044.
 
-Velocidad en RTX 4090 sola, K/V fp16, borradores DFlash 2, media de tres ejecuciones (tokens por segundo):
+Rendimiento en RTX 4090 con fp16 en K/V y DFlash 2 (media de tres ejecuciones, tok/s):
 
-| Configuracion | Conversacion | Salida estructurada | Prosa | Lectura de prompt de 32K |
+| Configuracion | Conversacion | Salida estructurada | Prosa | Lectura 32K |
 |---|---|---|---|---|
 | 15 GiB, tabla en NVMe | 341 | 769 | 285 | 12.097 |
 | 19 GiB, tabla en NVMe | 319 | 697 | 280 | 13.063 |
@@ -72,60 +72,47 @@ Velocidad en RTX 4090 sola, K/V fp16, borradores DFlash 2, media de tres ejecuci
 | 19 GiB, `--ple-io ram` | 335 | 694 | 275 | 12.994 |
 | Basalt NVFP4, `--ple-io ram` | 366 | 766 | 293 | 14.824 |
 
-Con un prompt de 112.829 tokens en contexto (K/V int8), el fichero de 15 GiB lee a 12.965 tok/s y escribe a 377 tok/s; el de 19 GiB, a 11.916 y 146 tok/s (parte de sus expertos pasan a RAM).
-
-Gauntlet v3-small (6 tareas de codigo con pruebas ocultas, 10 turnos, temperatura 1,0, contexto 128K, tres ejecuciones):
-
-| Fichero | Puntuacion por ejecucion (de 6) | Media | Tareas resueltas | Tokens por ejecucion | Decodificacion |
-|---|---|---|---|---|---|
-| 15 GiB | 4,01; 4,89; 3,83 | 4,24 | 8 de 18 | 123K | 353-378 tok/s |
-| 19 GiB | 4,74; 4,41; 5,00 | 4,72 | 11 de 18 | 84K | 321-356 tok/s |
-
-El autor senala que tres ejecuciones son insuficientes para asegurar la diferencia y que la tarea 04 (busqueda de causa en logs largos) no se resolvio en ninguna de las seis.
-
 ## Requisitos de hardware
 
-- VRAM: 15,4 GiB de expertos para el fichero 15GiB y 19,0 GiB para el 19GiB; mas unos 11 GB de tabla n-gram si se usa `--ple-io ram`, y KV cache int8/fp16 segun contexto. El autor indica que con el fichero de 19 GiB y 33K de contexto ya hay 215 de los 10.240 expertos en RAM.
-- GPU: RTX 40 (sm_89), una sola tarjeta; probado en RTX 4090. No probado en tarjetas de 16 GB.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y presumiblemente en otras RTX 40 con 24 GB; no verificado por debajo.
-- Despliegue: exclusivamente Xolotl-Ada (build del 25 de diciembre de 2026 o posterior), con `xolotl-ada serve ... --max-context 131072 --kv int8 --vision dynamic`. No compatible con llama.cpp, exllamav3 ni el motor principal de Xolotl.
-- Almacenamiento: NVMe recomendado; desde SATA la conversacion cae a unos 100 tok/s. La tabla n-gram (~11 GB) se lee del disco mientras el modelo escribe salvo con `--ple-io ram`.
-- Latencia/throughput: 275-769 tok/s de decodificacion en RTX 4090 segun tarea; 12.000-14.800 tok/s en lectura de prompts de 32K; 146-377 tok/s de escritura con un prompt de 112.829 tokens.
+- VRAM: 15,4 GiB (variante 15 GiB) o 19,0 GiB (variante 19 GiB) solo para los expertos; aproximadamente 11 GB adicionales de tabla de n-gramas permanecen en disco y no se cargan.
+- GPU objetivo: una RTX 40 de 24 GB, segun la propia model card; los experimentos de velocidad se ejecutan en una RTX 4090.
+- En las pruebas con uncensoring el total deja 1.700 MiB libres de la tarjeta, lo que confirma el margen con 24 GB.
+- Almacenamiento: disco NVMe recomendado, puesto que los ficheros ocupan 32,8 GB y 36,7 GB respectivamente.
+- Despliegue: motor Xolotl-Ada (servidor con APIs OpenAI y Anthropic). No hay soporte documentado para llama.cpp, vLLM, TGI ni Ollama, al no ser un formato GGUF; la publicacion hermana del autor en GGUF es un producto distinto (Qwen4-35B-A3B-XQ-Uncensored).
+- Latencia y throughput: 280-346 tok/s en conversacion, 694-769 tok/s en salida estructurada y 11.994-14.824 tok/s leyendo prompts de 32K sobre RTX 4090. La variante NVFP4 de Basalt es un 6 % mas rapida en conversacion y un 24 % mas rapida leyendo prompts que la de 15 GiB.
+- Cargar los fine-tunes opcionales suma unos 3 segundos al arranque y no consume VRAM adicional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KL vs Q8_0, 13 textos) | Velocidad conversacion | Licencia | Formato/motor |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-XQ-EXL3 15GiB | 35B (3B activos) | 128K | 0,039 | 341-346 tok/s | Apache-2.0 | xolotl / Xolotl-Ada |
-| Qwen4-35B-A3B-XQ-EXL3 19GiB | 35B (3B activos) | 128K | 0,032 | 319-335 tok/s | Apache-2.0 | xolotl / Xolotl-Ada |
-| jesdga/Qwen4-35B-A3B-Basalt (NVFP4) | 35B (3B activos) | 128K | 0,044 | 366 tok/s | Apache-2.0 | xolotl / Xolotl-Ada |
-| Qwen/Qwen4-35B-A3B (original) | 35B (3B activos) | no disponible | referencia | no disponible | Apache-2.0 | safetensors (segun modelo base) |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento reportado |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-XQ-EXL3 15GiB | 35B totales / 3B activos | hasta 524K | `.xolotl` | Apache 2.0 | KL 0,039; 341 tok/s conv. |
+| Qwen4-35B-A3B-XQ-EXL3 19GiB | 35B totales / 3B activos | hasta 524K | `.xolotl` | Apache 2.0 | KL 0,032; 319 tok/s conv. |
+| jesdga/Qwen4-35B-A3B-Basalt (NVFP4) | 35B totales / 3B activos | no disponible | NVFP4 | no disponible | KL 0,044; 366 tok/s conv. |
+| Qwen/Qwen4-35B-A3B (base, Q8_0) | 35B totales / 3B activos | no disponible | safetensors (asumido) | Apache 2.0 | Referencia de KL |
 
-La comparativa se limita a variantes del mismo modelo base; no se han publicado en la informacion disponible otros modelos equivalentes de la misma familia o tamano para contrastar.
+No hay datos disponibles de otros modelos de la misma categoria fuera de la familia Qwen4. La comparacion con Basalt procede de la propia model card y de la medicion de velocidad; el dato de licencia de Basalt no consta en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en GPU de arquitectura sm_89 (RTX 40) y con una unica tarjeta; requiere Xolotl de 25 de diciembre de 2026 o posterior.
-- Formato propietario `.xolotl`: llama.cpp, exllamav3 y el motor principal de Xolotl no pueden cargar estos ficheros, lo que bloquea despliegues habituales (Ollama, vLLM, TGI).
-- Dependencia de la tabla n-gram (~11 GB): si reside en disco SATA, la generacion cae a ~100 tok/s; en RAM consume 11 GB adicionales.
-- Con el fichero de 19 GiB y contexto creciente, parte de los expertos migra a RAM y el rendimiento de escritura cae (146 tok/s con prompt de 112.829 tokens frente a 377 del fichero de 15 GiB).
-- Riesgo de alucinacion inherente al modelo base: no hay evaluaciones de seguridad ni de sesgos publicadas en la informacion disponible.
-- Idiomas limitados a ingles y chino; no consta evaluacion en castellano.
-- Calidad de cuantizacion con ruido: el Q8_0 de control ya presenta 0,087 de KL entre tarjetas, y tres de los 16 textos de evaluacion son transcripciones de agente mal predichas por la referencia, lo que sesga la media.
-- Los 69,4 GB del repositorio incluyen contenido fuera del fichero de ejecucion; la descarga util es de ~33-37 GB por fichero.
-- La licencia Apache-2.0 se hereda del base, pero se desconocen las obligaciones de atribucion concretas del formato EXL3 y de los drafters; el autor cita exllamav3 y Basalt/Basalt-Ada (MIT) como componentes.
-- Las metricas de velocidad y tareas provienen de tres ejecuciones y el propio autor declara que son insuficientes para concluir diferencias.
+- Sesgos: no hay datos del modelo base ni evaluaciones de sesgo en la model card. La cuantizacion de precision mixta y el uncensoring pueden alterar el comportamiento mas alla de las pruebas reportadas.
+- Alucinacion: no se documenta evaluacion de alucinacion; tres transcripciones de agente del conjunto de evaluacion de KL ya son mal predichas por Q8_0, lo que sugiere debilidad en ese tipo de contenido.
+- Idiomas: solo ingles y chino. El castellano no esta soportado oficialmente.
+- Licencia: Apache 2.0, con uso comercial permitido, pero el fichero de uncensoring y los fine-tunes opcionales tienen sus propias condiciones que la publicacion no reproduce.
+- El fichero `.abl2` reduce la tasa de rechazo ante prompts daninos de 95 a 0 sobre 100 casos; el uso es responsabilidad del operador.
+- Dependencia de un motor propio (Xolotl-Ada, commit 21392bd315 o posterior para los overrides) y de un formato de pesos propietario, sin interoperabilidad demostrada con llama.cpp, vLLM u Ollama.
+- El repositorio tiene 0 descargas y 0 me gusta en el momento de la consulta, con creacion el 24 de diciembre de 2026 y actualizacion dos dias despues: madurez baja y sin verificacion independiente de terceros.
+- El nombre del repositorio corresponde al de un modelo base Qwen4 (no consta en la informacion de la busqueda web) y el pipeline image-text-to-text de un MoE de 3B activos conlleva preguntas abiertas sobre el rendimiento real de la torre de vision, que la model card no mide.
+- La tabla de n-gramas ocupa unos 11 GB en disco: en unidades lentas, la lectura de contexto largo y la generacion pueden degradarse respecto a los valores medidos con NVMe.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IndrasMirror/Qwen4-35B-A3B-XQ-EXL3
+- Repositorio en Hugging Face: https://huggingface.co/IndrasMirror/Qwen4-35B-A3B-XQ-EXL3
+- Motor Xolotl-Ada (README): https://github.com/Indras-Mirror/Xolotl/blob/main/src/ada/README.md
+- Publicacion hermana en GGUF: https://huggingface.co/IndrasMirror/Qwen4-35B-A3B-XQ-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Xolotl-Ada: https://github.com/Indras-Mirror/Xolotl/blob/main/src/ada/README.md
-- Repositorio Xolotl: https://github.com/Indras-Mirror/Xolotl
-- Herramienta Gauntlet: https://github.com/Indras-Mirror/Xolotl/tree/main/tools/gauntlet
-- exllamav3: https://github.com/turboderp-org/exllamav3
-- Basalt: https://github.com/jesdga95/basalt
-- Basalt-Ada: https://github.com/KurrynDev13/Basalt-Ada
-- Fichero NVFP4 de referencia: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
-- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Basalt NVFP4 (referencia): https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Swift-Qwen4-35B-A3B (override de atencion): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Kvark-Sparkle-2.1-35B-A3B (LoRA): https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B
+- Qwen4-35B-A3B-Unbound-LoRA: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

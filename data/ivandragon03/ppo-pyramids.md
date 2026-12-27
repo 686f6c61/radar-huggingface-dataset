@@ -2,93 +2,89 @@
 
 ## Resumen
 
-ppo-Pyramids es un agente de aprendizaje por refuerzo entrenado con el algoritmo PPO (Proximal Policy Optimization) dentro del entorno de simulación Unity ML-Agents, concretamente el escenario Piramides (Pyramids). Lo publica el usuario Ivandragon03 en Hugging Face como resultado de un ejercicio del Deep RL Course de Hugging Face. La tarea consiste en que el agente aprenda a pulsar un botón, derribar una pirámide de bloques y recoger el ladrillo dorado.
+ppo-Pyramids es un agente de refuerzo entrenado con el algoritmo PPO (Proximal Policy Optimization) dentro del entorno Pyramids de Unity ML-Agents. Lo publica el usuario Ivandragon03 en Hugging Face y corresponde a un ejercicio del curso Deep RL Course de Hugging Face. No es un modelo de lenguaje: es una politica neuronal exportada para controlar un agente en un entorno de simulacion 3D concreto.
 
-No se trata de un modelo de lenguaje ni de un modelo generativo: es una política neuronal serializada en formato ONNX y empaquetada con la librería `ml-agents`, pensada para ejecutarse dentro de un entorno Unity o cargarse mediante `mlagents-load-from-barb`. El repositorio ocupa 0,0 GB (es decir, un artefacto muy pequeño) y registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto de aprendizaje o experimento personal, no un modelo listo para producción.
+El agente aprende a completar la tarea del entorno Pyramids, que consiste en pulsar un boton, hacer caer una piramide de ladrillos y recoger el ladrillo dorado. Su relevancia es practica y didactica: sirve como referencia reproducible de un entrenamiento con ML-Agents en un entorno estandar del curso, y como artefacto listo para inferencia en Unity mediante ONNX.
 
-Su relevancia es acotada: sirve como ejemplo reproducible de entrenamiento PPO en ML-Agents y como referencia de rendimiento básico (recompensa media de 1,32 ± 0,80) para quien esté trabajando en el mismo entorno o en ejercicios similares del curso.
+La informacion disponible es muy limitada: no se declaran arquitectura interna, numero de parametros, contexto ni idiomas. El unico dato cuantitativo publicado por el autor es la recompensa media obtenida tras el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal de aprendizaje por refuerzo entrenada con PPO (ML-Agents); arquitectura interna de capas no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | ONNX (librería `ml-agents`) |
+| Arquitectura | No disponible (agente de refuerzo entrenado con PPO sobre ML-Agents) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no aplica; no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no aplica) |
+| Licencia | No disponible |
+| Formato de pesos | ONNX (segun las etiquetas del repositorio); libreria ml-agents |
+
+Otros datos tecnicos: identificador Ivandragon03/ppo-Pyramids, pipeline reinforcement-learning, tamano del repositorio 0.0 GB, 29 descargas y 0 likes en el momento de la consulta. Fecha de creacion 2026-12-24 y ultima actualizacion 2026-12-24.
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política PPO entrenada con Unity ML-Agents sobre el entorno Pyramids. El algoritmo PPO optimiza una política neuronal mediante actualizaciones con recorte (clipping) sobre la ratio de probabilidades, típico de los entrenamientos de RL en ML-Agents. El artefacto se distribuye como fichero ONNX, el formato que Unity usa para ejecutar la política dentro de escenas de ML-Agents.
+No se ha publicado informacion sobre la arquitectura de la red neuronal del agente, el numero de parametros, la configuracion de hiperparametros de PPO ni el numero de pasos o episodios de entrenamiento. La unica fuente es la model card, que indica que el agente se entreno con Unity ML-Agents aplicando PPO sobre el entorno Pyramids.
 
-Los datos de entrenamiento no proceden de un corpus textual, sino de la experiencia generada por interacción con el entorno de simulación. La model card no detalla número de pasos, hiperparámetros (learning rate, batch size, número de entornos paralelos), composición del reward ni si hubo técnicas adicionales como reward shaping, curiosidad intrínseca o self-play. Tampoco se especifica la arquitectura concreta de la red (número de capas, tamaño de capas ocultas, tipo de observaciones de entrada).
-
-El resultado comunicado por el autor al final del entrenamiento es una recompensa media de 1,32 ± 0,80, lo que sugiere una política que resuelve la tarea de forma parcial o con alta varianza entre episodios.
+Tampoco se documenta la composicion de los datos de entrenamiento ni si hubo tecnicas adicionales como curriculo, recompensas definidas por el entorno o ejercicios de generalizacion. El resultado reportado es una recompensa media de 1.73 +/- 0.36, medida con la red fija tras el entrenamiento, lo que sugiere un rendimiento bajo o parcial en la tarea del entorno. No hay informacion sobre innovaciones tecnicas ni variantes de PPO empleadas.
 
 ## Capacidades
 
-- Control motor discreto/continuo en entornos Unity ML-Agents (en concreto, el escenario Pyramids).
-- Ejecución de la tarea de pulsar un botón, derribar una pirámide y capturar el ladrillo dorado.
-- Inferencia mediante fichero ONNX dentro de Unity o con `mlagents-load-from-barb`.
-- No dispone de generación de texto, razonamiento simbólico, código, matemáticas ni visión genérica.
-- No soporta tool calling ni function calling.
-- No soporta agentes conversacionales ni razonamiento multi-paso general.
-- No tiene capacidades multilingües (no aplica).
+- Control de un agente en el entorno 3D Pyramids de Unity ML-Agents.
+- Ejecucion de una politica entrenada por refuerzo para pulsar un boton, hacer caer una piramide y recoger el ladrillo dorado, segun la descripcion de la model card.
+- Inferencia mediante ONNX, segun las etiquetas del repositorio.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, capacidades multilingues, vision ni audio.
+- No es un modelo de generacion de texto: no aplica razonamiento simbolico, codigo ni matematicas en el sentido de un LLM.
 
 ## Casos de uso
 
-- Reproducción de ejercicios del Deep RL Course: cargar el agente en el entorno Pyramids de Unity para verificar la política entrenada y comparar la recompensa media obtenida con la reportada (1,32 ± 0,80).
-- Línea base para nuevos entrenamientos: usar este ONNX como referencia de rendimiento mínimo al entrenar variantes PPO, SAC o con reward shaping en el mismo escenario.
-- Depuración de pipelines ML-Agents: comprobar la integración de `mlagents-load-from-barb` y la carga de ficheros ONNX en Unity con un artefacto pequeño y rápido de invocar.
-- Docencia y demostraciones: ilustrar el ciclo entrenamiento-despliegue de un agente RL en Unity en talleres o asignaturas introductorias.
-- Comparación de políticas: evaluar la varianza del rendimiento (desviación de 0,80 sobre media de 1,32) frente a otras políticas PPO entrenadas en el mismo entorno.
-- Pruebas de integración en proyectos Unity: usar el agente como placeholder en escenas de prueba mientras se entrena una política definitiva.
+- Practica y reproduccion de un entrenamiento PPO en ML-Agents: el modelo sirve como punto de partida para estudiantes del Deep RL Course de Hugging Face que quieran comparar sus propios resultados con una recompensa media de referencia de 1.73 +/- 0.36.
+- Integracion en escenas de Unity para demostrar inferencia de agentes entrenados: el archivo ONNX puede cargarse como cerebro de un agente ML-Agents y ejecutarse en tiempo real dentro del motor.
+- Validacion de pipelines de ML-Agents: sirve para probar que el flujo de entrenamiento, exportacion a ONNX e importacion en Unity funciona de extremo a extremo.
+- Docencia de refuerzo profundo: ejemplo concreto de como se aplica PPO a un entorno con recompensas discretas y objetivo secuencial de tres pasos.
+- Analisis de recompensas en entornos de juguete: util para estudiar por que un agente se queda en un valor medio como 1.73 cuando la tarea completa requeriria encadenar varias acciones.
+- Banco de pruebas para comparar algoritmos de RL: al existir una referencia de recompensa publicada, se puede contrastar frente a otros experimentos del mismo entorno en Unity.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados, según el campo `verified: false` del model-index):
+Datos declarados por el autor en la model-index de la model card (no verificados):
 
-| Tarea | Dataset/entorno | Metrica | Valor | Verificado |
+| Tarea | Conjunto de datos | Metrica | Valor | Verificado |
 |---|---|---|---|---|
-| reinforcement-learning | ML-Agents-Pyramids | mean_reward | 1.32 +/- 0.80 | no |
+| reinforcement-learning | ML-Agents-Pyramids | mean_reward | 1.73 +/- 0.36 | No |
 
-No se han publicado otros resultados de benchmarks en la información disponible.
+No se han publicado otros resultados de benchmarks en la informacion disponible. No hay datos de comparacion con otros agentes, ni curvas de aprendizaje, ni metricas de generalizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repositorio ocupa 0,0 GB y un fichero ONNX de política ML-Agents para este tipo de entorno suele ser de pocas decenas o cientos de kilobytes, pero el dato exacto no está publicado.
-- GPU recomendadas: no disponibles; el entrenamiento PPO en ML-Agents suele ejecutarse en GPU de gama media, pero no hay datos en la información proporcionada.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del artefacto, aunque no hay confirmación en la información disponible.
-- Opciones de despliegue: Unity ML-Agents (carga de ONNX dentro del entorno), `mlagents-load-from-barb`. No hay información sobre despliegue con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; al no publicarse arquitectura ni parametros no puede estimarse con rigor. El tamano del repositorio es 0.0 GB, lo que apunta a un artefacto ONNX de pocos kilobytes o megabytes, probablemente ejecutable en CPU.
+- GPU recomendadas: no se especifican. Un agente de este tamano suele ejecutarse sin GPU, pero no hay datos publicados que lo confirmen.
+- Compatibilidad con GPU de consumo: no disponible; por el tamano del artefacto es probable que quepa en cualquier GPU de consumo, aunque no se documenta.
+- Opciones de despliegue: Unity ML-Agents con modelo ONNX en el motor Unity. No se documenta soporte de vLLM, llama.cpp, Ollama, TGI ni similares, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entorno | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ppo-Pyramids (Ivandragon03) | Política PPO ML-Agents | ML-Agents-Pyramids | mean_reward 1,32 ± 0,80 | no disponible | Hugging Face |
-| Otros agentes Pyramids del Deep RL Course | Política PPO ML-Agents | ML-Agents-Pyramids | no disponible en la información proporcionada | no disponible | Hugging Face (búsqueda manual) |
-| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ivandragon03/ppo-Pyramids | Agente PPO ML-Agents, ONNX | No disponible | No aplica | mean_reward 1.73 +/- 0.36 en ML-Agents-Pyramids (no verificado) | No disponible | Hugging Face |
+| Otros agentes del Deep RL Course | Agente PPO en ML-Agents | No disponible | No aplica | No disponible | No disponible | No disponible |
 
-No hay datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con modelos equivalentes.
+No se dispone de modelos comparables documentados en la informacion proporcionada. Se puede citar como referencia contextual el propio curso Deep RL Course de Hugging Face, que propone el entrenamiento de agentes PPO en entornos ML-Agents, pero no se ofrece tabla comparativa con otros artefactos concretos.
 
 ## Limitaciones y advertencias
 
-- La recompensa media reportada (1,32 ± 0,80) no está verificada (`verified: false` en el model-index) y procede únicamente del autor.
-- La desviación estándar (0,80) es alta respecto a la media (1,32), lo que indica episodios con rendimiento muy variable o parcialmente fallidos.
-- No se especifica licencia: no se puede asumir uso comercial ni redistribución sin consultar al autor.
-- La model card está redactada en italiano y no incluye instrucciones de uso, hiperparámetros ni composición del entrenamiento.
-- El agente está especializado exclusivamente en el entorno Pyramids; no es transferible a otras tareas sin reentrenamiento.
-- No hay información sobre sesgos, robustez ante variaciones del entorno ni comportamiento fuera de distribución.
-- Al tratarse de un artefacto de aprendizaje con 0 descargas y 0 likes, no hay evidencia de validación por la comunidad.
-- Si se usa en producción, habría que verificar la compatibilidad de la versión de ML-Agents usada en el entrenamiento con la versión de Unity del despliegue.
+- Licencia no disponible: no se puede asumir permiso de uso comercial sin consultar al autor.
+- La recompensa media de 1.73 +/- 0.36 indica un rendimiento limitado o parcial en la tarea; no hay evidencia de que el agente complete el objetivo secuencial completo de forma fiable.
+- El dato de rendimiento esta declarado como no verificado en la model-index; conviene reproducirlo antes de tomarlo como referencia.
+- No se publican detalles de arquitectura, datos de entrenamiento ni configuracion de PPO, por lo que la reproducibilidad es baja.
+- Al ser un agente para un entorno concreto (Pyramids de ML-Agents), no es reutilizable fuera de ese entorno ni como modelo de lenguaje general.
+- No hay informacion sobre sesgos, alucinacion o limitaciones linguisticas: no aplican como tales, pero la ausencia de documentacion sobre el proceso de entrenamiento impide evaluar riesgos de comportamiento.
+- En produccion, la falta de versionado del entorno ML-Agents y de parametros de inferencia (determinismo, semilla) puede provocar resultados inconsistentes entre ejecuciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ivandragon03/ppo-Pyramids
-- Unity ML-Agents (repositorio oficial): https://github.com/Unity-Technologies/ml-agents
-- Deep RL Course de Hugging Face: https://huggingface.co/learn/deep-rl-course
+- Unity ML-Agents (repositorio citado en la model card): https://github.com/Unity-Technologies/ml-agents
+- Deep RL Course de Hugging Face (citado en la model card): https://huggingface.co/learn/deep-rl-course

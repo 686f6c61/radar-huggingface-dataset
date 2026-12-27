@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "to-bal-ma/qwen3-4b-math-lora-r16a32",
+  "slug": "to-bal-ma-qwen3-4b-math-lora-r16a32",
+  "author": "to-bal-ma",
+  "url": "https://huggingface.co/to-bal-ma/qwen3-4b-math-lora-r16a32",
+  "created_at": "2026-12-27T15:10:23.000Z",
+  "updated_at": "2026-12-27T15:42:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 23238442,
+  "storage_human": "23 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

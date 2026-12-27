@@ -2,119 +2,101 @@
 
 ## Resumen
 
-`Ooze1317/vesuvius-3d-ink-2027` es un pipeline de segmentación 3D para detección de tinta en volúmenes de tomografía computarizada (CT) de los papiros de Herculano, desarrollado por el usuario Ooze1317 en el marco del Vesuvius Challenge (premio de 3D Ink Detection). No es un modelo único, sino un ensemble de tres componentes: un motor geométrico local (RectoLift-3D), un modelo de segmentación densa tridimensional (DinoVolDirect-3D, basado en un ViT adaptado con supervisión puntual dispersa) y una fusión por rayos normales dentro de cada recorte (*crop*).
+RectoLift-3D (v2.6) es un modelo de deteccion de tinta en 3D sobre volumenes de tomografia computerizada (CT) de los papiros de Herculano, desarrollado por el usuario Ooze1317 para el premio Vesuvius Challenge 3D Ink Detection Prize. El modelo procesa directamente volumenes CT OME-Zarr sin necesidad de segmentacion externa, mallas ni linea central del umbilicus, y genera como salida un volumen OME-Zarr multiescala en `uint8` listo para visualizacion en VC3D/Neuroglancer.
 
-El pipeline toma únicamente un volumen CT en formato OME-Zarr (y opcionalmente una línea central del ombligo del papiro) y produce un volumen Zarr `uint8` con probabilidades de tinta. La innovación clave es que toda predicción ocurre estrictamente dentro de un recorte cúbico de como máximo 2,500 mm de lado, sin intercambiar información entre recortes ni usar mallas de superficie externas; únicamente se combinan los resultados con media ponderada de Hann 3D en las zonas solapadas.
+El sistema combina cuatro puntos de control auditables con licencia MIT (`rectina-m6`, `rectina-m4`, `argus-v3` y `WSMPolarityHead v1`) junto con el modelo de orientacion de superficie `scrollprize/winding_surface_model_v2`, que aporta solo geometria y ninguna etiqueta de tinta. La inferencia se ejecuta por cultivos cubicos de hasta 2,5 mm de lado, con fusion mediante promedio ponderado gaussiano 3D entre cultivos solapados, y funciona en una unica GPU de 16 GB con menos de 8 GB de RAM de sistema (menos de 4 GB con `--tile-yx 512`), o en GPU de 6 a 8 GB con `--reader-batch 4 --no-compile`.
 
-Es relevante ahora porque el premio Vesuvius Challenge 3D Ink Detection exige precisamente predicciones 3D locales, sin mallas ni información global, y este repositorio publica una implementación determinista (semilla fija 2027) con pesos fijos, compatible con resoluciones de escaneo de 8,64 µm a 12 µm y con un modo de inferencia en streaming que mantiene el uso de RAM por debajo de 4 GB. La licencia MIT facilita su reutilización en investigación y producción.
+Su relevancia radica en que elimina la dependencia de mallas trazadas manualmente o de la linea central del umbilicus, mantiene los mismos pesos y semilla fija (`2027`) en todos los rollos y logra resultados en `PHerc0841` y `PHerc1447` comparables o ligeramente superiores a la referencia 2D `Argus-v3` ejecutada sobre mallas oficiales trazadas a mano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de dos ramas: RectoLift-3D (segmentación 2.5D sobre superficie recto con lectura de capas 17-slice y fusión por rayos normales 1D) y DinoVolDirect-3D (ViT con `PointDenseHead`, últimos 6 bloques ajustados y cabeza residual de 96 dimensiones) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; ventana espacial máxima de 2,500 mm por recorte cúbico, con sub-recortes de 128³ en inferencia densa |
-| Tipos de cuantización | no disponible; inferencia en float32 con salida `uint8` Zarr |
-| Idiomas soportados | no disponible (modelo no lingüístico; salida de probabilidad de tinta) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (`teacher_305k.pt`, `soup_v51_champion.pt`); salida en OME-Zarr `uint8` |
-| Tamaño del repositorio | 0,5 GB |
-| Dependencias externas | `scrollprize/surface_m7_nnunet`, `ruiconte/argus-v3`, `domenicor046/reader-v4`, `domenicor046/reader-v3`, `scrollprize/dinovol_ps8_9.6um_101626` |
-| Resoluciones de voxel soportadas | 8,64 µm, 9,36 µm, 9,77 µm, 10,0 µm, 12,0 µm (S = 208–256 según voxel) |
+| Arquitectura | Pipeline hibrido 3D: modelo de orientacion de superficie `scrollprize/winding_surface_model_v2` (WSM-v2) + tensor de estructura DoG 3D + cabeza de polaridad 3D `WSMPolarityHead` (700k parametros) + pila de superficies WLS de placas finas 3D + lectura 2.5D con mezcla Dual-DoG |
+| Parametros totales | No disponible de forma agregada; la cabeza `WSMPolarityHead v1` tiene 700k parametros y el peso principal `wsm_polarity_head_v1.pt` ocupa 5,61 MB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; el procesamiento es por cultivos cubicos de hasta 2,500 mm (`S = min(256, int(2500 / voxel_size_um) // 32 * 32)`) |
+| Tipos de cuantizacion | No disponible; el peso principal se distribuye en PyTorch (`.pt`) |
+| Idiomas soportados | No disponible (modelo de vision sobre volumenes CT, no de texto) |
+| Licencia | MIT (pesos y codigo; `wsm_polarity_head_v1.pt` MIT con SHA-256 en `weights_sha256.json`) |
+| Formato de pesos | PyTorch `.pt`; entrada y salida en OME-Zarr |
 
 ## Arquitectura y entrenamiento
 
-RectoLift-3D predice probabilidades locales de lámina recto con `scrollprize/surface_m7_nnunet`, rota el recorte hacia la normal dominante de la lámina (tensor de estructura) y aplana los envoltorios curvos paralelos mediante integración de Poisson con FFT 2D, ventana R y condiciones de contorno de Neumann en tres pasadas y tres bandas (`max_shift = 48` vóxeles, invertible por unwarping de punto fijo). La polaridad recto-versus-verso se fija directamente desde la asimetría de intensidad CT en los picos de `surface_m7` (`d_CT = mean(CT[r+2..4] - CT[r-4..-2])`), con respaldo a una sonda de paso 8 si `|d_CT| < 3,0`. Después ejecuta un barrido denso de 17 cortes con paso 2 (`depth_shift_eval = (-1, +1)`) usando `argus-v3`, `reader-v4` y `reader-v3`, filtrado por una máscara de tolerancia de recto y ocupación de papiro.
+El pipeline opera integramente dentro de un cultivo cubico de lado `S = min(256, int(2500 / voxel_size_um) // 32 * 32)`, lo que equivale a 256 vóxeles (2,212 mm a 8,640 um y 2,397 mm a 9,362 um). En primer lugar se estiman las normales de superficie combinando el tensor de orientacion `Q` de una pasada central de `192^3` de `scrollprize/winding_surface_model_v2` con el tensor de estructura 3D de un volumen CT filtrado con un DoG 3D separable de cinco bandas, sin pesos aprendidos. A continuacion, la cabeza `WSMPolarityHead` resuelve la polaridad firmada sin umbilicus usando caracteristicas congeladas de WSM-v2 y fue entrenada con cuatro rollos no pertenecientes al Grand Prize, aumentacion sintetica de colapso de huecos de aire y sin etiquetas de tinta (1.390 cubos con cajas delimitadoras exactas en `data/wsm_polarity_training_regions.csv`). Cuando mas del 12 % de la superficie invierte la polaridad (`pol_map < -0.30`), el motor ejecuta una pasada invertida `SO(3)` diestra y mezcla a traves del pliegue.
 
-DinoVolDirect-3D afina `scrollprize/dinovol_ps8_9.6um_101626` (cabeza `PointDenseHead` y últimos 6 bloques ViT) con supervisión 3D de puntos dispersos y una cabeza residual de 96 dimensiones (`ink_32d` inicializada con etiquetas humanas y un MLP residual `dense_64d -> 32 -> 1` con inicialización a cero). Se entrenó sobre 29 papiros legales: 313 cubos de malla verdadera a 113/116 keV, 209 cubos de destilación del tercio inferior interior y 189 cubos L2 de STOS humanos, con pérdida de margen emparejada solo sobre huecos de aire (`d = ±6,5`, `CT < 68`) y anclaje L2-SP al profesor `teacher_305k.pt`. Los pesos finales (`soup_v51_champion.pt`) son la media en el espacio de pesos 0,30 `teacher_305k` + 0,30 `v4` + 0,40 `v5.1`. En inferencia se ejecuta una lectura densa de paso 1 sobre sub-recortes solapados de 128³ dentro del recorte actual.
-
-La fusión final se realiza dentro del recorte: la predicción de DinoVolDirect-3D se rota y deforma al mismo marco aplanado `(R, Z, T)`, se aplica un bloqueo de pico 1D por rayo normal (`kernel = (9, 1, 1)`, `p2_cal * ratio^1.45`) sin alcance tangencial, y se mezclan ambas ramas con `w1 = 0.05 + 0.40 * c_sheet`. La salida se escribe mediante un búfer circular Z en float32 procesando columnas macro Y-X de 1024×1024 y chunks `(128, 128, 128)` en Zarr `uint8`, con alternativa en Python puro (zarr + fsspec) cuando `vc_reader` no está instalado.
+Sobre esa base se construye la pila de superficies WLS por profundidad con el solver MIT `ink3d_lift.py` de Yupeng Tang (`step = 4`, `smax = 120`), en un marco `(u, v, w)` alineado con el eje Z del rollo, y se aplica una mezcla de lectores 2.5D: `rectina-m6^0.35 * rectina-m4^0.25 * argus-v3^0.40` promediando 0 y 180 grados, combinando CT bruto (0,70) y vista DoG 3D (0,30). La salida se escala con `p^3.0` antes de cuantizar a `uint8`. Los cuatro puntos de control se verifican mediante metadatos incrustados para confirmar cero solapamiento con los 13 rollos del Grand Prize y con los rollos de evaluacion (`PHerc0841`, `PHerc1447`, `PHerc0846A`, `PHerc0343`). No se dispone de informacion sobre volumen total de tokens, composicion del dataset ni procesos de RLHF o DPO, dado que no es un modelo de lenguaje.
 
 ## Capacidades
 
-- Segmentación 3D de tinta sobre volúmenes CT de papiros de Herculano, con salida de probabilidad `uint8` en formato Zarr.
-- Detección directa sobre CT bruta a 8–9,6 µm sin mallas de superficie ni segmentación previa externa.
-- Estimación automática de la polaridad recto-versus-verso mediante asimetría de intensidad CT, sin necesidad de la línea central del ombligo.
-- Funcionamiento por recortes (*crop-local*) sin intercambio de información entre fronteras, cumpliendo la restricción del premio 3D Ink Detection.
-- Inferencia determinista con semilla fija 2027 y pesos fijos; paridad entre ejecuciones dentro de `max_u8_diff <= 1`.
-- Generalización a resoluciones de escaneo no vistas y a energías de 113 keV y 116 keV.
-- Ejecución en streaming con memoria inferior a 4 GB incluso en volúmenes completos del tercio superior del papiro.
-- Compatibilidad con entornos Python 3.10–3.14 con GPU, incluido Google Colab, mediante modo alternativo sin extensiones C++.
-- No dispone de capacidades lingüísticas, tool calling, modo agente, visión general ni capacidades multimodales.
+- Deteccion de tinta en 3D directamente sobre volumenes CT de papiros de Herculano a resolucion de 8 a 9,6 um.
+- Inferencia sin segmentacion externa, sin mallas y sin linea central del umbilicus.
+- Generacion de salida OME-Zarr multiescala `uint8` con piramide max-pooled (`0`, `1`, `2`) compatible con VC3D y Neuroglancer.
+- Procesamiento por cultivos solapados con fusion mediante promedio ponderado gaussiano 3D (`sigma = 48`), sin cruce de datos entre fronteras de cultivo.
+- Determinismo: mismos pesos, ajustes y semilla fija (`2027`) en todos los rollos.
+- Resolucion de polaridad firmada en rollos comprimidos mediante la cabeza neural `WSMPolarityHead`, con respaldo al criterio de diferencia `CT(+3) - CT(-3)`.
+- Pasada invertida `SO(3)` automatica para pliegues apretados con inversion de polaridad superior al 12 %.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, vision 2D convencional, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Segmentación de tinta en nuevos papiros de Herculano: para cualquier volumen CT en OME-Zarr, el pipeline genera un volumen Zarr de probabilidades de tinta en una sola ejecución sin requerir mallas trazadas a mano, lo que permite procesar decenas de volúmenes de forma reproducible.
-- Integración en el flujo de trabajo del Vesuvius Challenge: el cumplimiento estricto de la restricción de predicciones locales de 2,500 mm y la ausencia de intercambio entre recortes lo hacen apto para envíos oficiales de la competición.
-- Procesamiento de volúmenes grandes con recursos limitados: el búfer circular Z de 1024×1024 píxeles y el límite de 4 GB de RAM permiten ejecutar la inferencia sobre el tercio superior completo de un papiro en una sola máquina con RTX 5060 Ti.
-- Reconstrucción de texto griego en regiones ya candidatas: la métrica `corr` (correlación con texto griego) de 0,787 en `PHerc0343` a 116 keV permite ordenar y priorizar capas con probabilidad de texto legible antes de una lectura humana.
-- Comprobación rápida de la polaridad y la alineación de capas: el bloqueo de polaridad mejora la AUC de 0,6984 a 0,8325 en `PHerc0211`, lo que resulta útil como diagnóstico de calidad de un escaneo nuevo antes de un entrenamiento adicional.
-- Investigación reproducible en detección de tinta 3D: con pesos fijos, semilla 2027 y paridad verificada entre ejecuciones, es adecuado como línea base para comparar nuevos métodos de segmentación en desarrollo.
-- Preprocesado para entrenamiento futuro: la salida Zarr `uint8` con chunks de 128³ sirve directamente como etiqueta débil o candidato de destilación para modelos de segmentación posteriores.
+- Analisis de rollos del Vesuvius Challenge: ejecutar `infer_3d_ink.py` sobre un volumen CT OME-Zarr de un rollo de Herculano para obtener un volumen de tinta etiquetado en `uint8` y evaluarlo con la metrica oficial del premio, gracias a que el pipeline no requiere mallas ni umbilicus.
+- Reconstruccion de texto en rollos no abiertos: aplicar el pipeline sobre rollos completos como `PHerc0841` (1.087 cultivos) o `PHerc1447` (998 cultivos activos) para generar mapas de tinta utilizables en la lectura filologica, con un coste de 4,85 s por cultivo en una RTX 5060 Ti de 16 GB.
+- Visualizacion interactiva en VC3D o Neuroglancer: la salida OME-Zarr multiescala con niveles `0`, `1` y `2` permite cargar directamente el volumen en visores WebGL para inspeccion humana de las letras detectadas.
+- Investigacion en rollos con pliegues comprimidos: la cabeza `WSMPolarityHead` y la pasada invertida `SO(3)` resuelven casos donde el criterio `CT(+3) - CT(-3)` falla (62 a 73 % de cultivos invertidos en partes de `PHerc0846A`), permitiendo procesar rollos que otros metodos descartan.
+- Despliegue en laboratorio con hardware modesto: con `--tile-yx 512` el pipeline cabe en menos de 4 GB de RAM de sistema y en GPU de 6 a 8 GB usando `--reader-batch 4 --no-compile`, lo que permite reproducir la inferencia en estaciones de trabajo de investigacion sin acceso a GPU de datacenter.
+- Evaluacion y auditoria de modelos de tinta: los puntos de control con licencia MIT y los metadatos de verificacion de cero solapamiento con los rollos del Grand Prize permiten reproducir y auditar resultados de forma independiente, con semilla fija y sin dependencias propietarias.
+- Generacion de datos de entrenamiento para modelos 2D: los volumenes de tinta producidos por `RectoLift-3D` pueden servir como pseudoetiquetas para entrenar o validar lectores 2.5D/2D sobre volumenes CT sin necesidad de trazar mallas manualmente.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados son predicciones 3D ciegas, sin malla, sin ombligo y sin test-time augmentation.
+Los resultados publicados en la model card corresponden a inferencia con `--mode v26`, semilla `2027`, sin malla ni umbilicus, a 4,85 s por cultivo en una RTX 5060 Ti de 16 GB. La verdad de referencia etiquetada a mano comprende 5.923.193 pixeles/puntos y se mantiene separada de las renderizaciones 2D de referencia (`PHerc0343`). La comparacion con `Argus-v3` 2D sobre mallas oficiales trazadas a mano proviene de la model card de `ruiconte/argus-v3`.
 
-| Método | 113 keV `PHerc0841 w00` (GT humana) | 116 keV `PHerc0343` (texto griego) |
-|---|---|---|
-| Línea base oficial `stos-25.57m` | AUC 0,5523; AP 0,3438 | no disponible |
-| Oráculo 2.5D `argus-v3` con malla trazada a mano | AUC 0,9184; AP 0,7702 | referencia |
-| RectoLift-3D solo | AUC 0,7425 (s3 0,7710); AP 0,5996; bl6 0,132 | AUC 0,9919; corr 0,887; bl6 0,053 |
-| DinoVolDirect-3D solo (en recorte) | AUC 0,9227; AP 0,8487; bl6 0,201 | AUC 0,8822 (s3 0,8888); corr 0,607; bl6 0,246 |
-| **Ensemble combinado en recorte** | **AUC 0,8779 (s3 0,8822); AP 0,8257; bl6 0,122** | **AUC 0,9586; corr 0,787; bl6 0,101** |
+| Benchmark | True human GT | `Argus-v3` 2D (malla oficial) | `RectoLift-3D v2.6` Dual-DoG30 (por defecto, sin malla) | `RectoLift-3D v2.6` Native (`--dual-dog-weight 0`) |
+|---|---:|---:|---:|---:|
+| `PHerc0841` (3 hojas completas, 113 keV, `step=128`) | 3.870.143 px | 0,872 (media de 3 hojas) | 0,881 | No disponible en el fragmento |
+| `PHerc1447` (998 cultivos activos, `step=160`) | No disponible | 0,826 (media de 2 hojas) | 0,824 Dual / 0,828 Native | 0,828 |
 
-Comprobaciones de extremo a extremo con `infer_3d_ink.py`, `step=160`, `seed=2027`:
-
-| Prueba | Metrics |
-|---|---|
-| `PHerc0343` 116 keV nunca visto (tira 1536×512) | AUC_s3 0,9291; corr 0,7422; bl6 0,0976 |
-| `PHerc0841 w00` 113 keV nunca visto (tira 1024×512 GT humana) | AUC_s3 0,8887; AP_s3 0,7529; bl6 0,1129 |
-| `PHerc0211 lines123` 113 keV con solapamiento cero (tira 1536×768) | AUC_s3 0,8325; corr 0,5503; bl6 0,0208 |
-
-Tiempo de referencia: 30,8 s para un recorte de 256³ en una RTX 5060 Ti en modo Python puro (sin `vc_reader`), con paridad dentro de `max_u8_diff <= 1`.
+Notas adicionales aportadas por la model card: la mezcla Dual-DoG reduce falsos positivos en papiro en blanco (`PHerc0800`) y en brillo mineral (`PHerc0125`) frente a CT bruto solo, con una caida de aproximadamente 0,15 a 0,4 puntos porcentuales en AUC frente a la verdad humana. El escalado `p^3.0` reduce el suelo de papiro en blanco (de 0,28 a 0,022) sin modificar AUROC ni FPR a recall igualado, a costa de comprimir los trazos reales a `u8 = 25 a 120`. La model card esta truncada en el apartado de benchmarks, por lo que no se dispone de la tabla completa de `AUC_s3` y localizacion por hoja ni de resultados para `PHerc0846A`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; la inferencia densa trabaja con sub-recortes de 128³ en float32 y el búfer de salida es `uint8` Zarr, por lo que el requisito de VRAM depende de los modelos backbone cargados (`surface_m7`, `argus-v3`, `reader-v4`, `reader-v3`, `dinovol`) y no se detalla en la model card.
-- RAM del sistema: inferior a 4 GB gracias al búfer circular Z para volúmenes completos del tercio superior del papiro.
-- GPU recomendada por el autor: RTX 5060 Ti, con 30,8 s por recorte de 256³.
-- Compatibilidad con GPU consumer: sí, verificado en RTX 5060 Ti; no se detallan otras tarjetas.
-- Aceleradores profesionales: no disponible (no se especifican pruebas en A100, H100 u otros).
-- Opciones de despliegue: script CLI `infer_3d_ink.py`; con `vc_reader` instalado o en modo Python puro con `zarr`, `fsspec` y `pillar2/dinovol_loader.py` sobre Python 3.10–3.14, incluido Google Colab.
-- Latencia y throughput: 30,8 s por recorte de 256³ en RTX 5060 Ti en el modo sin C++ y paridad con el modo `vc_reader`.
+- VRAM estimada: ejecucion en una unica GPU de 16 GB con `--tile-yx 1024` (menos de 8 GB de RAM de sistema) o menos de 4 GB de RAM de sistema con `--tile-yx 512`; en GPU de 6 a 8 GB es necesario `--reader-batch 4 --no-compile`.
+- GPU recomendadas: RTX 5060 Ti de 16 GB (rendimiento medido de 4,85 s por cultivo); compatibles con GPU de 6 a 8 GB con los ajustes de lote reducido y compilacion desactivada.
+- Cabe en GPU de consumo: si, en GPUs de 6 a 8 GB con `--reader-batch 4 --no-compile`, y en GPUs de 16 GB como la RTX 5060 Ti.
+- Opciones de despliegue: script CLI `infer_3d_ink.py` del repositorio `puzzled-pancake/vesuvius-3d-ink-2027`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables, al ser un modelo de vision 3D).
+- Latencia y throughput: 4,85 s por cultivo en una RTX 5060 Ti de 16 GB; la model card no publica cifras de latencia para otras GPU.
+- Almacenamiento: el repositorio ocupa 0,6 GB; la salida es un OME-Zarr multiescala de `uint8`, cuyo tamano depende del volumen procesado.
+- Requisitos de entrada: los metadatos de espaciado de voxel son obligatorios; si faltan, el CLI termina con error salvo que se pase `--voxel-size-um`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Predicción | Resultado destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Ooze1317/vesuvius-3d-ink-2027` | Ensemble 3D en recorte | Volumen `uint8` Zarr desde CT bruta | AUC 0,9586 en `PHerc0343` 116 keV | MIT | Hugging Face, 0 descargas |
-| `stos-25.57m` (línea base oficial) | Línea base 3D | Probabilidad 3D | AUC 0,5523 en `PHerc0841 w00` | no disponible | Referencia citada en la model card |
-| Oráculo `argus-v3` con malla manual | Modelo 2.5D | Probabilidad sobre malla | AUC 0,9184; AP 0,7702 en `PHerc0841 w00` | no disponible | Modelo accesible, pero requiere malla trazada a mano |
-| `domenicor046/reader-v4` y `reader-v3` | Lectores 2.5D | Probabilidad por capa | Usados como componente dentro de RectoLift-3D | no disponible | Hugging Face |
-
-El diferencial del ensemble es que alcanza métricas cercanas al oráculo con malla manual sin usar malla alguna, superando la línea base oficial `stos-25.57m` en más de 0,32 puntos de AUC en `PHerc0841 w00`. En contrapartida, la línea base oficial y el oráculo no requieren ensamblar cinco checkpoints externos.
+| Modelo | Tipo | Entrada | Requiere malla o umbilicus | Licencia | Disponibilidad | Rendimiento reportado |
+|---|---|---|---|---|---|---|
+| `RectoLift-3D v2.6` | 3D sin malla | OME-Zarr CT | No | MIT | Repositorio de codigo y pesos en Hugging Face | `PHerc0841`: 0,881 Dual-DoG30 (sin malla); `PHerc1447`: 0,824 Dual / 0,828 Native |
+| `Argus-v3` (`ruiconte/argus-v3`) | 2.5D sobre malla | Mallas trazadas a mano | Si | No disponible | Hugging Face | `PHerc0841`: 0,872 (media de 3 hojas); `PHerc1447`: 0,826 (media de 2 hojas) |
+| `scrollprize/winding_surface_model_v2` | Geometria de orientacion de superficie | CT OME-Zarr | No aplica (solo geometria) | No disponible | Hugging Face (`scrollprize`, publicacion oficial de 2026-12-15) | No disponible; se usa como componente del pipeline (0,18 s por pasada central de `192^3`) |
+| `JasonW25/Scroll-Super-Resolution` | Filtrado DoG 3D (coeficientes matematicos, sin pesos aprendidos) | CT | No aplica | No disponible | Hugging Face | No disponible; se usa como componente de la etapa de filtrado (aproximadamente 5 ms) |
 
 ## Limitaciones y advertencias
 
-- El pipeline depende de cinco checkpoints externos (`surface_m7_nnunet`, `argus-v3`, `reader-v4`, `reader-v3`, `dinovol_ps8_9.6um_101626`); sus licencias individuales no se detallan en la model card y deben revisarse antes de uso comercial.
-- El ensemble no supera a DinoVolDirect-3D por separado en la métrica AUC de `PHerc0841 w00` (0,8779 frente a 0,9227); la ventaja del ensemble está en el parámetro `bl6` y en la consistencia entre energías.
-- El rendimiento cae en regiones con solapamiento cero o líneas múltiples: AUC_s3 0,8325 y corr 0,5503 en `PHerc0211 lines123`.
-- El bloqueo de polaridad depende de umbrales heurísticos (`|d_CT| < 3,0` para activar la sonda de respaldo); escaneos con contraste pobre pueden invertir la polaridad recto-verso.
-- La ventana está limitada a 2,500 mm por recorte y no se intercambia información entre recortes, lo que puede degradar la coherencia global en capas con discontinuidades mayores que ese tamaño.
-- Solo se documentan volúmenes de 113 keV y 116 keV; el comportamiento en otras energías de haz no está cuantificado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin pipeline de Hugging Face declarado: no existe validación de terceros más allá de las métricas de la propia model card.
-- No se documentan sesgos del modelo en el sentido estadístico (es un modelo de imagen espacial), pero sí existe riesgo de falsos positivos y falsos negativos en zonas con delaminación o papiro destruido, tal como reflejan los valores de `bl6` y `corr`.
-- El tiempo de inferencia de 30,8 s por recorte de 256³ implica horas por volumen completo; debe planificarse el cómputo antes de lanzar volúmenes enteros.
+- Alucinacion: no aplica en el sentido de un modelo de lenguaje, pero la deteccion de tinta puede producir falsos positivos en papiro en blanco y en brillo mineral; la mezcla Dual-DoG mitiga ese efecto con una caida de 0,15 a 0,4 puntos porcentuales en AUC frente a la verdad humana.
+- Compresion de contraste en la salida: el escalado `p^3.0` comprime los trazos reales a `u8 = 25 a 120`, lo que puede dificultar la inspeccion visual directa de trazos debiles.
+- Inversion de polaridad: en rollos comprimidos el criterio `CT(+3) - CT(-3)` se invierte en el 62 a 73 % de los cultivos en partes de `PHerc0846A` y queda por debajo de umbral (`|d_CT| < 2`) en 5 de 13 cultivos del Grand Prize; la cabeza de polaridad lo resuelve solo parcialmente, con umbral de confianza `|pol_score| >= 0,35`.
+- Pliegues apretados: la pasada invertida `SO(3)` se activa cuando mas del 12 % de la superficie invierte la polaridad (`pol_map < -0,30`) y mezcla a traves del pliegue, lo que puede introducir artefactos en zonas de pliegue intenso.
+- Resolucion y escala: los cultivos estan limitados a 2,500 mm de lado, por lo que los trazos que cruzan fronteras de cultivo dependen de la fusion gaussiana; un ajuste de `step` mayor (por ejemplo, 160 frente al valor por defecto 128) reduce el tiempo de evaluacion pero puede afectar a la cobertura.
+- Metadatos obligatorios: sin metadatos de espaciado de voxel, el CLI falla salvo que se indique `--voxel-size-um`; el ajuste de `tile-yx` y `reader-batch` debe reducirse en GPU de 6 a 8 GB.
+- Cobertura incompleta de la informacion: la model card publicada esta truncada en el apartado de benchmarks, por lo que faltan resultados completos de `PHerc0846A` y las metricas por hoja de `AUC_s3` y localizacion.
+- Licencia: los pesos y el codigo son MIT, pero el uso de `scrollprize/winding_surface_model_v2` se rige por los terminos del tercero (documentados en `THIRD_PARTY.md`), que no se detallan en la informacion disponible.
+- Adopcion: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de validacion independiente por terceros.
+- Sesgos: no se dispone de informacion sobre sesgos de dominio; el modelo declara comprobacion de cero solapamiento con los 13 rollos del Grand Prize y con los rollos de evaluacion, pero no con otros papiros o volumenes CT ajenos al reto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Ooze1317/vesuvius-3d-ink-2027
-- Vesuvius Challenge, premio 3D Ink Detection: https://scrollprize.org/prizes#3d-ink-detection-prize
-- Modelo `scrollprize/surface_m7_nnunet`: https://huggingface.co/scrollprize/surface_m7_nnunet
-- Modelo `ruiconte/argus-v3`: https://huggingface.co/ruiconte/argus-v3
-- Modelo `domenicor046/reader-v4`: https://huggingface.co/domenicor046/reader-v4
-- Modelo `domenicor046/reader-v3`: https://huggingface.co/domenicor046/reader-v3
-- Modelo `scrollprize/dinovol_ps8_9.6um_101626`: https://huggingface.co/scrollprize/dinovol_ps8_9.6um_101626
+- Hugging Face: https://huggingface.co/Ooze1317/vesuvius-3d-ink-2027
+- Repositorio de codigo (GitHub): https://github.com/puzzled-pancake/vesuvius-3d-ink-2027
+- Vesuvius Challenge 3D Ink Detection Prize: https://scrollprize.org/prizes#3d-ink-detection-prize
+- Modelo de orientacion de superficie: https://huggingface.co/scrollprize/winding_surface_model_v2 (referencia oficial de 2026-12-15)
+- Coeficientes de filtrado DoG: https://huggingface.co/JasonW25/Scroll-Super-Resolution
+- Modelo de referencia 2.5D: https://huggingface.co/ruiconte/argus-v3
+- Archivos mencionados en el repositorio: `weights_sha256.json`, `THIRD_PARTY.md`, `data/wsm_polarity_training_regions.csv`, `sample_pherc0343_v26_ome.zarr/`, `docs/before_after_v26.png`, `infer_3d_ink.py`, `rectolift3d/engine_v25.py`, `rectolift3d/wsm_polarity_head.py`

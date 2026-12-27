@@ -2,90 +2,104 @@
 
 ## Resumen
 
-Moon-Beam 2 · 8B-A1B · Magnitude GGUF es una cuantización Q4_K_M del modelo base tablinum/Moon-Beam-2-8B-A1B, convertida al diseño de tensores que espera el motor de inferencia Magnitude. El modelo pertenece a la familia Moon-Beam 2 (BailingMoE3, arquitectura MoE con capas de atención latente y capas recurrentes) y deriva de inclusionAI/Ling-3.0-tiny. Su relevancia es limitada: no se trata de una versión de inferencia estándar, sino de un build técnico preparado específicamente para un motor en desarrollo, lo que restringe sus usuarios potenciales a entornos de pruebas de Magnitude.
+Moon-Beam-2-8B-A1B-Magnitude-GGUF es una cuantizacion en Q4_K_M de un solo fichero (4,92 GB) del modelo Moon-Beam 2, un transformer de mezcla de expertos (MoE) de 8.000 millones de parametros con unos 1.000 millones activos por token, publicado por tablinum. El modelo base tablinum/Moon-Beam-2-8B-A1B esta orientado a conversaciones de contexto muy largo: declara una ventana de 3.145.728 tokens con extension mediante YaRN y un mecanismo de capas de atencion latente combinadas con capas recurrentes (arquitectura denominada BailingMoE3 en la documentacion).
 
-La cuantización reduce el modelo desde los 7.898.504.608 parámetros originales hasta un repositorio de 4,9 GB en formato GGUF. Mantiene metadatos de contexto largo con YaRN ×24 (3.145.728 tokens) y el tokenizador y plantilla de chat originales. El autor advierte explícitamente de que este fichero no debe usarse con llama.cpp, LM Studio ni terrabeam, porque modifica dos formas de tensor que esos motores no esperan.
-
-La utilidad práctica de este modelo concreto es, por tanto, acotada: sirve para validar el soporte de BailingMoE3 en versiones de desarrollo de Magnitude sobre CPU, no para despliegues de producción ni como sustituto del repositorio GGUF estándar de la misma familia.
+El fichero no es un GGUF estandar: modifica la forma de dos tipos de tensores para que los lea el motor Magnitude, de modo que no es compatible con llama.cpp, LM Studio ni terrabeam. Ademas, ninguna version publicada de Magnitude soporta todavia la arquitectura, por lo que el modelo solo se ha verificado con una compilacion de desarrollo y solo en CPU. La relevancia del modelo radica en el enfoque experimental de tablinum sobre memoria de contexto largo mediante un "session ledger" externo al modelo, con resultados publicados en el conjunto de datos Staircase.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE de tipo BailingMoE3 (capas de atencion latente y capas recurrentes, segun model card) |
-| Parametros totales | 7.898.504.608 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 3.145.728 tokens (YaRN ×24, segun metadatos del GGUF) |
-| Tipos de cuantizacion | Q4_K_M (Magnitude) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Mezcla de expertos (MoE) BailingMoE3: 6 capas de atencion latente y 18 capas recurrentes |
+| Parametros totales | 7.898.504.608 (~7,9B) |
+| Parametros activos | ~1B por token |
+| Longitud de contexto | 3.145.728 tokens (extension YaRN) |
+| Tipos de cuantizacion | Q4_K_M (unica variante en este repositorio) |
+| Idiomas soportados | Ingles (etiqueta de idioma: en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (disposicion de tensores Magnitude; Q8_0 en 27 tensores de 9 capas recurrentes) |
+| Formato de pesos | GGUF modificado (layout propio para el motor Magnitude) |
+| Tamano del fichero | 4,92 GB (un solo archivo) |
+| Modelo base | tablinum/Moon-Beam-2-8B-A1B |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo original sigue una arquitectura MoE de tipo BailingMoE3, con 6 capas de atención latente y 18 capas recurrentes según los detalles descritos en la model card. El autor deriva el modelo de inclusionAI/Ling-3.0-tiny, lo que sugiere reutilización de un entrenamiento previo de esa base, pero no se publican datos sobre volumen de tokens, composición del dataset, procesos de RLHF/DPO ni detalles de entrenamiento.
+Moon-Beam 2 es un transformer MoE con 7.898.504.608 parametros totales y aproximadamente 1.000 millones activos por token. La arquitectura, identificada como BailingMoE3, combina 6 capas de atencion latente con 18 capas recurrentes; en esta variante Magnitude, las tensores `attn_k_b` y `attn_v_b` de las capas de atencion latente se extienden para cubrir las columnas rotatorias y se almacenan en F32, y se modifican tensores de 9 de las 18 capas recurrentes. El contexto nominal es de 3.145.728 tokens y se gestiona con extension YaRN.
 
-La conversión a Magnitude modifica en las 6 capas de atención latente los tensores `attn_k_b` y `attn_v_b`, extendiéndolos para cubrir las columnas rotatorias y almacenándolos en F32. En 9 de las 18 capas recurrentes, donde el original guarda `attn_v` como Q6_K junto a `attn_q` y `attn_k` en Q4_K, los tres se recodifican como Q8_0 (27 tensores, con un cambio RMS relativo máximo del 0,55%). El resto de tensores (487) y todos los metadatos, incluido el tokenizador y la plantilla de chat, son idénticos al original Q4_K_M. Las comprobaciones del autor indicaron 98 de 100 tokens coincidentes con una implementación NumPy de referencia leyendo los pesos originales.
+No se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF, DPO u otros) en la informacion disponible. La model card si menciona un conjunto de datos propio, tablinum/staircase, orientado a tareas sobre conversaciones empresariales de hasta 3 millones de tokens, y un mecanismo externo llamado "session ledger" que, segun el autor, eleva la tasa de acierto de 8/100 a 77/100 en Staircase y de 27,3% a 89,6% en WorkBench (432 tareas de oficina en conversaciones de 8K a 256K tokens).
 
 ## Capacidades
 
-- Generacion de texto en ingles con pipeline `text-generation`.
-- Modo de razonamiento ("thinking"), citado en las comprobaciones del autor (prompts con thinking off y thinking on).
-- Conversacional: la model card menciona plantilla de chat y el tag `conversational`.
-- Contexto largo teorico de 3.145.728 tokens via YaRN ×24 segun metadatos (no verificado por el autor).
-- Soporte de codigo y aritmetica basica segun las pruebas de token-by-token con prompts en ingles, chino, codigo y aritmetica.
-- Tool calling y function calling: no disponible (no se menciona en la model card).
-- Capacidades de agente, vision o audio: no disponibles.
+- Generacion de texto conversacional en ingles.
+- Razonamiento sobre documentos muy largos (hasta 3,1M de tokens declarados) cuando se le proporciona el pasaje relevante de forma directa: 99 de 100 aciertos en Staircase en ese modo.
+- Soporte comprobado de prompts de codigo y aritmetica en la verificacion del fichero (5 prompts de prueba que incluian ingles, chino, codigo y aritmetica).
+- Modo de razonamiento con etiquetas think, segun la configuracion de las pruebas del autor (cuatro con el modo desactivado y uno activado).
+- Uso de un mecanismo externo de memoria de sesion ("session ledger") a traves de terrabeam para localizar pasajes en conversaciones muy largas.
+- No dispone de capacidades de vision, audio, tool calling ni agentes segun la informacion disponible.
 
 ## Casos de uso
 
-- Validacion de soporte BailingMoE3 en Magnitude: el modelo sirve para comprobar que el motor en desarrollo carga correctamente este layout de tensores y produce tokens coerentes frente a la implementacion de referencia NumPy, en un entorno CPU y sin aceleracion GPU.
-- Pruebas de regresion de tokenizacion y plantilla de chat: al conservar intactos el tokenizador y la plantilla del modelo base, puede utilizarse para verificar que el motor aplica correctamente el prompt de chat.
-- Comparacion de layouts GGUF: util para desarrolladores que quieran contrastar diferencias entre el GGUF estandar (para llama.cpp) y el adaptado a Magnitude sobre los mismos pesos cuantizados.
-- Experimentos exploratorios de contexto largo: pese a que el autor no lo verifica en contexto largo, el modelo declara 3.145.728 tokens con YaRN ×24, lo que permite diseñar pruebas de validacion futura en ese regimen.
-- Integracion en pipelines de investigacion offline: dado que es CPU-only y reproducible (greedy decoding sobre 256 tokens), encaja en tests deterministas de laboratorio.
-- No es adecuado como sustituto del GGUF estándar en produccion con llama.cpp, LM Studio o terrabeam, segun la propia advertencia del autor.
+- Analisis de transcripciones o registros empresariales extensos: el modelo procesa ventanas de hasta 3,1 millones de tokens, por lo que puede recibir de forma directa documentos largos; conviene, sin embargo, usar el session ledger para localizar el pasaje relevante antes de la inferencia, dado que el rendimiento sin ledger cae a 8/100 en Staircase.
+- Procesamiento batch de documentos largos en CPU: este GGUF de 4,92 GB cabe en memoria RAM de una maquina convencional y permite ejecutar inferencia de un solo pase en Windows ARM64, Linux o macOS con Apple silicon (solo CPU en Magnitude).
+- Prototipado de investigacion sobre memoria de contexto largo: es un artefacto util para reproducir los experimentos de Staircase y WorkBench publicados por el autor, comparando el modo "con ledger" y "sin ledger".
+- Evaluacion de kernels y motores de inferencia: el fichero, con tensores reexpandidos y en F32, sirve como referencia para validar implementaciones de BailingMoE3 contra una implementacion NumPy independiente (98/100 de coincidencia en el top token).
+- Generacion de codigo y aritmetica en prompts cortos: cubierto en las pruebas del autor con 5 prompts de codigo y aritmetica, aunque no hay benchmarks sistematicos.
+- No apto para atencion al cliente en produccion con agentes ni para recuperacion multi-documento: el modelo obtuvo 35% en AA-LCR, por debajo del 56% de Moon-Beam 1.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta comprobaciones de fidelidad numérica (98/100 tokens coincidentes con la referencia NumPy; diferencia máxima de 0,094 en logits en los dos tokens discrepantes) sobre 5 prompts cortos en un build de desarrollo de Magnitude en Windows ARM64 CPU, con decodificacion greedy y contexto de 256 tokens.
+| Evaluacion | Moon-Beam 2 (Magnitude GGUF) | Notas |
+|---|---|---|
+| Staircase (sin ledger, 100 tareas) | 8/100 | 2, 2, 1, 0, 1, 0, 0, 0, 1, 1 por tramos de 8K a 3M |
+| Staircase (con session ledger) | 77/100 | 9, 10, 8, 10, 6, 9, 9, 6, 5, 5 |
+| Staircase (pasaje directo) | 99/100 | Indica capacidad de lectura a todas las longitudes |
+| WorkBench (432 tareas, 8K-256K) | 27,3% sin ledger; 89,6% con ledger | Resultado del autor |
+| AA-LCR | 35% | Moon-Beam 1: 56% con el mismo juez |
+| Desarrollo a 8K tokens | 45% como maximo | Moon-Beam 1: 90% |
+| Consistencia de tokens (Magnitude dev vs NumPy) | 98/100 | Desviacion maxima de 0,094 logits en los dos desacuerdos |
+
+No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia solo en CPU: Magnitude no soporta Metal, CUDA ni Vulkan para esta arquitectura segun la model card.
-- Memoria necesaria: el repositorio ocupa 4,9 GB en disco; se espera un requisito de RAM del orden de esa cifra para cargar el Q4_K_M, aunque no se publica una cifra exacta.
-- GPU recomendadas: no aplicable (CPU only en Magnitude).
-- Compatibilidad con GPU de consumo: no aplicable por la limitacion anterior.
-- Despliegue: solo Magnitude en version de desarrollo (soporte BailingMoE3 no presente hasta 0.3.51 inclusive). No compatible con llama.cpp, LM Studio ni terrabeam en este fichero. Para esos motores, el autor remite a Moon-Beam-2-8B-A1B-GGUF.
-- Latencia y throughput: no disponibles (no medidos por el autor).
-- Advertencia funcional: version single-pass (loop-off). Los ficheros `-LOOP` de dos pasadas no se ejecutan en Magnitude.
+- VRAM/RAM estimada: al menos 4,92 GB para cargar el fichero Q4_K_M, mas memoria para el contexto; el autor recomienda reservar RAM adicional si se opera con ventanas muy largas.
+- GPU: no evaluado. La unica verificacion se hizo en CPU Windows ARM64, por lo que no hay datos de rendimiento en A100, H100, RTX 4090 ni otras GPU. Magnitude no tiene todavia backend Metal, CUDA ni Vulkan para esta arquitectura.
+- Cabida en GPU de consumo: no confirmada; el backend CUDA no funciona y llama.cpp/LM Studio no son compatibles con el layout de este fichero.
+- Motores de despliegue: solo Magnitude (compilacion de desarrollo; no en la version 0.3.53 publicada el 25 de diciembre de 2026). Para ejecutar el modelo en otros entornos hay que usar tablinum/Moon-Beam-2-8B-A1B-GGUF con terrabeam 0.7.5 o superior.
+- Latencia y throughput: no disponibles; el autor indica que no ha medido velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Uso recomendado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tablinum/Moon-Beam-2-8B-A1B-Magnitude-GGUF (este) | ~7,9 mil millones | 3.145.728 (YaRN ×24) | GGUF layout Magnitude | MIT | Solo dev builds de Magnitude en CPU |
-| tablinum/Moon-Beam-2-8B-A1B-GGUF | ~7,9 mil millones | no disponible en la informacion | GGUF estandar | MIT | llama.cpp, LM Studio, terrabeam |
-| tablinum/Moon-Beam-2-8B-A1B (base) | ~7,9 mil millones | no disponible en la informacion | no disponible en la informacion | MIT | Referencia para cuantizar |
-| inclusionAI/Ling-3.0-tiny | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | MIT (segun model card) | Modelo base de la familia |
+| Moon-Beam-2-8B-A1B-Magnitude-GGUF | 7,9B totales, ~1B activos | 3.145.728 tokens | 8/100 Staircase sin ledger; 77/100 con ledger; 35% AA-LCR | MIT | Requiere Magnitude en desarrollo; solo CPU |
+| tablinum/Moon-Beam-2-8B-A1B-GGUF | 7,9B totales, ~1B activos | 3.145.728 tokens | Mismos experimentos, ejecutables hoy con terrabeam; soporta -LOOP | MIT | Ejecutable con terrabeam 0.7.5 |
+| Moon-Beam 1 (tablinum/Moon-Beam-8B-A1B-GGUF) | 8B totales, ~1B activos | No disponible en la ficha | 90% a 8K tokens; 56% AA-LCR | No indicada | Ejecutable con terrabeam |
+
+No se han identificado en la informacion disponible otros modelos comparables de la misma categoria (MoE de ~8B con contexto multimillonario).
 
 ## Limitaciones y advertencias
 
-- No usable en ninguna versión publicada de Magnitude: el soporte de BailingMoE3 no está incluido hasta 0.3.51.
-- No compatible con llama.cpp, LM Studio ni terrabeam: dos formas de tensor cambian respecto al GGUF estandar.
-- Limitado a CPU: no hay backend GPU operativo para esta arquitectura en Magnitude.
-- Solo single-pass: la variante de dos pasadas (`-LOOP`) no se ejecuta en Magnitude.
-- Contexto largo no probado: las comprobaciones se hicieron con prompts cortos y 256 tokens; la calidad a contexto largo está sin verificar.
-- Solo inglés: el campo `language` de la model card indica `en`.
-- Decodificacion greedy desaconsejada: puede producir bucles de repeticion; el autor recomienda temperature 1.0, top_p 0.95, top_k 20.
-- Riesgo de alucinacion: no evaluado por el autor; sin benchmarks de calidad publicados.
-- Sesgos: no documentados.
-- Licencia MIT: permite uso comercial sin restricciones, pero el modelo está pensado como herramienta de desarrollo.
+- No es ejecutable con ninguna version publicada de Magnitude en la fecha de la ficha (0.3.53, 25 de diciembre de 2026); solo funciona con una compilacion de desarrollo.
+- Incompatible con llama.cpp, LM Studio y terrabeam, porque este fichero altera la forma de dos tipos de tensores.
+- Solo se ejecuta en CPU: los backends Metal, CUDA y Vulkan de Magnitude todavia no implementan esta arquitectura.
+- Es un solo pase: no admite los ficheros -LOOP de dos pases; para esos casos hay que usar el GGUF estandar.
+- Las pruebas con este fichero se limitaron a 5 prompts cortos, decodificacion greedy y contexto de 256 tokens; conversaciones largas, muestreo, benchmarks, velocidad y GPU no se han evaluado.
+- El modelo depende fuertemente del session ledger: sin el, el acierto en Staircase cae a 8/100; se recomienda usar Moon-Beam 1 en conversaciones de 8K sin ledger (90% frente al 45% maximo de este modelo).
+- Rendimiento debil en recuperacion de multiples documentos (35% en AA-LCR frente a 56% de Moon-Beam 1).
+- Solo soporta ingles de forma declarada; los ejemplos de prueba incluyen chino, pero no hay soporte multilingue documentado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de calibracion; el uso en produccion sin evaluacion adicional no esta recomendado.
+- Licencia MIT permisiva para uso comercial, pero la inmadurez del soporte de motor condiciona el despliegue real.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Magnitude-GGUF
-- Modelo base: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
-- GGUF estandar (para llama.cpp, LM Studio, terrabeam): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
-- Modelo base de inclusionAI: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Motor Magnitude (repositorio): https://github.com/magnitudedev/magnitude
+- Repositorio de Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Magnitude-GGUF
+- Modelo base (pesos completos): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
+- GGUF ejecutable con terrabeam: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
+- Moon-Beam 1: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
+- Paper del autor: https://tablinum-memory-belongs-to-the-harness.static.hf.space/paper/index.html
+- Dataset Staircase: https://huggingface.co/datasets/tablinum/staircase
+- Motor Magnitude: https://github.com/magnitudedev/magnitude
+- Ejecutor terrabeam: https://github.com/chadstthomas-svg/terrabeam
+- Release terrabeam 0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5
+- Web del proyecto tablinum: https://tablinum.co/

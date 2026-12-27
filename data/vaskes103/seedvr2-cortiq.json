@@ -5,7 +5,7 @@
   "author": "vaskes103",
   "url": "https://huggingface.co/vaskes103/SeedVR2-cortiq",
   "created_at": "2026-12-26T02:14:14.000Z",
-  "updated_at": "2026-12-26T02:23:52.000Z",
+  "updated_at": "2026-12-27T00:01:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 21,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

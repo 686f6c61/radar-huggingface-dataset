@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "StarpowerTechnology/SuperWVY-103B-Zero-1.6M",
+  "slug": "starpowertechnology-superwvy-103b-zero-1-6m",
+  "author": "StarpowerTechnology",
+  "url": "https://huggingface.co/StarpowerTechnology/SuperWVY-103B-Zero-1.6M",
+  "created_at": "2026-12-27T18:56:33.000Z",
+  "updated_at": "2026-12-27T19:02:41.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "wvy",
+    "three.js",
+    "3d-art",
+    "code-generation",
+    "sparse",
+    "not-trained",
+    "text-generation",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4451388,
+  "parameters_human": "4.5M",
+  "storage_bytes": 17816576,
+  "storage_human": "18 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

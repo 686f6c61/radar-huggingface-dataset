@@ -2,96 +2,104 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B · Fable 5.1 Coder Distill es un adaptador LoRA en formato GGUF (200 MiB, F16) que se aplica sobre el modelo base Meta Muse Glimmer 1.5 30B para inyectarle el estilo de razonamiento y generacion de codigo de "Claude Fable 5.1 Max". Lo publica el usuario verycoololiver bajo licencia Apache-2.0 y esta pensado para usarse con `llama.cpp` mediante el flag `--lora`, sin necesidad de fusionar pesos ni recompilar el modelo base.
+Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA-GGUF es un adaptador LoRA en formato GGUF (F16, aproximadamente 200 MiB) publicado por el usuario verycoololiver, que se aplica sobre el modelo base meta-models/Muse-Glimmer-1.5-30B. Su objetivo es transferir al modelo base el estilo de razonamiento y resolucion de codigo destilado de trazas de "Claude Fable 5.1 Max", de forma que el modelo base genere respuestas mas cortas y precisas en tareas de programacion y depuracion.
 
-El adaptador se entrena por destilacion sobre dos datasets publicos de trazas de codigo y razonamiento, filtrados contra los prompts de HumanEval+ y MBPP+ para evitar contaminacion en la evaluacion. Segun la model card, la version v2 Step 84 reduce la perdida en trazas de codigo retenidas un 40,2 % y mejora ligeramente el pass@1 combinado en EvalPlus (de 87,5 % a 89,6 %) con trazas un 13,1 % mas cortas.
+El adaptador se distribuye como un fichero LoRA compatible con `llama.cpp` mediante la bandera `--lora`, lo que permite reutilizar una cuantizacion GGUF existente del modelo base (por ejemplo, INT4-Q4_K de 14,6 GB) anadiendo solo unos 200 MB. Es relevante ahora porque ofrece una via de bajo coste para especializar un modelo de 30B en codigo y razonamiento agentico sin volver a entrenar ni redistribuir pesos completos, y porque el autor reporta mejoras medibles en perdida de trazas y en pass@1 de EvalPlus frente al modelo base.
 
-Su relevancia practica es que permite experimentar con un ajuste de estilo y razonamiento sobre un modelo de 30B sin descargar ni gestionar un checkpoint completo adicional: basta con anadir un fichero de 200 MiB al flujo de inferencia existente.
+El repositorio incluye solo el adaptador; los pesos completos y las cuantizaciones mergeadas se ofrecen en repositorios separados del mismo autor. La licencia declarada es Apache-2.0 y el unico idioma indicado en la model card es el ingles ("en").
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer; el adaptador es LoRA) |
-| Parametros totales | no disponible (el adaptador pesa 200 MiB en F16; el modelo base se denomina 30B en su nombre, dato no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 32768`) |
-| Tipos de cuantizacion | Adaptador en F16; el modelo base ofrece INT4-Q4_K y otras cuantizaciones GGUF |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Adaptador LoRA sobre el modelo base transformer meta-models/Muse-Glimmer-1.5-30B (segun la model card, 832 tensores LoRA verificados) |
+| Parametros totales | No disponible (el nombre del modelo indica 30B, pero el conteo no esta verificado en la informacion proporcionada) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en la model card del adaptador; el ejemplo de arranque usa `-c 32768` sobre el modelo base |
+| Tipos de cuantizacion | El adaptador se publica en F16 GGUF; el modelo base permite cuantizaciones GGUF (INT4-Q4_K en el ejemplo) y el autor enlaza Q4_K_M, IQ4_XS, IQ3_M, Q5_K_M, Q6_K y Q8_0 en el release mergeado |
+| Idiomas soportados | Ingles ("en" segun la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA para `llama.cpp`); existe tambien version PEFT |
+| Formato de pesos | GGUF (LoRA F16 compatible con llama.cpp); tambien existe adaptador PEFT separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango bajo aplicado unicamente al backbone de texto del modelo base Meta Muse Glimmer 1.5 30B; el codificador de vision queda sin tocar. La model card indica que se verificaron 832 tensores LoRA con un error absoluto maximo en F16 de 0,0 y sin NaN ni Inf, lo que sugiere una conversion cuidadosa al formato GGUF de `llama.cpp` (commit `6e57182938`).
+El artefacto es un adaptador LoRA de rango bajo aplicado sobre el backbone de texto de Muse-Glimmer-1.5-30B; la model card indica que el codificador de vision del modelo base no se modifica. El fichero GGUF contiene 832 tensores LoRA y, segun el autor, presenta un error absoluto maximo en F16 de 0.0 y ningun valor NaN o Inf al convertirse con `llama.cpp` (build `6e57182938`).
 
-El entrenamiento es una destilacion supervisada sobre dos conjuntos de datos: `MoreThought/Fable-5.1-Max-Reasoning-Filtered-10000x` (Apache-2.0) y `DSFFGFG456/fable-5-coding-and-debugging-traces` (CC-BY-4.0), ambos filtrados contra los 540 prompts de HumanEval+ y MBPP+ para reducir contaminacion. No se especifican hiperparametros, numero de pasos completo ni si hubo etapas de RLHF o DPO. El checkpoint publicado corresponde al paso 84 de la version v2.
+El entrenamiento se basa en destilacion a partir de dos conjuntos de datos: MoreThought/Fable-5.1-Max-Reasoning-Filtered-10000x (Apache-2.0) y DSFFGFG456/fable-5-coding-and-debugging-traces (CC-BY-4.0), filtrados para evitar solapamiento con los 540 prompts de HumanEval+ y MBPP+. La model card cita como hito el "v2 Step 84" y menciona "etiquetas think" para el razonamiento intermedio y una tasa de cierre de razonamiento (`to=self`) del 100 %. No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de codigo en estilo de razonamiento tipo "Claude Fable 5.1 Max", con trazas de pensamiento mas concisas que el modelo base.
-- Razonamiento paso a paso orientado a tareas de programacion y depuracion.
-- Flujos agenticos y de multiples pasos (etiquetado como `agentic` en la model card).
-- Cierre limpio de razonamiento (`to=self` Reasoning Closure) reportado al 100 %.
-- Compatible con el modo conversacional de `llama.cpp` (`-cnv`) y con plantillas Jinja (`--jinja`).
-- Capacidades multimodales heredadas del modelo base, aunque el adaptador solo modifica el backbone de texto y la release fusionada incluye un `mmproj` de vision.
-- No se documentan capacidades de tool calling ni function calling especificas del adaptador.
+- Generacion de codigo y depuracion en ingles, orientada a trazas de razonamiento estilo "Claude Fable 5.1 Max".
+- Razonamiento paso a paso con etiquetas think y cierre controlado del razonamiento (`to=self` reportado al 100 % en la evaluacion del autor).
+- Trazas mas concisas: el autor reporta una reduccion media del 13,1 % de tokens en EvalPlus frente al modelo base.
+- Soporte de flujos agenticos y multi-paso segun las etiquetas del repositorio ("agentic", "reasoning"), aunque no se detallan protocolos de tool calling concretos.
+- Capacidades del modelo base (texto; el release mergeado incluye `mmproj` de vision, pero el adaptador LoRA solo toca el backbone de texto).
+- Multilingue: no disponible (solo se declara ingles).
 
 ## Casos de uso
 
-- Asistente de programacion en local con `llama-server`: aplicar el LoRA sobre un GGUF Q4_K ya descargado permite obtener respuestas de codigo con trazas mas cortas sin cambiar de infraestructura.
-- Depuracion asistida en pipelines de desarrollo: el adaptador se entrena con trazas de codigo y depuracion, por lo que encaja en tareas de analisis de errores y propuesta de parches.
-- Evaluacion comparativa de estilos de razonamiento: investigadores pueden medir el efecto de un ajuste LoRA sobre el mismo modelo base manteniendo pesos congelados.
-- Prototipado de agentes de codigo en entornos sin GPU de gran memoria: al no requerir un checkpoint extra, reduce el coste de almacenamiento y distribucion.
-- Integracion en IDE o extensiones locales via API compatible con `llama.cpp`, aprovechando el modo conversacional y contexto de hasta 32K segun el ejemplo.
-- Experimentos de destilacion reproducible: los datasets y el procedimiento de filtrado estan publicados, lo que facilita replicar o adaptar el ajuste a otros dominios.
+- Asistencia de programacion en local sobre llama.cpp: cargar una cuantizacion INT4-Q4_K de Muse-Glimmer-1.5-30B y aplicar el adaptador LoRA con `--lora` para obtener un asistente de codigo especializado sin descargar pesos completos adicionales.
+- Autocompletado y generacion de funciones en editores integrados: el adaptador reduce la longitud media de las trazas en un 13,1 %, lo que ayuda a contener el coste en tokens de generacion en entornos interactivos.
+- Depuracion guiada de codigo: el entrenamiento sobre trazas de depuracion (DSFFGFG456/fable-5-coding-and-debugging-traces) lo hace adecuado para diagnosticar errores a partir de fragmentos y mensajes de ejecucion.
+- Pipelines de revision de codigo en CI: su formato GGUF y la integracion con `llama-server` facilitan desplegarlo como servicio HTTP interno para revisar parches en ingles.
+- Experimentacion en investigacion sobre destilacion LoRA: el repositorio documenta metricas antes/despues (perdida de trazas de 0,6053 a 0,3619), util como punto de partida reproducible sobre un modelo base Apache-2.0.
+- Despliegue con restricciones de almacenamiento: si ya se dispone de una cuantizacion del modelo base, el adaptador ocupa unos 200 MB, lo que simplifica la gestion de artefactos en entornos con ancho de banda limitado.
+- Evaluacion comparativa de modelos de codigo: util para pruebas rapidas de HumanEval+ y MBPP+ con decodificacion greedy en un subconjunto de 48 tareas.
 
 ## Benchmarks y rendimiento
 
+Resultados reportados por el autor (v2 Step 84, decodificacion greedy identica antes y despues):
+
 | Metrica | Base Muse-Glimmer-1.5-30B | LoRA v2 Step 84 | Delta |
 |---|---:|---:|---:|
-| Perdida en trazas de codigo retenidas (64 filas) | 0,6053 | 0,3619 | -0,2434 (-40,2 %) |
+| Perdida de trazas de codigo Fable 5.1 (64 filas retenidas) | 0,6053 | 0,3619 | -0,2434 (-40,2 %) |
 | HumanEval+ pass@1 (subconjunto de 24 tareas) | 22/24 (91,7 %) | 22/24 (91,7 %) | -12,1 % tokens |
 | MBPP+ pass@1 (subconjunto de 24 tareas) | 20/24 (83,3 %) | 21/24 (87,5 %) | +4,2 pp, -14,3 % tokens |
 | EvalPlus combinado pass@1 (48 tareas) | 42/48 (87,5 %) | 43/48 (89,6 %) | +2,1 pp, -13,1 % tokens medios |
 | Cierre de razonamiento `to=self` | 100,0 % | 100,0 % | sin cambio |
 
-Los resultados provienen de la model card del autor y se obtuvieron con decodificacion greedy identica en base y adaptador. No hay comparaciones con modelos externos.
+Estos resultados provienen de subconjuntos reducidos (24 y 48 tareas) y de evaluaciones del propio autor; no debe asumirse equivalencia con las cifras completas de HumanEval+ o MBPP+ a 164 y 974 tareas respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; depende del modelo base cuantizado (la model card menciona un GGUF Q4_K de 14,6 GB para el base).
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Encaje en GPU de consumo: no confirmado; un base de 30B en Q4_K ronda los 15 GB, lo que en la practica exige GPUs con 16-24 GB o descarga parcial a CPU.
-- Opciones de despliegue: `llama.cpp` (`llama-server`, `llama-cli`) con flag `--lora`; la release fusionada permite LM Studio, Ollama y GGUF autonomo sin `--lora`.
+- VRAM: el adaptador F16 ocupa unos 200 MiB; la VRAM total depende de la cuantizacion del modelo base. Como referencia, el autor menciona una cuantizacion INT4-Q4_K de 14,6 GB para el base, lo que implica del orden de 16-18 GB de VRAM para inferencia completa en GPU.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cabria esperar uso adecuado en H100, A100 o similares con 24 GB o mas, aunque no hay datos oficiales en la ficha.
+- GPU de consumo: no se especifica; una RTX 4090 de 24 GB podria alojar el base en INT4-Q4_K segun el tamano citado, pero el dato no esta confirmado en la model card.
+- Opciones de despliegue: `llama.cpp` (`llama-server` y `llama-cli`) con `--lora`; el autor enlaza tambien versiones mergeadas para Ollama y LM Studio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA-GGUF | Adaptador 200 MiB sobre base 30B (no verificado) | no disponible | EvalPlus 89,6 % pass@1 (48 tareas) | Apache-2.0 | Hugging Face, GGUF |
-| Meta Muse-Glimmer-1.5-30B (base) | 30B (segun nombre) | no disponible | EvalPlus 87,5 % pass@1 (48 tareas) | Apache-2.0 | Hugging Face, GGUF |
-| Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-GGUF (fusionado) | 30B (segun nombre) | no disponible | no disponible | Apache-2.0 | Hugging Face, GGUF |
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada; solo se conocen dos artefactos relacionados del mismo autor. Se comparan a continuacion sus caracteristicas tecnicas:
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+| Modelo | Relacion con el base | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA-GGUF (este) | Adaptador LoRA | GGUF F16 (~200 MiB) | Apache-2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA | Adaptador PEFT | PEFT | Apache-2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-GGUF | Pesos mergeados y cuantizados | GGUF (Q4_K_M a Q8_0) + `mmproj` | Apache-2.0 | Hugging Face |
+| meta-models/Muse-Glimmer-1.5-30B | Modelo base oficial | safetensors / GGUF | Apache-2.0 | Hugging Face |
+
+Comparativa con otros modelos de codigo de tamano similar: no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; el rendimiento en castellano no esta evaluado.
-- El adaptador modifica unicamente el backbone de texto; el comportamiento multimodal del base puede no reflejar el ajuste.
-- Los benchmarks publicados son subconjuntos pequenos (24 y 48 tareas), por lo que la mejora de +2,1 pp tiene margen de error considerable.
-- Riesgo de alucinacion en codigo no cuantificado; no hay evaluaciones de seguridad ni de sesgos.
-- La licencia Apache-2.0 del adaptador no exime de cumplir las condiciones de los datasets de entrenamiento (CC-BY-4.0 en uno de ellos).
-- El autor no detalla hiperparametros ni el proceso completo de entrenamiento, lo que dificulta la reproducibilidad exacta.
-- Requiere una version concreta de `llama.cpp` (commit `6e57182938`) para garantizar la compatibilidad de los tensores LoRA.
+- Las metricas reportadas (HumanEval+ y MBPP+) se han medido sobre subconjuntos reducidos de 24 y 48 tareas, por lo que la varianza estadistica es alta y no equivalen a las del benchmark completo.
+- El modelo esta pensado y declarado para ingles ("en"); su rendimiento en castellano u otros idiomas no esta documentado.
+- Al ser un modelo de generacion de codigo, existe riesgo de alucinacion de APIs, sintaxis y dependencias; conviene validar la salida con pruebas automatizadas.
+- El adaptador solo modifica el backbone de texto; la vision del modelo base no se mejora y solo esta disponible en el release mergeado con `mmproj`.
+- Es imprescindible usar una build de `llama.cpp` compatible (la model card cita `6e57182938`) para aplicar el LoRA; versiones antiguas pueden fallar al cargar los 832 tensores.
+- Aunque la licencia es Apache-2.0, los datos de entrenamiento se publican con licencias distintas (Apache-2.0 y CC-BY-4.0); en produccion conviene revisar la procedencia de las trazas destiladas y sus terminos de redistribucion.
+- El autor es un contributor individual (verycoololiver) y no el propietario del modelo base; no hay garantia de mantenimiento ni de soporte.
+- No se especifican sesgos conocidos, longitud de contexto efectiva del adaptador ni comportamiento en tareas fuera de codigo.
 
 ## Enlaces
 
-- Hugging Face (adaptador GGUF): https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA-GGUF
-- Release fusionada GGUF: https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-GGUF
+- Repositorio Hugging Face: https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA-GGUF
+- Release mergeado GGUF: https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-GGUF
 - Adaptador PEFT: https://huggingface.co/verycoololiver/Muse-Glimmer-1.5-30B-Fable-5.1-Coder-Distill-LoRA
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Base GGUF: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
+- Modelo base GGUF: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
 - Dataset de razonamiento: https://huggingface.co/datasets/MoreThought/Fable-5.1-Max-Reasoning-Filtered-10000x
-- Dataset de trazas de codigo: https://huggingface.co/datasets/DSFFGFG456/fable-5-coding-and-debugging-traces
+- Dataset de codigo y depuracion: https://huggingface.co/datasets/DSFFGFG456/fable-5-coding-and-debugging-traces
+- Guia y cuantizaciones: https://obstudio.org/models/muse-glimmer-1.5-30b/
+- Catalogo de modelos del autor/estudio: https://obstudio.org/models/

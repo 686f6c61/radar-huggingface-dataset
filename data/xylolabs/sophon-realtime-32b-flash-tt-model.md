@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Sophon-Realtime-32B-Flash-tt-model es un paquete de despliegue preparado por Xylolabs para ejecutar el modelo de texto adventists-ai/Sophon-Realtime-32B-Flash-BF16 sobre hardware Tenstorrent Blackhole, concretamente en una tarjeta P150 o configuraciones P300/P300x2. No es un modelo entrenado desde cero: es una conversión y empaquetado del modelo base a formato propietario bfp4d-packed (4 bits en bloque) junto con scripts de instalación, servidor HTTP compatible con OpenAI y utilidades de gestión (tt-model-manager, tensix-runner, tensix-kernels) sobre ttnn 0.83.0.
+Sophon-Realtime-32B-Flash-tt-model es un bundle de despliegue publicado por Xylolabs que permite ejecutar el modelo de texto adventists-ai/Sophon-Realtime-32B-Flash-BF16 sobre aceleradores Tenstorrent Blackhole. No se trata de un modelo nuevo, sino de un paquete de scripts, manifiesto y pesos cuantizados en formato bfp4d-packed (28,16 GB) optimizados para el stack TT-NN (ttnn 0.83.0), con un servidor HTTP compatible con la API de OpenAI.
 
-El objetivo es habilitar la inferencia de un modelo de 32.000 millones de parámetros en aceleradores Tenstorrent, fuera del ecosistema habitual de GPU NVIDIA/AMD, con un entorno reproducible y un servidor compatible con la API de OpenAI. La versión cuantizada ocupa 28,16 GB y permite servir el modelo con un único usuario concurrente (max_num_seqs = 1) y una ventana máxima de 4224 tokens.
+La relevancia de este bundle radica en que traslada un modelo de 32.000 millones de parametros a hardware no NVIDIA (Blackhole P150 de un solo chip, o configuraciones multi-chip p300 y p300x2 en QuietBox 2), con metricas de rendimiento publicadas de principio a fin: TTFT, tokens prefill por segundo (pp), tokens generados por segundo (tg) y consumo energetico.
 
-Su relevancia radica en que demuestra que un modelo de 32B puede ejecutarse en inferencia real sobre Blackhole P150 y en QuietBox 2 con latencias medidas (TTFT de 538,6 ms y throughput de 17,31 tokens/s en una P150), lo que abre la puerta a despliegues on-premise alternativos al ecosistema CUDA. La licencia del bundle y de los pesos es Apache-2.0.
+El modelo base es de tipo instruct/chat con soporte para tool calling, segun el propio bundle, y se sirve con un enfoque de peticion unica (`max_num_seqs = 1`) y longitud maxima de modelo de 4224 tokens. La licencia del bundle es Apache-2.0 y la de los pesos sigue la del modelo base, tambien Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Sophon-Realtime-32B-Flash-BF16; no se detalla en la ficha) |
-| Parametros totales | 32B (segun nombre del modelo base) |
+| Arquitectura | Transformer (arquitectura detallada no disponible; derivada de Sophon-Realtime-32B-Flash-BF16) |
+| Parametros totales | 32B (indicado en el nombre del modelo) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4224 tokens (max_model_len del servidor) |
-| Tipos de cuantizacion | bfp4d-packed (bloque de 4 bits, formato Tenstorrent Tensix) |
+| Longitud de contexto | 4224 tokens (`max_model_len = 4224`) |
+| Tipos de cuantizacion | bfp4d-packed (formato nativo Tensix Blackhole) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | bfp4d-packed (28,16 GB); el modelo base en BF16 esta en safetensors |
+| Formato de pesos | bfp4d-packed (28,16 GB) y BF16 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es adventists-ai/Sophon-Realtime-32B-Flash-BF16, del que solo se conoce el tamaño (32B) y que actúa como base para el paquete tt-model. No se dispone en la información proporcionada de detalles sobre el número de capas, dimensión oculta, mecanismo de atención, datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO.
+El bundle no documenta la arquitectura interna ni el proceso de entrenamiento del modelo base, adventists-ai/Sophon-Realtime-32B-Flash-BF16. Se sabe que el modelo base se distribuye en BF16 y que este repositorio contiene una conversion a bfp4d-packed, un formato de bloque flotante de 4 bits implementado por Xylolabs (repo tensix-bfp-gptq) para las unidades Tensix de Blackhole.
 
-La innovación de este paquete reside en el proceso de cuantización y despliegue: los pesos se convierten a bfp4d-packed (cuantización de 4 bits en bloques, implementada por Xylolabs en tensix-bfp-gptq) y se ejecutan sobre Tenstorrent Blackhole mediante ttnn 0.83.0, tensix-runner y tensix-kernels. El bundle incluye compilación JIT de kernels TT-NN almacenados en `.tt-cache`, lo que provoca una compilación inicial por longitud de prompt en el primer arranque.
+En la parte de despliegue, el bundle utiliza tensix-runner y tensix-kernels (commits fijados en `install.sh`) sobre ttnn 0.83.0. La primera ejecucion compila kernels TT-NN por longitud de prompt en un directorio `.tt-cache`. El informe de fidelidad (divergencia KL y tasa de acierto de respuestas) se publica en el repositorio de pesos Xylolabs/Sophon-Realtime-32B-Flash-Tenstorrent-Tensix, no en este bundle.
 
 ## Capacidades
 
-- Generación de texto en streaming a través de un servidor HTTP compatible con la API de OpenAI.
-- Soporte de tool calling comprobable mediante `tt-model check --tools`.
-- Servicio de inferencia con prompts largos hasta 4224 tokens.
-- Funcionamiento sobre aceleradores Tenstorrent Blackhole (P150, P300, P300x2) con perfiles de despliegue definidos.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento (thinking), visión o audio: no disponibles en la información proporcionada.
+- Generacion de texto mediante servidor HTTP compatible con OpenAI.
+- Soporte de tool calling (verificado con `tt-model check --tools`).
+- Modo chat/instruct heredado del modelo base.
+- Uso mediante agentes de codigo: el README propone que un agente ejecute la instalacion y el arranque directamente.
+- Capacidades multilingues: no disponibles.
+- Razonamiento, codigo, matematicas o vision especificos: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Inferencia de texto on-premise fuera de NVIDIA**: desplegar un modelo de 32B en una QuietBox 2 o en una P150 mediante `tt-model serve`, ofreciendo un endpoint compatible con OpenAI sin depender de GPU CUDA.
-- **Automatización interna con tool calling**: usar `tt-model check --tools` y las utilidades del servidor para integrar el modelo en flujos internos que requieran invocar funciones (consulta de bases de datos, APIs internas) gracias al soporte de function calling verificado por el propio bundle.
-- **Prototipado de agentes de un solo turno**: con max_num_seqs = 1 y 4224 tokens de ventana, encaja en tareas de chat técnico o análisis de documentos de tamaño medio enviados en un único prompt.
-- **Evaluación comparativa de hardware Tenstorrent**: los perfiles P150, P300 y P300x2 con TTFT y throughput medidos permiten dimensionar despliegues y comparar economía de tokens frente a GPU.
-- **Entornos aislados con red restringida**: el bundle con gestor tt-model y caché local `.tt-cache` permite servir el modelo sin acceso continuo a la red, algo útil en laboratorios o instalaciones industriales con datos sensibles.
-- **Integración en pipelines CI/CD de inferencia**: el servidor HTTP compatible con OpenAI permite sustituir el endpoint de un proveedor externo en pruebas de integración sin cambiar el código cliente.
+- Prototipado en hardware Tenstorrent: evaluar el rendimiento real de un modelo de 32B sobre Blackhole P150 sin depender de GPU NVIDIA, usando `tt-model pull` y `tt-model serve`.
+- Servicio local de un solo usuario: el servidor opera con `max_num_seqs = 1`, lo que encaja en asistentes interactivos individuales con baja concurrencia.
+- Automatizacion con tool calling en bucle cerrado: ejecutar tareas donde el modelo llama a funciones definidas por el usuario (por ejemplo, consultas a bases de datos internas) con latencia interactiva de ~17 tokens/s en un chip.
+- Investigacion sobre cuantizacion bfp4 en silicio: comparar calidad (KL, acierto de respuestas) frente al modelo BF16 original para validar formatos de bloque de 4 bits.
+- Inferencia en entornos con presupuesto energetico restringido: el perfil p150 consume 88,9 W con 5,086 J/tok, adecuado para despliegues donde el consumo importa mas que el throughput.
+- Despliegue multi-chip en QuietBox 2: escalar de 1 a 4 chips (p150 a p300x2) para mejorar throughput de 17,31 a 37,65 tokens/s con el mismo modelo y cuantizacion.
+- Evaluacion de stacks alternativos a CUDA/vLLM en entornos documentados como parte del ecosistema `tt-model-catalog`, `tt-model-manager` y `tt-model-cache`.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en QuietBox 2 (4x Blackhole p300c, TDP 180 W, ttnn 0.83.0), con ISL 512 y OSL 128, un usuario concurrente:
+Datos publicados en el README del bundle (QuietBox 2, 4x Blackhole p300c, 180 W TDP, ttnn 0.83.0; ISL 512, OSL 128, 1 usuario):
 
 | Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 538,6 | 950,7 | 17,31 | 88,9 | 5,086 | 1 chip bfp4d-packed (d4096: 16,28 tok/s tg) |
-| p300 | 512 | 128 | 1 | 312,9 | 1636,4 | 28,94 | 165,9 | 5,542 | 2 chips bfp4d-packed (d4096: 26,67 tok/s tg) |
-| p300x2 | 512 | 128 | 1 | 232,3 | 2203,6 | 37,65 | 280,6 | 7,144 | 4 chips bfp4d-packed (d4096: 34,77 tok/s tg) |
+| p150 | 512 | 128 | 1 | 538,6 | 950,7 | 17,31 | 88,9 | 5,086 | 1 chip bfp4d-packed |
+| p300 | 512 | 128 | 1 | 312,9 | 1636,4 | 28,94 | 165,9 | 5,542 | 2 chips bfp4d-packed |
+| p300x2 | 512 | 128 | 1 | 232,3 | 2203,6 | 37,65 | 280,6 | 7,144 | 4 chips bfp4d-packed |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; la model card remite a Xylolabs/Sophon-Realtime-32B-Flash-Tenstorrent-Tensix para datos de divergencia KL y precisión de "answer-check".
+Con longitud de secuencia de 4096 (d4096) los valores de generacion son 16,28 (p150), 26,67 (p300) y 34,77 (p300x2) tokens/s. No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Acelerador Tenstorrent Blackhole**: hardware específico; no es compatible con GPU NVIDIA/AMD en este formato bfp4d-packed.
-- **Configuraciones mínimas**: 1 chip Blackhole P150 (perfil p150, 88,9 W), 2 chips P300 (165,9 W) o 4 chips P300x2 en QuietBox 2 (280,6 W).
-- **Sistema operativo**: Linux x86_64 con TT-KMD >= 2.11.
-- **Software**: ttnn 0.83.0, tt-model-manager, tensix-runner y tensix-kernels (commits fijados en install.sh); SFPI 7.96.0 se provee en el venv del bundle si hace falta.
-- **Comandos de despliegue**: `tt-model pull ... --with-weights`, `tt-model serve ... --port 20000`, `tt-model check` y `tt-model stop`.
-- **Latencia y throughput**: TTFT de 538,6 ms a 232,3 ms según número de chips; generación de 17,31 a 37,65 tokens/s.
-- **Consumo**: 88,9 W en P150 hasta 280,6 W en configuración de 4 chips.
-- **Primer arranque**: compila kernels TT-NN por longitud de prompt en `.tt-cache`, con el coste inicial correspondiente.
+- Acelerador: Tenstorrent Blackhole P150 (1 chip) o configuraciones p300/p300x2 en QuietBox 2 (hasta 4 chips p300c, 180 W TDP). No funciona en GPU convencional.
+- Sistema operativo: Linux x86_64.
+- Stack: TT-KMD >= 2.11, ttnn 0.83.0, tt-model (tenstorrent/tt-model-manager), SFPI 7.96.0 provisionado por `install.sh` si es necesario.
+- Almacenamiento: pesos bfp4d-packed de 28,16 GB, mas cache de compilacion de kernels en `.tt-cache`.
+- Memoria: no se indica VRAM/HBM especifica; el modelo cabe en un unico Blackhole P150 segun el perfil publicado.
+- Despliegue: servidor HTTP OpenAI-compatible incluido en el bundle (`tt-model serve ... --port 20000`).
+- Latencia y throughput: TTFT de 232,3-538,6 ms y 17,31-37,65 tokens/s segun numero de chips (tabla anterior).
+- Compilacion inicial: la primera ejecucion compila kernels TT-NN por longitud de prompt, por lo que el arranque en frio es mas lento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Hardware | Licencia | Estado |
 |---|---|---|---|---|---|
-| Sophon-Realtime-32B-Flash-tt-model | 32B | 4224 tokens | Tenstorrent Blackhole | Apache-2.0 | HF (Xylolabs) |
-| adventists-ai/Sophon-Realtime-32B-Flash-BF16 | 32B | no disponible | GPU (BF16) | Apache-2.0 | HF |
-| Xylolabs/Sophon-Realtime-32B-Flash-Tenstorrent-Tensix | 32B | no disponible | Tenstorrent | Apache-2.0 | HF |
+| Sophon-Realtime-32B-Flash-tt-model | 32B (bfp4d-packed) | 4224 | Blackhole P150 / p300 / p300x2 | Apache-2.0 | Publicado (2026-12-20) |
+| Sophon-Realtime-32B-Flash-BF16 (base, adventists-ai) | 32B | no disponible | GPU CUDA convencional (no verificado) | Apache-2.0 | Distribucion en BF16 |
+| Sophon-Realtime-32B-Flash-Tenstorrent-Tensix (Xylolabs) | 32B (bfp4d-packed) | no disponible | Tenstorrent Tensix | Apache-2.0 | Repositorio de pesos con datos de fidelidad |
 
-No se proporcionan en la información disponible otros modelos comparables de la misma categoría ni sus métricas, por lo que la comparación se limita a las variantes del propio modelo.
+No se dispone de datos de comparacion con modelos de la misma categoria fuera de la familia Sophon-Realtime-32B-Flash.
 
 ## Limitaciones y advertencias
 
-- Servidor OpenAI HTTP de una sola petición concurrente (`max_num_seqs = 1`): no apto para cargas multiusuario sin un planificador propio.
-- Ventana máxima de 4224 tokens, menor que la de muchos modelos de 32B en BF16; limita documentos largos.
-- La primera ejecución compila kernels TT-NN por cada longitud de prompt en `.tt-cache`, generando latencias elevadas y consumo de disco.
-- Requiere hardware Tenstorrent Blackhole y TT-KMD >= 2.11; no se puede ejecutar en GPU convencional.
-- Riesgo de alucinación y sesgos: no se documentan en la model card; debe asumirse el comportamiento del modelo base, sin evaluación publicada en esta ficha.
-- Idiomas soportados no documentados.
-- Licencia Apache-2.0 en el bundle y los pesos, pero el proyecto es comunitario e independiente de Tenstorrent; no cuenta con respaldo oficial de la compañía.
-- El estado del repositorio (0 descargas, 0 likes, fecha de creación 20-12-2026) indica que es un paquete recién publicado, sin validación amplia de la comunidad.
+- Servidor de peticion unica: `max_num_seqs = 1` impide atender peticiones concurrentes; no adecuado para cargas multi-usuario.
+- Ventana de contexto reducida a 4224 tokens, por debajo de modelos de 32B tipicos (32k-128k).
+- La primera arranque compila kernels TT-NN por longitud de prompt; prompts de longitudes no vistas anaden latencia.
+- Dependencia de un hardware muy especifico (Blackhole P150), kernel driver TT-KMD >= 2.11 y ttnn 0.83.0 fijado; versiones distintas pueden romper la ejecucion.
+- Idiomas soportados y sesgos no documentados: no se ha publicado ninguna informacion al respecto.
+- Riesgo de alucinacion y calidad de cuantizacion bfp4: los datos de KL y acierto de respuestas estan en el repositorio de pesos, no en este bundle; hay que consultarlos antes de usar en produccion.
+- Licencia Apache-2.0 para scripts y pesos; los scripts llevan aviso de copyright de Jiyong Youn (hletrd) y Xylolabs Inc.
+- Proyecto comunitario independiente: no esta afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de esa compania.
+- Cero descargas y cero likes en Hugging Face en el momento de la ficha (actualizado 2026-12-27): comunidad practicamente inexistente, sin validacion externa.
 
 ## Enlaces
 
-- Ficha del modelo: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-tt-model
-- Modelo base: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash-BF16
-- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Hugging Face (bundle): https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-tt-model
+- Modelo base (BF16): https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash-BF16
+- Pesos Tenstorrent Tensix (bfp4d-packed): https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-Tenstorrent-Tensix
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager

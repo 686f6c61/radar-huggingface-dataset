@@ -2,127 +2,99 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-four-DGX-Spark-vLLM es una receta de despliegue publicada por el usuario willyb23 que permite servir el modelo multimodal Mistral 5 Flash 422B-A24B Preview (denominado internamente por Mistral como NemoChonk Flash) sobre un clúster de cuatro DGX Spark (arquitectura GB10, `sm_121`) conectados mediante red RoCE. No contiene pesos: incluye un Dockerfile con vLLM nightly parcheado, scripts de arranque por rango, parches a cinco pull requests de vLLM y un conjunto de pruebas de rendimiento, precisión y red.
+NemoChonk-Flash-422B-four-DGX-Spark-vLLM es una receta de despliegue publicada por el usuario willyb23 para servir el modelo Mistral 5 Flash 422B-A24B Preview (repositorio de Mistral bajo el nombre NemoChonk Flash, 422.000 millones de parametros totales y 24.000 millones activos, arquitectura Mixture of Experts) sobre un cluster de cuatro DGX Spark con interconexion RoCE. No contiene pesos propios: el repositorio incluye un Dockerfile sobre vLLM nightly, parches, scripts de arranque, configuracion y tests que permiten levantar una instancia distribuida de ese modelo con cuantizacion MXFP8/MXFP4 y decodificacion especulativa.
 
-El problema que resuelve es el rendimiento en inferencia distribuida sobre hardware de consumo/estación: con la conversión a MXFP8 de las capas que Mistral entrega en BF16, una copia NVFP4 de la capa de salida para decodificación especulativa y un all-reduce directo por RDMA en lugar de NCCL, la receta eleva el throughput de 26 a 43–44 tok/s en una petición de código y de 72 a 87–88 tok/s en cuatro peticiones concurrentes, manteniendo precisión casi idéntica en GSM8K (97,42 % frente a 97,65 %) y MMLU-Pro (87,67 % frente a 87,17 %). La ventana de contexto se configura en 1.048.576 tokens.
-
-Es relevante ahora porque demuestra que un modelo mixto de 422B parámetros totales con 24B activos y modalidad imagen-texto puede servirse a velocidad útil sobre cuatro nodos GB10 con 26–30 GB de memoria libre por nodo, algo que hasta hace poco requería GPUs de centro de datos.
+La relevancia practica esta en el rendimiento medido: el autor reporta 43-44 tok/s en una peticion de codigo frente a los 26 tok/s del mismo checkpoint sin las conversiones y el camino RDMA, y un total agregado de 179 tok/s con 16 peticiones concurrentes de codigo, manteniendo precision comparable a la de Mistral (GSM8K 97,42 % frente a 97,65 %; MMLU-Pro 87,67 % frente a 87,17 %). La receta esta bajo Apache-2.0, mientras que los pesos del modelo base se rigen por la Mistral 5 Ecosystem Open-Weight License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixto con mezcla de expertos (MoE) y capas de atención lineal; inferencia multimodal imagen-texto |
-| Parametros totales | 422B (A24B según el nombre del modelo base) |
-| Parametros activos | 24B |
-| Longitud de contexto | 1.048.576 tokens (configurada en la receta) |
-| Tipos de cuantizacion | MXFP8 para capas BF16 convertidas en carga; NVFP4 para la copia de la capa de salida usada en decodificación especulativa; MXFP4 citado en las etiquetas |
-| Idiomas soportados | No disponible |
-| Licencia | Receta y parches: Apache-2.0. Modelo base: Mistral 5 Ecosystem Open-Weight License |
-| Formato de pesos | Safetensors descargados desde el repositorio `mistralai/NemoChonk-Flash-422B-A24B-Preview` (258 GB), servidos con vLLM |
-| Libreria de inferencia | vLLM nightly (fijado por digest) con parches |
-| Hardware objetivo | Cuatro nodos DGX Spark (GB10, `sm_121`) con un puerto ConnectX-7 cada uno en red RoCE |
-| Modo de paralelismo | Reparto por rangos (rank 0–3), all-reduce por RDMA directo |
-| Pipeline | image-text-to-text |
-| Fecha de creacion | 2026-12-18 |
-| Ultima actualizacion | 2026-12-24 |
+| Arquitectura | Mixture of Experts (modelo base Mistral 5 Flash 422B-A24B Preview), con atencion lineal en MXFP8 y decodificacion especulativa |
+| Parametros totales | 422B |
+| Parametros activos | 24B (A24B) |
+| Longitud de contexto | 1.048.576 tokens (ventana configurada en la receta) |
+| Tipos de cuantizacion | MXFP8 (capas BF16 convertidas en carga) y NVFP4 (copia del output layer solo para drafting) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 para la receta; Mistral 5 Ecosystem Open-Weight License para los pesos |
+| Formato de pesos | Safetensors del base model (258 GB, revision 418b84aa0a1f4c912fe220f544f515a44b259389); imagen Docker para vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos de 422B parámetros totales y 24B activos, con capas de atención lineal que en esta receta también se convierten a MXFP8. Mistral publica las capas equivalentes del modelo Nano en MXFP8, pero las de Flash en BF16; la receta deriva la regla de escalas de 8 bits a partir del checkpoint de Nano, reproduciendo los 40,8 millones de escalas, y aplica esa regla a las capas BF16 de Flash en el momento de la carga. Para preservar la precisión original basta con eliminar las variables `VLLM_ML5_TRUNK` y `VLLM_ML5_GDP` del script `start-rank.sh`.
+El modelo base es un Mixture of Experts de 422B parametros totales con 24B activos por token, multimodal (pipeline image-text-to-text) y con soporte de razonamiento en niveles. La receta no reentrena ni hace fine-tuning: convierte en carga capas BF16 a MXFP8 aplicando la regla de escalas de 8 bits deducida del checkpoint de la variante Nano (el autor afirma reproducir los 40,8 millones de escalas), crea una copia NVFP4 del output layer para el borrador de decodificacion especulativa y parchea vLLM (PRs 75326, 75384, 75378, 63161 y propios) para enviar las sumas entre nodos como escrituras RDMA directas y para habilitar niveles de razonamiento `medium`, `xhigh`, `minimal` y `none` en agentes de codigo.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. La innovación destacable de la receta es de infraestructura, no de entrenamiento: en cada capa los cuatro nodos suman sus resultados, y para las sumas pequeñas de una petición el camino RDMA tarda 22 µs frente a los 65 µs de una llamada NCCL; además se habilita decodificación especulativa con una copia NVFP4 de la capa de salida como modelo borrador y se exponen los niveles de razonamiento `medium`, `xhigh`, `minimal` y `none` para agentes de código.
+No se informa del numero de tokens de entrenamiento, composicion del dataset ni tecnicas de RLHF/DPO del modelo base. La innovacion destacable de la receta es el all-reduce RDMA: 22 µs frente a 65 µs de una llamada NCCL para las sumas pequenas de una peticion, con un test de exactitud incluido (`tests/roce_all_reduce_test.py`). Sampling recomendado por Mistral: `temperature 1.0`, `top_p 1.0`, `min_p 0.005`.
 
 ## Capacidades
 
-- Generación de texto y de código, con un rendimiento medido de 43–44 tok/s en una petición de código y 179 tok/s agregados con 16 peticiones concurrentes.
-- Razonamiento y matemáticas: GSM8K al 97,42 % y MMLU-Pro al 87,67 % en la configuración de la receta.
-- Modalidad imagen-texto (pipeline `image-text-to-text`), con soporte de imágenes en las peticiones comprobado en las pruebas.
-- Tool calling y salida conforme a JSON schema, verificados como funcionales en la receta.
-- Streaming de respuestas.
-- Niveles de razonamiento configurables por petición: `minimal`, `none`, `medium` y `xhigh`.
-- Recuperación en contexto largo: ventana de 1.048.576 tokens, con 24 de 24 aciertos en pruebas de búsqueda sobre prompts de hasta 163.000 tokens.
-- Decodificación especulativa activada mediante una copia NVFP4 de la capa de salida.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y codigo con niveles de esfuerzo de razonamiento configurables (`minimal`, `medium`, `xhigh`, `none`).
+- Razonamiento matematico (GSM8K 97,42 % en la receta) y conocimiento general (MMLU-Pro 87,67 %).
+- Tool calling y salida estructurada: el autor confirma que las llamadas a herramientas y el JSON schema funcionan.
+- Procesamiento de imagenes y texto (pipeline image-text-to-text), con streaming de respuestas.
+- Contexto muy largo: ventana configurada de 1.048.576 tokens; el autor probo prompts de hasta 163.000 tokens con 24 de 24 recuperaciones correctas.
+- Despliegue multi-nodo con decodificacion especulativa sobre cuatro DGX Spark (`sm_121`, GB10) comunicados por RoCE.
 
 ## Casos de uso
 
-- Asistente de código para agentes autónomos: la receta expone `medium`, `xhigh`, `minimal` y `none` como niveles de razonamiento y soporta tool calling, de modo que un agente puede lanzar peticiones con esfuerzo de razonamiento variable según la tarea y mantener 43–44 tok/s por petición.
-- Atención al cliente con contexto largo: la ventana de más de un millón de tokens permite incluir historiales extensos, documentación de producto y bases de conocimiento sin trocear, con streaming activado para respuestas percibidas como inmediatas.
-- Procesamiento de documentos con imágenes: al ser un modelo `image-text-to-text`, puede recibir capturas, formularios o páginas escaneadas junto con la pregunta en texto, integrándose en pipelines de extracción de datos.
-- Generación de código en producción con salida estructurada: el soporte de JSON schema y tool calling permite que el modelo rellene contratos de API o invoque herramientas internas desde un servicio vLLM expuesto por HTTP con health check en el puerto 8000.
-- Análisis de repositorios completos: con prompts que pueden superar los 160.000 tokens (probados con 24/24 aciertos en recuperación), es viable resumir o auditar árboles de código extensos en una sola pasada.
-- Batch offline de alta concurrencia: con 16 peticiones concurrentes se alcanzan 179 tok/s agregados en código y 93–98 tok/s con cuatro peticiones de prosa, útil para tareas de generación masiva en cola.
-- Laboratorio de investigación en cuantización: la receta incluye scripts de pruebas de velocidad, precisión y red, y permite comparar precisiones entre BF16, MXFP8 y NVFP4 con el mismo checkpoint.
+- Agentes de codigo a nivel de repositorio: con 1.048.576 tokens de contexto y niveles de razonamiento seleccionables, el modelo puede recibir diffs, ficheros y trazas completas de un proyecto en una sola peticion, y la receta mantiene 43-44 tok/s en peticiones de codigo individuales.
+- Generacion de codigo en produccion con salida estructurada: al funcionar tool calls y JSON schema, puede integrarse en pipelines que devuelvan parches o acciones validables por maquina, con throughput agregado de hasta 179 tok/s a 16 peticiones concurrentes.
+- Analisis de documentos extensos o libros tecnicos: los 1M tokens de ventana permiten resumir o consultar volumenes de cientos de miles de tokens; el autor valido busquedas exactas en prompts de 163.000 tokens.
+- Asistentes multimodales sobre capturas y diagramas: el pipeline image-text-to-text permite describir figuras, cribar documentos escaneados o extraer informacion de esquemas en flujos de ingenieria.
+- Investigacion y evaluacion de cuantizacion: la receta incluye scripts de exactitud y velocidad para comparar MXFP8 frente a la precision original de Mistral (GSM8K 97,42 % vs 97,65 %; MMLU-Pro 87,67 % vs 87,17 %) sobre el mismo checkpoint.
+- Atendimiento interno de cluster propio (on-premise): al ejecutarse integramente sobre cuatro DGX Spark sin servicio en la nube, encaja en entornos con requisitos de privacidad, siempre que la red RoCE dedicada se aísle del resto de la infraestructura.
+- Servicio de chat con streaming y peticiones concurrentes mixtas: la receta reporta 87-98 tok/s agregados con cuatro peticiones simultaneas de codigo o prosa, adecuado para pequenos equipos internos.
 
 ## Benchmarks y rendimiento
 
-Datos medidos el 2026-12-18 por el autor sobre cuatro DGX Spark. "Antes" es el mismo checkpoint e imagen con las conversiones, el camino RDMA y la copia del borrador desactivados.
-
-| Metrica | Antes | Receta |
+| Metrica | Precision de Mistral | Esta receta |
 |---|---|---|
-| Una petición de código | 26 tok/s | 43–44 tok/s |
-| Una petición de prosa | 24 tok/s | 39–42 tok/s |
-| 4 peticiones de código (total) | 72 tok/s | 87–88 tok/s |
-| 4 peticiones de prosa (total) | 64 tok/s | 93–98 tok/s |
-| 16 peticiones de código (total) | No disponible | 179 tok/s |
-| GSM8K (1.319) | 97,65 % (precisión de Mistral) | 97,42 % |
-| MMLU-Pro (600) | 87,17 % (precisión de Mistral) | 87,67 % |
-| Búsquedas en contexto largo (prompt de 163.000 tokens) | No disponible | 24/24 correctas |
+| GSM8K (1.319) | 97,65 % | 97,42 % |
+| MMLU-Pro (600) | 87,17 % | 87,67 % |
+| Una peticion de codigo | 26 tok/s | 43-44 tok/s |
+| Una peticion de prosa | 24 tok/s | 39-42 tok/s |
+| 4 peticiones de codigo (total) | 72 tok/s | 87-88 tok/s |
+| 4 peticiones de prosa (total) | 64 tok/s | 93-98 tok/s |
+| 16 peticiones de codigo (total) | no disponible | 179 tok/s |
 
-Desglose del origen de la mejora en velocidad (una petición de código):
-
-| Version | tok/s |
-|---|---|
-| Antes | 26 |
-| Capas BF16 en MXFP8 convertidas en carga + copia NVFP4 de la capa de salida para drafting | 32 |
-| Sumas entre nodos por RDMA directo + atención lineal también en MXFP8 | 44 |
+Desglose de la mejora en una peticion de codigo: 26 tok/s de partida; 32 tok/s al convertir capas BF16 a MXFP8 y usar la copia NVFP4 del output layer para drafting; 44 tok/s al sumar el camino RDMA y la atencion lineal en MXFP8. Tiempo de arranque del motor: aproximadamente 9 minutos. Memoria libre tras el arranque: 26-30 GB por Spark (16 peticiones concurrentes medidas con 74 °C de pico en el chip de nodo 0 tras aplicar `cool.sh`; sin el script alcanzo 89 °C con cuatro peticiones).
 
 ## Requisitos de hardware
 
-- Cuatro nodos DGX Spark (GB10, `sm_121`) con un puerto ConnectX-7 por nodo en la misma red RoCE. El autor indica que un puerto por nodo es suficiente.
-- Los pesos del modelo base ocupan 258 GB, descargados desde `mistralai/NemoChonk-Flash-422B-A24B-Preview` en la revisión `418b84aa0a1f4c912fe220f544f515a44b259389`; se puede servir desde un montaje NFS de solo lectura.
-- Tras el arranque quedan 26–30 GB de memoria libre en cada Spark para el modelo en ejecución.
-- No cabe en una GPU consumer aislada ni en dos RTX PRO 6000: para esa categoría el autor remite a su receta de Nano.
-- Despliegue: vLLM nightly fijado por digest dentro de la imagen Docker de la receta, con cuatro rangos (`rank 0` a `rank 3`), arrancando el 3, el 2 y el 1 antes que el 0.
-- Ventana de contexto configurada en 1.048.576 tokens; los prompts muy largos mantienen los cuatro equipos a plena carga durante minutos y conviene vigilar la temperatura.
-- Tiempo de disponibilidad: aproximadamente 9 minutos hasta que el health check en `http://<NODE0_IP>:8000/health` responde listo.
-- `start-rank.sh` lanza un guardián de memoria que detiene el motor antes de que el nodo se quede sin memoria, ya que en un Spark CPU y GPU comparten memoria.
-- Ejecutar `./cool.sh` una vez por nodo tras el arranque mueve los hilos auxiliares en espera a los núcleos eficientes: con él, el chip del nodo 0 alcanzó un pico de 74 °C con 16 peticiones; sin él, llegó a 89 °C con cuatro.
-- Latencia del all-reduce por RDMA: 22 µs por suma frente a 65 µs con NCCL.
-- Parámetros de muestreo recomendados por Mistral: `temperature 1.0`, `top_p 1.0`, `min_p 0.005`.
+- Cuatro DGX Spark (GB10, `sm_121`) dedicados, cada uno con un puerto ConnectX-7 sobre una red RoCE propia; no es un despliegue de GPU individual.
+- Los pesos del checkpoint ocupan 258 GB (safetensors); se puede servir desde disco local o desde un montaje NFS en solo lectura.
+- No cabe en GPU de consumo (RTX 4090, etc.); el autor remite a una receta separada para una o dos RTX PRO 6000 con la variante Nano.
+- Despliegue gestionado con vLLM nightly pinneado por digest, `start-rank.sh` y `config.yaml` identico en los cuatro nodos; arranque de ranks 3, 2 y 1, y por ultimo el rank 0.
+- Latencia de red: 22 µs por all-reduce RDMA frente a 65 µs con NCCL.
+- Throughput estimado: 43-44 tok/s individuales en codigo, 179 tok/s agregados a 16 peticiones; los prompts muy largos mantienen los cuatro equipos a plena carga durante minutos, por lo que hay que vigilar la temperatura.
+- Incluye un guardia de memoria (`start-rank.sh`) que detiene el motor antes de que el sistema se bloquee, y `cool.sh` para mover hilos auxiliares a nucleos eficientes.
 
 ## Comparativa con modelos similares
 
-| Modelo / receta | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Flash-422B-four-DGX-Spark-vLLM (esta receta) | 422B totales, 24B activos | 1.048.576 tokens | 43–44 tok/s en código con 4 DGX Spark; GSM8K 97,42 %; MMLU-Pro 87,67 % | Apache-2.0 (receta); licencia Mistral 5 Open-Weight (modelo) | Hugging Face, 0 descargas, 1 like |
-| NemoChonk Flash 422B-A24B Preview (modelo base de Mistral) | 422B totales, 24B activos | No disponible | GSM8K 97,65 % y MMLU-Pro 87,17 % en precisión de Mistral; 26 tok/s en la misma configuración sin optimizaciones | Mistral 5 Ecosystem Open-Weight License | Hugging Face, publicado por Mistral |
-| Receta Nano de willyb23 (Mistral 5 Nano 95B) | No disponible en esta información | No disponible | No disponible | Apache-2.0 (receta) | Hugging Face; orientada a una o dos RTX PRO 6000 |
-| Receta de tonyd2wild para 4x DGX Spark | No disponible | No disponible | Precedente del uso de capas de 8 bits y all-reduce RDMA que inspira esta receta; cifras no detalladas | No disponible | GitHub |
+| Mistral 5 Flash 422B-A24B Preview (base) | 422B totales / 24B activos | 1.048.576 en esta receta | GSM8K 97,65 %, MMLU-Pro 87,17 %; 26 tok/s en cuatro Spark sin optimizar | Mistral 5 Ecosystem Open-Weight License | Hugging Face (mistralai) |
+| Esta receta (NemoChonk-Flash-422B-four-DGX-Spark-vLLM) | mismos pesos | 1.048.576 | GSM8K 97,42 %, MMLU-Pro 87,67 %; 43-44 tok/s individual, 179 tok/s a 16 peticiones | Apache-2.0 para scripts y parches | Hugging Face (willyb23) |
+| Mistral-5-Nano-95B (receta del mismo autor) | 95B (no se detalla activacion) | no disponible | no disponible | no disponible | Hugging Face (willyb23) |
+
+No hay en la informacion disponible benchmarks frente a modelos de terceros; las cifras comparadas son del propio base model y de la receta.
 
 ## Limitaciones y advertencias
 
-- La receta no contiene pesos: es un Dockerfile, parches, scripts y tests que hay que compilar y configurar con las direcciones IP, la interfaz de red y los dispositivos RDMA del clúster en `cluster.env`.
-- La licencia del software de la receta es Apache-2.0, pero el modelo está bajo la Mistral 5 Ecosystem Open-Weight License: las condiciones de uso comercial vienen determinadas por esa licencia, no por la de la receta. No se detallan sus restricciones en la información disponible.
-- El repositorio tiene 0 descargas y 1 like, está creado el 2026-12-18 y no está afiliado a Mistral ni a NVIDIA. Es una receta de terceros, no una publicación oficial.
-- La conversión a MXFP8 de las capas BF16 es una aproximación derivada de las escalas de 8 bits del modelo Nano (40,8 millones de escalas reproducidas) y no una conversión publicada por Mistral; la precisión se degrada ligeramente en GSM8K (de 97,65 % a 97,42 %) y mejora ligeramente en MMLU-Pro (de 87,17 % a 87,67 %) en la muestra evaluada.
-- Las mediciones son de un único operador sobre su propio clúster, con 600 preguntas de MMLU-Pro y 1.319 de GSM8K; no hay evaluación independiente ni datos de otros conjuntos.
-- Los prompts muy largos, cerca del límite de un millón de tokens, mantienen los cuatro equipos a plena carga durante minutos y pueden provocar problemas térmicos; el autor recomienda vigilar la temperatura.
-- Riesgo de alucinación, sesgos lingüísticos y culturales: no hay información proporcionada sobre evaluaciones de seguridad, sesgo o idiomas soportados.
-- Sin el guardián de memoria del motor, un nodo que agote la memoria compartida entre CPU y GPU deja de responder.
-- La imagen se apoya en vLLM nightly fijado por digest y en cinco parches, varios de ellos pull requests aún no fusionados; las actualizaciones de vLLM pueden romper la compatibilidad.
-- La compatibilidad de hardware está limitada a `sm_121` (DGX Spark / GB10) con red RoCE y RDMA; no se documenta su funcionamiento en otras GPUs.
+- Los pesos NO son Apache-2.0: se rigen por la Mistral 5 Ecosystem Open-Weight License, con las restricciones de uso comercial que fije ese contrato; solo los scripts y parches lo son.
+- La red entre nodos no tiene autenticacion ni cifrado: cualquiera con acceso a la RoCE podria leer prompts o interferir en el motor; el autor recomienda red aislada y proxy TLS si se expone a otras redes.
+- La API es HTTP plano y la clave solo cubre las rutas bajo `/v1`.
+- El script de conversion MXFP8 modifica las capas BF16 de Mistral; para replicar su precision exacta hay que retirar `VLLM_ML5_TRUNK` y `VLLM_ML5_GDP` de `start-rank.sh`.
+- Requiere hardware muy especifico (cuatro DGX Spark con ConnectX-7 en RoCE); no es trasladable a configuraciones estandar.
+- Riesgo termico con prompts muy largos: sin `cool.sh` se midieron 89 °C con cuatro peticiones; con prompts de cientos de miles de tokens la carga es sostenida durante minutos.
+- CPU y GPU comparten memoria en el Spark, por lo que hay riesgo de bloqueo del sistema sin el guardia de memoria.
+- La conversacion no informa de sesgos del modelo, cobertura de idiomas ni tasas de alucinacion: no disponible.
+- Repositorio minoritario (16 descargas, 1 like) y actualizado el 2026-12-24; las dependencias vienen de vLLM nightly, lo que puede romper la receta con futuros cambios.
 
 ## Enlaces
 
-- Repositorio de la receta en Hugging Face: https://huggingface.co/willyb23/NemoChonk-Flash-422B-four-DGX-Spark-vLLM
-- Modelo base (Mistral 5 Flash 422B-A24B Preview / NemoChonk Flash): https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Licencia del modelo: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/blob/main/LICENSE.md
-- Receta de willyb23 para Mistral 5 Nano 95B: https://huggingface.co/willyb23/Mistral-5-Nano-95B
-- Análisis del autor con la metodología paso a paso: https://willboyden.github.io/portfolio/ai-engineering/local-recipes/nemochonk-flash-422b-four-gb10/
-- Repositorio de tonyd2wild: https://github.com/tonyd2wild/Mistral5-NemoChonk-Flash-4x-DGX-Spark
-- vLLM PR 75326: https://github.com/vllm-project/vllm/pull/75326
-- vLLM PR 75384: https://github.com/vllm-project/vllm/pull/75384
-- vLLM PR 75378: https://github.com/vllm-project/vllm/pull/75378
-- vLLM PR 63161: https://github.com/vllm-project/vllm/pull/63161
+- Repositorio de la receta: https://huggingface.co/willyb23/NemoChonk-Flash-422B-four-DGX-Spark-vLLM
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+- Declaracion tecnica del autor: https://willboyden.github.io/portfolio/ai-engineering/local-recipes/nemochonk-flash-422b-four-gb10/
+- Receta Nano para RTX PRO 6000: https://huggingface.co/willyb23/Mistral-5-Nano-95B
+- Pull requests parcheados de vLLM: https://github.com/vllm-project/vllm/pull/75326, https://github.com/vllm-project/vllm/pull/75384, https://github.com/vllm-project/vllm/pull/75378, https://github.com/vllm-project/vllm/pull/63161
+- Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A2 (URL truncada en la model card)

@@ -1,90 +1,83 @@
 # sitao/X-Tree-ScienceWorld-OPSD-3B
 
 ## Resumen
+X-Tree-ScienceWorld-OPSD-3B es un ajuste fino de Qwen2.5-3B-Instruct desarrollado por sitao para actuar como agente autonomo en ScienceWorld, un entorno de simulacion de experimentos cientificos dentro de RLVMR. Se presenta como material reproducido del articulo "X-Tree: Tokenizing Reusable Experience for Efficient Agent Generalization" (ICLR 2027), que propone extraer sin llamadas a LLM las rutinas recurrentes de las trayectorias del agente y organizarlas en un arbol de habilidades reutilizables.
 
-X-Tree-ScienceWorld-OPSD-3B es un modelo de agente para el entorno ScienceWorld, desarrollado por el autor de Hugging Face `sitao` (Sitao Cheng y coautores) y asociado al articulo *X-Tree: Tokenizing Reusable Experience for Efficient Agent Generalization* (ICLR 2027). Se trata de un ajuste fino del modelo base Qwen2.5-3B-Instruct (3.085.938.688 parametros) orientado a resolver tareas de ScienceWorld mediante un bucle de acciones, con un maximo de 30 acciones por episodio.
+El entrenamiento combina un arranque en caliente supervisado (SFT) sobre 200 trayectorias con destilacion propia on-policy (OPSD): GRPO con recompensa de resultado mas un termino de destilacion por token con gate (coeficiente c = 0.01, beta = 5), donde el profesor ve el banco de habilidades X-Tree en el prompt y el alumno solo la tarea. El proceso emplea 100 pasos de GRPO con 8 rollouts por tarea.
 
-El modelo se entrena en dos fases: un calentamiento SFT sobre 200 trayectorias y, a continuacion, una destilacion on-policy (OPSD) guiada por el banco de habilidades X-Tree, combinada con GRPO sobre la recompensa de resultado. El profesor es la politica SFT congelada que lee la tarjeta de habilidades X-Tree en su prompt, mientras que el estudiante solo ve la tarea. La innovacion clave es que X-Tree extrae rutinas recurrentes de las trayectorias del agente y las organiza en un arbol de habilidades reutilizables sin llamadas a un LLM.
-
-Es relevante porque demuestra que un modelo de 3B parametros puede generalizar a variaciones de tareas vistas en ScienceWorld mediante destilacion guiada por experiencias tokenizadas, reduciendo la necesidad de un profesor mas grande en tiempo de inferencia.
+Su interes actual es metodologico: muestra que un modelo de 3.085.938.688 parametros puede especializarse en planificacion multiturno con manos libres de prompts largos mediante una memoria estructurada de habilidades, en lugar de dependientemente de contexto ampliado o parametros masivos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 3.085.938.688 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | other / qwen-research (enlazada a la licencia de Qwen2.5-3B-Instruct) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer decoder-only (familia Qwen2, base Qwen2.5-3B-Instruct) |
+| Parametros totales | 3.085.938.688 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles (etiqueta language: en) |
+| Licencia | other / qwen-research (vinculo a la licencia de Qwen2.5-3B-Instruct) |
+| Formato de pesos | safetensors (repo de 6.2 GB, libreria transformers) |
+| Pipeline | text-generation |
+| Entorno de evaluacion | ScienceWorld sobre RLVMR; maximo 30 acciones, exito = task score 100, folds G0 y G1 |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura Qwen2 de Qwen2.5-3B-Instruct y sobre ella aplica dos fases de ajuste. Primero un SFT warm start con 200 trayectorias; despues un proceso de RL con GRPO que incorpora destilacion propia on-policy. El profesor consulta el banco de habilidades X-Tree (construido a partir de rutinas recurrentes de trayectorias, sin invocar LLM), y el alumno aprende a resolver la tarea sin ese contexto adicional, lo que transfiere el conocimiento hacia los pesos.
 
-El modelo parte de Qwen2.5-3B-Instruct, un transformer decoder-only denso de 3.085.938.688 parametros. El entrenamiento consta de un calentamiento SFT sobre 200 trayectorias de ScienceWorld y una fase posterior de destilacion on-policy (OPSD) con el banco de habilidades X-Tree. La funcion de recompensa combina GRPO sobre la recompensa de resultado con un termino de destilacion de la forma `0.01 × mean_t g_t (log π_teacher − log π_student)`, donde `g_t = sigmoid(5 (δ_t − 0.1))` y `δ_t` es el mismo cociente de logaritmos, mantenido fijo.
-
-El profesor es la politica SFT congelada que recibe en el prompt la tarjeta de habilidades X-Tree correspondiente a la tarea, mientras que el estudiante ve unicamente la tarea. Se ejecutan 100 pasos de GRPO con 8 rollouts por tarea sobre el harness ScienceWorld de RLVMR, con los tipos de tarea vistos en la configuracion de folds G0/G1. La receta completa esta en `sciworld/scripts/run_opsd.sh` con `SCALE=3b FOLD=g01`.
+El banco X-Tree se publica como dataset separate (sitao/X-Tree) y se invoca mediante prompt formato RLVMR ScienceWorld. La evaluacion estandar se ejecuta con `sciworld/eval/run_eval.sh` sobre folds G0 (tipos de tarea vistos) y G1 (mismos tipos con variaciones nuevas).
 
 ## Capacidades
-
-- Generacion de texto conversacional orientada a agentes en el entorno ScienceWorld.
-- Razonamiento multi-paso y ejecucion secuencial de acciones (hasta 30 acciones por episodio en evaluacion).
-- Seguimiento de instrucciones y formato de prompt especifico de RLVMR ScienceWorld.
-- Capacidad de agente en tareas cientificas simuladas (manipulacion de objetos, experimentos, estados del entorno).
-- Entrenado con destilacion on-policy y GRPO, lo que favorece la generalizacion a variaciones de tareas vistas (fold G1).
-- No se documentan capacidades de tool calling, function calling, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto conversacional en ingles orientado a tareas.
+- Razonamiento multiturno y planificacion secuencial de acciones dentro de la interfaz de ScienceWorld (hasta 30 acciones por episodio de evaluacion).
+- Ejecucion de tareas de agente sobre objetos, instrumentos y procedimientos del simulador.
+- Aprendizaje de habilidades reutilizables mediante el banco X-Tree, que actua como contexto de profesor en entrenamiento y como memoria de referencia.
+- Formato de prompt especifico de RLVMR ScienceWorld con campo de observacion y acciones; soporte de tool calling, function calling general, vision, audio o modo thinking no documentado en la model card.
+- Capacidades multilingues: solo ingles.
 
 ## Casos de uso
-
-- Agentes en entornos simulados de ciencias: el modelo ejecuta secuencias de acciones sobre ScienceWorld para completar tareas experimentales, aprovechando su entrenamiento especifico con GRPO y destilacion guiada por X-Tree.
-- Investigacion en aprendizaje por refuerzo para agentes: sirve como politica estudiante de referencia para reproducir los experimentos OPSD/GRPO del articulo con `SCALE=3b FOLD=g01`.
-- Evaluacion comparativa de metodos de destilacion: al estar disponible el checkpoint y la receta de evaluacion (`sciworld/eval/run_eval.sh`), permite medir el efecto de X-Tree frente a otros esquemas de entrenamiento en folds G0 y G1.
-- Generacion de trayectorias etiquetadas: puede usarse para producir rollouts de agente en ScienceWorld que alimenten pipelines de analisis o extraccion de rutinas reutilizables.
-- Prototipado de agentes de bajo coste: con 3B parametros y pesos safetensors, es viable desplegarlo en GPU de consumo para experimentos de agente en entornos simulados.
-- Base para ajuste fino en otros entornos de agentes: el esquema SFT + OPSD + GRPO puede transferirse a dominios con recompensa de resultado verificable.
+- Investigacion en aprendizaje por refuerzo de agentes: servir como punto de partida para replicar o extender X-Tree en ScienceWorld usando el script `sciworld/scripts/run_opsd.sh` del repositorio.
+- Evaluacion comparativa de metodos de memoria estructurada: el modelo es un control util frente a baselines sin banco de habilidades, porque su receta esta completamente especificada (c = 0.01, beta = 5, 100 pasos GRPO, 8 rollouts).
+- Agentes en laboratorios simulados: ejecutar tareas de mezcla, calefaccion, uso de instrumentos o secuencias experimentales en ScienceWorld dentro de pipelines de investigacion.
+- Entrenamiento de estudiante-profesor: extraer el par profesor/alumno para destilar nuevas habilidades sin reentrenar la base completa.
+- Despliegue ligero en entornos con limites de memoria: los 3.085 millones de parametros y los 6.2 GB en safetensors permiten prototipos en una unica GPU de consumo, frente a alternativas de 7B o mayores.
+- Reproduccion de resultados del articulo: scripts de evaluacion sobre folds G0/G1 permiten verificar el rendimiento declarado del modelo.
+- Base para experimentos de generalizacion a nuevas variaciones: el fold G1 (tipos vistos con variaciones nuevas) lo hace util para medir sobreajuste frente a generalizacion en tareas de ciencia.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card describe el protocolo de evaluacion (decodificacion greedy, maximo 30 acciones, exito = puntuacion de tarea 100, folds G0 y G1) y el comando para reproducirlo, pero no incluye tablas con valores de rendimiento.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card describe solo el protocolo de evaluacion (ScienceWorld sobre RLVMR, folds G0 y G1, maximo 30 acciones, exito con task score 100) y la orden de ejecucion, pero no los valores obtenidos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 6-7 GB en fp16/bf16 para 3.085.938.688 parametros; alrededor de 2-3 GB en cuantizacion de 4 bits (estimacion a partir del tamano del modelo, no confirmada en la model card).
-- GPU recomendadas: A100, H100 o L40S para evaluacion por lotes; RTX 4090 y RTX 3090 son suficientes para inferencia en fp16.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en fp16 y en tarjetas con 4-6 GB si se cuantiza.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`); no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible como valor publicado; por tamano y formato (3.085 millones de parametros en safetensors, 6.2 GB de repo) se puede inferir una demanda de memoria en torno a 6-7 GB en FP16/BF16, sin datos de cuantizacion documentados.
+- GPU recomendadas: no especificadas por el autor; la escala del modelo encaja en RTX 3090/4090, L4, A10, A100 40/80 GB o H100, sin magnitudes de latencia publicadas.
+- Compatibilidad con GPU de consumo: si, atendiendo al tamano de pesos, aunque no hay confirmacion en la model card.
+- Opciones de despliegue: transformers (libreria principal declarada), text-generation-inference y endpoints compatibles (etiquetas del Hub). No se mencionan llama.cpp, Ollama ni vLLM en la informacion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| X-Tree-ScienceWorld-OPSD-3B | 3.085.938.688 | No disponible | Agente ScienceWorld, OPSD + GRPO | qwen-research | Hugging Face (`sitao/X-Tree-ScienceWorld-OPSD-3B`) |
-| Qwen2.5-3B-Instruct (base) | 3.085.938.688 | No disponible en esta ficha | Instrucciones generales | qwen-research | Hugging Face (`Qwen/Qwen2.5-3B-Instruct`) |
-| Otros agentes ScienceWorld de 3B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| X-Tree-ScienceWorld-OPSD-3B | 3.085.938.688 | no disponible | Agente ScienceWorld (RLVMR) | qwen-research | Hugging Face (139 descargas, 0 likes) |
+| Qwen/Qwen2.5-3B-Instruct (base) | no disponible en la ficha | no disponible | Chat general multilingue | qwen-research | Hugging Face |
+| Agentes ScienceWorld RLVMR baseline | no disponible | no disponible | Agente ScienceWorld | no disponible | no disponible |
 
-La comparativa se limita al modelo base, ya que en la informacion proporcionada no se enumeran otros checkpoints de agente ScienceWorld comparables.
+No hay datos numericos de rendimiento publicados para el modelo ni para la comparativa en la informacion suministrada.
 
 ## Limitaciones y advertencias
-
-- Entrenado y evaluado exclusivamente en ingles; no hay soporte multilingue documentado.
-- Especializado en ScienceWorld y en el formato de prompt de RLVMR; su comportamiento fuera de ese entorno no esta caracterizado.
-- Ventana de contexto no documentada en la informacion disponible; el bucle de evaluacion limita a 30 acciones por episodio.
-- Riesgo de alucinacion en acciones no validas del entorno: no se reportan tasas de acciones invalidas ni analisis de errores.
-- Licencia `qwen-research` (etiqueta `other`): restricciones de uso comercial heredadas de Qwen2.5-3B-Instruct; revisar el enlace de licencia antes de uso en produccion.
-- Solo se evalua en folds G0 (tipos de tarea vistos) y G1 (tipos vistos con nuevas variaciones); no hay resultados publicados en la informacion disponible para tipos de tarea no vistos.
-- El modelo depende de un harness externo (RLVMR) y de un formato de prompt concreto; integrarlo en otros pipelines requiere reproducir ese formato.
-- Sin datos publicados de latencia, throughput ni requisitos de VRAM verificados experimentalmente.
+- Especializacion estrecha: el ajuste esta orientado a ScienceWorld sobre el prompt RLVMR; fuera de ese entorno el comportamiento esperado es el del base Qwen2.5-3B-Instruct, sin mejoras documentadas.
+- Idioma: solo se declara ingles; el castellano no esta soportado oficialmente.
+- Licencia restrictiva: la etiqueta `license: other` remite a qwen-research (Qwen2.5-3B-Instruct), por lo que el uso comercial queda condicionado por esa licencia y requiere revision legal.
+- Riesgo de alucinacion: no hay evaluaciones de fidelidad o seguridad; como agente en tareas scientistas, los errores de accion pueden traducirse en fallos secuenciales.
+- Fallos en acciones: el limite de 30 acciones por episodio y la necesidad de seguir procedimientos experimentales hacen que errores tempranos comprometan el exito, sin metricas de robustez publicadas.
+- Sin cartas de cuantizacion: no hay pesos GGUF, AWQ ni GPTQ documentados, lo que complica el despliegue en herramientas como llama.cpp u Ollama.
+- Reproducibilidad: depende de RLVMR y de los scripts del repositorio externo; el fold evaluado (G0/G1) corresponde a tipos vistos, no a generalizacion a tipos no vistos.
+- Repositorio con poca traccion (139 descargas, 0 likes) y actualizacion reciente; el ecosistema de soporte puede ser limitado.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/sitao/X-Tree-ScienceWorld-OPSD-3B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Paper (arXiv): https://arxiv.org/abs/2609.32993
-- Pagina del paper en Hugging Face: https://huggingface.co/papers/2609.32993
+- Licencia base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Articulo (arXiv): https://arxiv.org/abs/2609.32993
+- Pagina del paper en HF: https://huggingface.co/papers/2609.32993
 - Codigo: https://github.com/sitaocheng/X-Tree
 - Pagina del proyecto: https://sitaocheng.github.io/xtree/
 - Dataset X-Tree: https://huggingface.co/datasets/sitao/X-Tree

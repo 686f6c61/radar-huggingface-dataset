@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Tess-4.5-26B-A3B-tt-model es un paquete de despliegue publicado por Xylolabs que adapta el modelo de lenguaje Tess-4.5-26B-A3B (autor migtissera) para ejecutarse sobre hardware Tenstorrent Blackhole, en concreto en una unica chip P150. No se trata de un modelo nuevo entrenado desde cero, sino de un bundle de inferencia con pesos precompilados y scripts que permiten servir el modelo mediante un servidor HTTP compatible con la API de OpenAI, usando el stack `tensix-runner`, `tensix-kernels` y `ttnn==0.83.0`.
+Tess-4.5-26B-A3B-tt-model es un paquete de despliegue publicado por Xylolabs para ejecutar el modelo de lenguaje Tess-4.5-26B-A3B, desarrollado por migtissera, sobre hardware Tenstorrent Blackhole. No se trata de un modelo nuevo entrenado desde cero: es un bundle de inferencia (scripts, manifiesto y configuración) que acompaña a unos pesos cuantizados en bfp4 cargados desde el repositorio Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix.
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) con 26 000 millones de parametros totales y 3 000 millones activos por token, segun se desprende de la nomenclatura A3B. La relevancia de este bundle radica en que demuestra la ejecucion de un MoE de ese tamano en aceleradores Tenstorrent con cuantizacion bfp4, un nicho alternativo a las GPU convencionales.
+El modelo base es un MoE de 26.000 millones de parámetros totales con 3.000 millones activos, orientado a generación de texto, y el bundle lo expone mediante un servidor HTTP compatible con la API de OpenAI usando los proyectos tensix-runner y tensix-kernels sobre ttnn 0.83.0. La relevancia actual es la portabilidad de modelos MoE de gran tamaño a aceleradores Tenstorrent con cuantización de 4 bits (bfp4) y un consumo medido de 43,1 W durante la generación.
 
-Conviene advertir de entrada que el propio autor desaconseja servir este bundle en su estado actual: la version fijada de `tensix-runner` intercambia las matrices gate y up de cada experto, lo que provoca respuestas degeneradas que repiten una misma frase. El codigo fuente del runner ya contiene la correccion, pero las instrucciones de arranque no se publicaran hasta que un bundle corregido pase una prueba en chip.
+La ficha debe leerse con cautela: el propio autor advierte en la model card que este bundle concreto no debe servirse todavía porque la versión fijada de tensix-runner intercambia las matrices gate y up de cada experto, provocando respuestas repetitivas, y que las instrucciones de arranque se repondrán cuando exista un bundle corregido que pase una prueba en chip.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (segun nomenclatura del modelo base; detalles no disponibles) |
-| Parametros totales | 26B (segun nomenclatura "26B" del ID) |
-| Parametros activos | 3B (segun nomenclatura "A3B" del ID) |
-| Longitud de contexto | 1280 tokens (limite de `max_model_len` en el servidor del bundle) |
-| Tipos de cuantizacion | bfp4 (Block Floating Point de 4 bits, formato nativo de Tenstorrent) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto del bundle); pesos bajo licencia del modelo base (apache-2.0) |
-| Formato de pesos | Pesos en directorio `bfp4/` (52,16 GB), cargados desde Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix (revision `2b944e84baa8`) |
+| Arquitectura | MoE (mezcla de expertos) sobre transformer, según el modelo base Tess-4.5-26B-A3B; 40 capas y bucle de decodificación de 4 iteraciones |
+| Parámetros totales | 26B (modelo base) |
+| Parámetros activos | 3B (modelo base, nomenclatura A3B) |
+| Longitud de contexto | 1280 tokens en el servidor de este bundle (`max_model_len = 1280`) |
+| Tipos de cuantización | bfp4 (block floating point de 4 bits); pesos en `bfp4/` de 52,16 GB |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (scripts y manifiesto del bundle y pesos del modelo base) |
+| Formato de pesos | Pesos Tenstorrent Tensix cargados desde Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix (commit `2b944e84baa8`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, migtissera/Tess-4.5-26B-A3B, es un transformer de mezcla de expertos con 26B de parametros totales y 3B activos. La informacion disponible no detalla el numero de capas, el numero de expertos ni el regimen de entrenamiento. El bundle de Xylolabs menciona un grafo de decodificacion MoE de 40 capas con 4 bucles, lo que sugiere 40 capas en el modelo base, aunque no se especifica como se reparte esa estructura entre expertos y atencion.
+El modelo subyacente es un transformer de tipo mezcla de expertos con 26B parámetros totales y 3B activos por token, lo que reduce el coste computacional por paso frente a un modelo denso del mismo tamaño. El bundle de Xylolabs describe un grafo de decodificación de 40 capas con un bucle de 4 iteraciones sobre los expertos y emplea un búfer de trazas en dispositivo de 256 MiB para dicho grafo.
 
-El trabajo de Xylolabs se centra en la adaptacion al hardware: pesos cuantizados a bfp4, kernels TT-NN compilados para Blackhole, un buffer de traza en dispositivo de 256 MiB para el grafo de decodificacion MoE y un servidor HTTP compatible con OpenAI con `max_num_seqs = 1`. En el primer arranque se empaquetan caches locales de MoE y se compilan los kernels TT-NN por cada longitud de prompt. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni el uso de RLHF o DPO.
+No se proporciona información en la documentación disponible sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si el modelo base utilizó RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones de entrenamiento específicas más allá de la propia arquitectura MoE y de la cuantización posterior a bfp4 para Tenstorrent.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante servidor HTTP compatible con la API de OpenAI.
-- Ejecucion de un modelo MoE de 26B con 3B activos por token sobre una unica chip Blackhole P150.
-- Inferencia con cuantizacion bfp4 nativa de Tenstorrent.
-- Servicio de peticiones individuales (`max_num_seqs = 1`) hasta 1280 tokens de longitud total.
-- No se dispone de informacion sobre tool calling, uso de agentes, capacidades multilingues, vision ni modos de razonamiento extendido.
-- El bundle no es funcional en su estado actual: las respuestas repiten una frase por el intercambio de las matrices gate y up en el runner fijado.
+- Generación de texto en modo chat mediante un servidor HTTP compatible con la API de OpenAI.
+- Soporte de tool calling y de resultados de herramienta: según el changelog del 27 de diciembre de 2026, el bundle reconoce llamadas a herramientas, devuelve los resultados en el formato propio del modelo, conserva las etiquetas de herramienta en las respuestas y emite errores claros ante peticiones mal formadas.
+- Inferencia de un solo usuario concurrente (`max_num_seqs = 1`).
+- Capacidad multilingüe: no disponible.
+- Capacidades de visión, audio o modo de razonamiento extendido: no disponibles en la información documentada.
+- Ejecución sobre un único chip Tenstorrent Blackhole P150 con ttnn 0.83.0.
 
 ## Casos de uso
 
-- Evaluacion de hardware Tenstorrent en laboratorio: el bundle permite medir rendimiento real de un MoE de 26B sobre una chip P150 sin escribir kernels propios, usando el servidor OpenAI-compatible.
-- Pruebas de concepto de cuantizacion bfp4: util para comparar la calidad de las respuestas frente a pesos en precision reducida sobre GPU, una vez corregido el runner.
-- Benchmarking energetico: al estar medido en QuietBox 2 con 180 W TDP, sirve para estimar consumo por token (8,694 J/tok medidos) en escenarios de investigacion de eficiencia energetica.
-- Investigacion de alternativas a GPU en inferencia: permite estudiar el comportamiento de un MoE con 3B activos en un acelerador no convencional, apropiado por su bajo consumo y su API estandar.
-- Integracion en pipelines de pruebas internas: el servidor HTTP compatible con OpenAI facilita enchufar el modelo a clientes existentes sin cambios de codigo, aunque con una sola peticion simultanea.
-- Validacion de compilacion de grafos MoE: el bundle documenta la compilacion de kernels TT-NN por longitud de prompt, util para equipos que desarrollan su propio stack sobre ttnn.
-- No es adecuado para produccion en su estado actual por el fallo conocido de las matrices de expertos.
+- Inferencia local en hardware Tenstorrent: despliegue de un MoE de 26B en una sola tarjeta Blackhole P150 con pesos bfp4, útil para entornos que quieren evaluar aceleradores alternativos a GPU con un presupuesto energético bajo (43,1 W medidos).
+- Integración con clientes compatibles con OpenAI: al exponer una API HTTP con el formato de OpenAI, cualquier SDK o framework que apunte a esa interfaz puede enviar peticiones de generación de texto sin adaptadores propios.
+- Pruebas de agentes con llamadas a herramientas: el soporte de tool calling y el tratamiento de resultados en formato propio permiten experimentar con flujos de un solo paso de herramienta, siempre respetando el límite de `max_num_seqs = 1`.
+- Evaluación de calidad de cuantización bfp4: el repositorio de pesos publica datos de divergencia KL y precisión de comprobación de respuestas, por lo que el bundle sirve para reproducir esas medidas en local y compararlas con el modelo en precisión superior.
+- Benchmarking de latencia en Tenstorrent: el perfil `p150` con ISL 512 y OSL 128 permite reproducir las cifras publicadas (TTFT 121904,8, 4,2 tokens/s de prefill y 4,83 tokens/s de generación) en un QuietBox 2.
+- Experimentación en entornos de investigación sin GPU: para grupos que dispongan de hardware Blackhole y quieran probar atención y mezcla de expertos con contexto reducido en tareas de generación corta.
 
 ## Benchmarks y rendimiento
 
-El bundle publica una medicion de rendimiento sobre QuietBox 2 (4x Blackhole `p300c`, 180 W TDP, `ttnn==0.83.0`):
+Datos de rendimiento publicados por el autor para el perfil `p150` en un QuietBox 2 (4x Blackhole `p300c`, 180 W TDP, ttnn 0.83.0):
 
-| Perfil | ISL | OSL | Usuarios | TTFT | pp | tg | W | J/tok | Notas |
+| Perfil | ISL | OSL | Usuarios | TTFT | pp (tokens/s) | tg (tokens/s) | Potencia (W) | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 121904.8 | 4.2 | 4.83 | 43.1 | 8.694 | 1 chip, bfp4 |
+| p150 | 512 | 128 | 1 | 121904,8 | 4,2 | 4,83 | 43,1 | 8,694 | 1 chip, bfp4 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor remite a Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix para divergencia KL y precision de answer-check.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor remite al repositorio Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix para ver la divergencia KL y la precisión de comprobación de respuestas.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: una chip Tenstorrent Blackhole P150; las mediciones se realizaron en QuietBox 2 con 4x Blackhole p300c y 180 W TDP.
-- Pesos: 52,16 GB en formato bfp4, cargados en dispositivo.
-- Memoria adicional: buffer de traza en dispositivo de 256 MiB para el grafo de decodificacion MoE de 40 capas x 4 bucles.
-- Limitaciones de memoria: `max_model_len = 1280` y `max_num_seqs = 1` por las restricciones del grafo compilado.
-- No es ejecutable en GPU consumer (RTX 4090, etc.) con este bundle: los pesos estan en bfp4 y los kernels son TT-NN para Tenstorrent.
-- Despliegue: servidor HTTP compatible con OpenAI mediante `tensix-runner` y `tensix-kernels`, con stack `ttnn==0.83.0`; no se indica soporte de vLLM pese a la etiqueta, ni de llama.cpp, Ollama o TGI.
-- Latencia y throughput medidos (1 usuario, ISL 512, OSL 128): TTFT de 121 904,8, pp de 4,2, tg de 4,83 y 8,694 J/tok.
+- Hardware objetivo: un chip Tenstorrent Blackhole P150, integrado en un QuietBox 2 (4x Blackhole `p300c`). El bundle está pensado para ejecutarse en un único chip.
+- Pesos: 52,16 GB en formato bfp4, alojados en el repositorio Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix (commit `2b944e84baa8`).
+- Memoria de dispositivo adicional: búfer de trazas de 256 MiB para el grafo de decodificación MoE.
+- Consumo medido: 43,1 W en generación con el perfil p150.
+- Compatibilidad con GPU de consumo (RTX 4090, etc.): no disponible; este bundle está empaquetado específicamente para Tenstorrent y no documenta rutas de ejecución en GPU.
+- Opciones de despliegue: servidor HTTP compatible con OpenAI mediante tensix-runner y tensix-kernels sobre ttnn 0.83.0. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, pese a que la etiqueta `vllm` aparece en los metadatos del repositorio.
+- Latencia y rendimiento: TTFT de 121904,8 ms y 4,83 tokens/s de generación con ISL 512 y OSL 128 en un solo usuario; el primer arranque empaqueta cachés locales de MoE y compila kernels TT-NN por longitud de prompt.
+- Restricción de concurrencia: `max_num_seqs = 1` y `max_model_len = 1280`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Xylolabs/Tess-4.5-26B-A3B-tt-model | 26B totales, 3B activos | 1280 en este bundle | Apache-2.0 | Hugging Face, no servir en estado actual |
-| migtissera/Tess-4.5-26B-A3B | 26B totales, 3B activos | no disponible | Apache-2.0 | Hugging Face (modelo base) |
-| Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix | 26B totales, 3B activos | no disponible | Apache-2.0 | Hugging Face (pesos bfp4, 52,16 GB) |
+No se dispone de datos de comparación publicados para este bundle. La alternativa natural es el propio modelo base en su formato original:
 
-No se dispone de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tess-4.5-26B-A3B-tt-model (este bundle) | 26B totales, 3B activos (modelo base) | 1280 tokens en el servidor del bundle | 4,83 tokens/s tg, TTFT 121904,8 ms, 43,1 W en Blackhole P150 | Apache-2.0 | Hugging Face (Xylolabs) |
+| migtissera/Tess-4.5-26B-A3B (modelo base) | 26B totales, 3B activos | No disponible | No disponible en la información proporcionada | Apache-2.0 | Hugging Face (migtissera) |
+| Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix (pesos) | 26B totales, 3B activos | No disponible | Incluye divergencia KL y precisión de comprobación de respuestas (no tabuladas aquí) | Apache-2.0 | Hugging Face (Xylolabs) |
+
+Otros modelos MoE de tamaño comparable: no disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El bundle no debe servirse en su estado actual: el runner fijado intercambia las matrices gate y up de cada experto y las respuestas repiten una misma frase.
-- Solo admite una peticion simultanea (`max_num_seqs = 1`) y un maximo de 1280 tokens de contexto total.
-- La primera ejecucion empaqueta caches locales de MoE y compila kernels TT-NN por cada longitud de prompt, lo que anade latencia de arranque.
-- Requiere hardware Tenstorrent Blackhole exclusivamente; no es portable a GPU ni CPU con este bundle.
-- Los pesos estan en bfp4, cuantizacion agresiva de 4 bits, con el riesgo de perdida de calidad asociado; no se publican metricas de calidad en la informacion disponible.
-- No hay datos de sesgos, idiomas soportados ni evaluaciones de alucinacion.
-- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; Blackhole y Tensix son marcas de Tenstorrent.
-- Licencia Apache-2.0 para scripts y manifiesto; los pesos siguen la licencia del modelo base (apache-2.0).
+- **Estado no operativo del bundle**: la model card indica explícitamente que no se sirva todavía, porque la versión fijada de tensix-runner intercambia las matrices gate y up de cada experto y las respuestas repiten una misma frase. Las instrucciones de arranque se republicarán cuando un bundle corregido pase una prueba en chip.
+- **Concurrencia mínima**: el servidor admite una sola petición simultánea (`max_num_seqs = 1`), lo que lo descarta para cargas de producción con múltiples usuarios.
+- **Ventana de contexto corta**: `max_model_len = 1280` tokens, muy por debajo de los contextos habituales en modelos de este tamaño; limita tareas de documento largo y conversaciones extensas.
+- **Rendimiento bajo**: 4,83 tokens/s de generación y un TTFT superior a dos minutos con ISL 512, lo que restringe su uso a pruebas y evaluación, no a interacción en tiempo real.
+- **Idiomas**: no se documenta la cobertura lingüística del modelo base; no hay garantía de calidad en castellano.
+- **Sesgos y alucinación**: no se publica información sobre sesgos, filtrado de seguridad ni tasas de alucinación del modelo base ni de la cuantización bfp4.
+- **Licencia**: scripts y manifiesto del bundle son Apache-2.0 (copyright 2026 Jiyong Youn (hletrd) y Xylolabs Inc.); los pesos siguen la licencia Apache-2.0 de migtissera/Tess-4.5-26B-A3B, que permite uso comercial con las obligaciones de atribución habituales.
+- **Trademarks**: proyecto comunitario independiente, sin afiliación, respaldo ni patrocinio de Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- **Coste de arranque**: el primer lanzamiento empaqueta cachés locales de MoE y compila kernels TT-NN por longitud de prompt, lo que añade latencia inicial.
 
 ## Enlaces
 
-- Hugging Face del bundle: https://huggingface.co/Xylolabs/Tess-4.5-26B-A3B-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Tess-4.5-26B-A3B-tt-model
 - Modelo base: https://huggingface.co/migtissera/Tess-4.5-26B-A3B
 - Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix
 - Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner

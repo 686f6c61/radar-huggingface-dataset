@@ -2,108 +2,119 @@
 
 ## Resumen
 
-`SakinaSaif/arabic-text-classification` es un clasificador de sentimiento para resenas de empresas en arabe desarrollado por SakinaSaif. No es una red neuronal: se trata de un pipeline clasico de scikit-learn que combina un `TfidfVectorizer` con un `MultinomialNB` (Naive Bayes multinomial) entrenado sobre 30.400 resenas limpias y evaluado sobre 7.601 resenas reservadas. El artefacto completo ocupa 865 KB en un unico fichero `Arabic_Sentiment_Model.joblib`.
+`SakinaSaif/arabic-text-classification` es un clasificador de sentimiento para resenas de empresas en arabe, publicado por SakinaSaif. No se trata de una red neuronal ni de un modelo de lenguaje: es un `Pipeline` de scikit-learn compuesto por un `TfidfVectorizer` y un clasificador `MultinomialNB` (Naive Bayes multinomial) entrenado con ajustes por defecto. El artefacto pesa 865 KB (`Arabic_Sentiment_Model.joblib`) y maneja un vocabulario de 11.653 palabras.
 
-El modelo resuelve la clasificacion de resenas en tres etiquetas (`إيجابي` positiva, `سلبي` negativa y `محايد` neutral), aunque en la practica solo discrimina correctamente entre positiva y negativa: no predijo la clase neutral ni una sola vez en el conjunto de test. Es relevante como linea base ligera y desplegable en CPU para analisis de opiniones en arabe, y como ejemplo de preprocesado especifico para arabe (normalizacion de alef/yaa/taa marbuta, lematizacion con CAMeL Tools y correccion ortografica).
+El problema que resuelve es acotado y concreto: etiquetar texto arabe en tres clases (`إيجابي`, `سلبي`, `محايد`, es decir, positivo, negativo y neutro). Sobre una particion de test de 7.601 resenas alcanza una exactitud del 82,32 % y un macro F1 del 55,65 %, si bien la clase neutra presenta F1 de 0,00: en la practica funciona como un clasificador binario positivo/negativo.
 
-Su vocabulario es de 11.653 palabras individuales (unigramas) y requiere aplicar la funcion `clean_review` del proyecto antes de inferir, ya que se entreno exclusivamente sobre texto ya limpiado.
+Su relevancia es metodologica y de referencia: demuestra el coste minimo (menos de 1 MB de pesos, inferencia en CPU) de una linea base de PLN arabe con TF-IDF, y sirve como punto de comparacion frente a clasificadores neuronales o modelos generativos. Requiere la misma funcion de preprocesado `clean_review` que se uso en entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline scikit-learn: TfidfVectorizer + MultinomialNB (Naive Bayes multinomial) con ajustes por defecto |
-| Parametros totales | No disponible (modelo no neuronal; vocabulario de 11.653 unigramas) |
+| Arquitectura | Pipeline de scikit-learn: `TfidfVectorizer` + `MultinomialNB` (ajustes por defecto) |
+| Parametros totales | No aplica (modelo estadistico clasico, no neuronal); vocabulario de 11.653 terminos |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (bolsa de palabras sin ventana de contexto; el vectorizador procesa el documento completo) |
-| Tipos de cuantizacion | No disponible (artefacto joblib de 865 KB) |
-| Idiomas soportados | Arabe (`ar`), con mezcla de arabe estandar moderno y dialecto en los datos de entrenamiento |
+| Longitud de contexto | No disponible (modelo de bolsa de palabras sin ventana de contexto) |
+| Tipos de cuantizacion | No aplica; serializado en joblib (865 KB) |
+| Idiomas soportados | Arabe (`ar`) |
 | Licencia | No disponible |
-| Formato de pesos | `Arabic_Sentiment_Model.joblib` (serializacion joblib de scikit-learn 1.9.1) |
+| Formato de pesos | joblib (`Arabic_Sentiment_Model.joblib`) |
+| Libreria | scikit-learn 1.9.1 |
+| Pipeline HF | `text-classification` |
+| Etiquetas de salida | `إيجابي`, `سلبي`, `محايد` |
+| Tamano del repositorio | 0.0 GB (artefacto de 865 KB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador lineal probabilistico clasico, no una arquitectura de deep learning. El pipeline aplica `TfidfVectorizer` con configuracion por defecto (unigramas, 11.653 terminos) y alimenta las representaciones TF-IDF a un `MultinomialNB`. Al ser Naive Bayes, asume independencia condicional entre terminos y no captura orden, sintaxis ni negacion compuesta.
+La arquitectura es un `Pipeline` clasico de dos etapas: vectorizacion TF-IDF del texto preprocesado seguida de un clasificador `MultinomialNB` con hiperparametros por defecto. No hay capa de atencion, embeddings ni decodificacion autorregresiva; la prediccion es el argmax de la probabilidad posterior sobre las tres clases.
 
-Los datos provienen de `SakinaSaif/Arabic-Text-Classification_dataset_clean`, version limpiada del dataset Arabic Company Reviews de Fahd Seddik (40.046 resenas originales). Tras eliminar resenas vacias, duplicadas y faltantes quedaron 38.001, divididas 80/20 con estratificacion de clases (`random_state=42`): 30.400 de entrenamiento y 7.601 de test. El preprocesado (`clean_review`) elimina HTML, enlaces, correos, diacriticos, digitos y puntuacion; convierte emojis en descripciones en arabe; traduce una lista corta de palabras en ingles y descarta el resto; corrige ortografia con `pyspellchecker`; elimina stop words conservando negaciones como `لا` y `ليس`; y lematiza con CAMeL Tools unificando variantes de alef, yaa y taa marbuta. No consta uso de RLHF, DPO ni ajuste fino adicional.
+El entrenamiento se realizo sobre el dataset `SakinaSaif/Arabic-Text-Classification_dataset_clean`, version limpia de "Arabic Company Reviews" de Fahd Seddik (Kaggle). Originalmente 40.046 resenas; tras eliminar nulos, duplicados y textos vacios quedaron 38.001, repartidas 80/20 con estratificacion de clases (`random_state=42`): 30.400 para entrenamiento y 7.601 para test.
+
+El preprocesado (`clean_review`) elimina etiquetas HTML, URLs, correos electronicos, diacriticos, numeros y puntuacion; convierte emojis a descripcion arabe; traduce una lista corta de palabras inglesas frecuentes y descarta el resto del texto no arabe; corrige ortografia con `pyspellchecker`; elimina stopwords conservando negaciones (`لا`, `ليس`); y lematiza con CAMeL Tools unificando formas de alef, ya y ta marbuta. Como observacion del propio autor, tras el preprocesado un 14 % de los textos de test limpios aparecen tambien en entrenamiento; sin ese solapamiento la exactitud baja a 0,811 y el macro F1 a 0,55.
 
 ## Capacidades
 
-- Clasificacion binaria efectiva de sentimiento (positiva frente a negativa) en resenas de empresas en arabe.
-- Clasificacion en tres etiquetas nominales (`إيجابي`, `سلبي`, `محايد`), con la advertencia de que la clase neutral no se predice.
-- Manejo de texto mixto arabe-ingles tras el preprocesado y de emojis convertidos a texto arabe.
-- Soporte de negaciones simples como tokens preservados durante el filtrado de stop words, aunque no de negacion a nivel de frase.
-- Inferencia muy ligera en CPU con scikit-learn 1.9.1.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling, agentes ni modo de pensamiento.
+- Clasificacion de sentimiento en arabe en tres categorias: positivo, negativo y neutro (aunque la neutra no se predice de forma efectiva).
+- Procesamiento de texto arabe tras normalizacion morfologica y ortografica mediante CAMeL Tools.
+- Inferencia en CPU con coste computacional minimo (modelo de 865 KB).
+- Distingue razonablemente bien resenas positivas y negativas: F1 de 0,87 en positivo y 0,80 en negativo.
+- No soporta tool calling ni function calling.
+- No soporta agentes, razonamiento multi-paso ni modo de pensamiento.
+- No tiene capacidad generativa: solo devuelve la etiqueta de clase.
+- No soporta vision ni audio.
 
 ## Casos de uso
 
-- Analisis de opiniones de clientes en paneles de control: clasificar en lote resenas de empresas en arabe y agregar proporciones de positivas y negativas por producto o periodo, aprovechando la baja huella de 865 KB para ejecutarlo en cualquier servidor.
-- Moderacion y enrutado de tickets: separar resenas negativas para escalarlas a soporte y positivas para marketing, siempre que el texto pase por `clean_review` antes de la prediccion.
-- Clasificacion de resenas a gran escala en entornos sin GPU: procesar cientos de miles de documentos por lotes con el pipeline de scikit-learn y CAMeL Tools disponible en el entorno.
-- Linea base de evaluacion para proyectos de NLP en arabe: comparar modelos neuronales o transformers arabes frente a accuracy 0,823 / macro F1 0,556 en el mismo split de 7.601 resenas.
-- Prototipado academico y de investigacion: ejemplos de preprocesado para arabe con normalizacion de letras, lematizacion y correccion ortografica, reproducibles desde el notebook del autor.
-- Demo interactiva via la Space del autor (`SakinaSaif/classficationapp`), útil para validar rapidamente el comportamiento del modelo con nuevas resenas antes de integrarlo en un backend.
-- Clasificacion de encuestas y resenas de un unico dominio empresarial similar al de entrenamiento (alrededor del 80 % de los datos originales son de la empresa `talbat`).
+- Analisis de resenas de empresas o comercios en arabe: dado un corpus de resenas, aplicar `clean_review` y obtener la etiqueta positivo/negativo para calcular un indice de satisfaccion; el modelo cabe en cualquier entorno de CPU.
+- Monitorizacion de opinion en portales de quejas: clasificacion por lotes de resenas nuevas para separar las negativas y priorizar su gestion por atencion al cliente, con la ventaja de que el coste por documento es minimo.
+- Prototipado rapido de un clasificador de sentimiento en un cuaderno: sirve como linea base (techo de 82,3 % de exactitud) contra la que medir modelos neuronales o basados en transformers antes de invertir en ellos.
+- Filtrado de comentarios en aplicaciones de marketplace: descartar o marcar comentarios negativos en una cola de moderacion, aceptando el riesgo conocido de falsos positivos en frases con negacion.
+- Trabajo academico comparativo sobre PLN arabe: el pipeline reproducible (dataset limpio, funcion de limpieza, particion 80/20 con `random_state=42` y metricas por clase) permite replicar con exactitud un experimento de referencia TF-IDF + Naive Bayes.
+- Extraccion de senal en informes trimestrales: clasificar resenas recopiladas de un sector concreto para obtener una metrica simple de polaridad, siempre que el dominio se parezca al de los datos de entrenamiento.
+- Demo interactiva en un Space de Hugging Face: el autor publica `SakinaSaif/classficationapp`, que expone la funcion `clean_review` y el pipeline en una interfaz Gradio para pruebas manuales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados por terceros), sobre un 20 % reservado del dataset limpio (7.601 resenas):
+Resultados declarados por el autor sobre la particion de test de 7.601 resenas del dataset `SakinaSaif/Arabic-Text-Classification_dataset_clean` (no verificados por terceros, `verified: false`):
 
 | Metrica | Valor |
 |---|---|
 | Accuracy | 0,8232 |
 | Macro F1 | 0,5565 |
+| Weighted F1 | 0,80 |
 
-Desglose por clase publicado en la model card (mismo split de 7.601 resenas):
+Desglose por clase:
 
 | Clase | Precision | Recall | F1 | Resenas |
 |---|---:|---:|---:|---:|
-| `إيجابي` (positiva) | 0,85 | 0,89 | 0,87 | 4.481 |
-| `سلبي` (negativa) | 0,78 | 0,82 | 0,80 | 2.749 |
-| `محايد` (neutral) | 0,00 | 0,00 | 0,00 | 371 |
-| Media macro | 0,54 | 0,57 | 0,56 | 7.601 |
-| Media ponderada | 0,78 | 0,82 | 0,80 | 7.601 |
+| `إيجابي` | 0,85 | 0,89 | 0,87 | 4.481 |
+| `سلبي` | 0,78 | 0,82 | 0,80 | 2.749 |
+| `محايد` | 0,00 | 0,00 | 0,00 | 371 |
+| Macro | 0,54 | 0,57 | 0,56 | 7.601 |
+| Weighted | 0,78 | 0,82 | 0,80 | 7.601 |
 
-Nota del autor: al eliminar duplicados antes del preprocesado, aproximadamente el 14 % de los textos de test limpios tambien aparecen en entrenamiento; excluyendolos, la accuracy baja a 0,811 y el macro F1 a 0,55.
+Nota del autor: al eliminar duplicados antes de la limpieza, un 14 % de los textos de test limpios reaparecen en entrenamiento; sin ese solapamiento la exactitud es 0,811 y el macro F1 0,55. No hay otros benchmarks publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 0 GB; el modelo es CPU-only (artefacto joblib de 865 KB mas las dependencias de Python).
-- GPU: no requiere ni aprovecha GPU; alternativas irrelevantes para este modelo.
-- Ejecutable en cualquier portatil o contenedor de bajo perfil, incluidos entornos sin GPU y Raspberry Pi, con Python y scikit-learn 1.9.1.
-- Despliegue: directamente con `scikit-learn` + `joblib` en un script o API Python; tambien via Hugging Face Space (`SakinaSaif/classficationapp`). No aplican vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de lenguaje con pesos neuronales.
-- Dependencias de preprocesado: `camel-tools==1.6.0`, `pyspellchecker`, `nltk`, `emoji`, `huggingface_hub` y `gradio` para la demo.
-- Latencia y throughput: no disponibles de forma medida; por tratarse de TF-IDF + Naive Bayes con 11.653 terminos, la inferencia es de milisegundos por documento en CPU.
+- Inferencia en CPU: el modelo es un pipeline TF-IDF + Naive Bayes de 865 KB; no necesita GPU y funciona en cualquier maquina, incluso en entornos muy limitados.
+- VRAM: 0 GB; no se requiere memoria de GPU.
+- GPU recomendadas: no aplica, ninguna.
+- Tamano en disco: 865 KB para el joblib, mas las dependencias de Python (scikit-learn 1.9.1, joblib, camel-tools 1.6.0, pyspellchecker, nltk, emoji, gradio) y los datos linguisticos que descarga CAMeL Tools en la primera ejecucion.
+- Despliegue: carga directa con joblib; el autor ofrece un Space de Gradio (`SakinaSaif/classficationapp`). No aplica vLLM, llama.cpp, Ollama ni TGI, que son runtimes para modelos neuronales.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza del modelo (vectorizacion dispersa y un producto matricial sobre 11.653 terminos) cabe esperar latencias de microsegundos por documento, pero es una estimacion, no un dato publicado.
+- Requisito funcional critico: hay que aplicar exactamente la misma funcion `clean_review` antes de predecir; sin ella los resultados no son validos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros / tamano | Contexto | Idiomas | Licencia | Rendimiento |
 |---|---|---|---|---|---|---|
-| `SakinaSaif/arabic-text-classification` | TF-IDF + MultinomialNB (scikit-learn) | No disponible (vocabulario de 11.653 unigramas) | Bolsa de palabras | Accuracy 0,823 / macro F1 0,556 en su split | No disponible | Hugging Face (joblib) |
-| Clasificadores tipo AraBERT / CAMeLBERT (familia BERT arabe) | Transformer encoder | No disponible en esta ficha | Limitado (tipico 512 tokens) | No disponible en esta ficha | No disponible en esta ficha | Requiere verificacion aparte |
-| Alternativas neuronales ligeras para arabe (p. ej. char-CNN, distilBERT arabe) | Red neuronal | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha |
+| `SakinaSaif/arabic-text-classification` | TF-IDF + MultinomialNB (scikit-learn) | 865 KB, vocabulario de 11.653 terminos | No disponible (bolsa de palabras) | Arabe | No disponible | Accuracy 0,8232; Macro F1 0,5565 (test propio) |
+| Clasificador Naive Bayes binario entrenado sobre el mismo corpus | TF-IDF + NB | No disponible | No disponible | Arabe | No disponible | Accuracy 0,811 sin solapamiento de duplicados (dato del autor) |
+| Modelos de transformadores arabes preentrenados (p. ej. familia MARBERT, AraBERT) | Transformer codificador | No disponible en la informacion | No disponible | Arabe | No disponible | No disponible |
+| Modelos generativos multilingues con instrucciones | Decoder MoE o denso | No disponible en la informacion | No disponible | Multilingue | No disponible | No disponible |
 
-No se han publicado comparativas directas frente a modelos de la misma tarea en la informacion disponible; la comparacion anterior es meramente estructural y los modelos de las filas 2 y 3 se listan como referencia de categoria sin datos verificados en esta ficha.
+La comparacion cuantitativa con modelos neuronales no esta disponible en la informacion proporcionada; no se han listado cifras de benchmarks de alternativas.
 
 ## Limitaciones y advertencias
 
-- Clase neutral sin capacidad: el modelo no predijo `محايد` en ninguna de las 371 resenas neutrales del test; debe tratarse como clasificador binario positivo/negativo.
-- Negacion mal capturada: al trabajar con unigramas, frases como `الخدمة ليست جيدة` ("el servicio no es bueno") se clasifican como positivas.
-- Sesgo de dominio: alrededor del 80 % de las resenas originales son de una unica empresa (`talbat`), por lo que el rendimiento sera inferior en noticias, redes sociales u otros sectores.
-- Dialectos: la lematizacion se basa en arabe estandar moderno, por lo que palabras dialectales pueden reducirse de forma incorrecta.
-- Ruido en las etiquetas: parte de las etiquetas del dataset no coinciden con el texto de la resena.
-- Dependencia estricta del preprocesado: si no se aplica `clean_review`, las predicciones se degradan; la funcion solo se distribuye dentro del notebook de entrenamiento y de la Space del autor.
-- Fuga parcial de datos: aproximadamente el 14 % de los textos de test limpios aparecen en entrenamiento al eliminar duplicados antes del preprocesado; excluyendolos, la accuracy cae a 0,811.
-- Licencia no declarada: no disponible, lo que impide confirmar los terminos de uso comercial en produccion.
-- Carga de joblib: los ficheros joblib pueden ejecutar codigo al cargarse; solo debe cargarse desde fuentes de confianza.
-- Versionado fragil: el modelo depende de `scikit-learn==1.9.1`; versiones distintas pueden romper la deserializacion.
-- Riesgo de alucinacion: no aplica, es un clasificador con salida etiquetada, no un modelo generativo.
+- Clase neutra no detectada: el modelo no predijo la clase `محايد` en ninguna resena de test (F1 de 0,00); la clase representa en torno al 5 % de los datos. En produccion debe tratarse como un clasificador binario positivo/negativo.
+- Negacion: al operar sobre palabras aisladas con TF-IDF, puede fallar en frases negativas; el autor cita el ejemplo de "الخدمة ليست جيدة" (el servicio no es bueno), clasificado como positivo.
+- Sesgo de dominio: cerca del 80 % de las resenas originales proceden de una sola empresa (`talbat`), de modo que el rendimiento se degrada en otros dominios como noticias o redes sociales.
+- Dialectos: la lematizacion se basa en datos de arabe estandar moderno y puede equivocarse con palabras dialectales.
+- Ruido en las etiquetas: algunas etiquetas del dataset no coinciden con el contenido de la resena.
+- Solapamiento train/test: un 14 % de los textos de test limpios aparecen en entrenamiento tras eliminar duplicados, lo que infla ligeramente las metricas publicadas (exactitud 0,823 frente a 0,811 sin solapamiento).
+- Licencia no disponible: no consta termino de licencia, por lo que el uso comercial no esta autorizado de forma explicita y requiere contactar con el autor.
+- Riesgo de seguridad al cargar pesos: los archivos joblib pueden ejecutar codigo al deserializarse; deben cargarse solo desde fuentes fiables.
+- Dependencia de version: requiere scikit-learn 1.9.1 para garantizar compatibilidad del pipeline serializado; ademas, la primera ejecucion descarga datos linguisticos de CAMeL Tools, lo que exige conectividad.
+- Desempeno metrico: el macro F1 de 0,56 y la precision de 0,78 en la clase negativa implican una tasa de error apreciable si se usa para decisiones sensibles; debe calibrarse y validarse por clase en el dominio objetivo.
+- Idiomas: solo arabe; el texto en otros idiomas se descarta o degrada durante el preprocesado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SakinaSaif/arabic-text-classification
-- Space de demo: https://huggingface.co/spaces/SakinaSaif/classficationapp
-- Dataset: https://huggingface.co/datasets/SakinaSaif/Arabic-Text-Classification_dataset_clean
-- Dataset original (Kaggle, Arabic Company Reviews de Fahd Seddik): https://www.kaggle.com/datasets/fahdseddik/arabic-company-reviews
-- Notebook de entrenamiento: `Arabic-Text-Classification.ipynb` (incluido en el repositorio del modelo)
+- Space de demostracion: https://huggingface.co/spaces/SakinaSaif/classficationapp
+- Dataset de entrenamiento: https://huggingface.co/datasets/SakinaSaif/Arabic-Text-Classification_dataset_clean
+- Dataset original (Kaggle, Fahd Seddik): https://www.kaggle.com/datasets/fahdseddik/arabic-company-reviews
+- Cuaderno de entrenamiento: `Arabic-Text-Classification.ipynb` (dentro del repositorio del modelo)

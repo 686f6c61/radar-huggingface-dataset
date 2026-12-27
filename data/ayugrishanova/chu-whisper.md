@@ -1,78 +1,95 @@
 # ayugrishanova/chu-whisper
 
 ## Resumen
-`ayugrishanova/chu-whisper` es un repositorio publicado en Hugging Face cuyo nombre sugiere un modelo derivado de la familia Whisper (reconocimiento automatico del habla), si bien la model card no confirma la arquitectura, el tamanio ni la tarea concreta. El autor es el usuario `ayugrishanova` y el repositorio lleva las etiquetas `transformers`, `safetensors`, `endpoints_compatible` y `region:us`, ademas de una referencia al articulo arXiv:1910.09700, que corresponde al trabajo de impacto ambiental de Lacoste et al. y no a la arquitectura del modelo.
 
-La model card es la plantilla autogenerada de Hugging Face sin cumplimentar: practicamente todos los campos figuran como "[More Information Needed]" (autor, licencia, idiomas, tipo de modelo, datos de entrenamiento, evaluacion). El tamano del repositorio es de 0.0 GB, por lo que no consta que se hayan subido pesos reales, y el registro no presenta descargas ni "likes". Su relevancia actual es por tanto nula para produccion: se trata de un artefacto sin documentar ni validar.
+Chu-whisper (Чувиспер) es un adaptador LoRA sobre el modelo Whisper small de OpenAI, afinado específicamente para reconocimiento automático del habla (ASR) en el dialecto de Maloe Karachkino del idioma chuvasio. Lo desarrollan Andrei Pikhtin, Anna Grishanova, Ksenia Voytova y Sofia Khafizova, y parte del checkpoint base `SpeechCollector/whisper-chuvash-small`, ya entrenado para chuvasio estándar.
 
-A efectos practicos, esta ficha recoge unicamente los metadatos verificables del repositorio y marca como "no disponible" cualquier dato tecnico no publicado, sin inferir especificaciones que el autor no ha declarado.
+El problema que resuelve es concreto: el dialecto de Maloe Karachkino difiere del chuvasio estándar en varios rasgos lingüísticos, por lo que los modelos entrenados para la variedad estándar rinden peor sobre este habla. El modelo se entrena con datos del corpus oral de Maloe Karachkino alojado en lingconlab.ru, con transcripciones en IPA convertidas a alfabeto cirílico chuvasio.
+
+Es un proyecto de nicho, de investigación lingüística y preservación de lenguas minoritarias, con un WER declarado de 76,1 y un CER de 34,69 (beam-5), métricas que reflejan la dificultad del dialecto y del dominio. No está pensado para producción generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere familia Whisper, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (según etiquetas del repositorio; no consta que existan ficheros de pesos) |
+| Arquitectura | Seq2Seq basada en Whisper (encoder-decoder transformer), adaptada mediante LoRA |
+| Parametros totales | No disponible (adaptador LoRA sobre Whisper small; el checkpoint base tiene del orden de 244 M, dato no confirmado en la informacion proporcionada) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como contexto de texto; el pipeline usa `chunk_length_s=30` con `stride_length_s=(5, 5)` para audio de mas de 30 s |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Chuvasio (codigo `cv`), en concreto el dialecto de Maloe Karachkino |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador LoRA, libreria transformers) |
 
 ## Arquitectura y entrenamiento
-La informacion disponible no describe ninguna arquitectura. El unico indicio es el identificador `chu-whisper`, que apunta a un modelo basado en Whisper, una arquitectura encoder-decoder de transformadores para reconocimiento automatico del habla. Sin embargo, el pipeline declarado es "no disponible", no se especifican parametros, y la seccion de detalles tecnicos de la model card esta vacia.
 
-Tampoco hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de ajuste (RLHF, DPO) ni innovaciones tecnicas. La etiqueta `arxiv:1910.09700` proviene de la plantilla de la model card sobre estimacion de huella de carbono (Lacoste et al., 2019) y no es un paper del modelo. No se ha documentado ningun proceso de entrenamiento ni de evaluacion.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) aplicado sobre `SpeechCollector/whisper-chuvash-small`, un Whisper small ya ajustado al chuvasio. La arquitectura subyacente es la de Whisper: un encoder-decoder transformer que procesa audio a 16 kHz y genera texto. El adaptador LoRA reduce el número de parámetros entrenables respecto a un fine-tuning completo, lo que permite ajustar el modelo a un dialecto con recursos limitados.
+
+Los datos proceden del corpus oral del dialecto de Maloe Karachkino. El corpus original contiene audios largos de entrevistas con hablantes nativos y ficheros ELAN (.eaf) con transcripción por capas en IPA, tokenización, glosado y traducción. El preprocesado incluyó: transliteración del IPA al alfabeto cirílico chuvasio, normalización de textos (por ejemplo, casos no estándar de armonía vocálica como *aʨazam* → *ачасем*), extracción solo de habla chuvasia (hasta dos instancias de cambio de código consecutivas), segmentación de transcripciones largas en frases, filtrado de segmentos de menos de un segundo y partición 80 % entrenamiento / 10 % test / 10 % validación, con separación por hablante para que los hablantes de test no aparezcan en entrenamiento. Los scripts de conversión están publicados en el repositorio de GitHub del proyecto. No se especifica el número de tokens ni de horas de audio empleadas.
 
 ## Capacidades
-- No hay capacidades declaradas en la informacion disponible.
-- El nombre del repositorio sugiere transcripcion de audio, pero no se confirma ni la tarea ni los idiomas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo pensamiento): no disponible.
+
+- Reconocimiento automático del habla (ASR) en el dialecto de Maloe Karachkino del chuvasio.
+- Transcripción de audio de cualquier frecuencia de muestreo: el pipeline remuestrea a 16 kHz automáticamente.
+- Manejo de audio de más de 30 segundos mediante chunking con solapamiento (`chunk_length_s=30`, `stride_length_s=(5, 5)`).
+- Decodificación con búsqueda por haz (beam search), usada en la evaluación con `num_beams=5`.
+- Posible generalización al chuvasio estándar: el autor indica que podría funcionar bien, pero no lo ha evaluado.
+- No dispone de soporte documentado de tool calling, agentes, visión, audio de salida ni modo de razonamiento extendido.
 
 ## Casos de uso
-Dado que no se documentan capacidades ni pesos verificables, no es posible recomendar casos de uso en produccion. Se indican a continuacion escenarios orientativos unicamente si el modelo resultara ser un Whisper funcional, cosa que no esta confirmada:
 
-- Transcripcion de reuniones: solo seria viable si los pesos existieran y el modelo estuviera entrenado para ASR; no disponible.
-- Subtitulado automatico de video: no disponible.
-- Dictado por voz en aplicaciones: no disponible.
-- Analisis de llamadas de atencion al cliente: no disponible.
-- Indexacion de contenido audio para buscadores: no disponible.
-- Evaluacion de calidad de audio en pipelines internos: no disponible.
-
-Ninguno de estos casos puede llevarse a cabo con el artefacto tal como esta publicado, porque el repositorio ocupa 0.0 GB y la model card no aporta informacion operativa.
+- Documentación lingüística de campo: transcripción de entrevistas con hablantes del dialecto de Maloe Karachkino para corpus académicos, aprovechando el pipeline de chunking para audios largos.
+- Preservación de lenguas minoritarias: generación de transcripciones de archivo de habla chuvasia dialectal que de otro modo quedarían sin texto asociado.
+- Investigación dialectológica comparativa: obtener transcripciones automáticas para comparar rasgos del dialecto frente al chuvasio estándar, con revisión humana posterior.
+- Etiquetado asistido de corpus ELAN: pretranscribir segmentos para reducir el trabajo manual de anotación en IPA y cirílico.
+- Aplicaciones comunitarias de accesibilidad: subtitulado de grabaciones en el dialecto para hablantes y estudiantes, siempre con validación humana por el WER elevado.
+- Prototipado de herramientas ASR para variedades no estándar: servir de punto de partida para nuevos adaptadores LoRA sobre otros dialectos con el mismo pipeline de conversión de datos.
+- Evaluación académica de técnicas de adaptación de bajo rango en ASR de bajos recursos, usando el adaptador como caso reproducible.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+Resultados declarados por el autor en el model-index (no verificados):
+
+| Metrica | Valor | Configuracion | Verificado |
+|---|---|---|---|
+| WER | 76,1 | beam-5 | No |
+| CER | 34,69 | beam-5 | No |
+
+No se han publicado resultados de benchmarks adicionales en la información disponible. No hay comparación con otros modelos en la model card.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible, al no conocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable.
-- Opciones de despliegue: el repositorio es compatible con `transformers` según las etiquetas, pero no se confirma que existan pesos ni configuracion. No consta soporte de vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada: no disponible de forma explícita. Al tratarse de un adaptador LoRA sobre Whisper small, la huella es la del modelo base más el adaptador; el ejemplo oficial usa `torch.float16` en `cuda:0` y `torch.float32` en CPU.
+- GPU recomendadas: no disponibles en la documentación. Por el tamaño del modelo base (Whisper small), cabe holgadamente en GPU de consumo como RTX 3060, RTX 4060 o RTX 4090.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con unos pocos GB de VRAM; no se dan cifras exactas.
+- Opciones de despliegue: pipeline de `transformers` (ejemplo oficial con `automatic-speech-recognition`), compatible con endpoints de Hugging Face (tag `endpoints_compatible`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No es posible comparar con modelos de la familia Whisper (por ejemplo, `openai/whisper-small` o `openai/whisper-large-v3`) porque las especificaciones del modelo publicado no estan disponibles.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `ayugrishanova/chu-whisper` | no disponible | no disponible | no disponible | 0 descargas, repositorio de 0.0 GB |
-| `openai/whisper-*` | no disponible en esta ficha | no disponible | no disponible | no evaluado aqui |
+| Modelo | Parametros | Contexto audio | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ayugrishanova/chu-whisper | Adaptador LoRA sobre Whisper small | Chunks de 30 s con solapamiento | WER 76,1 / CER 34,69 (beam-5, no verificado) | No disponible | Hugging Face, 0 descargas, 1 like |
+| SpeechCollector/whisper-chuvash-small | Whisper small | Chunks de 30 s | No disponible en la informacion proporcionada | No disponible | Hugging Face (modelo base) |
+| Whisper small (OpenAI) | ~244 M | 30 s por ventana | No evaluado en este dialecto; no disponible en la informacion | MIT (segun el modelo original de OpenAI, no confirmado en esta ficha) | Amplia |
+
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Practicamente todos los campos de la model card estan sin cumplimentar ("[More Information Needed]").
-- El tamano del repositorio es 0.0 GB, lo que indica que podrian no haberse subido los pesos del modelo.
-- No se declara licencia, por lo que no se puede asumir ningun permiso de uso comercial.
-- No se especifican idiomas soportados ni tarea concreta; el nombre sugiere ASR, pero no esta confirmado.
-- No existen datos de evaluacion, sesgos ni riesgos documentados.
-- Cualquier integracion en produccion es desaconsejable sin que el autor publique especificaciones y pesos verificables.
+
+- WER de 76,1 y CER de 34,69 (beam-5, no verificados): el rendimiento es bajo y no es apto para transcripción automática sin revisión humana.
+- La transliteración desde transcripción IPA, especialmente en una variedad no estándar, es imperfecta y puede provocar errores ortográficos en la salida.
+- El modelo está entrenado para un dialecto concreto (Maloe Karachkino); su comportamiento en chuvasio estándar no está evaluado.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Conviene consultar con los autores antes de cualquier despliegue productivo.
+- El repositorio ocupa 0,0 GB y registra 0 descargas y 1 like: es un proyecto de investigación reciente, sin validación externa.
+- El ejemplo oficial pasa `language="russian"` en `generate_kwargs`, lo que puede condicionar la decodificación de forma no óptima para chuvasio; conviene revisarlo al integrarlo.
+- No hay información sobre sesgos, composición demográfica de los hablantes del corpus ni cobertura de acentos o edades.
+- No se documentan cuantizaciones ni formatos alternativos de despliegue (GGUF, etc.), lo que limita su uso fuera de `transformers`.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/ayugrishanova/chu-whisper
-- Referencia citada en las etiquetas (Lacoste et al., 2019, huella de carbono): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental: https://mlco2.github.io/impact
-- No se han encontrado otros enlaces (paper del modelo, demo, repositorio de codigo) en la informacion proporcionada.
+
+- Modelo en Hugging Face: https://huggingface.co/ayugrishanova/chu-whisper
+- Modelo base: https://huggingface.co/SpeechCollector/whisper-chuvash-small
+- Repositorio GitHub del proyecto: https://github.com/ayugrishanova/chu-whisper
+- Demo en Google Colab: https://colab.research.google.com/drive/1IKFQNR2AvOvC5MnuYbmIGf3bQxDzEr51?usp=sharing
+- Corpus oral del dialecto de Maloe Karachkino: https://lingconlab.ru/chuvash/

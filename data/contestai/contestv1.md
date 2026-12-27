@@ -1,78 +1,80 @@
 # ContestAI/ContestV1
 
 ## Resumen
-ContestV1 es un modelo de generacion de texto publicado por ContestAI bajo licencia Apache 2.0, orientado exclusivamente al idioma ruso. Los metadatos del Hub indican 3.705.088 parametros en los pesos completos y distribucion en formato GGUF, lo que sugiere un modelo muy pequeno pensado para inferencia en CPU o entornos con recursos limitados. Segun la model card, se entreno sobre el dataset Cartik/Ru-train-dataset.
+ContestV1 es un modelo de generacion de texto en ruso publicado por ContestAI el 24 de diciembre de 2026. El autor lo describe como una "modelo linguistico sencillo" (modelo linguistico simple) destinado a generacion de texto en ruso, presumiblemente orientado a tareas de concurso y experimentacion temprana. La model card es un stub muy escaso, con la mayoria de secciones marcadas como "More Information Needed".
 
-La relevancia de este lanzamiento es limitada: la model card es la plantilla por defecto de Hugging Face sin rellenar, con todos los campos marcados como "More Information Needed". El repositorio registra cero descargas y cero likes en la fecha de creacion y actualizacion (24 de diciembre de 2026), y su tamano en disco se lista como 0.0 GB. Esto indica un artefacto experimental o en fase inicial mas que un modelo listo para produccion.
+A nivel de metadatos, el repositorio contiene 3.705.088 parametros totales y se distribuye en formato GGUF, lo que indica orientacion a inferencia ligera en CPU o GPU consumer mediante llama.cpp u Ollama. Solo declara soporte de ruso y licencia Apache 2.0. No hay informacion publica sobre arquitectura exacta, longitud de contexto, datos de entrenamiento ni resultados de evaluacion.
 
-Para desarrolladores e investigadores, ContestV1 debe tratarse como un punto de partida verificable tecnicamente solo en lo relativo a metadatos: arquitectura, datos de entrenamiento, evaluacion y comportamiento real no estan documentados. Cualquier evaluacion practica exigiria descargar los pesos y realizar pruebas propias antes de considerarlo en un flujo de trabajo.
+Su relevancia actual es muy limitada: con 76 descargas y 0 likes, es un modelo experimental de autor individual sin benchmarks ni documentacion tecnica. Resulta de interes principalmente como ejemplo de entrenamiento minimo en ruso o como base para pruebas de pipeline de generacion de texto en GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 3.705.088 (según metadatos de pesos completos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas, no disponible) |
-| Idiomas soportados | ruso (ru) |
+| Arquitectura | No disponible (probable transformer, sin confirmar) |
+| Parametros totales | 3.705.088 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card; el repo se etiqueta como GGUF, por lo que se esperan variantes GGUF (Q4, Q5, Q8, etc.) no detalladas |
+| Idiomas soportados | Ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (el repo no tiene pesos en otro formato listado; tamano del repo 0.0 GB en metadatos) |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer, un modelo MoE, un modelo híbrido o una arquitectura SSM, ni detalla numero de capas, dimensiones de atencion, vocabulario o mecanismos de entrenamiento. Tampoco consta informacion sobre decodificacion especulativa, atencion lineal u otras innovaciones tecnicas.
+La model card no especifica la arquitectura. Los metadatos del Hub indican 3.705.088 parametros totales y pipeline de text-generation. El tamano encaja con una red muy pequena (del orden de millones de parametros), tipico de un transformer de juguete o un modelo de experimentacion, aunque la arquitectura concreta (capas, dimensiones, atencion, tipo de tokenizador) no esta documentada.
 
-Respecto al entrenamiento, el unico dato disponible es el dataset declarado: Cartik/Ru-train-dataset. No se especifican el numero de tokens, la composicion del corpus, el regimen de precision (fp32, bf16, fp16), el uso de RLHF, DPO u otras tecnicas de alineacion, ni los hiperparametros. La referencia a arXiv 1910.09700 corresponden a un articulo generico sobre impacto ambiental del aprendizaje automatico y aparece unicamente como plantilla de la model card, no como documentacion del modelo.
+En cuanto a entrenamiento, el autor afirma que el modelo fue preentrenado sobre un dataset propio y posteriormente afinado con datasets abiertos. El unico dataset referenciado en las etiquetas es `Cartik/Ru-train-dataset`. No se indica numero de tokens, composicion, regimen de precision, uso de RLHF/DPO ni hiperparametros. No hay informacion sobre decodificacion especulativa, attention linear ni otras innovaciones tecnicas. El unico elemento tecnico trazable es el uso de la calculadora de impacto ML segun el paper de Lacoste et al. (arXiv:1910.09700), que la model card enlaza como plantilla generica sin valores rellenados.
 
 ## Capacidades
-- Generacion de texto en ruso, segun el pipeline declarado (text-generation).
-- No hay evidencia documentada de razonamiento avanzado, generacion de codigo ni resolucion de matematicas.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: el unico idioma declarado es el ruso.
-- Capacidades especiales (modo pensamiento, vision, audio): no disponible.
-- El tag endpoints_compatible sugiere compatibilidad con la API de inferencia del Hub, pero no hay ejemplos verificables de uso.
+- Generacion de texto en ruso como capacidad principal declarada.
+- Aplicaciones de generacion condicionada por prompt, segun el pipeline `text-generation`.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso.
+- No se declara capacidad multilingue mas alla del ruso.
+- No se declara modo thinking, vision, audio ni otras capacidades especiales.
+- Al estar en formato GGUF, es compatible con inferencia local mediante llama.cpp y herramientas derivadas, aunque no se documenta el procedimiento.
 
 ## Casos de uso
-- Experimentacion academica con modelos minimos en ruso: con unos 3,7 millones de parametros, ContestV1 encaja como banco de pruebas para estudiar sobreajuste, colapso de contexto y degeneracion de incoherencias en modelos muy pequenos, sin coste significativo de computo.
-- Inferencia en dispositivos de recursos muy limitados: el formato GGUF permite ejecutar el modelo con llama.cpp en Raspberry Pi, telefonos o portatiles sin GPU, si bien la calidad esperada para 3,7 millones de parametros es baja y debe validarse.
-- Pruebas de integracion de pipelines de generacion de texto: sirve como relleno de un endpoint compatible con la API del Hub para probar plomería (descarga de pesos, carga con llama.cpp, monitorizacion) antes de sustituirlo por un modelo mayor.
-- Educacion y formacion: adecuado para ilustrar el ciclo completo de publicacion de un modelo en Hugging Face (subida de GGUF, metadatos, tarjeta de modelo), dado su reducido tamano.
-- Investigacion sobre datasets en ruso: permite verificar, aunque sea de forma cualitativa, si el dataset Cartik/Ru-train-dataset produce salidas coherentes en el idioma declarado, como paso previo a entrenar modelos mayores con el mismo corpus.
-- Reproduccion de la plantilla de tarjeta de modelo: su model card es un ejemplo de la plantilla oficial de Hugging Face sin rellenar, util para documentar por contraste como debe estar redactada una ficha completa.
+- Prototipado de pipelines GGUF en ruso: sirve para validar cargas de modelos GGUF en llama.cpp u Ollama con un modelo de pocos millones de parametros antes de pasar a modelos mayores, con bajo coste de memoria.
+- Pruebas de tokenizacion y preprocesado en ruso: util como modelo de juguete para depurar pipelines de datos en ruso sin consumir GPU.
+- Experimentacion didactica sobre como se comporta una red de 3,7 M de parametros en generacion de texto: permite ilustrar en un blog o curso las limitaciones de los modelos subentrenados frente a LLM reales.
+- Evaluacion comparativa de herramientas (llama.cpp, Ollama, vLLM si acepta GGUF): comprobar la latencia y el flujo de carga con un modelo minimo antes de desplegar modelos de mayor tamano.
+- Generacion de texto de baja calidad controlada en entornos de test: pipelines de QA que necesitan respuestas rapidas y deterministicas para validar formato de salida, sin esperar calidad linguistica.
+- Servir como punto de partida para fine-tuning en ruso (si se dispone de pesos base en safetensors; no disponible su existencia en el repo) o como baseline en experimentos de modelos rusos pequenos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluacion en MMLU, HumanEval, GSM8K ni ninguna otra metrica.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: con 3.705.088 parametros, el peso del modelo en cuantizacion de 4 bits es del orden de decenas de megabytes. En fp16 seria en torno a decenas de megabytes, por lo que cabe en cualquier GPU consumer.
-- GPU recomendadas: no se requiere GPU; cabe en CPU, en Raspberry Pi y en cualquier GPU consumer (RTX serie 20 o superior) e incluso en integradas.
-- Dispositivo movil y edge: viable con llama.cpp en telefonos y SBC siempre que el runtime soporte GGUF.
-- Opciones de despliegue: llama.cpp y Ollama (formato GGUF); vLLM y TGI no estan verificados para un modelo de este tamano y no se documenta compatibilidad; el tag endpoints_compatible sugiere despliegue via la API de Hugging Face.
-- Latencia y throughput estimados: no disponible. Dado el tamano minimo, la latencia estara dominada por el overhead del runtime y no por el coste de computo del modelo.
+- VRAM estimada para inferencia: al estar en GGUF y tener 3,7 M de parametros, el modelo cabria en cualquier GPU consumer incluso en cuantizacion alta; en FP32 ocuparia aproximadamente 15 MB de pesos, y en Q4 unos 2-3 MB, aunque no se confirma la cuantizacion exacta disponible.
+- GPU recomendadas: no es necesario GPU; funciona en CPU sin problema. En GPU consumer (GTX, RTX 3060, 4090) es irrelevante porque el cuello de botella sera el tokenizador o la E/S, no el modelo.
+- Caben en consumer GPU: si, en cualquier GPU, incluso integrada; tambien en CPU y dispositivos de baja memoria.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime que admita GGUF; no hay instrucciones oficiales, pero el etiquetado `gguf` y `endpoints_compatible` sugiere compatibilidad con herramientas estandar. vLLM y TGI no estan documentados.
+- Latencia y throughput estimados: no disponibles. Por tamano, en CPU el throughput sera muy alto (cientos a miles de tokens por segundo) siempre que el vocabulario y el tokenizador no dominen el coste.
 
 ## Comparativa con modelos similares
-No hay datos suficientes para comparar con modelos rusos de tamano comparable. Se indica "no disponible" en parametros, contexto, rendimiento y datos de evaluacion comparables.
+No hay benchmarks ni documentacion tecnica suficiente para una comparativa numerica. A titulo estructural, se puede contrastar con otros modelos rusos de distinto tamano, aunque sin datos de evaluacion:
 
-| Modelo | Parametros | Contexto | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ContestV1 | 3.705.088 | no disponible | Apache 2.0 | GGUF, solo ruso, sin benchmarks |
-| Modelos rusos comparables | no disponible | no disponible | no disponible | no identificados en la informacion proporcionada |
+| ContestV1 | 3,7 M | No disponible | Ruso | Apache 2.0 | GGUF en HF, 76 descargas |
+| Modelos rusos compactos tipo RuGPT/RuBERT (referencia general) | 10^8-10^9 | No disponible aqui | Ruso | Variable | Ampliamente disponibles |
+| Modelos multilingues grandes (referencia general) | 10^9+ | No disponible aqui | Multiples | Variable | Ampliamente disponibles |
+
+Dada la ausencia de datos de evaluacion, la comparativa de rendimiento no disponible.
 
 ## Limitaciones y advertencias
-- La model card no contiene informacion tecnica real: todos los campos estan sin rellenar ("More Information Needed"), por lo que no hay garantia documentada de calidad, datos de entrenamiento ni evaluacion.
-- Con aproximadamente 3,7 millones de parametros, la capacidad de generar texto coherente es muy limitada; es esperable incoherencia, repeticion y alucinacion.
-- El unico idioma declarado es el ruso; no se garantiza comportamiento en castellano ni en otros idiomas.
-- No hay informacion sobre sesgos; al proceder de un dataset no documentado, no puede evaluarse su composicion ni su nivel de toxicidad.
-- Licencia Apache 2.0: permite uso comercial y modificacion sin restricciones especificas, pero no existe garantia ni soporte del autor.
-- No hay ejemplos de codigo de uso, plantilla de prompt, tokenizador documentado ni instrucciones de carga, lo que dificulta la reproducibilidad.
-- El repositorio presenta 0 descargas y 0 likes, y un tamano listado de 0.0 GB; es posible que los pesos no esten subidos o esten incompletos.
-- Apto unicamente para experimentacion; no se recomienda su uso en produccion ni para tareas que requieran fiabilidad.
+- Modelo muy pequeno (3,7 M de parametros): es esperable una calidad de generacion muy baja, con riesgo alto de alucinacion y texto incoherente; no apto para uso en produccion con requisitos de calidad.
+- Sesgos conocidos: no documentados. El dataset de entrenamiento es propio y sin descripcion, lo que impide evaluar sesgos o calidad de los datos.
+- Limitaciones de idioma: solo ruso declarado; el uso en castellano u otros idiomas no esta soportado.
+- Longitud de contexto: no disponible, lo que impide garantizar ventanas de mas de unos pocos cientos de tokens.
+- Licencia: Apache 2.0, que permite uso comercial y modificaciones, pero sin garantias explicitas sobre el origen de los datos de entrenamiento. Al ser un dataset propio sin documentar, conviene revisar su procedencia antes de uso comercial.
+- Model card incompleta: la mayoria de secciones estan sin rellenar ("More Information Needed"), por lo que no hay guia de uso, hiperparametros ni evaluacion.
+- Repositorio sin peso aparente (tamano 0.0 GB en metadatos del Hub): conviene verificar que los ficheros GGUF estan efectivamente presentes y que no se trata de un stub.
+- Fecha de creacion muy reciente (24-12-2026): no ha sido evaluado por la comunidad ni tiene historial de mantenimiento.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/ContestAI/ContestV1
-- Dataset declarado: https://huggingface.co/datasets/Cartik/Ru-train-dataset
-- Articulo de referencia sobre impacto ambiental (plantilla de la model card): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact#compute
-- Plantilla oficial de model card: https://github.com/huggingface/huggingface_hub/blob/main/src/huggingface_hub/templates/modelcard_template.md
+- Hugging Face: https://huggingface.co/ContestAI/ContestV1
+- Dataset referenciado: Cartik/Ru-train-dataset (citado en las etiquetas; no se proporciona URL directa en la informacion disponible)
+- Paper del calculador de impacto ML (citado en la model card): https://arxiv.org/abs/1910.09700
+- Herramienta de calculo de impacto ML enlazada en la model card: https://mlco2.github.io/impact#compute

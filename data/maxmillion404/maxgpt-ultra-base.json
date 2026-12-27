@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "MaxMillion404/MaxGPT-Ultra-base",
+  "slug": "maxmillion404-maxgpt-ultra-base",
+  "author": "MaxMillion404",
+  "url": "https://huggingface.co/MaxMillion404/MaxGPT-Ultra-base",
+  "created_at": "2026-12-27T20:11:15.000Z",
+  "updated_at": "2026-12-27T20:25:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "maxgpt-ultra",
+    "text-generation",
+    "maxgpt",
+    "from-scratch",
+    "custom_code",
+    "en",
+    "dataset:HuggingFaceTB/smollm-corpus",
+    "dataset:mlfoundations/dclm-baseline-1.0-parquet",
+    "dataset:nvidia/Nemotron-CC-v2",
+    "dataset:common-pile/stackv2_edu_filtered",
+    "dataset:HuggingFaceTB/finemath",
+    "dataset:HuggingFaceFW/finewiki",
+    "dataset:HuggingFaceTB/smoltalk2",
+    "dataset:OpenAssistant/oasst1",
+    "dataset:OpenAssistant/oasst2",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1093434922,
+  "parameters_human": "1.09B",
+  "storage_bytes": 4373771268,
+  "storage_human": "4.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "LAMBADA (1,000 fixed questions, zero-shot, author's own test code)",
+      "metric": "accuracy (self-measured)",
+      "value": 58.8
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (1,000 fixed questions, zero-shot, author's own test code)",
+      "metric": "length-normalized accuracy (self-measured)",
+      "value": 74.4
+    },
+    {
+      "task": null,
+      "dataset": "Winogrande (1,000 fixed questions, zero-shot, author's own test code)",
+      "metric": "accuracy (self-measured)",
+      "value": 59.6
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (1,000 fixed questions, zero-shot, author's own test code)",
+      "metric": "length-normalized accuracy (self-measured)",
+      "value": 38.2
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag (1,000 fixed questions, zero-shot, author's own test code)",
+      "metric": "length-normalized accuracy (self-measured)",
+      "value": 59.9
+    }
+  ],
+  "sources": []
+}

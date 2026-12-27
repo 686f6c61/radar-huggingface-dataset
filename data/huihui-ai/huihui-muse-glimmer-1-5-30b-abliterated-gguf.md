@@ -1,91 +1,94 @@
 # huihui-ai/Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF
 
 ## Resumen
+Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF es una version "abliterated" (sin censura) del modelo multimodal Muse-Glimmer-1.5-30B, mantenida por huihui-ai. El modelo base procede de unsloth/Muse-Glimmer-1.5-30B-GGUF y tiene 27.854.794.240 parametros de pesos completos segun los metadatos del Hub. La abliteracion se ha realizado directamente sobre el GGUF de llama.cpp, sin usar Transformers, aplicando el metodo cvector-generator de llama.cpp.
 
-Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF es una version "abliterated" (sin filtros de seguridad) del modelo Muse-Glimmer-1.5-30B de 30.000 millones de parametros, publicada por huihui-ai. La ficha corresponde exclusivamente a los ficheros GGUF derivados del repositorio base unsloth/Muse-Glimmer-1.5-30B-GGUF, procesados mediante la tecnica de abliteration implementada en llama.cpp (cvector-generator) sin pasar por Transformers. El pipeline declarado es image-text-to-text, por lo que el modelo base es multimodal (entrada de imagen y texto).
+Este modelo trabaja con la tarea de image-text-to-text, por lo que es capaz de recibir imagenes y texto y generar texto. La ficha del Hub indica que soporta contexto de hasta 262.144 tokens (segun el ejemplo de uso con llama-cli con -c 262144). La publicacion se realizo el 24 de diciembre de 2026 y en un dia acumulaba 46.182 descargas y 26 likes, lo que indica una adopcion rapida en la comunidad.
 
-El modelo resuelve el caso de uso de despliegue local de un modelo de 30B multimodal con cuantizacion GGUF en llama.cpp, incluido el contexto ampliado que la model card cita como ejemplo de ejecucion (hasta 262.144 tokens con la opcion `-c 262144`). Su relevancia actual es doble: por un lado, ofrece una alternativa de pesos cuantizados para ejecucion en CPU/GPU consumer; por otro, al eliminar los mecanismos de rechazo del modelo original, permite investigar el comportamiento sin censura de un modelo de este tamano.
+Su relevancia ahora radica en ofrecer una variante de Muse-Glimmer-1.5-30B sin los filtros de seguridad tipicos del modelo base, en formato GGUF cuantizado, compatible con llama.cpp y con licencia Apache 2.0. Es una opcion pensada para investigacion, pruebas controladas y casos donde el modelo original rechaza solicitudes.
 
-No es un modelo entrenado desde cero: es una intervencion mecanica sobre los pesos del modelo de Unsloth. El autor no documenta datos de entrenamiento propios y la model card no aporta detalles sobre arquitectura, dataset ni idiomas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta (creado y actualizado el 24 de diciembre de 2026).
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base es multimodal image-text-to-text; la model card de esta ficha no detalla transformer/MoE) |
-| Parametros totales | 30B (segun el nombre del modelo) |
+| Arquitectura | Multimodal image-text-to-text (detalle exacto no disponible) |
+| Parametros totales | 27.854.794.240 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (valor usado en el ejemplo de llama-cli de la model card; no se confirma como maximo oficial) |
-| Tipos de cuantizacion | GGUF cuantizado; se cita el fichero UD-Q4_K_XL.gguf del directorio unsloth |
+| Longitud de contexto | Hasta 262.144 tokens (segun el ejemplo de llama.cpp) |
+| Tipos de cuantizacion | GGUF: UD-IQ2_M a BF16 (segun model card), incluye UD-Q4_K_XL |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (directorio `unsloth/`) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+No se ha publicado en la informacion disponible la arquitectura detallada del modelo base Muse-Glimmer-1.5-30B (no se especifica si es transformer denso, MoE o hibrido), ni datos de entrenamiento, numero de tokens o procesos de RLHF/DPO. Lo que si se conoce es que el modelo es multimodal (pipeline image-text-to-text) y que los pesos completos ascienden a unos 27,85 miles de millones de parametros.
 
-La informacion disponible no describe la arquitectura del modelo base: se sabe que el pipeline es image-text-to-text y que el modelo tiene 30.000 millones de parametros segun su denominacion, pero no se detallan el tipo de bloque (transformer denso, MoE o hibrido), el numero de capas, la dimension oculta ni el tokenizador. Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del corpus ni si el modelo base paso por RLHF o DPO.
-
-La unica intervencion documentada es la abliteration. El autor indica que se realizo integramente sobre el GGUF de llama.cpp, sin Transformers, usando la herramienta cvector-generator del repositorio ggml-org/llama.cpp. La abliteration calcula una direccion en el espacio de activaciones asociada al comportamiento de rechazo y proyecta los pesos ortogonalmente a esa direccion, de modo que se elimina parcialmente la tendencia del modelo a negarse a responder. Los ficheros cuantizados del directorio `unsloth/` provienen del repositorio unsloth/Muse-Glimmer-1.5-30B-GGUF y se reutilizan como base de la version modificada.
+La innovacion tecnica concreta de esta variante es el proceso de abliteracion. Se ha aplicado el metodo cvector-generator de llama.cpp sobre el GGUF, sin pasar por Transformers. La model card indica que la abliteracion se realizo "entirely using llama.cpp's GGUF model". Ademas, se incluye un parche llamado patch-unsloth para aplicar en variantes cuantizadas de unsloth/Muse-Glimmer-1.5-30B-GGUF desde UD-IQ2_M hasta BF16, ademas de las variantes de ISTA-DASLab y ggml-org.
 
 ## Capacidades
-
-- Entrada multimodal de imagen y texto (pipeline image-text-to-text).
-- Generacion de texto condicionada a imagenes; no se documentan capacidades de generacion de imagen.
-- Ventana de contexto amplia: el ejemplo de la model card ejecuta llama-cli con `-c 262144`, es decir, 262.144 tokens.
-- Respuestas sin filtro de rechazo en mayor medida que el modelo base, al haber aplicado abliteration.
-- Cuantizacion en GGUF para ejecucion con llama.cpp, lo que permite el despliegue en CPU o GPU con distintos niveles de precision.
-- Tool calling, function calling, agentes, razonamiento multi-paso o modo thinking: no disponibles en la informacion proporcionada.
-- Cobertura multilingue: no disponible (no se listan idiomas en la model card).
+- Generacion de texto multiturno y conversacional.
+- Recepcion de imagenes (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y tareas relacionadas.
+- Conversacional, segun el tag "conversational" del Hub.
+- Contexto largo: hasta 262.144 tokens segun el ejemplo de llama.cpp.
+- Ejecucion local en formatos GGUF cuantizados, desde baja precision (UD-IQ2_M) hasta BF16.
+- Modo sin censura (abliterated/uncensored): rechaza menos solicitudes que el modelo base.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la informacion.
+- Multilingue: no disponible en la informacion.
 
 ## Casos de uso
-
-- Investigacion en seguridad de modelos: se puede comparar la tasa de rechazo y el contenido generado entre el modelo base sin modificar y la version abliterated, usando la misma cuantizacion GGUF y el mismo prompt de evaluacion.
-- Despliegue local multimodal en estaciones de trabajo: con el fichero UD-Q4_K_XL.gguf y llama-cli se puede ejecutar un modelo de 30B con entrada de imagen y contexto muy largo sin infraestructura en la nube, reduciendo el coste de inferencia por consulta.
-- Procesamiento de documentos e imagenes con contexto extenso: la cifra de 262.144 tokens permite pasar lotes grandes de texto o transcripciones junto a imagenes de referencia en una sola llamada, aunque el coste computacional crece de forma aproximadamente cuadratica con la longitud.
-- Prototipado de asistentes visuales internos: pruebas de concepto de un sistema que describa, resuma o extraiga informacion de imagenes, con revision manual de las salidas antes de pasar a produccion.
-- Generacion de datos sinteticos para evaluacion: el modelo sin filtros puede producir ejemplos adversarios o de contenido sensible que sirvan para entrenar clasificadores de moderacion o test de robustez.
-- Experimentos de cuantizacion comparada: el repositorio incluye cuantizaciones de Unsloth, y la combinacion de abliteration y cuantizacion permite medir el efecto de la precision sobre la calidad de las respuestas en un mismo modelo.
-- Analisis forense del comportamiento de seguridad: como el proceso se hizo directamente sobre GGUF sin Transformers, se puede reproducir el flujo en llama.cpp y documentar en que capas (eligiendo el tensor de salida de cvector-generator) tiene mas efecto la eliminacion del rechazo.
+- Investigacion sobre alineacion y seguridad: permite estudiar el comportamiento de un modelo multimodal 30B antes y despues de la abliteracion, comparando respuestas del modelo base y de la variante sin censura. Es adecuado porque la abliteracion se aplico sobre el GGUF, y existen cuantizaciones y un parche para aplicar sobre otras variantes del base.
+- Pruebas de jails y evaluacion de filtros: como el modelo tiene los filtros reducidos, sirve para probar hasta donde llegan los mecanismos de seguridad de aplicaciones intermedias (guardrails externos, moderadores). El contexto de 262.144 tokens permite pruebas de inyeccion largas.
+- Descripcion y analisis de imagenes en entornos controlados: por su pipeline image-text-to-text, puede usarse para anotar datasets de imagenes o generar alt text en pipelines internos. Es adecuado el formato GGUF porque permite ejecucion local sin depender de API.
+- Despliegue local en estaciones de trabajo: con cuantizaciones como UD-Q4_K_XL, el modelo puede ejecutarse con llama.cpp en equipos con GPU de consumo de gama alta (ver requisitos). Util para prototipos offline con datos sensibles que no deben salir de la organizacion.
+- Generacion creativa sin restricciones excesivas: en proyectos creativos de ficcion, guiones o narrativa donde el base rechaza contenido sensible. La variante abliterated permite explorar ese contenido, con revision humana obligatoria.
+- Evaluacion comparativa de cuantizaciones: el repo ofrece GGUF desde UD-IQ2_M hasta BF16 y el parche patch-unsloth; sirve para medir el impacto en calidad de cada cuantizacion sobre una tarea multimodal fija.
+- Entornos de test de guardrails multimodales: combinar entradas de imagen y texto en un contexto de 262.144 tokens permite hacer pruebas de ataques de prompt injection mediante imagenes, validando defensas en ordenadores de la misma empresa.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni comparativas numericas, y el repositorio no registra descargas ni likes que sugieran evaluaciones de terceros.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. A modo de estimacion segun el tamano, una cuantizacion Q4 de 30B ocupa del orden de 17-19 GB de pesos, por lo que seria necesario un total cercano a 20-24 GB incluyendo la cache KV; la cifra exacta no consta en la informacion proporcionada.
-- GPU recomendadas: no se indican en la model card. Por tamano de pesos, las GPU con 24 GB o mas (por ejemplo, RTX 3090 y RTX 4090) encajan en cuantizaciones Q4 con contexto corto; para el contexto de 262.144 tokens citado resulta ineludible mucha mas memoria, no cuantificada en la informacion disponible.
-- Cabe en GPU consumer: previsiblemente si con cuantizaciones Q4 y contexto moderado, pero el dato no esta confirmado en la informacion proporcionada.
-- Opciones de despliegue: llama.cpp, con el comando de ejemplo `llama-cli -m .../unsloth/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf -c 262144`. Tambien aparece como compatible con endpoints (`endpoints_compatible` en los tags) y la libreria declarada es transformers. No se documentan vLLM, Ollama ni TGI en la model card.
+- VRAM estimada: no disponible de forma explicita. Como referencia por tamano, un modelo de 27,85 mil millones de parametros ocupa aproximadamente 55,7 GB en BF16; en cuantizaciones GGUF de 4 bits ronda los 16-18 GB; en UD-IQ2_M puede bajar a unos 10-12 GB. Son estimaciones basadas en el numero de parametros, no datos publicados.
+- GPU recomendadas: no disponible. Por tamano, corresponde a GPUs de gama alta tipo A100 80GB, H100, L40S o configuraciones multi-GPU; el repo tambien ofrece cuantizaciones bajas para reducir requisitos.
+- GPU de consumo: no disponible en la model card. Con cuantizaciones de 4 bits podria caber en RTX 4090 (24 GB) de forma justa; en cuantizaciones UD-IQ2_M podria entrar en GPUs de 12-16 GB. No hay datos de VRAM verificados.
+- Opciones de despliegue: llama.cpp (el propio autor lo usa: llama-cli -m ... -c 262144). Transformers esta en los tags, pero la abliteracion se hizo con llama.cpp. vLLM, Ollama o TGI no se mencionan en la informacion disponible.
 - Latencia y throughput: no disponible.
+- Tamano del repositorio: 348,3 GB, lo que indica que contiene varias cuantizaciones y ficheros del parche.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Abliterated |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF | 30B | 262.144 tokens citados en ejemplo | apache-2.0 | GGUF | Si |
-| unsloth/Muse-Glimmer-1.5-30B-GGUF (modelo base) | 30B | no disponible en esta ficha | apache-2.0 (heredada) | GGUF | No |
-| Otras versiones abliterated de huihui-ai | no disponible | no disponibles | apache-2.0 segun ficha | GGUF | Si |
+| Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF | 27.854.794.240 | Hasta 262.144 tokens | Image-text-to-text | Apache 2.0 | GGUF en Hugging Face |
+| unsloth/Muse-Glimmer-1.5-30B-GGUF (base) | no disponible | no disponible | Image-text-to-text | no disponible | GGUF en Hugging Face |
+| ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF | no disponible | no disponible | Image-text-to-text | no disponible | GGUF en Hugging Face |
+| ggml-org/Muse-Glimmer-1.5-30B-GGUF | no disponible | no disponible | Image-text-to-text | no disponible | GGUF en Hugging Face |
 
-La comparativa es limitada porque la informacion proporcionada no incluye datos de arquitectura, contexto oficial ni benchmarks del modelo base ni de alternativas de terceros. La unica diferencia documentada respecto al modelo base es la abliteration y la reutilizacion de las cuantizaciones de Unsloth.
+Todos los modelos comparables pertenecen a la misma familia Muse-Glimmer-1.5-30B; no se dispone de datos de benchmarks ni de contexto de cada uno salvo los citados en la model card.
 
 ## Limitaciones y advertencias
-
-- La abliteration reduce significativamente el filtrado de seguridad, lo que puede producir contenido sensible, controvertido o inapropiado; el autor lo advierte de forma explicita.
-- No es apto para todos los publicos ni para entornos publicos o usuarios menores de edad, segun la propia model card.
-- Sin garantias de seguridad por defecto: el autor declara que no asume responsabilidad por las consecuencias de su uso.
-- El uso recomendado es investigacion, pruebas o entornos controlados, evitando produccion o aplicaciones comerciales de cara al publico.
-- La responsabilidad legal y etica del contenido generado recae sobre el usuario.
-- La cuantizacion GGUF introduce perdida de precision frente a los pesos originales; se recomienda usar la ultima version de llama.cpp.
-- No hay datos publicados sobre sesgos, idiomas soportados, tasa de alucinacion ni evaluaciones de calidad, por lo que no se puede caracterizar su rendimiento en tareas concretas.
-- Licencia apache-2.0: permite uso comercial, pero debe verificarse si la licencia del modelo base o de los ficheros originales impone condiciones adicionales que la model card no detalla.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no existe validacion comunitaria ni verificacion de terceros.
+- Filtros de seguridad reducidos: la model card advierte de riesgo de salidas sensibles, controvertidas o inapropiadas. No es apto para todos los publicos ni para entornos publicos.
+- No hay garantias de seguridad por defecto: el autor indica que el modelo no ha recibido optimizacion de seguridad rigurosa.
+- Uso recomendado solo en investigacion, pruebas o entornos controlados; se desaconseja el uso directo en produccion o aplicaciones comerciales de cara al publico.
+- Se aconseja monitorizar las salidas en tiempo real y revision manual cuando sea necesario.
+- Responsabilidad legal y etica: el usuario debe cumplir las leyes locales y asumir los consecuencias; huihui.ai no se responsabiliza.
+- Riesgo de alucinacion: no disponible en la informacion, pero es esperable en modelos generativos de este tamano.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; la calidad en castellano no esta verificada.
+- La licencia Apache 2.0 permite uso comercial, pero la model card recomienda no usar la variante en produccion por la falta de filtros.
+- El repositorio pesa 348,3 GB; conviene descargar solo la cuantizacion necesaria.
+- El parche patch-unsloth debe ejecutarse manualmente; no se aplica de forma automatica.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/huihui-ai/Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF
-- Modelo base (Unsloth): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Documentacion de Unsloth sobre Muse-Glimmer: https://unsloth.ai/docs/models/muse-glimmer
-- Herramienta cvector-generator de llama.cpp: https://github.com/ggml-org/llama.cpp/blob/master/tools/cvector-generator/README.md
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Donaciones del autor: https://ko-fi.com/huihuiai
+- Modelo en Hugging Face: https://huggingface.co/huihui-ai/Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF
+- Modelo base unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+- Documentacion de unsloth sobre Muse-Glimmer: https://unsloth.ai/docs/models/muse-glimmer
+- Directorio patch-unsloth: https://huggingface.co/huihui-ai/Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF/tree/main/patch-unsloth
+- README-patch-unsloth.md: https://huggingface.co/huihui-ai/Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF/tree/main/patch-unsloth/README-patch-unsloth.md
+- Variante ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+- Variante ggml-org: https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF
+- cvector-generator de llama.cpp: https://github.com/ggml-org/llama.cpp/blob/master/tools/cvector-generator/README.md
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Perfil huihui-ai en Hugging Face: https://huggingface.co/huihui-ai
+- huihui_ai en Ollama: https://ollama.com/huihui_ai
+- Ko-fi del autor: https://ko-fi.com/huihuiai

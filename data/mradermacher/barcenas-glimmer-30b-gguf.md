@@ -2,107 +2,87 @@
 
 ## Resumen
 
-Barcenas-Glimmer-30b-GGUF es la version cuantizada en formato GGUF del modelo Danielbrdz/Barcenas-Glimmer-30b, publicada por el usuario mradermacher. Se trata de un modelo de generacion de texto conversacional etiquetado bajo la arquitectura "muse_glimmer", con 27.854.794.240 parametros (unos 27,85 mil millones) segun los metadatos del Hub. La publicacion es del 24 de diciembre de 2026 y el repositorio ocupa 197,5 GB, lo que corresponde al conjunto completo de cuantizaciones disponibles.
+Barcenas-Glimmer-30b-GGUF es la version cuantizada en formato GGUF del modelo Barcenas-Glimmer-30b, desarrollado originalmente por Danielbrdz, y producida por mradermacher. El modelo base tiene 27,85 mil millones de parametros y esta etiquetado con la arquitectura `muse_glimmer` en el Hub de Hugging Face, con una ventana de contexto que no se detalla en la informacion disponible. Se presenta como un modelo conversacional de generacion de texto, disenado para ejecutarse en herramientas de inferencia local como llama.cpp, Ollama o vLLM, gracias a la amplia gama de cuantizaciones proporcionadas.
 
-El modelo base se distribuye bajo licencia Apache 2.0 y esta orientado al idioma ingles. Incluye ficheros multi-modales auxiliares (mmproj) en cuantizaciones Q8_0 y f16, ademas de cuantizaciones estaticas K-quant desde Q2_K hasta Q8_0, lo que facilita su ejecucion con llama.cpp y herramientas derivadas como Ollama.
+La relevancia de esta publicacion reside en la disponibilidad de cuantizaciones estaticas en un rango muy amplio de precisiones (desde Q2_K hasta Q8_0, mas IQ4_XS), lo que permite ejecutar un modelo de envergadura de 30B en hardware de consumo con distintas compensaciones entre calidad y uso de memoria. Incluye ademas ficheros `mmproj` (Q8_0 y f16), lo que indica capacidad multimodal adicional en el modelo base, aunque la model card no detalla las modalidades exactas.
 
-Su relevancia practica radica en que permite desplegar un modelo de aproximadamente 28 mil millones de parametros en entornos de consumo y servidores modestos mediante cuantizacion, manteniendo una ventana de uso conversacional. No obstante, no se dispone de resultados de benchmarks ni de detalles de entrenamiento publicados en la informacion disponible.
+El modelo se distribuye bajo licencia Apache 2.0 y esta orientado al idioma ingles segun sus metadatos. La model card indica que fue entrenado o ajustado con el dataset harness-hub/UltraTerminal, del que no se ofrece mayor informacion sobre composicion o volumen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | muse_glimmer (familia etiquetada en el Hub; detalles internos no disponibles) |
-| Parametros totales | 27.854.794.240 (aprox. 27,85 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | `muse_glimmer` (tag del Hub); detalles no disponibles |
+| Parametros totales | 27.854.794.240 (aprox. 27,85B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; variantes ponderadas/imatrix en Barcenas-Glimmer-30b-i1-GGUF |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | F16 (referencia), Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
+| Idiomas soportados | Ingles (segun metadatos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
-
-Ficheros multi-modales incluidos: mmproj-Q8_0 (2,2 GB) y mmproj-f16 (3,9 GB).
+| Formato de pesos | GGUF (cuantizado); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base esta etiquetado con la arquitectura "muse_glimmer", aunque no se han publicado en la informacion disponible detalles tecnicos sobre su estructura interna (si es un transformer denso, un hibrido o emplea mecanismos de atencion especificos). El numero de parametros es de 27.854.794.240, lo que coincide con un modelo de tipo denso de aproximadamente 28 mil millones de parametros.
+La arquitectura se identifica con el tag `muse_glimmer`, sin que la informacion disponible describa si se trata de un transformer denso, un modelo hibrido o una variante con atencion lineal. Con 27,85 mil millones de parametros, se coloca en la categoria de modelos de ~28B, dentro de los cuales las cuantizaciones GGUF presentadas van desde 10,8 GB (Q2_K) hasta 29,7 GB (Q8_0). La model card hace referencia a ficheros `mmproj` (multimodal projection), lo que sugiere que el modelo base admite entrada multimodal, aunque no se especifica si es vision, audio o ambas.
 
-El dataset del modelo original se referencia como harness-hub/UltraTerminal. Se desconoce el numero total de tokens de entrenamiento, la composicion del dataset, si hubo fases de RLHF o DPO, y si se aplicaron innovaciones como decodificacion especulativa o atencion lineal. La cuantizacion se realizo con quantize_version 2, convert_type hf y output_tensor_quantised 1, generando cuantizaciones estaticas K-quant y disponibilidad adicional de cuantizaciones ponderadas/imatrix en un repositorio correlacionado (i1-GGUF).
+El entrenamiento del modelo base se asocia al dataset `harness-hub/UltraTerminal`, cuyo contenido, numero de tokens y metodo de curacion no se detallan en la informacion proporcionada. No consta si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones, ni se informa de innovaciones tecnicas especificas como decodificacion especulativa o mecanismos de atencion particular. Tampoco hay datos sobre el proceso de cuantizacion mas alla de las notas de la model card que indican `quantize_version: 2`, `output_tensor_quantised: 1` y conversion de tipo `hf`, con quants generados por mradermacher.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (etiqueta "conversational").
-- Soporte para text-generation-inference y transformers segun las etiquetas del Hub.
-- Incluye ficheros mmproj que indican capacidad multi-modal (aspecto visual) mediante suplemento multi-modal; no se detalla el tipo exacto de modalidad adicional.
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- Soporte de function calling / tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitado al idioma ingles segun la etiqueta "en"; no se indica traduccion a otros idiomas.
-- Modo de razonamiento o "thinking mode": no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, con etiqueta `conversational` en el Hub.
+- Capacidad multimodal inferida por la presencia de ficheros `mmproj` (Q8_0 y f16); las modalidades concretas no estan documentadas.
+- Compatibilidad con `text-generation-inference` y `transformers`, ademas de GGUF para llama.cpp, Ollama y clientes compatibles.
+- Soporte de cuantizaciones de distinta precision que permiten ajustar calidad frente a uso de memoria.
+- No se documentan capacidades especificas de tool calling, function calling, agentes, razonamiento multi-paso o modo "thinking" en la informacion disponible.
 
 ## Casos de uso
 
-- Chat conversacional de produccion: el modelo puede integrarse en llama.cpp o vLLM para atender conversaciones multi-turno, usando cuantizaciones Q4_K_M (17,0 GB) o Q5_K_M (19,9 GB) para equilibrar calidad y VRAM en GPUs de 24 GB.
-- Asistentes de terminal y automatizacion de tareas en linea de comandos: el dataset UltraTerminal sugiere un foco en operaciones de terminal, por lo que el modelo puede usarse para generar comandos y scripts en ingles en pipelines de automatizacion.
-- Generacion de codigo y documentacion tecnica: puede emplearse en IDE y preprocesadores de codigo dentro de un flujo de desarrollo, ejecutandose en cuantizacion Q4_K_S (16,2 GB) en una RTX 4090 o en servidor con A100/H100.
-- Despliegue en entornos de desarrollo con portatiles o estaciones de trabajo modestas: las cuantizaciones Q2_K (10,8 GB) y Q3_K_S (12,6 GB) permiten cargar el modelo en GPUs de 12 a 16 GB, aunque con perdida de calidad.
-- Procesamiento multi-modal: los ficheros mmproj permiten complementar el modelo base con extensiones visuales para tareas que requieran entrada de imagenes, aunque los detalles de la modalidad no se especifican.
-- Evaluacion y benchmarking interno: dado que no hay benchmarks publicados, un caso de uso realista es la evaluacion comparativa propia en tareas de chat, terminal y codigo frente a modelos de tamano similar, usando una cuantizacion Q8_0 (29,7 GB) como referencia de maxima calidad.
-- Integracion con endpoints compatibles (p. ej. plataformas que ofrecen API sobre GGUF): el modelo se puede servir como endpoint de generacion de texto para prototipos internos.
+- Asistente conversacional local en ingles: las cuantizaciones Q4_K_M (17,0 GB) permiten desplegar un modelo de ~28B en una GPU de consumo de 24 GB o en un equipo con 32 GB de RAM, ofreciendo respuestas de calidad razonable sin depender de la nube.
+- Prototipado de aplicaciones con `text-generation-inference`: el modelo es compatible con TGI y `transformers`, lo que facilita su integracion en pipelines existentes de generacion de texto mediante la API de TGI.
+- Evaluacion comparativa de cuantizaciones: disponer de 12 variantes GGUF permite estudiar la degradacion de calidad (perplejidad) entre, por ejemplo, Q2_K (10,8 GB) y Q8_0 (29,7 GB) para calibrar el equilibrio calidad/memoria en produccion.
+- Inferencia en CPU o dispositivos de memoria limitada: las variantes Q2_K, Q3_K_S e IQ4_XS (10,8-15,4 GB) hacen viable la ejecucion en estaciones de trabajo sin GPU, a costa de perdida de calidad.
+- Despliegue en entornos on-premise con requisitos de privacidad: al ser un GGUF ejecutable con llama.cpp o Ollama, el modelo puede correr completamente aislado de red, lo que es adecuado para entornos regulados.
+- Base para ajuste fino posterior (PEFT/LoRA): aunque el repositorio proporciona GGUF, el modelo base en `Danielbrdz/Barcenas-Glimmer-30b` puede servir como punto de partida para adaptaciones en ingles sobre dominios especificos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de mradermacher no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas de rendimiento frente a otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (peso de los ficheros, sin contar KV cache ni overhead de contexto):
-  - Q2_K: 10,8 GB
-  - Q3_K_S: 12,6 GB
-  - Q3_K_M: 13,8 GB
-  - Q3_K_L: 14,8 GB
-  - Q4_K_S: 16,2 GB
-  - Q4_K_M: 17,0 GB
-  - Q5_K_S: 19,4 GB
-  - Q5_K_M: 19,9 GB
-  - Q6_K: 23,0 GB
-  - Q8_0: 29,7 GB
-- GPUs recomendadas: para Q8_0 se recomienda A100 40 GB o H100; para Q6_K, A6000/RTX 4090 de 24 GB justo con margen reducido; para Q4_K_M, una RTX 4090 (24 GB) es suficiente; para Q2_K/Q3_K_S pueden usarse GPUs de 12-16 GB.
-- Cabe en GPU de consumo: si, en RTX 4090 (cuantizaciones hasta Q4_K_M/Q5_K_S con cuidado de contexto) y en GPUs de 16 GB con cuantizaciones Q3 o Q4_K_S si se limita el contexto.
-- Opciones de despliegue: llama.cpp, Ollama (ambas basadas en GGUF), y text-generation-inference/transformers para el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles (no se publican datos de rendimiento).
+- VRAM/RAM estimada para inferencia (segun tamano de cuantizacion): Q2_K ~10,8 GB; Q3_K_S ~12,6 GB; Q3_K_M ~13,8 GB; Q3_K_L ~14,8 GB; IQ4_XS ~15,4 GB; Q4_K_S ~16,2 GB; Q4_K_M ~17,0 GB; Q5_K_S ~19,4 GB; Q5_K_M ~19,9 GB; Q6_K ~23,0 GB; Q8_0 ~29,7 GB. A estas cifras hay que sumar aproximadamente 2,2-3,9 GB adicionales si se carga la proyeccion multimodal (`mmproj`).
+- GPU recomendadas: para Q4_K_M y superiores se recomienda una GPU con 24 GB o mas (RTX 4090, RTX 3090, A5000, L4 con 24 GB); para Q8_0 o F16 se necesitan 32 GB o mas (A6000, A100 40GB, H100). Para cuantizaciones Q2_K-Q3_K son suficientes GPUs de 16 GB (RTX 4080, RTX 4070 Ti Super).
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M, Q5_K_S e incluso Q6_K; en GPUs de 16 GB con Q2_K a Q3_K_L. En tarjetas de 8-12 GB no es recomendable salvo con cuantizaciones muy agresivas o descarga parcial a RAM.
+- Opciones de despliegue: llama.cpp, Ollama, text-generation-inference (TGI), transformers (con adaptador GGUF o usando el modelo base), y clientes compatibles con endpoints GGUF. El repositorio se declara `endpoints_compatible`.
+- Latencia y throughput: no disponible. No se proporcionan mediciones de tokens por segundo ni tiempos de primera respuesta.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Barcenas-Glimmer-30b-GGUF | 27,85 M | no disponible | Apache 2.0 | GGUF | Cuantizaciones Q2_K a Q8_0 y mmproj |
-| Barcenas-Glimmer-30b (base) | 27,85 M | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
-| Barcenas-Glimmer-30b-i1-GGUF | 27,85 M | no disponible | Apache 2.0 | GGUF (imatrix) | Variante ponderada/imatrix, misma familia |
+| Barcenas-Glimmer-30b-GGUF (este) | ~27,85B | no disponible | Apache 2.0 | GGUF | Cuantizado por mradermacher; 12 variantes |
+| Barcenas-Glimmer-30b (base) | ~27,85B | no disponible | Apache 2.0 | safetensors | Modelo original de Danielbrdz |
+| Barcenas-Glimmer-30b-i1-GGUF | ~27,85B | no disponible | Apache 2.0 | GGUF | Variante con quants imatrix (weighted) de mradermacher |
+| Otros modelos de ~28B (p. ej. Gemma-2-27B, Qwen2.5-32B) | 27-32B | 8K-128K (segun modelo) | Licencias variadas | GGUF/safetensors | Comparativa no directa: no comparten arquitectura ni dataset |
 
-No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo. La comparacion de benchmarks frente a modelos de ~28B de otros autores no esta disponible.
+No se dispone de benchmarks que permitan establecer una comparacion cuantitativa con alternativas de la misma categoria; la comparacion se limita a parametros y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No se publican benchmarks ni evaluaciones de calidad; el rendimiento real es desconocido.
-- Idiomas soportados limitados al ingles; no se garantiza calidad en castellano u otros idiomas.
-- Contexto maximo no documentado: se debe asumir una ventana conservadora hasta que se confirme.
-- Riesgo de alucinacion no cuantificado por la ausencia de evaluaciones.
-- Los sesgos del modelo base no están documentados en la informacion disponible.
-- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), el modelo base deberia revisarse en su repositorio para confirmar terminos adicionales o restricciones que pudieran no reflejarse en las etiquetas del Hub.
-- El uso de cuantizaciones muy bajas (Q2_K, Q3_K_S) puede degradar sensiblemente la calidad; para produccion se recomienda Q4_K_M o superior.
-- Los ficheros mmproj indican soporte multi-modal, pero el tipo de modalidad y su calidad no estan documentados.
-- El repositorio ocupa 197,5 GB por albergar todas las cuantizaciones: descargar solo los ficheros necesarios.
-- El modelo fue publicado el 24 de diciembre de 2026 con 0 descargas y 0 likes; no hay evidencia de uso en comunidad que valide su estabilidad.
+- Sesgos: no se documenta el proceso de entrenamiento ni la composicion de `harness-hub/UltraTerminal`, por lo que no es posible evaluar sesgos conocidos. Al ser un modelo entrenado principalmente en ingles, puede presentar sesgos culturales y linguisticos propios de ese idioma.
+- Riesgo de alucinacion: no se proporcionan evaluaciones de fidelidad ni de tasa de alucinacion. Los modelos conversacionales de esta escala son propensos a inventar informacion cuando no disponen de contexto, especialmente en tareas factuales.
+- Limitaciones de idioma y contexto: el modelo se declara solo en ingles; no hay informacion sobre la longitud de contexto efectiva, lo que impide garantizar el rendimiento en conversaciones largas o documentos extensos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Debe conservarse el aviso de licencia y el de copyright.
+- Caveats de produccion: las cuantizaciones de baja precision (Q2_K, Q3_K_S, IQ4_XS) pueden degradar notablemente la calidad; la documentacion en la model card recomienda Q4_K_S, Q4_K_M y Q8_0 como opciones "fast, recommended" o "best quality". La proyeccion multimodal (`mmproj`) debe cargarse por separado y su funcionalidad exacta no esta documentada.
+- El modelo base no incluye informacion sobre datos de entrenamiento, evaluaciones ni limitaciones declaradas, lo que dificulta la auditoria en entornos regulados.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Barcenas-Glimmer-30b-GGUF
 - Modelo base: https://huggingface.co/Danielbrdz/Barcenas-Glimmer-30b
-- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Barcenas-Glimmer-30b-i1-GGUF
-- Pagina de resumen y descargas de mradermacher: https://hf.tst.eu/model#Barcenas-Glimmer-30b-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Variante imatrix: https://huggingface.co/mradermacher/Barcenas-Glimmer-30b-i1-GGUF
+- Visor y lista de descargas de quants: https://hf.tst.eu/model#Barcenas-Glimmer-30b-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Web de nethype GmbH: https://www.nethype.de/
+- Peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests

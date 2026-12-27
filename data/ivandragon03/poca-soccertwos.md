@@ -2,92 +2,114 @@
 
 ## Resumen
 
-poca-SoccerTwos es un modelo de aprendizaje por refuerzo profundo (deep reinforcement learning) entrenado con MA-POCA (Multi-Agent POsthumous Credit Assignment) dentro del entorno SoccerTwos de Unity ML-Agents. Lo publica el usuario Ivandragon03 en Hugging Face y corresponde al ejercicio de la unidad 7 del curso Deep RL Course de Hugging Face. Se distribuye como política entrenada en formato ONNX y se carga con la librería ml-agents.
+poca-SoccerTwos es un modelo de refuerzo profundo multijugador entrenado con MA-POCA en Unity ML-Agents para el entorno SoccerTwos, donde dos equipos de dos jugadores aprenden a jugar al futbol mediante self-play. El autor es Ivandragon03 y el artefacto se publica como política de ML-Agents en formato ONNX dentro de la librería ml-agents.
 
-El modelo resuelve un problema de control multiagente cooperativo-competitivo: dos equipos de dos agentes cada uno aprenden a jugar al fútbol mediante self-play, es decir, enfrentándose a versiones anteriores de sí mismos. Es relevante como caso de estudio reproducible de entrenamiento multiagente con asignación de crédito retardada y de generación de políticas exportables para inferencia en Unity.
+El modelo se entrenó durante 5,0 millones de pasos y alcanzó un ELO de 1608 partiendo de 1200; esa puntuación se calcula contra versiones previas de sí mismo y no es comparable con la de otros modelos. En partidas contra seis políticas públicas, ganó 739 de 1536 enfrentamientos (48,1 %). Se trata de un ejercicio de la unidad 7 del Deep RL Course de Hugging Face, con 35 descargas y 0 likes desde su subida el 24 de diciembre de 2026.
 
-La información pública es mínima: el repositorio ocupa 0.0 GB (probablemente por redondeo), no declara licencia ni idiomas, y el autor indica un entrenamiento de 2,5 millones de pasos con un ELO de 1392 partiendo de 1200, medido exclusivamente contra versiones previas del propio modelo. No hay arquitectura detallada ni datos de benchmarks en la información disponible.
+No es un modelo de lenguaje, sino una política de control: no procesa texto ni genera respuestas, y su interés reside en servir como referencia reproducible de entrenamiento cooperativo-competitivo con agentes basados en el entorno SoccerTwos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política neuronal de ML-Agents; sin detalle de capas) |
+| Arquitectura | Política de aprendizaje por refuerzo entrenada con MA-POCA (Multi-Agent POsthumous Credit Assignment) sobre Unity ML-Agents; un modelo ONNX como artefacto |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica (observaciones por paso, sin ventana de contexto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (política de control sin contexto textual) |
+| Tipos de cuantizacion | no disponible (artefacto ONNX; sin variantes cuantizadas publicadas) |
+| Idiomas soportados | no disponible (política de control, sin interfaz lingüística) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (exportado con ml-agents) |
+| Formato de pesos | ONNX (`ml-agents` / `onnx`); repo de 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se entrena con MA-POCA, una extensión de PPO para escenarios multiagente que asigna crédito posteriormente a las recompensas colectivas, lo que permite aprender comportamientos cooperativos en equipos. El entorno es SoccerTwos de Unity ML-Agents, con dos equipos de dos agentes en un campo compartido, y el régimen de entrenamiento es self-play: los agentes se enfrentan a instantáneas de políticas anteriores para mejorar de forma progresiva sin un oponente fijo.
+El agente se entrena con MA-POCA, un algoritmo de crédito multijugador de Unity ML-Agents pensado para escenarios cooperativos y competitivos: reparte la recompensa entre agentes activos y agentes que ya han desaparecido del episodio, lo que encaja con el entorno SoccerTwos, donde dos agentes por equipo deben aprender a cooperar para marcar gol. El entrenamiento se apoya en self-play: dos equipos compiten contra versiones anteriores de su propia política, lo que genera un currículo creciente de dificultad y un ELO medido respecto a sí mismo (1608 desde 1200).
 
-El autor reporta 2,5 millones de pasos de entrenamiento y un ELO final de 1392, con valor inicial de 1200. Ese ELO se calcula frente a versiones anteriores del mismo modelo, por lo que el propio autor advierte que no es comparable con el de otros modelos. No se proporcionan datos sobre composición del dataset (no aplica), hiperparámetros, número de redes, o técnicas auxiliares como decodificación especulativa o atención lineal. El artefacto publicado es la política en ONNX para su carga con ml-agents.
+El presupuesto de entrenamiento indicado es de 5,0 millones de pasos. No se publican detalles del tamaño de la red (capas ocultas), hiperparámetros de PPO/MA-POCA, composición exacta de los checkpoints de self-play ni proceso de evaluación durante el entrenamiento; el repo ocupa 0,0 GB y únicamente se distribuye el archivo ONNX junto con `results.json` y `parties.py` (programa de partidas contra otros modelos). La recompensa media de evaluación registrada en el model-index es de -0,06 ± 0,97.
 
 ## Capacidades
 
-- Control de dos agentes en el entorno SoccerTwos de Unity ML-Agents.
-- Aprendizaje de comportamiento emergente cooperativo-competitivo (ataque, defensa, portería) mediante self-play.
-- Ejecución de inferencia por pasos con memoria temporal si la configuración de ML-Agents la incluía (no confirmado en la model card).
-- Exportación a ONNX para integración en Unity Barracuda / Unity ML-Agents.
-- No es un modelo de lenguaje: no genera texto, código ni matemáticas.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multicíclico en el sentido de agentes LLM.
-- No tiene capacidades multilingües ni visión/audio.
+- Control de agentes en el entorno Unity ML-Agents SoccerTwos: dos agentes por equipo que compiten en un campo 2 contra 2.
+- Aprendizaje cooperativo y competitivo simultáneo mediante MA-POCA y self-play.
+- Exportación en ONNX, consumible por el runtime de ML-Agents para inferencia dentro de Unity.
+- Evaluación reproducible frente a otras políticas publicadas de SoccerTwos, incluida una script `parties.py` y resultados en `results.json`.
+- No soporta texto, código, matemáticas, visión genérica ni llamada a herramientas; no tiene modo de razonamiento ni capacidades multilingües.
+- No es un agente conversacional ni tiene memoria de contexto entre episodios fuera del estado que le pasa el entorno.
 
 ## Casos de uso
 
-- Reproducción del laboratorio de la unidad 7 del Deep RL Course de Hugging Face: permite verificar el flujo completo de entrenamiento con MA-POCA y self-play en un entorno estándar.
-- Investigación en asignación de crédito multiagente: sirve de referencia para comparar MA-POCA frente a alternativas como PPO con recompensas individuales o QMIX en entornos de cooperación reducidos.
-- Desarrollo de agentes para videojuegos en Unity: la política ONNX se integra en un runtime de ML-Agents para un modo de juego 2v2 con oponentes controlados.
-- Docencia en reinforcement learning multiagente: entorno acotado, con recompensa conocida y métrica ELO interna, útil para prácticas de laboratorio.
-- Benchmarking de pipelines de exportación ONNX: permite validar el flujo de conversión, carga e inferencia en Unity Barracuda con un artefacto pequeño.
-- Evaluación de estrategias de self-play: se puede reutilizar el esquema para entrenar políticas más largas (más allá de 2,5 M de pasos) y observar la curva ELO frente a versiones previas.
+- Entrenar o evaluar un agente competitivo en SoccerTwos: servir como checkpoint de referencia para medir ELO auto-jugado frente a versiones propias y comprobar si una política nueva supera la barrera de 1608.
+- Investigación en aprendizaje cooperativo: reproducir un caso de dos agentes por equipo que deben coordinarse para marcar gol, útil para estudiar la atribución de crédito de MA-POCA con 5 millones de pasos como presupuesto.
+- Benchmark entre políticas de la comunidad: su redistribución junto con `parties.py` permite comparar contra dp15/poca-SoccerTwosv2, Shridipta-06, kucharskipj, antoooooine, unity/MLAgents-SoccerTwos y Agog/Impatient en el mismo protocolo de 1536 partidas.
+- Docencia en refuerzo profundo: ejemplo completo del ejercicio de la unidad 7 del Deep RL Course de Hugging Face, con métricas comparables y ranking de rivales.
+- Depuración de exportaciones ONNX para ML-Agents: verificar que el pipeline de Unity carga un modelo entrenado y produce inferencia coherente en un entorno con dos equipos.
+- Base para self-play posterior: inicializar un entrenamiento nuevo a partir de esta política o de sus rivales para estudiar la curva de ELO a partir de 1608.
+- Generación de datos sintéticos de partidas: automatizar confrontaciones contra las seis políticas públicas y registrar resultados de wins y puntuaciones para construcción de rankings.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| Pasos de entrenamiento | 2.500.000 | Reportado por el autor |
-| ELO inicial | 1200 | Base |
-| ELO final | 1392 | Medido contra versiones previas; no comparable con otros modelos |
+Resultados declarados por el autor en el model-index (no verificados) y en la model card:
 
-No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval, GSM8K ni métricas estándar de RL como win-rate frente a políticas externas). El único dato numérico de rendimiento es el ELO de self-play reportado por el autor, que no es comparable entre modelos.
+| Metrica | Valor |
+|---|---|
+| task | reinforcement-learning |
+| dataset | ML-Agents-SoccerTwos |
+| mean_reward | -0,06 ± 0,97 (verified: false) |
+| Entrenamiento | 5,0 millones de pasos |
+| ELO | 1608, partiendo de 1200 (no comparable con otros modelos) |
+| Partidas totales | 739 de 1536 ganadas (48,1 %) frente a seis rivales públicos, mitad en cada lado del campo |
+
+Desglose frente a rivales (protocolo del autor, 256 partidas por rival):
+
+| Rival | Partidas ganadas | Puntuación media |
+|---|---|---|
+| dp15/poca-SoccerTwosv2 | 252 de 256 | 0,93 |
+| Shridipta-06/poca-SoccerTwos | 133 de 256 | 0,00 |
+| kucharskipj/poca-SoccerTwos | 124 de 256 | -0,06 |
+| antoooooine/poca-SoccerTwos | 94 de 256 | -0,29 |
+| unity/MLAgents-SoccerTwos | 93 de 256 | -0,30 |
+| Agog/Impatient | 43 de 256 | -0,67 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explícitamente; al tratarse de una política de ML-Agents exportada a ONNX, el tamaño es previsiblemente pequeño y cabe en CPU.
-- GPU recomendadas: no disponibles en la información proporcionada; por tipo de tarea, cualquier GPU consumer (GTX/RTX) es suficiente.
-- Cabe en GPU consumer: sí, con toda probabilidad; no confirmado en la información.
-- Opciones de despliegue: Unity ML-Agents (runtime de inferencia), Unity Barracuda (ONNX), carga de ONNX en Python con onnxruntime.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; el tamaño del modelo ONNX no se publica y la red de una política de ML-Agents SoccerTwos suele ser un MLP pequeño, por lo que la inferencia sería trivial en GPU consumer, pero no hay datos confirmados.
+- GPU recomendadas: no disponible; al ser un artefacto ONNX para el runtime de ML-Agents, no requiere GPU de centro de datos.
+- GPU consumer: cabe con toda probabilidad en cualquier GPU actual y también en CPU, dado el repo de 0,0 GB, aunque el dato no está publicado.
+- Despliegue: runtime de Unity ML-Agents con soporte ONNX (Unity Inference Engine/Barracuda según versión); no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; depende de la ejecución del entorno Unity y del número de agentes simulados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entorno | Pasos de entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| poca-SoccerTwos | Política MA-POCA (ONNX) | SoccerTwos (ML-Agents) | 2,5 M | no disponible | HF Ivandragon03/poca-SoccerTwos |
-| Modelos de referencia de ML-Agents | Políticas ML-Agents | SoccerTwos / otros entornos | no disponible | MIT (repositorio ML-Agents) | Repositorio oficial Unity ml-agents |
-| Políticas del Deep RL Course | Políticas PPO/MA-POCA | SoccerTwos | no disponible | no disponible | Ejercicios del curso HF |
+| Modelo | Contexto/entorno | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ivandragon03/poca-SoccerTwos | SoccerTwos, 2v2 | ELO 1608; 739/1536 (48,1 %); mean_reward -0,06 ± 0,97 | no disponible | Hugging Face, ONNX |
+| dp15/poca-SoccerTwosv2 | SoccerTwos, 2v2 | derrotado 252/256 por este modelo (puntuación media 0,93 a favor de poca-SoccerTwos) | no disponible | Hugging Face |
+| unity/MLAgents-SoccerTwos | SoccerTwos, 2v2 | 93/256 frente a este modelo; puntuación media -0,30 para poca-SoccerTwos | no disponible | Hugging Face |
+| Agog/Impatient | SoccerTwos, 2v2 | 43/256 frente a este modelo; puntuación media -0,67 para poca-SoccerTwos | no disponible | Hugging Face |
 
-No hay datos públicos suficientes para comparar rendimiento entre estos modelos: el ELO reportado solo es válido frente a versiones del propio modelo, y no se han publicado win-rates frente a políticas externas. En licencia y disponibilidad, la ficha no declara licencia, lo que impide confirmar la reutilización comercial.
+El ranking relativo se apoya en el protocolo del propio autor, que emplea los mismos seis rivals que Daniele-04/poca-SoccerTwos; no se dispone de comparativas externas verificadas.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia: no se puede asumir uso comercial ni redistribución sin contacto previo con el autor.
-- El ELO de 1392 no es comparable con otros modelos: se mide contra versiones previas del mismo entrenamiento, no frente a un benchmark común.
-- Entrenamiento corto: 2,5 millones de pasos es un presupuesto reducido para SoccerTwos, por lo que la política puede ser subóptima frente a entrenamientos más largos.
-- Sesgos de entrenamiento: al ser self-play, la política está sobreajustada al estilo de sus propias versiones anteriores y puede comportarse de forma anómala frente a oponentes externos.
-- Especialización total: no sirve para fuera del entorno SoccerTwos ni para tareas de generación, razonamiento o visión.
-- Riesgo de estocasticidad: los modelos de RL pueden mostrar comportamientos variables entre ejecuciones, sin garantía de consistencia en producción.
-- No hay información pública sobre arquitectura, tamaño del artefacto real ni requisitos de runtime, lo que dificulta la estimación de costes de inferencia.
-- Uso en producción: no se recomienda como componente crítico sin pruebas frente a políticas externas y sin una licencia clara.
+- Licencia no disponible: no se puede asumir uso comercial sin confirmación del autor.
+- El resultado de mean_reward está marcado como no verificado (`verified: false`) y procede del propio autor.
+- Los resultados de las partidas se generan con el protocolo del autor (`parties.py`), en un reparto concreto de lados del campo y contra seis rivales fijos; no es un benchmark independiente.
+- El ELO de 1608 se calcula contra versiones anteriores del propio modelo, por lo que no es transferible a otros entornos ni comparable con el de otras políticas entrenadas con distinta línea de self-play.
+- El modelo solo opera en el entorno SoccerTwos; no generaliza a otros juegos de ML-Agents ni a tareas de texto, código o visión.
+- No se publican detalles de arquitectura de la red, hiperparámetros ni composición del dataset de entrenamiento, lo que dificulta la reproducibilidad exacta.
+- El rendimiento frente a rivales fuertes no es equilibrado: solo gana 43 de 256 frente a Agog/Impatient y 93 de 256 frente a unity/MLAgents-SoccerTwos; los resultados por debajo del 50 % sugieren debilidad en esos enfrentamientos.
+- Repo de 0,0 GB sin pesos adicionales: no hay variantes cuantizadas ni checkpoints intermedios para fine-tuning.
+- No hay información sobre sesgos: en un modelo de control no aplica el sesgo lingüístico, pero sí el sesgo inducido por el diseño de recompensa del entorno SoccerTwos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ivandragon03/poca-SoccerTwos
-- Unity ML-Agents (repositorio): https://github.com/Unity-Technologies/ml-agents
+- Modelo en Hugging Face: https://huggingface.co/Ivandragon03/poca-SoccerTwos
+- Unity ML-Agents: https://github.com/Unity-Technologies/ml-agents
 - Deep RL Course de Hugging Face: https://huggingface.co/learn/deep-rl-course
+- Rival dp15/poca-SoccerTwosv2: https://huggingface.co/dp15/poca-SoccerTwosv2
+- Rival Shridipta-06/poca-SoccerTwos: https://huggingface.co/Shridipta-06/poca-SoccerTwos
+- Rival kucharskipj/poca-SoccerTwos: https://huggingface.co/kucharskipj/poca-SoccerTwos
+- Rival antoooooine/poca-SoccerTwos: https://huggingface.co/antoooooine/poca-SoccerTwos
+- Rival unity/MLAgents-SoccerTwos: https://huggingface.co/unity/MLAgents-SoccerTwos
+- Rival Agog/Impatient: https://huggingface.co/Agog/Impatient
+- Referencia Daniele-04/poca-SoccerTwos: https://huggingface.co/Daniele-04/poca-SoccerTwos

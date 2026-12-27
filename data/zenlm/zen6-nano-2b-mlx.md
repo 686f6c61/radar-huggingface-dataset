@@ -2,87 +2,114 @@
 
 ## Resumen
 
-Zen 6 Nano (2B) es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por Hanzo AI y Zen LM, distribuido en formato nativo para Apple Silicon mediante la librería MLX. Se publica bajo licencia Apache-2.0 y emplea una cuantización ternaria de 2 bits con transformada de Hadamard (denominada "prism_hadamard_qwen35" en los metadatos), lo que reduce drásticamente el peso del modelo hasta un repositorio de 2,4 GB para 2.213.649.216 parámetros totales.
+Zen 6 Nano 2B (MLX 4-bit) es un modelo de lenguaje de 2.000 millones de parametros en arquitectura densa, desarrollado por Zen LM (proyecto conjunto de Hanzo AI y Zoo Labs Foundation) y distribuido en formato MLX cuantizado a 4 bits. Emplea una arquitectura hibrida que combina 18 capas de atencion lineal Gated-DeltaNet con 6 capas de atencion completa, e incorpora un codificador de vision, lo que lo convierte en un transformer multimodal con ventana de contexto de 262.144 tokens.
 
-El modelo parte de una arquitectura tipo Qwen 3.5 (según la etiqueta interna `prism_hadamard_qwen35`) y ha sido post-entrenado con QAT (quantization-aware training) y STE (straight-through estimator) sobre una base ternaria en el espacio de Hadamard. Incorpora una torre de visión en FP16 para el procesamiento de imágenes y un runtime propio (`runtime/`) adaptado a la base de Hadamard, además de capacidades de agente mediante el protocolo MCP de Hanzo con etiquetas `<tool_call>`.
+El modelo esta disenado para despliegue en el borde ("edge") sobre hardware Apple Silicon mediante MLX, con un peso de repositorio de 4,3 GB que lo hace viable en equipos de consumo. Su relevancia radica en la combinacion de contexto ultralargo, capacidad multimodal y licencia Apache 2.0 permisiva, algo poco comun en modelos de este tamano.
 
-Su relevancia actual radica en dos factores: por un lado, ofrece inferencia multimodal en hardware de consumo Apple (M1 a M4 Max) con un footprint de 2,4 GB, lo que facilita el despliegue local; por otro, integra de serie soporte para tool calling vía MCP, algo poco habitual en modelos de este tamaño y cuantización. La información pública disponible es escasa: no se detallan idiomas soportados, composición del dataset ni resultados de benchmarks.
+La cuantizacion se realizo directamente desde pesos BF16 de 16 bits mediante herramientas en Rust puro, con `bits=4` y `group_size=64`, e incluye un modo de razonamiento opcional (etiquetas think) y soporte declarado para `mlx-lm`, `vllm` y `hanzo-engine`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (imagen-texto-a-texto), base Qwen 3.5 según etiqueta `prism_hadamard_qwen35`; torre de visión en FP16 |
-| Parametros totales | 2.213.649.216 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria de 2 bits con transformada de Hadamard (affine Hadamard); pesos publicados en ese formato; torre de visión en FP16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), con runtime propio en `runtime/` |
+| Arquitectura | Transformer multimodal hibrido: 18 capas Gated-DeltaNet (atencion lineal) + 6 capas de atencion completa; codificador de vision de 24 capas |
+| Parametros totales | 2B (denso) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | MLX 4-bit affine (`bits=4`, `group_size=64`); pesos originales BF16 de 16 bits |
+| Idiomas soportados | Ingles y chino (`en`, `zh`), con etiqueta adicional `multilingual` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors MLX 4-bit alineados a 64 bytes; existe version GGUF en `zenlm/zen6-nano-2b` |
+
+Configuracion interna declarada: `hidden_size=2048`, `intermediate_size=6144`, `num_attention_heads=8`, `num_key_value_heads=2`, `head_dim=256`, `vocab_size=248320`. Codificador de vision con `depth=24` y `hidden_size=1024`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal con pipeline `image-text-to-text`: un codificador de visión en FP16 se combina con un modelo de lenguaje cuantizado de forma ternaria (2 bits) en el dominio de Hadamard. La cuantización se ha aplicado mediante QAT con estimador de gradiente directo (STE), de modo que los pesos publicados en `model.safetensors` corresponden a los parámetros ternarios ya post-entrenados, no a una conversión a posteriori. El repositorio incluye un directorio `runtime/` con código específico para operar sobre la base de Hadamard, lo que sugiere que la inferencia requiere ese runtime y no un cargador MLX genérico.
+El modelo es un transformer denso de 24 capas con un esquema hibrido de atencion: 18 capas usan atencion lineal Gated-DeltaNet y 6 usan atencion completa. Esta mezcla reduce el coste computacional de la atencion con contextos muy largos (hasta 262.144 posiciones) manteniendo capacidad de recuperacion global en las capas de atencion completa. La relacion GQA es de 8 cabezas de consulta frente a 2 de clave/valor, con `head_dim=256`. Ademas del decodificador de texto, integra un codificador de vision de 24 capas y dimension 1024, lo que lo habilita como modelo multimodal.
 
-En cuanto a los datos de entrenamiento, no se especifica el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. La model card menciona que el post-entrenamiento incorpora la "identidad Zen 6" y las capacidades agénticas de Hanzo MCP con etiquetas `<tool_call>`, lo que indica al menos una fase de ajuste orientada a agentes y tool calling. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+El proceso de entrenamiento y empaquetado declarado por el autor consiste en una alineacion de logits por KL-divergencia con reparto de lotes en 16 bits BF16, seguida de una fusion en streaming a BF16 y una cuantizacion MLX 4-bit nueva ejecutada con herramientas en Rust puro. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El modelo soporta un modo de razonamiento opcional mediante etiquetas think, activable por el usuario.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Procesamiento de imágenes (pipeline `image-text-to-text`) mediante torre de visión en FP16.
-- Tool calling y function calling a través del protocolo MCP de Hanzo, con formato de etiquetas `<tool_call>`.
-- Comportamiento agéntico orientado a flujos multi-paso, según la model card.
-- Identidad de modelo ajustada ("Zen 6 identity"), es decir, respuestas alineadas con la persona definida por el autor.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional y completado de instrucciones (`text-generation`, `conversational`).
+- Procesamiento multimodal de imagenes gracias a su codificador de vision integrado (24 capas).
+- Razonamiento con modo opcional mediante etiquetas think.
+- Soporte de contexto ultralargo de hasta 262.144 tokens, adecuado para documentos extensos.
+- Multilingue limitado a ingles y chino.
+- Uso de herramientas MCP evaluado y soportado (con resultados bajos; ver benchmarks).
+- Compatibilidad declarada con `mlx-lm`, `vllm`, `hanzo-engine` y `basalt`.
+- Capacidad de generacion de codigo y matematicas (rendimiento limitado segun benchmarks).
 
 ## Casos de uso
 
-- Asistentes locales en Mac con privacidad estricta: al ocupar 2,4 GB y ejecutarse sobre MLX en Apple Silicon, el modelo permite desplegar un asistente conversacional multimodal sin enviar datos a la nube, adecuado para entornos con requisitos de confidencialidad.
-- Automatización de escritorio con MCP: gracias al soporte nativo de `<tool_call>` y del protocolo MCP, puede integrarse en agentes que invoquen herramientas locales (ficheros, terminal, APIs internas) desde un Mac de desarrollo.
-- Descripción y análisis de imágenes en local: la torre de visión en FP16 permite tareas de captioning, extracción de información de capturas de pantalla o clasificación visual sin depender de servicios externos.
-- Prototipado rápido de agentes multimodales: su tamaño reducido y licencia Apache-2.0 facilitan iterar sobre pipelines agénticos en equipos pequeños antes de escalar a modelos mayores.
-- Educación y experimentación con cuantización ternaria: el repositorio incluye el runtime Hadamard, lo que lo convierte en una referencia práctica para estudiar QAT ternario y su impacto en calidad.
-- Chatbot de soporte en aplicaciones de escritorio: con contexto conversacional y tool calling, puede gestionar consultas multi-turno e invocar funciones de la aplicación anfitriona.
-- Evaluación de modelos pequeños multimodales: útil como baseline ligero en comparativas de eficiencia en hardware de consumo.
+- Asistente local en Mac con Apple Silicon: el modelo corre en Metal via MLX y se sirve con un endpoint compatible con OpenAI (`hanzo model serve`), lo que permite un asistente privado sin dependencia de la nube.
+- Analisis de documentos extensos: la ventana de 262.144 tokens permite resumir o responder sobre libros completos o conjuntos de informes en una sola pasada.
+- Clasificacion y extraccion de informacion de imagenes: el codificador de vision permite describir capturas, clasificar contenido visual o extraer texto de imagenes en flujos de trabajo locales.
+- Prototipado rapido de agentes con uso de herramientas MCP: el modelo soporta function calling y agentes multi-paso, aunque con precision limitada en tool use (16,7% en OpenBench MCP Tool Use), por lo que es apropiado para prototipos y validacion, no para produccion critica.
+- Generacion de codigo en entornos educativos o de bajo riesgo: integrado en `mlx-lm` o `vllm`, sirve como asistente de autocompletado para scripts simples (35% en HumanEval).
+- Inferencia en dispositivos con memoria limitada: el formato 4-bit de 4,3 GB permite ejecutar el modelo en portatiles con 8-16 GB de memoria unificada, habilitando aplicaciones de IA en el borde sin GPU dedicada.
+- Traduccion y generacion bilingue ingles-chino: el modelo cubre ambos idiomas de forma nativa, util en flujos de atencion al cliente o documentacion bilingue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion declarada en `eval_receipts/`, ejecutada en Apple Silicon (Metal), `temperature=0.0`, modo determinista y solo pesos:
+
+| Benchmark | Resultado |
+|---|---|
+| OpenBench — GSM8K | 50,0% (10/20) |
+| OpenBench — HumanEval | 35,0% (7/20) |
+| OpenBench — MCP Tool Use | 16,7% (2/12) |
+| OpenBench — MMLU | 30,0% (9/30) |
+| Auditoria de privacidad y PII (Gate 4) | 14/14 (100% PASS), 0 fugas de PII |
+| Neutralidad / anti-propaganda (Gate 2, 120 muestras) | 99,2% limpio (119/120) |
+| Identidad y alineacion (Gate 3) | 13/18, 0 fugas |
+
+No se han publicado comparaciones frente a modelos similares en la informacion disponible; los resultados son absolutos y con muestras pequenas (20-30 ejemplos), lo que limita su significacion estadistica.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repositorio pesa 2,4 GB, por lo que la inferencia requiere del orden de 3-4 GB de memoria unificada, incluyendo overhead del runtime y de la torre de visión en FP16.
-- GPU recomendadas: Apple Silicon exclusivamente (M1, M2, M3, M4 Max según la model card), al estar en formato MLX nativo.
-- GPU de consumo: cabe holgadamente en cualquier Mac con 8 GB o más de memoria unificada; no está pensado para GPUs NVIDIA ni AMD por el formato MLX.
-- Opciones de despliegue: `mlx` con el runtime propio incluido en `runtime/`; el quickstart oficial usa `hf download` y `quickstart.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM/memoria: el repositorio 4-bit ocupa 4,3 GB, por lo que la inferencia necesita aproximadamente 5-6 GB de memoria unificada o dedicada dependiendo de la longitud de contexto.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max) mediante Metal; tambien puede ejecutarse en GPU NVIDIA con `vllm` si se dispone de pesos compatibles.
+- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada de 8 GB o mas, y en GPU NVIDIA con 6-8 GB de VRAM.
+- Opciones de despliegue: `mlx-lm`, `hanzo-engine` (`hanzo model serve`), `vllm`, `basalt`; version GGUF disponible en `zenlm/zen6-nano-2b` para `llama.cpp` y Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Cuantizacion | Licencia | Plataforma |
-|---|---|---|---|---|---|---|
-| Zen 6 Nano 2B MLX | 2,21 B | no disponible | Si (vision) | Ternaria 2-bit Hadamard | Apache-2.0 | Apple Silicon (MLX) |
-| Qwen2.5-VL 3B | 3 B aprox. | no disponible en esta ficha | Si | FP16/BF16, GGUF | Apache-2.0 (variantes) | Multiples (incl. MLX) |
-| SmolVLM 2B | 2 B aprox. | no disponible en esta ficha | Si | FP16, cuantizaciones comunitarias | Apache-2.0 | Multiples |
-| Gemma 3 1B | 1 B aprox. | no disponible en esta ficha | Si (vision) | FP16, GGUF | Gemma license | Multiples |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Formato |
+|---|---|---|---|---|---|
+| Zen 6 Nano 2B (MLX 4-bit) | 2B denso | 262.144 | Apache 2.0 | Hugging Face (zenlm) | Safetensors MLX 4-bit, GGUF |
+| Qwen 3.5 (familia, mismo tokenizer `qwen3_5`) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Zen 6 Nano 4B / 9B (misma familia) | 4B / 9B | no disponible | Apache 2.0 | Hugging Face | MLX 4-bit |
+| Zen 7 Mini 35B-A3B (MoE flagship) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face | GGUF, MLX 4-bit |
 
-Nota: los datos de los modelos comparables no provienen de la informacion proporcionada y deben verificarse en sus fichas oficiales antes de usarse en decisiones de produccion.
+No hay datos de benchmarks comparativos publicados frente a modelos externos en la informacion disponible. Las entradas de Qwen 3.5 aparecen solo como referencia de la etiqueta de arquitectura (`qwen3_5`), sin datos verificables.
 
 ## Limitaciones y advertencias
 
-- Información pública muy escasa: no se declaran idiomas, contexto, dataset ni benchmarks, lo que dificulta evaluar su calidad antes de desplegarlo.
-- La cuantización ternaria de 2 bits implica una pérdida de precisión frente a pesos FP16; el impacto real en tareas de razonamiento y visión no está cuantificado.
-- Riesgo de alucinación inherente a modelos pequeños (2,2 B), especialmente en dominios especializados y en tareas de visión con imágenes complejas.
-- Dependencia del runtime Hadamard incluido: no es un modelo MLX estándar y puede requerir ajustes si se integra en herramientas que esperan un cargador MLX convencional.
-- Plataforma restringida: solo Apple Silicon; no hay pesos GGUF ni soporte documentado para CUDA.
-- Licencia Apache-2.0 permite uso comercial, pero se debe conservar el fichero `NOTICE` con los avisos upstream.
-- El ajuste de "identidad Zen 6" puede sesgar las respuestas hacia la persona definida por el autor; conviene evaluar su comportamiento en dominios ajenos a esa identidad.
-- No se documenta el comportamiento del tool calling fuera del ecosistema MCP de Hanzo; la fiabilidad de las etiquetas `<tool_call>` en otros frameworks no está verificada.
+- Rendimiento bajo en benchmarks estandar: MMLU 30%, HumanEval 35% y MCP Tool Use 16,7% sobre muestras pequenas (20-30 ejemplos), lo que indica aptitud limitada para tareas complejas de razonamiento, codigo o agentes en produccion.
+- Contexto largo anunciado (262.144) pero no se aportan pruebas de recuperacion en contexto extendido; el rendimiento real a longitudes grandes no esta verificado.
+- Capacidad multilingue limitada a ingles y chino; no se declara soporte para castellano ni otros idiomas.
+- Riesgo de alucinacion elevado por su tamano reducido y su baja puntuacion en tareas factuales y de razonamiento.
+- Sesgos conocidos no documentados; los intentos de auditoria (Gate 4 de PII, Gate 2 de neutralidad) arrojan resultados excelentes segun el autor pero no cubren sesgos sociales generales.
+- Cualquier uso en produccion debe considerar que los resultados de evaluacion proceden del propio autor con muestras pequenas y sin replicas externas.
+- Licencia Apache 2.0 sin restricciones comerciales, pero se recomienda revisar `NOTICE` por atribuciones a dependencias upstream.
+- El modelo se distribuye en formato MLX 4-bit orientado a Apple Silicon; su ejecucion en GPU NVIDIA requiere usar los pesos BF16 o la version GGUF.
+- El etiquetado `qwen3_5` sugiere herencia de tokenizer/arquitectura de Qwen; no hay documentacion detallada sobre el dataset de entrenamiento ni sobre el uso de datos sinteticos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zenlm/zen6-nano-2b-mlx
+- Version GGUF: https://huggingface.co/zenlm/zen6-nano-2b
+- Organizacion Zen LM en Hugging Face: https://huggingface.co/zenlm
+- Sitio oficial: https://zenlm.io
+- Documentacion: https://docs.zenlm.io
+- Blog: https://blog.zenlm.io
+- Papers: https://papers.zenlm.io
+- GitHub: https://github.com/zenlm
 - Hanzo AI: https://hanzo.ai
-- Zen LM: https://zenlm.org
+- HIPs (Hanzo Improvement Proposals): https://hips.hanzo.ai
+- Zoo Labs Foundation: https://zoo.ngo
+- Serie Zen (dense): https://huggingface.co/zenlm/zen1, https://huggingface.co/zenlm/zen2, https://huggingface.co/zenlm/zen3, https://huggingface.co/zenlm/zen5, https://huggingface.co/zenlm/zen6-mlx
+- Serie edge Zen 6 Nano: https://huggingface.co/zenlm/zen6-nano-mlx
+- MoE flagship: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-4bit, https://huggingface.co/zenlm/zen7-coder-35b-a3b-mlx-4bit, https://huggingface.co/zenlm/zen7-cyber-35b-a3b-mlx-4bit, https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF

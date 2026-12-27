@@ -1,120 +1,87 @@
 # tuhoiisa/Qwen4-35B-A3B-Genesis-UD-GGUF
 
 ## Resumen
+Qwen4-35B-A3B-Genesis-UD-GGUF es una suite de cuantizacion GGUF de precision mixta (formato Unsloth Dynamic v3.1, prefijo `UD-*`) del modelo LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF, una variante afinada del Qwen4-35B-A3B de Qwen. La publica el usuario tuhoiisa en Hugging Face y su proposito es ofrecer versiones comprimidas del modelo base para ejecucion local con llama.cpp, LM Studio, Ollama y Strata, manteniendo la mayor calidad posible por bit.
 
-Qwen4-35B-A3B-Genesis-UD-GGUF es una cuantización GGUF de precisión mixta dinámica del modelo Qwen4-35B-A3B-Genesis, un fine-tune/merge del MoE Qwen4-35B-A3B de Qwen. La publica el usuario tuhoiisa (LuffyTheFox como autor de los pesos BF16 de partida) usando el perfil de tipos tensoriales Unsloth Dynamic v3.1 en la variante UD-IQ4_NL, pensada para inferencia local en llama.cpp con el mínimo deterioro de calidad.
+Se trata de un modelo MoE con 35B parametros y 3B activos segun la nomenclatura del modelo base, con pipeline declarado `image-text-to-text` (multimodal) y metadatos del Hub que registran 56.376.690.560 parametros totales entre todos los archivos del repositorio. El repositorio incluye cuantizaciones desde 3 bits hasta 6 bits, con tamano total de 226,4 GB, y un proyector multimodal aparte en BF16.
 
-El modelo base es un Mixture-of-Experts de 56.376.690.560 parámetros totales con aproximadamente 3.000 millones activos por token (de ahí el sufijo A3B), orientado a tareas agénticas, generación de código y razonamiento. La cuantización ocupa 30,83 GiB (33,1 GB) en un único fichero GGUF, lo que la hace candidata a ejecutarse en GPU de consumo con 16 GB de VRAM más offload de expertos a RAM y SSD NVMe.
-
-El interés actual de esta conversión es doble: por un lado, ofrece los pesos Genesis de LuffyTheFox —un ajuste separado del Qwen4 oficial— en un formato que corre en llama-server con decodificación especulativa MTP y prefijos de contexto de hasta 131072 tokens (según el ejemplo de uso de la model card); por otro, el autor publica métricas comparativas frente a la cuantización oficial UD-IQ4_NL de Unsloth.
+Su relevancia practica es que permite desplegar un modelo MoE multimodal de gran tamano en hardware consumer o en una sola GPU profesional, usando pesos GGUF compatibles con el ecosistema llama.cpp y con endpoints compatibles, bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) tipo Qwen4, inferida como Transformer con decodificación especulativa MTP |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | No indicado en la tarjeta (el sufijo A3B del nombre sugiere ~3B) |
-| Longitud de contexto | Hasta 131072 tokens segun el ejemplo de llama-server de la model card |
-| Tipos de cuantizacion | GGUF de precision mixta: `q6_k` (salida), `q8_0` (densos/shared/hyper-connections), `q5_k`/`q4_k`/`iq4_xs` (expertos enrutados MoE), `iq4_nl` (embeddings), `f32` (norms y routers). Perfil Unsloth Dynamic v3.1 `UD-IQ4_NL` |
-| Idiomas soportados | Ingles y multilingue (etiquetas `en`, `multilingual`; la model card reporta evaluacion en aleman) |
+| Arquitectura | MoE (mixture of experts) tipo transformer, segun nombre `Qwen4-35B-A3B` y tag `qwen4_moe`; arquitectura interna detallada no disponible |
+| Parametros totales | 35B (segun nombre del modelo base); 56.376.690.560 segun metadatos de pesos del Hub |
+| Parametros activos | 3B (segun nomenclatura `A3B`) |
+| Longitud de contexto | no disponible en la model card (el ejemplo de llama.cpp usa `--ctx-size 32768`) |
+| Tipos de cuantizacion | UD-IQ3_XXS, UD-IQ4_XS, UD-IQ4_NL, UD-Q4_K_XL, UD-Q5_K_XL, UD-Q6_K_XL (Unsloth Dynamic v3.1, mix de precisiones con imatrix); proyector vision en BF16 |
+| Idiomas soportados | Ingles (`en`) y multilingue (sin lista de idiomas detallada) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un unico fichero de 30,83 GiB / 33,1 GB); pesos base BF16 publicados aparte por LuffyTheFox |
+| Formato de pesos | GGUF (compatible con llama.cpp, LM Studio, Ollama, Strata v0.2.35+) |
 
 ## Arquitectura y entrenamiento
+El modelo base es Qwen4-35B-A3B, un transformer con arquitectura MoE de 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce de forma marcada el coste de inferencia frente a un modelo denso de tamano comparable. La variante Genesis procede de LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF, sobre la que tuhoiisa genera las cuantizaciones.
 
-El modelo emplea arquitectura de mezcla de expertos: los expertos enrutados se cuantizan con tipos de menor cardinalidad (`iq4_xs`, `q4_k`, `q5_k`), mientras que los tensores densos, compartidos y de hyper-connections mantienen `q8_0`, los routers y normas se dejan en `f32` y los embeddings en `iq4_nl`. La salida se cuantiza en `q6_k`. No se detallan en la información disponible el número de expertos, el top-k de enrutamiento ni el tamaño exacto del entrenamiento del modelo Qwen4-35B-A3B original.
-
-El proceso de generación de esta ficha es únicamente de cuantización: los pesos provienen del fichero BF16 de LuffyTheFox (Qwen4-35B-A3B-Genesis), una rama distinta del Qwen/Qwen4-35B-A3B oficial. La model card no describe datos de entrenamiento, RLHF/DPO ni tokens procesados, y solo indica que Genesis es un «fine-tune/merge separado del Qwen4 stock». Como innovación técnica destacable, la model card recomienda decodificación especulativa con borradores MTP (`--spec-type draft-mtp --spec-draft-n-max 2`) junto con KV cache cuantizada (`-ctk q8_0 -ctv q8_0`), offload de expertos (`-ncmoe`) y `--lazy-mode auto`.
+Las cuantizaciones se construyen desde el GGUF BF16 original aplicando exactamente 912 reglas por tensor de Unsloth Dynamic v3.1 (912/912) junto con la importance matrix (`imatrix`) de unsloth/Qwen4-35B-A3B-GGUF. El proceso asigna precisiones distintas a tensores de distinta sensibilidad, de modo que capas criticas conservan mas bits y otras se comprimen mas. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF, DPO u otro ajuste por preferencias.
 
 ## Capacidades
-
-- Generación de texto conversacional y multi-turno (etiqueta `conversational`).
-- Razonamiento y cadenas de razonamiento, orientado a tareas de tipo agente y `reasoning`.
-- Generación y razonamiento sobre código (etiqueta `coding` y evaluación `code_cpp_py`).
-- Uso en modo agente: la tarjeta destaca etiqueta `agentic` y la evaluación ab_eval incluye ítems de instruction following.
-- Capacidades multilingües declaradas (`multilingual`), con evaluación adicional en alemán.
-- Decodificación especulativa MTP disponible en llama.cpp para acelerar generación.
-- Compatibilidad con endpoints estándar de Hugging Face (`endpoints_compatible`) y pipeline `text-generation`.
-- No se especifican en la información disponible capacidades de visión, audio, tool calling explícito ni modo de pensamiento dedicado.
+- Generacion de texto conversacional multiturno (pipeline declarado `conversational`).
+- Multimodalidad imagen-texto: el repositorio incluye el proyector vision `mmproj-Qwen4-35B-A3B-Genesis-BF16.gguf` (861 MiB) para entrada de imagenes junto con texto.
+- Razonamiento y modo de pensamiento: los tags `reasoning` indican soporte de razonamiento; la model card no ofrece detalles sobre etiquetas think ni sobre modo thinking explicito.
+- Generacion de codigo (tag `coding`).
+- Uso agentico y multi-paso (tag `agentic`).
+- Soporte multilingue (tag `multilingual`, con `en` como idioma principal documentado).
+- Compatibilidad con endpoints compatibles y servidores GGUF via llama-server con `--jinja`.
 
 ## Casos de uso
-
-- Asistente de código integrado en el IDE: con 30,83 GiB de pesos en GGUF y un perfil orientado a `coding`, puede cargarse localmente en una GPU de 16 GB con offload de expertos a RAM/SSD y usarse para autocompletado y generación de funciones C++/Python; la model card evalúa específicamente `code_cpp_py`.
-- Agente local en estación de trabajo: las etiquetas `agentic` y `reasoning` y la evaluación de instruction following (16/18) lo sitúan para ciclos cortos de ejecución de comandos y edición de ficheros en local, sin depender de API externa.
-- Servicio de inferencia con llama-server: el ejemplo de la tarjeta arranca `llama-server` con `-ngl 99 -ncmoe 34 -c 131072`, lo que permite exponer un endpoint HTTP compatible con clientes OpenAI locais y atender conversaciones multi-turno de contexto largo.
-- Evaluación y comparación experimental de cuantizaciones: el autor publica tablas de perplejidad en dominios `wikitext2_en`, `english_science_tech`, `german_wiki` y `code_cpp_py`, útiles para decidir entre perfil Genesis UD-IQ4_NL y Unsloth UD-IQ4_NL.
-- Despliegue desatendido en máquinas con 16 GB de VRAM: `-ncmoe 34` y `--lazy-mode auto` con SSD NVMe permiten ejecutar un MoE de 56B totales en hardware de consumo, útil como copiloto local de bajo coste.
-- Experimentación con decodificación especulativa: los ficheros incluyen soporte MTP y el autor reporta 69,7 % de aceptación de borradores y 88,0 tok/s medianos, por lo que sirve como banco de pruebas para ajustar `--spec-draft-n-max`.
-- Benchmarking propio de instruction following y razonamiento: la tarjeta incluye 30 ejecuciones con semillas 42, 1337 y 2026, reproducible como referencia interna antes de adoptar el modelo.
+- Asistente de documentacion tecnica con imagenes de diagramas: cargando el proyector vision y una cuantizacion Q4_K_XL se pueden hacer preguntas sobre capturas de arquitectura, planos o diagramas de flujo junto con el texto asociado.
+- Agente de programacion en local: la combinacion de codigo y uso agentico permite ejecutar tareas de edicion, refactor y generacion de tests integradas en el flujo de desarrollo mediante llama-server con endpoints compatibles.
+- Chat de atencion al cliente multilingue: el soporte multilingue y conversacional permite gestionar sesiones multiturno en varios idiomas con la cuantizacion IQ4_XS o Q4_K_XL segun el presupuesto de memoria.
+- Analisis de capturas de pantalla en soporte tecnico: con la variante multimodal se pueden interpretar capturas de error o configuraciones para diagnosticar incidencias.
+- Inferencia en estacion de trabajo de un solo GPU: con UD-IQ3_XXS (26,76 GiB) o UD-IQ4_XS (29,84 GiB) se puede mantener un MoE de 35B activando solo 3B por token, reduciendo el coste de generacion frente a un denso equivalente.
+- Prototipado de agentes de vision y lenguaje sin salida a la nube: la licencia Apache 2.0 y el formato GGUF permiten desplegar en entornos on-premise con Ollama o llama.cpp.
+- Evaluacion comparativa de cuantizaciones: la disponibilidad de seis niveles permite medir el compromiso calidad/memoria en tareas concretas del usuario antes de elegir una version de produccion.
 
 ## Benchmarks y rendimiento
-
-Perplejidad multidominio (menor es mejor), comparando Genesis UD-IQ4_NL con Unsloth UD-IQ4_NL:
-
-| Dominio | Genesis UD-IQ4_NL | Unsloth UD-IQ4_NL | Diferencia |
-|---|---:|---:|---:|
-| `wikitext2_en` | 6,7031 | 6,6456 | +0,87 % |
-| `english_science_tech` | 12,8896 | 12,8030 | +0,68 % |
-| `german_wiki` | 7,5795 | 7,5449 | +0,46 % |
-| `code_cpp_py` | 2,7634 | 2,7262 | +1,36 % |
-| `wikitext2_en_4k` | 6,4195 | 6,3760 | +0,68 % |
-| `german_wiki_4k` | 6,5547 | 6,4815 | +1,13 % |
-
-La tarjeta aclara que estas diferencias (+0,46 % a +1,36 %) reflejan el ajuste/merge Genesis frente al Qwen4 de origen, no pérdida de cuantización; ambos empatan en 26/30 en ab_eval con 3 semillas.
-
-Evaluación `ab_eval` con 3 semillas (30 ejecuciones, parámetros de muestreo recomendados):
-
-| Metric | Valor |
-|---|---|
-| Total | 26/30 (86,7 %) |
-| Instruction Following | 16/18 |
-| Reasoning & Coding | 10/12 |
-| Mediante semilla 42 | 9/10 |
-| Semilla 1337 | 8/10 |
-| Semilla 2026 | 9/10 |
-
-Rendimiento de decodificación: mediana de 88,0 tok/s en RX 9060 XT 16 GB con `rdna-boosts` r531 y 69,7 % de aceptación de borradores MTP.
-
-No se han publicado resultados del modelo en MMLU, HumanEval o GSM8K en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM recomendada por el autor: 16 GB o más de VRAM, más 32 GB o más de RAM de sistema, con `-ncmoe` y `--lazy-mode auto` para offload de expertos sobre SSD NVMe.
-- Tamaño del fichero: 30,83 GiB (33,1 GB), por lo que no entra completo en GPUs de consumo; la carga completa en GPU exige 40–48 GB (A6000, L40S, A100 40 GB) o repartir expertos.
-- GPUs de consumo: funciona en RX 9060 XT 16 GB (donde se midió 88,0 tok/s medianos), RTX 4080/4090 16–24 GB y tarjetas equivalentes con 16 GB o más de VRAM y suficiente RAM y SSD para el offload.
-- GPUs de datacenter: A100 40/80 GB, H100 y H200 permiten mantener más capas de expertos en VRAM y aprovechar `-ngl 99`.
-- Opciones de despliegue: `llama.cpp` y `llama-server`, cualquier frontend que consuma GGUF y, por etiqueta `endpoints_compatible`, endpoints alojados de Hugging Face; la tarjeta no menciona vLLM, TGI ni Ollama.
-- Latencia y throughput: 88,0 tok/s medianos de decodificación con MTP en RX 9060 XT 16 GB (rdna-boosts r531), 69,7 % de aceptación de borradores; no se da la latencia de primera token.
-- Parámetros de muestreo recomendados: `temperature` 1,0, `top_p` 0,95, `top_k` 20, `min_p` 0,0, `presence_penalty` 0,0, `repeat_penalty` 1,0.
+- VRAM/RAM estimada por cuantizacion (tamano del archivo, anadir margen para contexto KV):
+  - UD-IQ3_XXS: 26,76 GiB (28,7 GB).
+  - UD-IQ4_XS: 29,84 GiB (32,0 GB).
+  - UD-IQ4_NL: 30,83 GiB (33,1 GB).
+  - UD-Q4_K_XL: 33,75 GiB (36,2 GB).
+  - UD-Q5_K_XL: 40,23 GiB (43,2 GB).
+  - UD-Q6_K_XL: 48,63 GiB (52,2 GB), repartida en tres shards.
+  - Proyector vision BF16: 861 MiB adicionales.
+- GPU recomendadas: no hay recomendaciones explicitas en la informacion; por tamano, las cuantizaciones IQ3_XXS e IQ4_XS caben en GPUs de 32 GB (por ejemplo A100 40 GB o RTX 5090 de 32 GB) con margen para contexto, mientras que Q4_K_XL y superiores requieren 48 GB o mas (A100 80 GB, H100, H200) o descarga parcial a RAM.
+- Cabe en GPU consumer: si, en GPUs de 24-32 GB baja cuantizacion (IQ3_XXS, IQ4_XS) con contexto moderado, compensando los expertos no residentes con RAM del sistema; requiere verificacion propia por el margen de contexto KV y el proyector vision.
+- Opciones de despliegue: llama.cpp (llama-server con `--jinja`, `--ctx-size`, `--mmproj`), LM Studio, Ollama y Strata v0.2.35+; tambien endpoints compatibles.
+- Latencia y throughput: no disponibles en la informacion. Al ser MoE con 3B activos se espera un coste por token inferior al de un denso de 35B, pero no hay medidas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Publicacion | Comentario |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Genesis-UD-GGUF (esta ficha) | 56.376.690.560 totales (MoE) | 131.072 segun ejemplo | Apache 2.0 | 2026-12-23 | 30,83 GiB, perfil Unsloth UD-IQ4_NL, 88,0 tok/s medianos en RX 9060 XT 16 GB, ab_eval 26/30 |
-| LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF | Los mismos pesos de base | No indicado | Apache 2.0 (del modelo base) | No disponible | Pesos BF16 de partida; requiere mucha más memoria que la version cuantizada |
-| Unsloth Qwen4 UD-IQ4_NL | Los mismos parámetros del Qwen4 stock | No indicado | Apache 2.0 | No disponible | Perplejidad ligeramente mejor en los dominios evaluados (hasta −1,36 %), pero sin el ajuste Genesis; ab_eval empatado 26/30 |
-| Qwen/Qwen4-35B-A3B | Los mismos parámetros del modelo oficial | No indicado | Apache 2.0 | No disponible | Modelo oficial de referencia; sin métricas detalladas en la información disponible |
-
-No se han aportado en la información disponible comparaciones con otros modelos de tamaño o tarea equivalentes distintos de la familia Qwen4-Genesis.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Genesis-UD-GGUF (este) | 35B totales / 3B activos | no disponible | Si (proyector BF16) | Apache 2.0 | GGUF (6 cuantizaciones) | Cuantizacion UD v3.1 con imatrix |
+| LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF | 35B totales / 3B activos | no disponible | Si | Apache 2.0 | GGUF BF16 | Modelo base del que se parte |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | no disponible en la informacion | no disponible | Arquitectura base original |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | no disponible | no disponible en la informacion | GGUF | Origen de la imatrix y del perfil de cuantizacion |
 
 ## Limitaciones y advertencias
-
-- El autor advierte que la comparativa de perplejidad no aísla la pérdida de cuantización: Genesis procede de un fine-tune/merge separado, así que las diferencias miden calidades de base distintas, no cuantización pura.
-- No hay datos del número exacto de parámetros activos ni de la arquitectura interna (expertos, top-k) en la información disponible; conviene consultar la tarjeta del modelo base Qwen/Qwen4-35B-A3B.
-- Riesgo de alucinación no cuantificado: no se publican resultados en MMLU, HumanEval, GSM8K ni evaluaciones de seguridad o sesgos.
-- La evaluación ab_eval es limitada (30 ejecuciones) y de autoría del cuantizador; debe tratarse como indicio y no como evaluación independiente.
-- Idioma: las etiquetas oficiales son `en` y `multilingual`, con pruebas en alemán; no hay evaluación de calidad en castellano.
-- Licencia Apache 2.0 heredada del modelo base, permisiva para uso comercial; la tarjeta no añade restricciones adicionales, pero el usuario debe verificar las condiciones de la tarjeta del modelo base y del reparto BF16 de LuffyTheFox.
-- Rendimiento dependiente del offload: las cifras de 88,0 tok/s y 69,7 % de aceptación de borradores se obtuvieron con `rdna-boosts` r531 en una AMD RX 9060 XT 16 GB; no son extrapolables a GPU NVIDIA ni a otros builds de llama.cpp.
-- Uso de decodificación especulativa MTP y `--lazy-mode auto`: requiere una versión de llama.cpp que soporte estas banderas, distinta de la estándar.
-- Tamaño del fichero (30,83 GiB) impide la carga total en VRAM en GPU de consumo; el rendimiento dependerá de la velocidad del SSD NVMe y de la cantidad de RAM del sistema.
+- Las cuantizaciones de 3 y 4 bits introducen perdida de calidad respecto al BF16; en tareas de razonamiento o codigo conviene validar IQ3_XXS e IQ4_XS antes de usarlas en produccion.
+- Los metadatos del Hub registran 56.376.690.560 parametros, cifra superior a la nomenclatura `35B`; debe tratarse como dato de repo agregado y no como parametros totales del modelo.
+- No hay informacion sobre sesgos, idiomas soportados distintos del ingles ni evaluaciones de alucinacion.
+- La longitud de contexto real no esta documentada; el ejemplo de llama.cpp usa 32768 tokens, pero no confirma el limite del modelo.
+- Para multimodalidad es necesario cargar el proyector `mmproj` ademas de los pesos; omitirlo desactiva la vision.
+- La licencia Apache 2.0 se hereda del modelo base; la model card indica que se incluye LICENSE, pero conviene verificar las condiciones del proyecto Qwen4 subyacente para uso comercial.
+- La cuantizacion UD-Q6_K_XL esta dividida en tres shards y debe apuntarse llama-server al shard `00001`.
+- Repositorio de 226,4 GB: el espacio en disco es un requisito practico si se quieren probar varias cuantizaciones.
 
 ## Enlaces
-
-- Ficha de la cuantización en Hugging Face: https://huggingface.co/tuhoiisa/Qwen4-35B-A3B-Genesis-UD-GGUF
-- Pesos BF16 de partida: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF
-- Modelo oficial de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Herramientas Unsloth Dynamic v3.1: https://github.com/unslothai/unsloth
+- Hugging Face: https://huggingface.co/tuhoiisa/Qwen4-35B-A3B-Genesis-UD-GGUF
+- Modelo base: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF
+- Arquitectura base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Perfiles Unsloth Dynamic e imatrix: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Apoyo al autor: https://buymeacoffee.com/tuhoiisa

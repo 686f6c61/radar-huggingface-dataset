@@ -2,98 +2,100 @@
 
 ## Resumen
 
-`dtt-jp/sweet-ime-lite-assets` es un repositorio de activos (assets) para SweetIME Lite, un fork de teclado/IME japonés para Android 8.1 y ARMv7 con memoria muy limitada, orientado a terminales como AQUOS Keitai 3. No es un modelo en sentido estricto, sino un paquete de dos ficheros listos para distribuir: un diccionario ligero derivado de Mozc y un reranker de conversión kana-kanji (ZenzLite v2) repackado a partir de `Miwa-Keita/zenz-v3.1-xsmall`.
+`dtt-jp/sweet-ime-lite-assets` no es un modelo de lenguaje en sentido estricto, sino un repositorio de recursos auxiliares (diccionarios y copias de pesos) para SweetIME Lite, un IME japonés (conversor kana-kanji) orientado a terminales Android 8.1/ARMv7 con poca memoria, como el AQUOS Keitai 3. Lo mantiene el usuario dtt-jp y deriva del modelo base `Miwa-Keita/zenz-v3.1-xsmall`.
 
-El problema que resuelve es la conversión kana-kanji en hardware con pocos recursos: la suma de ambos ficheros es de 30,03 MB y el proceso completo cabe en ~50 MiB de RSS en un host x86_64. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su tamaño de repo reportado por Hugging Face es de 0,0 GB (los activos se distribuyen mediante los ficheros enlazados).
+El repositorio aloja principalmente tres diccionarios en formato `SWDICT02` derivados del diccionario OSS de Mozc, filtrados por coste de palabra y comprimidos mediante co-clustering de etiquetas POS. Además, conserva copias byte a byte idénticas de modelos ZenzLite cuantizados en formato `SWZENZ02` (`.swz`) para no romper versiones antiguas de la aplicación; las versiones actuales se han movido a repositorios dedicados dentro de la colección SweetIME Lite.
 
-El componente principal es un modelo XSmall de Zenz v3.1 cuantizado a IQ4_XS en todas las matrices, con matriz de embeddings (`wte`) compartida y longitud de contexto de 384 posiciones, en un formato propietario denominado `SWZENZ02`. La licencia del repositorio es CC BY-SA 4.0, mientras que el diccionario derivado de Mozc queda bajo Apache-2.0.
+Su relevancia es acotada y de nicho: sirve como fuente de verdad para las descargas de la app (verificación SHA-256 integrada) y como punto de entrada documentado a los modelos cuantizados ZenzLite. El tamaño total del repositorio es de 0,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autoregresivo (derivado de zenz-v3.1-xsmall), reranker de conversión kana-kanji |
-| Parametros totales | no disponible (no indicado en la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 384 posiciones (`n_positions=384`) |
-| Tipos de cuantizacion | IQ4_XS en todas las matrices, con `wte` compartida |
-| Idiomas soportados | Japones (`ja`) |
-| Licencia | CC BY-SA 4.0 (repositorio y modelo derivado); diccionario bajo Apache-2.0 |
-| Formato de pesos | `SWZENZ02` (modelo, empaquetado como `.swz`); `.dict` binario para el diccionario |
+| Arquitectura | No es un modelo de red neuronal propio; repositorio de diccionarios y copias de modelos ZenzLite derivados de `Miwa-Keita/zenz-v3.1-xsmall` (arquitectura del base no disponible en la información) |
+| Parametros totales | No disponible (los modelos base ZenzLite se etiquetan como "xsmall" y "sweet-zenz small", sin cifras) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ4 (IQ4XS / IQ4 wte, con variantes p192 y p384), mixta Q8 wte; diccionarios `SWDICT02` cuantizados por filtrado de coste y co-clustering POS |
+| Idiomas soportados | Japonés (ja) |
+| Licencia | CC BY-SA 4.0 para el repositorio; diccionarios `SWDICT02` y `d7000_k1024r.dict` bajo Apache-2.0; modelo heredado `.swz` bajo CC BY-SA 4.0 |
+| Formato de pesos | `.swz` (formato propietario `SWZENZ02`), `.dict` (formato `SWDICT02`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo de reranking parte de `Miwa-Keita/zenz-v3.1-xsmall`, un transformer de la familia Zenz v3.1 para conversión kana-kanji. La modificación aplicada en este repositorio es de despliegue, no de entrenamiento: todas las matrices se cuantizan a IQ4_XS, se comparte la matriz de embeddings `wte`, se recorta el contexto a 384 posiciones y se repacka todo en el formato `SWZENZ02`, optimizado para el motor de inferencia embebido de SweetIME Lite. No se describe en la model card ningún reentrenamiento, ajuste fino adicional ni etapa de RLHF/DPO tras el modelo base.
+El repositorio en sí no contiene un modelo entrenado: agrupa activos. Por un lado, tres diccionarios `SWDICT02` (y un diccionario heredado `d7000_k1024r.dict`) derivados del diccionario OSS de Mozc, filtrados por coste de palabra para cubrir distintos presupuestos de memoria (509.260, 148.069 y ~74.000 palabras) y comprimidos con co-clustering de etiquetas POS. Se muestran tamaños de archivo entre 2.171.528 y 14.175.519 bytes (el heredado llega a 17.242.768 bytes).
 
-El diccionario `d7000_k1024r.dict` es un componente separado: parte del diccionario OSS de Mozc, lo filtra a las 509.260 entradas con `cost <= 7000` y lo comprime mediante co-clustering por categoría gramatical (1.015 clústeres y una matriz de conexión de 2,06 MB). El conjunto funciona como un sistema híbrido diccionario + modelo neuronal de reranking.
+Por otro lado, el repositorio conserva copias de los modelos ZenzLite v3 cuantizados (`v3_xsmall-iq4wte-p192.swz` de 12.394.176 bytes y `v3_sweetzenz-iq4wte-p384.swz` de 49.399.232 bytes) para compatibilidad con versiones v3.0.0–v3.0.2. Esos modelos se derivan del base `Miwa-Keita/zenz-v3.1-xsmall` y se publican ahora en repositorios dedicados. No se documentan en la información disponible la arquitectura interna, el número de tokens de entrenamiento ni técnicas de ajuste (RLHF/DPO) del modelo base.
 
 ## Capacidades
 
-- Conversión kana-kanji (IME japonés) como reranker sobre candidatos proporcionados por el diccionario.
-- Generación de texto y probabilidades por token en el contexto de la tarea de conversión, con ventana de 384 posiciones.
-- Uso en Android 8.1 / ARMv7 con bajo consumo de memoria (perfil de ~49 MiB de RSS reportado en host x86_64).
-- Empaquetado orientado a propósito: un único fichero `.swz` y un único `.dict` con SHA-256 público.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento explícito.
-- Soporte multilingüe: únicamente japonés.
+- Conversión kana-kanji para IME japonés (predicción de candidatos en entrada de texto).
+- Diccionarios de distinto tamaño (estándar, ligero y ultraligero) para seleccionar según presupuesto de memoria.
+- Modelos cuantizados ZenzLite optimizados para dispositivos Android 8.1 / ARMv7 con poca RAM.
+- Variantes con distinta precisión: IQ4XS, IQ4 wte (p192/p384) y mixta Q8 wte.
+- Verificación de integridad mediante SHA-256 en las descargas in-app y en el script de build.
+- No se documentan capacidades generales de generación de texto, razonamiento, tool calling, agentes o visión más allá del propósito específico de IME.
 
 ## Casos de uso
 
-- Teclado japonés en terminales de gama baja o feature phones: integrar el diccionario y el modelo `.swz` en SweetIME Lite para conversión kana-kanji con memoria muy reducida (suma de 30,03 MB), apto para Android 8.1 y ARMv7.
-- Reemplazo de IMEs pesados en dispositivos con poca RAM: el perfil de ~49 MiB de RSS permite ejecutar el IME en paralelo a otras aplicaciones sin agotar el presupuesto de memoria.
-- Evaluación de calidad de conversión kana-kanji con AJIMEE-Bench (JWTD_v2/v1, 200 casos): el repositorio publica Acc@1 de 70,50 %, Mean MinCER de 4,55 % y Top-5 de 81,0 %, útil como referencia reproducible en integraciones internas.
-- Pipelines de descarga y verificación: `scripts/fetch-assets.sh` con `ASSETS_BASE_URL` y hashes SHA-256 permite construir una cadena de suministro reproducible (por ejemplo, en GitHub Actions).
-- Prototipado de autonomía offline: el modelo y el diccionario funcional sin red, de modo que se pueden integrar en entornos aislados o con conectividad intermitente.
-- Investigación y experimentación con cuantización IQ4_XS en modelos pequeños de conversión japonesa: el repack a `SWZENZ02` sirve de caso de estudio para reducir tamaño de artefacto manteniendo una tasa razonable de acierto.
+- Integración en SweetIME Lite: la aplicación descarga diccionarios y modelos desde estos repositorios con verificación SHA-256, permitiendo seleccionar el diccionario estándar, ligero o ultraligero según el terminal.
+- Terminales de baja memoria (AQUOS Keitai 3, Snapdragon 210, Android 8.1): los modelos ZenzLite cuantizados y los diccionarios ultrafiltrados encajan en el presupuesto de RAM del dispositivo.
+- Compatibilidad con versiones antiguas (v3.0.0–v3.0.2): las copias byte a byte de los `.swz` mantienen funcionando instalaciones anteriores que aún apuntan a este repositorio.
+- Script de construcción reproducible: `scripts/fetch-assets.sh` permite obtener diccionarios y modelos desde un base URL configurable (`ASSETS_BASE_URL`), útil en pipelines de compilación del APK.
+- Distribución de diccionarios derivados de Mozc: el filtrado por coste y la compresión por co-clustering POS ofrecen un diccionario japonés más pequeño que el original para entornos restringidos.
+- Evaluación/eción de configuraciones de cuantización: las distintas variantes (IQ4XS, IQ4 wte, Q8 wte, sweet-zenz small) permiten comparar precisión frente a tamaño de archivo (puntuaciones AJIMEE-Bench documentadas entre 71,0% y 81,5%).
 
 ## Benchmarks y rendimiento
 
-Evaluación con AJIMEE-Bench (`JWTD_v2/v1`, 200 casos completos, en host x86_64):
+Se han publicado puntuaciones de AJIMEE-Bench (200 ítems, medidos en x86_64, con `sw02_d7000_k1024r.dict`) para las variantes de modelo en sus repositorios dedicados:
 
-| Metrica | Valor |
-|---|---|
-| Acc@1 | 70,50 % (141/200) |
-| Mean MinCER | 4,55 % |
-| Top-5 | 81,0 % |
-| Top-10 | 83,0 % |
-| MRR@10 | 0,743 |
-| Host Peak RSS | ~48,9–49,9 MiB |
+| Modelo (repositorio dedicado) | Cuantización | Tamaño (bytes) | AJIMEE-Bench 200 |
+|---|---|---:|---:|
+| `DTT-JP/zenzlite-v3-xsmall-iq4xs` (baseline) | IQ4 wte, p192 | 12.394.176 | 71,0% |
+| `DTT-JP/zenzlite-v3-xsmall-iq4xs` (optimizado w3_apf) | IQ4XS, p192, imatrix | 12.394.176 | 72,0% (KL −12,0%) |
+| `DTT-JP/zenzlite-v3-xsmall-q8wte` | mixta Q8 wte, p192 | 14.026.176 | 72,5% |
+| `DTT-JP/zenzlite-v3-sweetzenz-small-iq4xs` | IQ4 wte, p384 | 49.399.232 | 81,5% |
 
-No se han publicado mediciones en dispositivo (AQUOS Keitai 3 con Snapdragon 210 / Android 8.1), según la propia model card.
+No se han publicado mediciones de memoria o latencia en dispositivo (AQUOS Keitai 3, Snapdragon 210, Android 8.1) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el perfil de ejecución medido es de ~48,9–49,9 MiB de RSS en x86_64; en el móvil no se ha verificado.
-- GPU recomendadas: no se requiere GPU; el diseño apunta a CPU ARMv7.
-- Cabe en cualquier dispositivo actual por consumo de memoria, siempre que disponga de almacenamiento para los 30,03 MB de activos.
-- Opciones de despliegue: motor embebido de SweetIME Lite con cargador para `.dict` y `.swz` (`SWZENZ02`). No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles (no medidos en dispositivo).
+- VRAM/Host: no se documentan requisitos específicos de VRAM; los tamaños de archivo de los modelos cuantizados van de ~12,4 MB a ~49,4 MB.
+- GPU recomendadas: no disponible. El objetivo declarado son terminales Android 8.1 / ARMv7 de baja memoria (p. ej., Snapdragon 210).
+- Cabida en consumer GPU: prácticamente irrelevante dado el tamaño (12–49 MB), pero no hay cifras de memoria en ejecución.
+- Opciones de despliegue: integración en la app SweetIME Lite vía descarga con SHA-256 y `scripts/fetch-assets.sh` para construcción; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (los formatos `.swz`/`.dict` son propietarios).
+- Latencia y throughput: no medidas; las puntuaciones AJIMEE-Bench son de calidad, no de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Licencia | Idiomas | Disponibilidad |
-|---|---|---|---|---|---|
-| `dtt-jp/sweet-ime-lite-assets` | Repack cuantizado + diccionario | 384 posiciones | CC BY-SA 4.0 / Apache-2.0 | `ja` | Hugging Face + GitHub |
-| `Miwa-Keita/zenz-v3.1-xsmall` | Modelo base original | no disponible | CC BY-SA 4.0 | `ja` | Hugging Face |
-| Mozc (diccionario OSS) | Diccionario | no aplica | Apache-2.0 | `ja` | GitHub |
+| Aspecto | sweet-ime-lite-assets | zenz-v3.1-xsmall (base) | Mozc OSS dictionary |
+|---|---|---|---|
+| Tipo | Repositorio de diccionarios y copias de modelos | Modelo base | Diccionario OSS Kana-kanji |
+| Tamaño | 0,1 GB (repo) | No disponible | No disponible |
+| Licencia | CC BY-SA 4.0 / Apache-2.0 (por archivo) | No disponible | Apache-2.0 (según se cita) |
+| Contexto | No disponible | No disponible | No aplica |
+| Idiomas | ja | ja | ja |
+| Uso | IME japonés Android de baja memoria | Base de ZenzLite | Base del que derivan los diccionarios |
 
-No se dispone de comparativas cuantitativas entre estos tres elementos en la información proporcionada más allá de la relación de derivación.
+No se dispone de datos de rendimiento de los comparables para contrastar; la única métrica cuantitativa documentada son las puntuaciones AJIMEE-Bench de los ZenzLite derivados.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo autónomo: requiere el cliente SweetIME Lite para cargar `.dict` y `.swz` en el formato `SWZENZ02`; no es portable a otros motores.
-- Solo cubre japonés; no apto para tareas multilingües.
-- Ventana de contexto fija en 384 posiciones, insuficiente para historiales largos de conversación.
-- La cuantización IQ4_XS introduce error de cuantización; las métricas de calidad publicadas (Acc@1 70,50 %) son las únicas disponibles, y solo sobre 200 casos del AJIMEE-Bench.
-- Sin mediciones en dispositivo objetivo (Snapdragon 210 / Android 8.1); latencia y RAM reales en el terminal no están verificadas.
-- Licencia CC BY-SA 4.0 en el modelo derivado: obliga a atribución y a compartir mejoras bajo la misma licencia, por lo que afecta a productos comerciales que modifiquen el modelo. El diccionario queda bajo Apache-2.0, con obligaciones independientes.
-- El repositorio reporta 0 descargas y 0 likes en la fecha de consulta; se trata de un proyecto reciente (12 de diciembre de 2026) sin adopción pública registrada.
-- Riesgo de alucinación relevante en IME: el reranker puede preferir candidatos plausibles sobre la lectura literal correcta, especialmente con nombres propios o vocabulario fuera del diccionario filtrado a `cost <= 7000`.
+- No es un modelo de lenguaje general: limitado a conversión kana-kanji/IME japonés.
+- Coexistencia de licencias: el repo se marca CC BY-SA 4.0, pero los diccionarios y el `d7000_k1024r.dict` son Apache-2.0; es necesario respetar la atribución y ShareAlike según corresponda.
+- Copias heredadas en el repositorio: para nuevas descargas debe usarse la colección SweetIME Lite y los repositorios dedicados; las copias aquí se mantienen solo por compatibilidad.
+- No se han verificado mediciones en dispositivo real (AQUOS Keitai 3 / Snapdragon 210 / Android 8.1): memoria y latencia en hardware objetivo son desconocidas.
+- El modelo base `Miwa-Keita/zenz-v3.1-xsmall` no aporta en la información disponible detalles sobre sesgos, alucinación o límites de contexto; no se pueden evaluar desde este repositorio.
+- Formato propietario (`SWZENZ02`/`SWDICT02`): no es directamente utilizable en stacks estándar (llama.cpp, vLLM, etc.) sin conversión, que no se documenta.
+- Descargas y likes del repositorio son 0 en el momento consultado, lo que indica un uso muy temprano o limitado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dtt-jp/sweet-ime-lite-assets
-- URL corta para descarga de assets: https://hf.co/DTT-JP/sweet-ime-lite-assets/resolve/main
+- Repositorio en Hugging Face: https://huggingface.co/dtt-jp/sweet-ime-lite-assets
+- Colección SweetIME Lite: https://huggingface.co/collections/dtt-jp/sweetime-lite-6b2e3657d9826b02a58eca7a
+- Proyecto SweetIME Lite (GitHub): https://github.com/DTT-JP/sweet-ime-lite
 - Modelo base: https://huggingface.co/Miwa-Keita/zenz-v3.1-xsmall
-- Repositorio del cliente SweetIME Lite: https://github.com/DTT-JP/sweet-ime-lite
-- Fork original: https://github.com/frost-1256/sweet-ime
-- Diccionario Mozc: https://github.com/google/mozc
+- Repositorio dedicado (xsmall IQ4XS): https://huggingface.co/DTT-JP/zenzlite-v3-xsmall-iq4xs
+- Repositorio dedicado (xsmall Q8 wte): https://huggingface.co/DTT-JP/zenzlite-v3-xsmall-q8wte
+- Repositorio dedicado (sweet-zenz small): https://huggingface.co/DTT-JP/zenzlite-v3-sweetzenz-small-iq4xs
+- Mozc OSS dictionary: https://github.com/google/mozc

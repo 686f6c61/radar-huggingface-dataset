@@ -2,92 +2,98 @@
 
 ## Resumen
 
-hyperNix.4.0.1-nano-core-hf es la copia en formato Transformers de hyperNix.4.0.1-nano-core, un modelo de lenguage muy pequeno de 3,48 millones de parametros desarrollado por el usuario ray0rf1re y entrenado desde cero con el framework propio HyperNix (arquitectura HyperNix0xV3). Surge como continuacion del modelo base ray0rf1re/hyperNix.4-nano-core mediante preentrenamiento continuado sobre unos 1.460 millones de tokens adicionales, con un presupuesto de contexto de 1.664 tokens por ejemplo y 212.992 tokens por paso.
+hyperNix.4.0.1-nano-core-hf es la copia en formato Transformers del modelo hyperNix.4.0.1-nano-core, un pequeno modelo de lenguaje de 3,48 millones de parametros desarrollado por ray0rf1re dentro de la familia HyperNix. Se trata de un modelo de investigacion entrenado desde cero con la arquitectura propietaria HyperNix0xV3 y el framework hypernix, y esta pensado como banco de pruebas para experimentos de entrenamiento de bajo coste en hardware domestico.
 
-El modelo esta orientado a generacion de texto conversacional en ingles y es un experimento de investigacion: su propia model card advierte de que produce hechos erroneos, codigo roto y aritmetica incorrecta, y que no ha recibido ajuste de seguridad. Su relevancia es limitada fuera del ambito academico o de prototipado, pero resulta interesante como ejemplo reproducible de entrenamiento desde cero en una unica GPU consumer (GTX 1080 de 8 GB) con logs de TensorBoard publicados.
+El modelo parte de ray0rf1re/hyperNix.4-nano-core y ha recibido un entrenamiento continuo adicional de aproximadamente 1.460 millones de tokens durante 64,5 horas sobre una NVIDIA GeForce GTX 1080 de 8 GB. Su contexto es de solo 1664 tokens, una ventana reducida que limita el uso a tareas muy acotadas. Esta disponible exclusivamente en ingles y bajo una licencia no estandar (MITNC-1.0) que se presenta como source-available pero no aprobada por la OSI.
 
-La distribucion se realiza con la libreria hypernix 0.73.3 y requiere `trust_remote_code=True` al cargarse como modelo Transformers. La licencia MITNC-1.0 es source-available pero no aprobada por la OSI, e incluye exclusiones explicitas para Anthropic y sus afiliados.
+Su relevancia es fundamentalmente experimental: documenta de forma transparente todo el proceso de entrenamiento (presupuesto de datos por fuente, hiperparametros, curvas de perdida) y permite reproducir experimentos de entrenamiento continuo a escala muy pequena. No esta destinado a aplicaciones en produccion ni compite con modelos de lenguaje de uso general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HyperNix0xV3 (transformer, codigo personalizado) |
+| Arquitectura | HyperNix0xV3 (transformer autoregresivo de implementacion propia, custom_code) |
 | Parametros totales | 3.481.172 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.664 tokens (contexto de entrenamiento) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | 1664 tokens |
+| Tipos de cuantizacion | no disponible en la informacion (pesos en float32; soporte GGUF no confirmado) |
 | Idiomas soportados | ingles (en) |
-| Licencia | MITNC-1.0 (LicenseRef-MITNC-1.0, source-available, no OSI) |
-| Formato de pesos | safetensors |
+| Licencia | MITNC-1.0 (LicenseRef-MITNC-1.0; source-available, no aprobada por la OSI) |
+| Formato de pesos | safetensors (libreria hypernix; copia Transformers con custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura HyperNix0xV3 implementada en el framework HyperNix 0.73.3, con pesos en safetensors y codigo personalizado (`custom_code`). Se trata de un modelo denso de 3,48 millones de parametros entrenado en precision fp32 sobre una NVIDIA GeForce GTX 1080 de 8 GB, con un Intel Core i7-7700 y 32 GB de RAM, usando PyTorch 2.14.1 con CUDA 12.6. El optimizador es PressureCookerV7 balanced con momento en fp32 y un LR pico de 0,0002, durante 6.855 pasos y 64,5 horas de entrenamiento (2,69 dias).
+El modelo emplea la arquitectura propietaria HyperNix0xV3 implementada en el framework hypernix (version 0.73.3), con una ventana de contexto de 1664 tokens y un lote efectivo de 212.992 tokens por paso. Aunque la model card no detalla los componentes internos de la arquitectura (tipo de atencion, normalizacion o capas), la etiqueta hypernix_native y el uso de custom_code indican que requiere ejecutar codigo propio del autor y que los pesos no estan en un formato estandar de transformers. Los parametros se almacenan en float32.
 
-La fase de preentrenamiento continuado consumio 1.460.060.160 tokens en streaming repartidos entre wikimedia/wikipedia (510.057.600 tokens), openbmb/UltraData-Math (450.000.512), nvidia/Nemotron-Math-v2 (300.000.896) y QuixiAI/open-instruct-uncensored (200.001.152); Abirate/english_quotes tenia un presupuesto de 10 millones pero se consumieron 0 tokens. El modelo base previo se entreno ademas con fineweb-edu, AO3-2020, Stack v3 y Nemotron-Pretraining-SFT-v1. La perdida de validacion bajo de 3,603 a 2,817 durante esta etapa. No se documenta RLHF, DPO ni ninguna innovacion tecnica de decodificacion o atencion.
+El entrenamiento continuo se realizo con el optimizador PressureCookerV7 balanced con momentum en fp32 y un pico de learning rate de 0,0002, durante 6.855 pasos y 1.460.060.160 tokens, repartidos entre wikimedia/wikipedia (510 M), openbmb/UltraData-Math (450 M), nvidia/Nemotron-Math-v2 (300 M) y QuixiAI/open-instruct-uncensored (200 M), con un presupuesto de 10 M para Abirate/english_quotes del que no se consumio nada. La perdida en held-out bajo de 3,603 a 2,817. El modelo base habia sido entrenado ademas sobre fineweb-edu, AO3-2020, Stack v3 y Nemotron-Pretraining-SFT-v1. No se reporta RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles con decodificacion por muestreo (temperature 0,7 en los ejemplos publicados).
-- Formato conversacional basico, con plantilla de chat minima o no documentada.
-- Exposicion como pipeline `text-generation` en Transformers (con `trust_remote_code=True`).
-- Generacion de codigo y matematicas solo de forma muy limitada y con errores frecuentes, segun los propios ejemplos del autor.
-- No dispone de tool calling, function calling, modo agente, vision, audio, thinking mode ni capacidades multilingues.
-- Registro de entrenamiento con TensorBoard en la carpeta `runs/` del repositorio.
+- Generacion de texto autoregresiva en ingles.
+- Conversacion basica multi-turno (pipeline text-generation, tag conversational).
+- Continuacion de texto y completado de prompts.
+- Exposicion a datos matematicos procedentes de UltraData-Math y Nemotron-Math-v2, aunque los resultados de aritmetica son pobres.
+- Datos de instrucciones sin censura (QuixiAI/open-instruct-uncensored), sin ajuste de seguridad posterior.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Multilingue: no, solo ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de pipelines de generacion de texto en entornos de investigacion: sirve para validar infraestructura de carga con `hypernix.wrap.from_pretrained` y la integracion con Transformers en un modelo de menos de 4 millones de parametros que cabe en cualquier GPU.
-- Estudio academico de entrenamiento desde cero: los logs de TensorBoard y la curva de perdida publicada (de 3,603 a 2,817 en validacion) permiten reproducir y analizar el efecto de mezclas de datos matematicos y de instrucciones en modelos muy pequenos.
-- Pruebas de bajo coste de decodificacion y muestreo: al ser un modelo de 3,48 M de parametros, resulta adecuado para experimentar con temperaturas, longitudes de generacion y latencias en entornos de desarrollo locales.
-- Educacion en arquitecturas de transformers: el codigo HyperNix0xV3 y los scripts de entrenamiento publicados permiten ilustrar el ciclo completo de preentrenamiento con un presupuesto de computo minimo (una GTX 1080).
-- Pruebas de seguridad y evaluacion de sesgos en modelos no alineados: sirve como caso de estudio de las salidas de un modelo sin ajuste de seguridad entrenado parcialmente con un dataset de instrucciones sin censura.
-- Validacion de licencias y cumplimiento: modelo de prueba para evaluar flujos de revision de licencias source-available con clausulas de exclusion (MITNC-1.0) en organizaciones que gestionan modelos propietarios.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion, analisis factual ni matematicas, dado que el propio autor documenta errores sistematicos en esos dominios.
+- Investigacion sobre entrenamiento desde cero: el modelo sirve como referencia reproducible para experimentar con arquitecturas propias (HyperNix0xV3) y comparar hiperparametros en GPUs de gama domestica, gracias a la documentacion completa del presupuesto de tokens e hiperparametros.
+- Entrenamiento continuo a escala reducida: la disponibilidad del modelo base ray0rf1re/hyperNix.4-nano-core permite validar pipelines de continued pretraining con presupuestos de datos de cientos de millones de tokens.
+- Pruebas de integracion de frameworks personalizados: util para desarrolladores que quieran verificar el funcionamiento de la libreria hypernix y la carga de modelos con custom_code y trust_remote_code=True en Transformers.
+- Benchmarking de harnesses de evaluacion: los scripts de lm-evaluation-harness y AxiomicLabs' ArithMark documentados permiten usarlo como caja de arena para validar evaluaciones locales en modelos de juguete.
+- Educacion y docencia: un modelo de 3,48 M de parametros ejecutable en CPU o en cualquier GPU permite ilustrar conceptos de tokenizacion, entrenamiento y evaluacion sin infraestructura de gran escala.
+- Experimentos de investigacion sobre sesgos y contaminacion de datos: el modelo esta entrenado con fuentes conocidas (wikipedia, datasets matematicos, instrucciones sin censura) y sin ajuste de seguridad, lo que lo hace util para estudiar el efecto de cada fuente en el comportamiento.
 
 ## Benchmarks y rendimiento
 
-La model card indica explicitamente: "Benchmarks have not finished yet." No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados zero-shot, float32, con lm-evaluation-harness (acc_norm) y los scripts ArithMark de AxiomicLabs, ejecutados localmente mediante hypernix.wrap:
+
+| Modelo | Int Index | HellaSwag | ARC-E | ARC-C | PIQA | ArithMark-4 | AM-3 | AM-2 |
+|---|---|---|---|---|---|---|---|---|
+| hyperNix.4.0.1-nano-core | n/a | 26,83 | 31,36 | 21,42 | 53,70 | n/a | 27,80 | n/a |
+| hyperNix.4.0.1-nano | n/a | 26,99 | 33,46 | 22,10 | 53,70 | n/a | 28,70 | n/a |
+| hyperNix.4-nano-core | n/a | 26,75 | 32,49 | 20,73 | 55,66 | n/a | 28,40 | n/a |
+| hyperNix.4-nano | n/a | 26,41 | 31,99 | 22,10 | 55,06 | n/a | 29,20 | n/a |
+
+Los valores son coherentes con un modelo de 3,48 M de parametros: el rendimiento en HellaSwag, ARC y PIQA esta proximo al azar o solo ligeramente por encima, y las columnas Int Index, ArithMark-4 y AM-2 no reportan datos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32, dado que los pesos ocupan unos 13,9 MB (3.481.172 parametros x 4 bytes) mas las activaciones y el activador; el requisito real dependera del contexto y del framework.
-- GPU recomendadas: cualquier GPU consumer o integrada con al menos 1 GB de VRAM; el propio entrenamiento se realizo en una GTX 1080 de 8 GB.
-- Cabe ampliamente en GPU consumer: GTX 1080, RTX 3060, RTX 4090, e incluso CPU con suficiente RAM.
-- Opciones de despliegue: libreria hypernix 0.73.3 (metodo recomendado, `hypernix.wrap`), Transformers con `trust_remote_code=True`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; para 3,48 M de parametros se espera una generacion muy rapida en cualquier GPU moderna, pero no hay medidas publicadas.
+- VRAM estimada para inferencia: inferior a 100 MB en float32 para 3,48 M de parametros (mas overhead del entorno), facilmente ejecutable en CPU.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM, incluida la GTX 1080 usada para entrenar; el modelo tambien se ejecuta en CPU.
+- GPU de consumo: cabe con holgura en cualquier GPU de consumo, tanto integradas como dedicadas (GTX 1080, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: libreria hypernix (pip install "hypernix[wrap]==0.73.3") y Transformers mediante trust_remote_code=True; vLLM, llama.cpp, Ollama y TGI no estan confirmados en la documentacion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la informacion proporcionada mas alla del modelo base ray0rf1re/hyperNix.4-nano-core, del que este es una continuacion.
+| Modelo | Parametros | Contexto | HellaSwag | PIQA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| hyperNix.4.0.1-nano-core-hf | 3,48 M | 1664 | 26,83 | 53,70 | MITNC-1.0 (source-available) | Hugging Face, carga con custom_code |
+| hyperNix.4.0.1-nano | no disponible | no disponible | 26,99 | 53,70 | MITNC-1.0 | Hugging Face |
+| hyperNix.4-nano-core | no disponible | no disponible | 26,75 | 55,66 | no disponible | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| hyperNix.4.0.1-nano-core | 3.481.172 | 1.664 tokens | MITNC-1.0 | Este modelo; preentrenamiento continuado |
-| hyperNix.4-nano-core | no disponible | no disponible | no disponible | Modelo base, entrenado con fineweb-edu, AO3-2020, Stack v3 y Nemotron-Pretraining-SFT-v1 |
-
-No disponible para otros modelos de la misma categoria.
+No se dispone de datos en la informacion proporcionada para comparar con modelos de terceros de tamano equivalente (por ejemplo, variantes de GPT-2 pequeno o TinyStories), dado que los benchmarks publicados solo cubren la propia familia hyperNix. Los resultados dentro de la familia son practicamente indistinguibles entre versiones.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion muy pequeno: el autor advierte de hechos erroneos, codigo roto y aritmetica deficiente. Los ejemplos publicados muestran repeticiones y errores evidentes (p. ej. respuestas sin sentido a "What is 12 + 30?").
-- Sin ajuste de seguridad: puede generar contenido inapropiado o sesgado; no debe exponerse directamente a usuarios finales.
+- Sesgos conocidos: no se documentan sesgos, pero el entrenamiento con web, matematicas e instrucciones sin censura sin ajuste posterior implica probabilidad de generar contenido sesgado o inapropiado.
+- Riesgo de alucinacion muy alto: los ejemplos no editados en la model card muestran salidas repetitivas, incoherentes y codigo incorrecto; la propia autora advierte de hechos erroneos, codigo roto y aritmetica deficiente.
+- Contexto de 1664 tokens, muy reducido para tareas reales.
 - Solo ingles; no hay soporte multilingue.
-- Contexto de entrenamiento limitado a 1.664 tokens, lo que restringe tareas que requieran memoria larga.
-- Licencia MITNC-1.0: no es una licencia open source aprobada por la OSI, es source-available, y excluye explicitamente a Anthropic, PBC y afiliados. Ademas reserva derechos de text-and-data-mining contra esas partes. Revisar el archivo LICENSE antes de cualquier uso comercial.
-- Los datasets de entrenamiento conservan sus propias licencias y no quedan relicenciados por MITNC-1.0.
-- Requiere codigo personalizado (`custom_code`) para cargarse: revisar el codigo antes de ejecutarlo.
-- Riesgo alto de alucinacion y de generacion incoherente en produccion; no se recomienda su uso fuera de educacion, investigacion o prototipado.
+- Licencia MITNC-1.0: no es una licencia open source aprobada por la OSI; reserva derechos de text-and-data-mining contra partes excluidas (incluida Anthropic, PBC y afiliadas) y se presenta como source-available. Revisar el archivo LICENSE antes de cualquier uso.
+- Los datasets y el modelo base conservan sus propias licencias; la licencia del modelo no relicencia material de terceros.
+- Dependencia de codigo personalizado (custom_code / trust_remote_code=True) y de la libreria hypernix, lo que complica la portabilidad y el despliegue estandar.
+- No apto para produccion ni para aplicaciones donde se requiera precision factual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ray0rf1re/hyperNix.4.0.1-nano-core-hf
 - Modelo base: https://huggingface.co/ray0rf1re/hyperNix.4-nano-core
-- Copia original (referencia en la model card): ray0rf1re/hyperNix.4.0.1-nano-core
+- Copia nativa (formato hypernix): https://huggingface.co/ray0rf1re/hyperNix.4.0.1-nano-core
 - Licencia MITNC-1.0: https://github.com/the-shop/mitnc/blob/main/LICENSE
-- Dataset wikimedia/wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset openbmb/UltraData-Math: https://huggingface.co/datasets/openbmb/UltraData-Math
-- Dataset nvidia/Nemotron-Math-v2: https://huggingface.co/datasets/nvidia/Nemotron-Math-v2
-- Dataset QuixiAI/open-instruct-uncensored: https://huggingface.co/datasets/QuixiAI/open-instruct-uncensored
-- Dataset Abirate/english_quotes: https://huggingface.co/datasets/Abirate/english_quotes
+- Datasets: https://huggingface.co/datasets/wikimedia/wikipedia, https://huggingface.co/datasets/openbmb/UltraData-Math, https://huggingface.co/datasets/nvidia/Nemotron-Math-v2, https://huggingface.co/datasets/QuixiAI/open-instruct-uncensored, https://huggingface.co/datasets/Abirate/english_quotes

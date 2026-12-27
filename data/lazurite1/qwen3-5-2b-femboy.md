@@ -1,84 +1,80 @@
 # Lazurite1/Qwen3.5-2B-Femboy
 
 ## Resumen
+Lazurite1/Qwen3.5-2B-Femboy es un ajuste fino (finetune) mediante LoRA del modelo base Qwen/Qwen3.5-2B, publicado por el usuario Lazurite1 en Hugging Face. Se trata de un adaptador PEFT de 10,2 GB de tamaño de repositorio que también se distribuye en formato GGUF, orientado a generación de texto e image-text-to-text con un sesgo de estilo conversacional especifico.
 
-Qwen3.5-2B-Femboy es un ajuste fino (fine-tune) mediante LoRA del modelo base Qwen/Qwen3.5-2B, publicado por el usuario Lazurite1 en Hugging Face. El modelo se ha entrenado sobre el conjunto de datos RaspizdAI/femboy-10k y está orientado a generación de texto conversacional en ruso e inglés, con el pipeline declarado image-text-to-text, lo que apunta a un uso multimodal heredado del modelo base. La model card lo describe explícitamente como un finetune «no uncensored», es decir, sin un proceso de eliminación de contenido sensible.
+El modelo ha sido entrenado sobre el conjunto de datos RaspizdAI/femboy-10k, con soporte declarado para ruso (ru) e ingles (en). Segun la propia model card, el entrenamiento se realizo en una unica GPU RTX 5060 en 12 minutos, lo que indica un ajuste muy ligero sobre el modelo base mas que un reentrenamiento profundo.
 
-Su relevancia es limitada pero ilustrativa: se trata de un experimento de ajuste rápido (entrenado en una RTX 5060 en 12 minutos según el autor) que demuestra la facilidad de adaptar modelos pequeños con LoRA. La información pública disponible es muy escasa: no se detallan hiperparámetros, datasets de evaluación ni resultados de benchmarks, y el repositorio cuenta con 0 descargas y 0 likes en el momento de la consulta. A efectos prácticos, debe considerarse un modelo experimental de nicho más que una opción de producción.
+Su relevancia es limitada y de nicho: se trata de un experimento comunitario de bajo coste computacional que demuestra lo accesible que resulta hoy aplicar LoRA sobre modelos de 2B, pero no aporta mejoras generales de rendimiento frente a su base. La licencia es Apache 2.0 y el modelo se declara explicitamente como "no uncensored", es decir, con los filtros del modelo base preservados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-2B, con adaptador LoRA) |
-| Parametros totales | no disponible (el nombre sugiere ~2B, pero no hay confirmación en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo incluye archivos GGUF, sin detallar variantes) |
-| Idiomas soportados | ruso (ru) e ingles (en) |
+| Arquitectura | Transformer (base Qwen/Qwen3.5-2B) con adaptador LoRA/PEFT |
+| Parametros totales | No disponible (la model card no verifica el recuento; el modelo base se denomina Qwen3.5-2B) |
+| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuye en GGUF y formato PEFT/LoRA) |
+| Idiomas soportados | Ruso (ru), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) y GGUF; adaptador LoRA |
+| Formato de pesos | PEFT/LoRA y GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino por LoRA del base Qwen/Qwen3.5-2B, un transformer de la familia Qwen 3.5 con aproximadamente 2.000 millones de parametros nominales. Al tratarse de un adaptador PEFT, no se reentrenan los pesos completos del base: solo se han actualizado las matrices de bajo rango del LoRA, lo que explica el bajo coste de entrenamiento declarado (una RTX 5060 durante 12 minutos).
 
-La arquitectura corresponde a la del modelo base Qwen/Qwen3.5-2B, un transformer de la familia Qwen 3.5, sobre el que se ha aplicado un ajuste con LoRA (Low-Rank Adaptation). La model card indica que el entrenamiento se realizó sobre el dataset RaspizdAI/femboy-10k y que duró 12 minutos en una única GPU RTX 5060, lo que sugiere un ajuste ligero con hiperparámetros no publicados (rank, learning rate, épocas y precisión no disponibles).
-
-No se especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF, DPO o similares. Tampoco se detalla si el proceso preserva las capacidades multimodales originales del modelo base, aunque la etiqueta de pipeline image-text-to-text indica que se espera soporte de entrada de imagen y texto. El autor marca explícitamente el modelo como «not uncensored», lo que implica que no se ha aplicado ningún filtrado de contenido sensible durante el ajuste.
+El conjunto de datos de entrenamiento es RaspizdAI/femboy-10k, del que no se dispone de composicion detallada ni numero de tokens en la informacion proporcionada. La model card no indica si hubo etapas de RLHF, DPO u otro tipo de alineacion adicional; tampoco se documentan innovaciones tecnicas propias mas alla del uso de LoRA. El pipeline declarado es image-text-to-text, aunque el modelo base Qwen3.5-2B es de texto; no se detalla si el adaptador conserva capacidades multimodales reales.
 
 ## Capacidades
-
-- Generación de texto conversacional en ruso e inglés.
-- Posible soporte multimodal (entrada de imagen y texto) heredado del modelo base, según el pipeline declarado.
-- Ajuste de estilo o personalidad orientado al dataset femboy-10k.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento con etiquetas think: no disponible.
-- Capacidades de código, matemáticas o visión específica: no detalladas.
+- Generacion de texto en ruso e ingles, con estilo conversacional.
+- Ajuste de estilo orientado al dataset RaspizdAI/femboy-10k.
+- Pipeline declarado image-text-to-text (la model card no detalla hasta que punto se preservan las capacidades de vision del base).
+- Compatible con endpoints (tag endpoints_compatible), lo que facilita su despliegue en entornos de inferencia estandar.
+- Soporte de tool calling, function calling y agentes: no documentado en la informacion disponible.
+- Modo de razonamiento o thinking: no documentado en la informacion disponible.
+- Capacidades multilingues: solo ruso e ingles declarados.
 
 ## Casos de uso
-
-- Chatbot conversacional en ruso e inglés: el modelo puede emplearse en prototipos de conversación multi-turno con una personalidad ajustada al dataset de entrenamiento, siempre que el contexto requerido no exceda el del modelo base (no disponible).
-- Experimentación con fine-tunes de bajo coste: sirve como ejemplo reproducible de entrenamiento LoRA en una GPU consumer (RTX 5060) en minutos, útil para validar pipelines de ajuste antes de escalar a modelos mayores.
-- Investigación sobre estilos y personajes: el dataset femboy-10k lo hace adecuado para estudiar cómo el ajuste supervisado modifica el tono y la personalidad de un modelo base pequeño.
-- Generación de respuestas en entornos de pruebas internos: dado su tamaño reducido y licencia Apache 2.0, puede desplegarse en entornos de desarrollo sin restricciones de licencia para evaluar calidad conversacional.
-- Aplicaciones de imagen y texto (si el soporte multimodal se conserva): podría usarse para descripciones o diálogos condicionados por una imagen, aunque no hay evidencia publicada de su rendimiento en esta tarea.
-- Base para ablation studies: permite comparar el efecto de un ajuste LoRA corto frente al modelo Qwen/Qwen3.5-2B original en tareas de idioma ru/en.
+- Personajes conversacionales de nicho en ruso o ingles: el ajuste LoRA aporta un estilo concreto sobre el base Qwen3.5-2B, adecuado para bots de chat tematicos desplegados en entornos comunitarios.
+- Experimentacion con LoRA y despliegue en recursos limitados: el modelo sirve como referencia de como aplicar un adaptador de bajo coste sobre un base de 2B y distribuirlo en PEFT y GGUF.
+- Evaluacion de caveats de seguridad en finetunes comunitarios: permite comprobar si el ajuste ligero mantiene los filtros del base (la card lo califica como "not uncensored").
+- Prototipado rapido de asistentes conversacionales en local, dado que el modelo cabe en GPU de consumo al provenir de un base de 2B.
+- Integracion en pipelines de generacion de texto mediante endpoints compatibles (tag endpoints_compatible) para pruebas A/B frente al base.
+- Estudio academico de deriva de estilo tras un finetune de 12 minutos: util para medir cuanto cambio de comportamiento induce un LoRA rapido sobre un base pequeno.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 10,2 GB, lo que incluye pesos y posibles artefactos de entrenamiento; no se debe inferir de ello el tamaño del modelo ni la VRAM necesaria.
-- GPU recomendadas: no disponible. El entrenamiento se realizó en una RTX 5060 según el autor.
-- Viabilidad en GPU consumer: el nombre del modelo sugiere un tamaño de ~2B parámetros, lo que en principio cabría en GPUs consumer con cuantización, pero no hay confirmación oficial en la model card.
-- Opciones de despliegue: transformers (biblioteca declarada), GGUF (formato presente en el repo) y presumiblemente llama.cpp u Ollama para GGUF, aunque no se documenta.
+- La model card declara que el entrenamiento se realizo en una RTX 5060 en 12 minutos; la inferencia deberia ser igual o mas ligera, aunque no se publican cifras de VRAM.
+- VRAM estimada para inferencia: no disponible de forma oficial. Al tratarse de un adaptador LoRA sobre un base de aproximadamente 2B parametros nominales, es esperable que quepa en GPUs de consumo modernas, pero no se confirma en la informacion proporcionada.
+- GPUs recomendadas: no disponibles; el unico dato es la RTX 5060 usada para entrenamiento.
+- Cabe en GPU de consumo: presumiblemente si, dado que el base es de aproximadamente 2B y el repo incluye GGUF, pero no hay confirmacion oficial en la informacion disponible.
+- Opciones de despliegue: PEFT (libreria declarada), GGUF (formato presente en el repo), y endpoints compatibles. No se detallan flujos con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Lazurite1/Qwen3.5-2B-Femboy | no disponible (~2B según nombre) | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-2B (base) | ~2B (según nombre) | no disponible | Apache 2.0 | Hugging Face |
-| Otros fine-tunes LoRA de Qwen3.5-2B | no disponible | no disponible | Variable | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Lazurite1/Qwen3.5-2B-Femboy | no disponible (base Qwen3.5-2B) | no disponible | Apache 2.0 | Hugging Face, PEFT y GGUF | Finetune LoRA sobre Qwen3.5-2B |
+| Qwen/Qwen3.5-2B | no disponible en la informacion (base de 2B) | no disponible | Apache 2.0 (segun modelo base) | Hugging Face | Modelo base, mas generalista |
+| Otros finetunes LoRA de Qwen3.5-2B | no disponible | no disponible | depende | Hugging Face | No se dispone de datos concretos |
 
-No se dispone de datos de rendimiento comparativo entre el modelo ajustado y el modelo base ni frente a alternativas de la misma categoría.
+No se dispone de informacion de benchmarks comparebles para situar este finetune frente a otras variantes o al base.
 
 ## Limitaciones y advertencias
-
-- Model card extremadamente escasa: no hay hiperparámetros de entrenamiento, evaluación ni detalles del dataset.
-- El autor indica «Not uncensored», por lo que el modelo puede generar contenido sensible sin filtros; no es adecuado para aplicaciones expuestas a usuarios sin moderación adicional.
-- Riesgo de alucinación esperable en modelos de ~2B parámetros y en fine-tunes de nicho.
-- Idiomas limitados a ruso e inglés según la metadata; el rendimiento en castellano no está garantizado.
-- El pipeline declarado (image-text-to-text) no está verificado con ejemplos ni benchmarks.
-- Licencia Apache 2.0 permite uso comercial, pero el dataset de entrenamiento (RaspizdAI/femboy-10k) tiene su propia licencia y condiciones que deben revisarse antes de producción.
-- El modelo se creó en 2026-12-24 y tiene 0 descargas: no hay comunidad ni soporte.
-- No se puede asumir que conserve todas las capacidades del modelo base Qwen3.5-2B tras el ajuste.
+- Modelo de nicho: el ajuste responde a un dataset especifico (RaspizdAI/femboy-10k) y su comportamiento fuera de ese dominio no esta documentado.
+- Al ser un finetune rapido (12 minutos en una RTX 5060) de un adaptador LoRA de bajo rango, es previsible que el impacto sobre el rendimiento general sea minimo o nulo, pero no se aportan datos que lo confirmen.
+- La model card indica "not uncensored", de modo que se asume que mantiene alineacion del base; aun asi, no hay auditoria publica de seguridad.
+- Riesgo de alucinacion propio del base Qwen3.5-2B; no se documenta ninguna mitigacion adicional.
+- Soporte linguistico limitado a ruso e ingles; otros idiomas no estan garantizados.
+- No se documenta longitud de contexto, tool calling, agentes ni modo de razonamiento, por lo que no se recomienda su uso en produccion para tareas que dependan de estas capacidades.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales documentadas, salvo las obligaciones habituales de mantener avisos de licencia.
+- El tamanio del repositorio (10,2 GB) y la verificacion de parametros no se corresponden de forma evidente con el nombre del base; la propia Hugging Face advierte que el recuento de parametros no esta verificado.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Lazurite1/Qwen3.5-2B-Femboy
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Dataset: https://huggingface.co/datasets/RaspizdAI/femboy-10k
+- Paper, blog, repositorio o demo adicionales: no disponible

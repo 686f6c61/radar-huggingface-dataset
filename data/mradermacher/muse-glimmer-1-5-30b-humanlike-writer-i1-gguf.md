@@ -1,81 +1,83 @@
 # mradermacher/Muse-Glimmer-1.5-30B-Humanlike-Writer-i1-GGUF
 
 ## Resumen
+Muse-Glimmer-1.5-30B-Humanlike-Writer-i1-GGUF es un repositorio de cuantizaciones GGUF del modelo mmprotest/Muse-Glimmer-1.5-30B-Humanlike-Writer, una variante afinada para escritura de un modelo base abierto de aproximadamente 30 mil millones de parametros (27.854.794.240 reales segun los metadatos del Hub). Las cuantizaciones han sido generadas por mradermacher con el metodo imatrix (i1) y cubren un amplio rango de precision, desde IQ1_S en adelante.
 
-Muse-Glimmer-1.5-30B-Humanlike-Writer-i1-GGUF es una recopilacion de cuantizaciones GGUF publicada por mradermacher a partir del modelo base mmprotest/Muse-Glimmer-1.5-30B-Humanlike-Writer. Su proposito es facilitar la ejecucion local del modelo de 30B (27.854.794.240 parametros segun los metadatos del Hub) en hardware con VRAM limitada mediante una matriz completa de cuantizaciones de 1 a 6 bits, generadas con el metodo imatrix/weighted.
+El modelo esta orientado a tareas de escritura: redaccion creativa, copywriting, edicion, reescritura, parafraseo, correos, redes sociales y prosa conversacional. La variante se presenta como uncensored y procede de un proceso de destilacion y fine-tuning declarado en las etiquetas del repositorio.
 
-El modelo base esta orientado a escritura con estilo humano y conversacion, como indica su nombre, y el repositorio se publica bajo la etiqueta "conversational". La cuantizacion i1 de mradermacher es una de las series mas populares para llevar modelos grandes a llama.cpp, Ollama y otros runners compatibles con GGUF, por lo que esta release es relevante para quien quiera probar el modelo en estaciones de trabajo domesticas sin GPU de datacenter.
-
-No se dispone de informacion sobre la licencia, los idiomas soportados ni la arquitectura del modelo base en los datos proporcionados; el repo ocupa 23.5 GB y fue creado el 24 de diciembre de 2026.
+La publicacion aporta valor practico para despliegues locales: permite ejecutar un modelo de ~30B en hardware consumer mediante GGUF, con variantes optimizadas con imatrix que reducen el tamano manteniendo calidad razonable, y con soporte declarado para vLLM y SGLang en su variante bf16/safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27.854.794.240 (segun metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | No disponible |
+| Parametros totales | 27.854.794.240 (metadatos del Hub) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | Ingles (segun la model card: `language: en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1); safetensors y bf16 en el modelo base |
 
 ## Arquitectura y entrenamiento
+La informacion proporcionada no detalla la arquitectura interna (tipo de transformer, atencion, uso de MoE o SSM). Las etiquetas indican que es un modelo "vision" en su variante completa, con ficheros mmproj disponibles en el repositorio estatico, pero la model card de esta cuantizacion no describe la arquitectura ni datos de entrenamiento.
 
-No se han proporcionado detalles sobre la arquitectura del modelo base (tipo de transformer, uso de atencion linear, MoE, etc.), los datos de entrenamiento ni posibles fases de RLHF o DPO. La unica informacion tecnica disponible corresponde al proceso de cuantizacion: las cuantizaciones se han generado con el metodo imatrix/weighted, que utiliza una matriz de importancia para minimizar la degradacion de calidad en niveles bajos de bits (especialmente relevantes en las variantes IQ1, IQ2 e IQ3).
-
-El repositorio incluye una veintena de variantes de cuantizacion en el rango de 1 a 6 bits aproximadamente, lo que permite ajustar el modelo a distintos presupuestos de memoria. El tag `endpoints_compatible` sugiere que los ficheros pueden servirse mediante endpoints compatibles con la API de Hugging Face.
+Las etiquetas del repositorio mencionan distilacion, fine-tuning y el apelativo "humanlike writer", lo que sugiere un proceso de ajuste fino orientado a estilo de escritura humanizado, aunque no se aportan detalles sobre volumen de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto conversacional (tag "conversational").
-- Escritura con estilo humano ("Humanlike-Writer" en el nombre del modelo base), orientada a textos que eviten el estilo "IA".
-- No hay evidencia de soporte documentado de tool calling, vision, audio o modos de razonamiento extendido en la informacion disponible.
-- Multilingue: no disponible.
+- Generacion de texto en ingles para redaccion creativa y prosa.
+- Copywriting y redaccion de correos.
+- Edicion, reescritura y parafraseo de textos.
+- Redaccion para redes sociales (LinkedIn, Reddit).
+- Ficcion y narracion.
+- Conversacion multi-turno y chat.
+- Comportamiento "uncensored" segun etiquetas.
+- Capacidades de vision declaradas de forma indirecta ("This is a vision model") y ficheros mmproj en el repositorio estatico.
+- Soporte de despliegue via transformers, vLLM y SGLang (variante bf16).
 
 ## Casos de uso
-
-- Generacion de contenido editorial con estilo humano: el modelo puede redactar articulos, newsletters o posts de blog evitando las muletillas tipicas de modelos genericamente entrenados, segun indica su orientacion "Humanlike-Writer".
-- Asistencia a la escritura creativa: redaccion de relatos, dialogos y descripciones donde el tono natural es un criterio de calidad.
-- Prototipado conversacional local: gracias a las cuantizaciones GGUF desde IQ1 hasta Q6, se puede desplegar un chatbot de 30B en equipos de escritorio sin depender de API externas.
-- Reescritura y humanizacion de textos: pasar borradores generados por otros sistemas por el modelo para reducir marcas estilisticas artificiales.
-- Evaluacion comparativa de tecnicas de cuantizacion: el rango de variantes (Q2_K, IQ2, Q3_K, Q4_K, Q5_K, Q6_K) permite medir el impacto de la cuantizacion en la calidad del texto generado en una misma tarea.
-- Integracion en pipelines de generacion con llama.cpp u Ollama para aplicaciones internas de documentacion o redaccion asistida.
+- Asistente de redaccion local: montar el modelo con llama.cpp u Ollama y usarlo como ayudante de escritura privado sin salida de datos a servicios en la nube, gracias a las cuantizaciones ligeras (Q4_K_M en torno a 17 GB).
+- Generacion de correos profesionales: el modelo esta etiquetado para email writing y chat, por lo que puede reescribir borradores con un tono adecuado.
+- Copywriting para redes sociales: creación de publicaciones para LinkedIn y Reddit aprovechando el fine-tuning declarado.
+- Edicion y parafraseo de textos: mantener articulos o paginas reescribiendo para evitar duplicidad.
+- Escritura creativa y ficcion: generacion de relatos y desarrollo narrativo en un entorno local sin restricciones de servicio.
+- Prototipado de asistentes conversacionales en ingles: desplegando con llama.cpp server o vLLM para integrar via API.
+- Evaluacion de calidad de cuantizaciones: el repositorio incluye fichero imatrix y todo el rango de cuantizaciones para comparar precision frente a tamano.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia (aproximada segun el tamano del modelo y cuantizacion, sin contar el overhead de contexto):
-  - IQ1_S/IQ1_M: ~5-7 GB.
-  - Q2_K/IQ2_*: ~8-10 GB.
-  - Q3_K_*/IQ3_*: ~12-14 GB.
-  - IQ4_NL/IQ4_XS/Q4_K_S/Q4_K_M: ~15-18 GB.
-  - Q5_K_*/Q6_K: ~19-23 GB.
-- GPU recomendadas:
-  - Consumer: RTX 3060 12 GB (solo cuantizaciones IQ2-Q3), RTX 4090 24 GB (Q4_K_M o Q5_K_M completo en VRAM).
-  - Professional: A100 40/80 GB, H100 80 GB ejecutan sin problemas Q6_K y dejan margen para contexto largo.
-- Cabe en GPU consumer: si, en modelos con 12-24 GB usando cuantizaciones de 1 a 5 bits.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp, servidores compatibles GGUF; tambien soporte via endpoint compatible HF (tag `endpoints_compatible`).
+- VRAM estimada para inferencia depende de la cuantizacion: desde 6,6 GB (IQ1_S) hasta 17 GB (Q4_K_M) en disco; a esto habria que sumar la cache KV y overhead.
+- En consumer GPU: cabe en tarjetas de 16-24 GB usando Q3_K_M a Q4_K_M; las cuantizaciones de 1 y 2 bits (6-10 GB) permiten ejecucion en GPUs de 8-12 GB, con perdida notable de calidad.
+- Para las variantes de mayor precision (Q5_K_M, Q6_K) se recomienda 24 GB o mas (RTX 3090/4090, A6000).
+- GPU profesionales como A100 40/80 GB o H100 permiten ejecutar el bf16 completo (~56 GB en bf16 para 27,85B parametros).
+- Despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; vLLM y SGLang sobre el modelo base bf16/safetensors.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: no se han proporcionado datos de modelos comparables en la misma categoria ni benchmarks que permitan una comparacion objetiva.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Humanlike-Writer (GGUF i1) | 27,85B | No disponible | Apache 2.0 | Cuantizaciones imatrix; modelo orientado a escritura |
+| Muse-Glimmer-1.5-30B-Humanlike-Writer (static GGUF) | 27,85B | No disponible | Apache 2.0 | Repositorio hermano con cuantizaciones estaticas |
+| Modelo base mmprotest/Muse-Glimmer-1.5-30B-Humanlike-Writer (bf16) | 27,85B | No disponible | Apache 2.0 | Referencia sin cuantizacion, mayor consumo de VRAM |
+
+No se dispone de datos comparativos frente a modelos de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Licencia desconocida: no se declara en el repositorio ni en la model card, por lo que no se puede garantizar el uso comercial sin consultar el modelo base original (mmprotest/Muse-Glimmer-1.5-30B-Humanlike-Writer).
-- El modelo base no publica informacion sobre los datos de entrenamiento, sesgos ni idiomas soportados.
-- Las cuantizaciones de baja precision (IQ1, IQ2, Q2_K) pueden introducir errores gramaticales y perdida de coherencia en textos largos, especialmente en tareas de escritura donde el matiz estilistico es critico.
-- Riesgo de alucinacion no evaluado; al ser un modelo orientado a escritura, que genere contenido plausible pero falso es un riesgo relevante en contextos informativos.
-- El modelo esta disenado para estilo humano, no para tareas de razonamiento o codigo; no hay evidencia de su rendimiento en esas areas.
-- La fecha de publicacion (diciembre de 2026) y las metricas nulas de descargas/likes implican que el repositorio es muy reciente y no tiene validacion de la comunidad.
+- Sesgos: no se documentan sesgos especificos; el caracter "uncensored" puede implicar menor rechazo a contenido sensible.
+- Riesgo de alucinacion: no documentado; aplicar las precauciones habituales de verificacion de salidas.
+- Cobertura idiomatica: la model card declara solo ingles (`language: en`); el rendimiento en otros idiomas no esta garantizado.
+- Cuantizaciones de muy baja precision (IQ1/IQ2/IQ3) degradan notablemente la calidad, segun notas del autor ("for the desperate", "very low quality").
+- Licencia Apache 2.0 permite uso comercial, pero el modelo procede de un proceso de destilacion y fine-tuning cuyos detalles y dataset no se documentan; revisar posibles obligaciones sobre datos de origen antes de produccion.
+- No se especifican ventana de contexto ni parametros activos, lo que dificulta estimar coste de despliegue en escenarios con prompts largos.
+- El modelo esta etiquetado como vision en el repositorio estatico; esta cuantizacion no incluye mmproj, por lo que solo plantea uso textual.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Humanlike-Writer-i1-GGUF
+- Repositorio HF: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Humanlike-Writer-i1-GGUF
 - Modelo base: https://huggingface.co/mmprotest/Muse-Glimmer-1.5-30B-Humanlike-Writer
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Humanlike-Writer-GGUF
+- Listado conveniente de ficheros: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-Humanlike-Writer-i1-GGUF
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Jamba-Reasoning-3B-GGUF es un repositorio de Renesas que acompana a un paquete de portabilidad (porting) del modelo AI21-Jamba-Reasoning-3B de ai21labs al NPU NPX6 integrado en el SoC automovilistico Renesas R-Car X5H. El repositorio no contiene pesos propios: referencia el archivo GGUF en FP16 publicado por ai21labs en `ai21labs/AI21-Jamba-Reasoning-3B-GGUF` en un commit concreto, con su hash SHA-256 verificado, junto al SDK propietario NPX_Toolkit (una variante de llama.cpp con backend de NPU que ofrece llama-cli, llama-server con API compatible con OpenAI y llama-bench).
+Jamba-Reasoning-3B-GGUF es una publicación de Renesas que adapta el modelo upstream ai21labs/AI21-Jamba-Reasoning-3B al acelerador NPU NPX6 integrado en el SoC Renesas R-Car X5H (entorno automoción y edge). El repositorio distribuye una cuantización W8A8 (Q8_0 con escala por fila) generada a partir del GGUF FP16 oficial de AI21, junto con los comandos e instrucciones para ejecutarlo con NPX_Toolkit, un derivado de llama.cpp con backend NPU (llama-cli, llama-server con API compatible con OpenAI y llama-bench).
 
-El modelo subyacente es un modelo de razonamiento de aproximadamente 3.000 millones de parametros, resultado de un fine-tuning sobre el Jamba de AI21 Labs, una arquitectura hibrida que combina bloques Transformer y Mamba (SSM), lo que reduce el coste de memoria frente a un Transformer puro y permite ventanas de contexto largas. Su relevancia ahora es de caracter practico: demuestra la ejecucion en local de un LLM de razonamiento de 3B sobre un NPU de 12 nucleos a 1.066 MHz en un SoC de automocion, con 8,23 tok/s en decodificacion en FP16 y 11,6 tok/s en W8A8, y divergencia KL de 2,8e-05 y 0,0067 respectivamente frente a la ejecucion en CPU en F32.
-
-Este repositorio esta pensado para desarrolladores que integran IA generativa en plataformas R-Car (cuadros de instrumentos, asistentes en vehiculo, copiloto de codigo, procesamiento de lenguaje en el edge) y necesitan numeros de referencia reproducibles sobre hardware concreto, no un artefacto de pesos de proposito general.
+El modelo base tiene 3.197.109.632 parámetros (≈3,2 mil millones) y la etiqueta "Reasoning" indica que está orientado a tareas de razonamiento con modo "thinking" (etiquetas think). Su relevancia actual radica en que demuestra la ejecución de un LLM de 3B en un NPU de 12 núcleos a 1066 MHz con 8,23 tok/s en decodificación FP16 y 11,6 tok/s en W8A8, con una divergencia KL frente a CPU F32 de solo 0,0067 en W8A8, lo que permite desplegar razonamiento en hardware embebido de automoción con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Transformer + Mamba (SSM); el repositorio solo documenta el GGUF derivado de ai21labs/AI21-Jamba-Reasoning-3B |
-| Parametros totales | 3B (segun el identificador del modelo, no disponible detalle del numero exacto en la informacion proporcionada) |
-| Parametros activos | no disponible (no procede: no es MoE) |
-| Longitud de contexto | 4096 tokens en los comandos de ejemplo del SDK; la model card no fija el maximo oficial del modelo base |
-| Tipos de cuantizacion | FP16 (archivo GGUF) y W8A8 (cuantizacion realizada en carga por NPX_Toolkit con `NPX_W8A8=1`) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Derivada de Jamba (familia híbrida transformer-Mamba/MoE de AI21); detalles concretos de capas no disponibles en la información proporcionada |
+| Parametros totales | 3.197.109.632 |
+| Parametros activos | No disponible |
+| Longitud de contexto | 4096 tokens en los comandos de ejemplo de la model card; contexto nativo no disponible |
+| Tipos de cuantizacion | FP16 (fichero externo de AI21) y W8A8 Q8_0 con escala por fila (ffn_down en FP16); también cuantización en carga con NPX_W8A8=1 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (FP16); el W8A8 no se distribuye como archivo |
+| Formato de pesos | GGUF (llama.cpp / NPX_Toolkit); ficheros: jamba-reasoning-3b-F16.gguf y jamba-reasoning-3b-Q8_0-rowscale.gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ai21labs/AI21-Jamba-Reasoning-3B, que hereda la arquitectura hibrida de AI21 Labs: capas de atencion por bloques intercaladas con capas de Mamba (modelo de espacio de estados), lo que evita el crecimiento cuadratico de memoria en contextos largos y reduce el estado de inferencia frente a un Transformer convencional. El sufijo "Reasoning" indica un ajuste especifico para tareas de razonamiento paso a paso; la model card del port no describe los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se emplearon DPO o RLHF.
+El modelo hereda la arquitectura del upstream AI21-Jamba-Reasoning-3B, presentado como "Jamba-Reasoning-3B", con 3,2 mil millones de parámetros. La información proporcionada no detalla la composición exacta de bloques, número de tokens de entrenamiento, dataset de preentrenamiento ni si hubo RLHF/DPO; tampoco confirma explícitamente si es MoE híbrido, aunque la familia Jamba de AI21 se basa en atención transformer combinada con espacio de estado Mamba y mezcla de expertos. Renesas no modifica los pesos: reempaqueta el GGUF FP16 oficial de AI21 (commit 462e08a) y produce una versión W8A8 con llama-quantize --q8-0-row-scale y --tensor-type ffn_down=f16.
 
-La parte tecnicamente distintiva corresponde al port. NPX_Toolkit es un fork de llama.cpp con backend para el NPU NPX6 del R-Car X5H (una instancia de 12 nucleos a 1.066 MHz) y soporta ejecucion FP16 y W8A8 con cuantizacion en el momento de la carga. Los tiempos reportados usan `llama-bench` con prefill sobre 512 tokens y decodificacion de 64 tokens en batch 1, medidos con `-fa on -t 4 -nkvo --no-mmap` y `NPX_MEMORY_MB=18432`. La precision se valida con `llama-perplexity --kl-divergence` sobre 6 ventanas de 256 tokens frente a CPU en F32.
+La innovación destacable de esta publicación no está en el modelo sino en la pila de despliegue: NPX_Toolkit 1.0-rc5 añade un backend NPU al runtime de llama.cpp para el NPU NPX6 del R-Car X5H, con soporte de cuantización dinámica W8A8 (variable de entorno NPX_W8A8=1), flash attention en NPU (-fa on) y servidor compatible con OpenAI (llama-server). Se documentan verificaciones de integridad SHA-256 de ambos ficheros y comparativas de perplejidad frente a ejecución CPU F32.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en un solo hilo de conversacion, con API compatible con OpenAI mediante `llama-server`.
-- Razonamiento paso a paso y tareas de logica o matematicas, orientadas al ajuste de razonamiento del modelo base.
-- Generacion y analisis de codigo (capacidad heredada del modelo base; no detallada en la model card).
-- Ejecucion de inferencia local en NPU integrado y tambien en CPU, gracias al uso de GGUF y llama.cpp.
-- Soporte de cuantizacion W8A8 en tiempo de carga para reducir memoria y aumentar el throughput a costa de una ligera perdida de precision (96,3% de coincidencia en el token top frente a 99,5% en FP16).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no documentado en la informacion proporcionada, aunque la API compatible con OpenAI de llama-server permitiria integrarlo si la plantilla del modelo lo admite.
-- Modo "thinking": la model card solo se refiere a "reasoning" en el nombre; no describe uso de etiquetas think.
+- Generación de texto conversacional (tag "conversational") en formato chat.
+- Razonamiento en modo "thinking" con etiquetas think, según la denominación "Reasoning" del modelo base.
+- Razonamiento multi-paso y resolución de problemas (capacidad inferida del nombre; sin datos de benchmarks en la información).
+- Generación de código y matemáticas: no confirmado explícitamente en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Capacidades de agente: no disponible en la información.
+- Multilingüismo: no disponible (la ficha de Hub no lista idiomas).
+- Ejecución en NPU con API compatible con OpenAI mediante llama-server de NPX_Toolkit.
+- No se mencionan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Asistente de abordo en automocion: el modelo corre sobre el NPU NPX6 del R-Car X5H con 4.096 tokens de contexto y 8-11 tok/s, suficiente para tareas conversacionales de comandos de voz, ayuda contextual y pequenas explicaciones sin salir del SoC.
-- Analisis de flujo de datos del vehiculo: con prefill de ~49 tok/s y un prompt de 512 tokens se pueden clasificar o resumir trazas o eventos de log en tiempo razonable, sin enviar informacion sensible a la nube.
-- Asistente de escritura en el puesto del conductor o en la cabina: generacion y resumen de correos, ordenes de trabajo o notas con la ventaja de que todo ocurre en el hardware, algo importante cuando los datos personales no pueden salir del vehiculo.
-- Prototipado de funciones de IA para plataformas Renesas: `llama-server` expone una API compatible con OpenAI que permite sustituir en desarrollo un backend en nube por el NPU local y medir latencia y precision con `llama-bench`.
-- Copiloto de codigo integrado en el puesto de programacion de ingenieros de automocion: generacion de codigo C/C++ o scripts de configuracion en un entorno aislado (air-gapped), donde el codigo propietario no debe enviarse a la nube.
-- Validacion de pipelines de cuantizacion: el SDK permite ejecutar la misma consulta en FP16 y W8A8 y comparar con la divergencia KL frente a CPU F32 (2,8e-05 y 0,0067), util para decidir que precision usar en produccion.
-- Investigacion sobre inferencia hibrida Transformer+Mamba en NPU: permite reproducir mediciones controladas con commits y hashes fijados, algo poco comun en configuraciones de automocion.
+- Asistentes conversacionales en vehículo (automoción): el R-Car X5H es un SoC de cabina; el modelo se ejecuta localmente en el NPU NPX6 con API compatible con OpenAI mediante llama-server, evitando dependencia de la nube y preservando privacidad.
+- Razonamiento en el edge industrial: con 8-11 tok/s y 4096 tokens de ventana, permite asistentes de diagnóstico o resolución de incidencias en pasarelas industriales con NPU embebido.
+- Prototipado de asistentes locales para desarrolladores: el fichero W8A8 Q8_0 puede ejecutarse también en llama.cpp en CPU/GPU de escritorio antes de portar al board, gracias al formato GGUF estándar.
+- Validación de cuantización en pipelines ML: la documentación incluye comandos llama-perplexity y llama-bench, útil para pipelines de CI que comparan FP16 vs W8A8 con criterios de KL divergence y "same top token".
+- Evaluación de hardware automoción: el modelo sirve como referencia de rendimiento NPU (prefill 48,7 tok/s FP16 / 49,6 W8A8) para dimensionar aplicaciones reales en R-Car X5H.
+- Despliegue con tooling OpenAI-compatible: llama-server permite conectar frameworks clientes existentes (LangChain, SDK OpenAI) apuntando al endpoint local del board.
+- Investigación en modelos híbridos Jamba: la reproducción del FF16 oficial permite experimentar con arquitecturas híbridas en entornos restringidos de memoria (repo de 4,0 GB).
 
 ## Benchmarks y rendimiento
 
-Rendimiento en R-Car X5H, una instancia NPX6 (12 nucleos, 1.066 MHz), batch 1:
+Rendimiento medido en R-Car X5H (una instancia NPX6, 12 núcleos, 1066 MHz, batch 1) con NPX_Toolkit 1.0-rc5:
 
-| SDK | Precision | Decode (tok/s) | Prefill 512 tokens (tok/s) | Cache 2048 tokens: prefill / decode (tok/s) | KL vs CPU F32 | Top token identico |
-|---|---|---:|---:|---|---:|---:|
-| NPX_Toolkit 1.0-rc5 | FP16 | 8,23 | 48,7 | 49,1 / 8,02 | 2,8e-05 | 99,5% |
-| NPX_Toolkit 1.0-rc5 | W8A8 | 11,6 | 49,6 | 49,7 / 11,2 | 0,0067 | 96,3% |
+| SDK | Precision | Decode (tok/s) | Prefill 512-tok (tok/s) | KL vs CPU F32 | Same top token |
+|---|---|---:|---:|---:|---:|
+| NPX_Toolkit 1.0-rc5 | FP16 | 8,23 | 48,7 | 2,8e-05 | 99,5% |
+| NPX_Toolkit 1.0-rc5 | W8A8 | 11,6 | 49,6 | 0,0067 | 96,3% |
 
-Medido con `llama-bench pp512` y `tg64`; exactitud con `llama-perplexity --kl-divergence` sobre 6 ventanas de 256 tokens. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Con 2048 tokens en caché, NPX_Toolkit 1.0-rc5 obtiene en FP16 prefill 49,1 tok/s y decode 8,02 tok/s; en W8A8 prefill 49,7 tok/s y decode 11,2 tok/s. La cuantización W8A8 mejora la decodificación aproximadamente un 41% frente a FP16.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria: la configuracion recomendada por la model card asigna 18.432 MB (`NPX_MEMORY_MB=18432`) al NPX6 para FP16 con contexto 4.096 y `-fa on`; en W8A8 el consumo sera menor, aunque el valor exacto no esta documentado.
-- Hardware objetivo: Renesas R-Car X5H con una instancia NPX6 (12 nucleos a 1.066 MHz), xOS v4.32, con driver de NPU cargado y SDK `npx-llm-b001-1.0-rc5.tgz` (SHA-256 `f098788c5e6cfa8076497356e06d0c4ed2c8cf7bcec59f427416ca1a096d7d3c`) desde el portal seguro de Renesas (requiere myRenesas).
-- GPU de escritorio: no aplica; los comandos de ejecucion del port apuntan al NPU. El GGUF es utilizable con llama.cpp en CPU, pero NPX_Toolkit es el unico backend validado en la model card.
-- Opciones de despliegue: `llama-cli`, `llama-server` (API compatible con OpenAI) y `llama-bench` dentro del SDK, con flags `-fa on -t 4 -nkvo --no-mmap -c 4096`; `--list-devices` debe mostrar NPX antes de ejecutar.
-- Latencia y throughput: 8,23 tok/s en decodificacion FP16 y 11,6 tok/s en W8A8; prefill de ~49 tok/s. Con 2.048 tokens ya en cache, el prefill se mantiene (~49,1 y 49,7 tok/s) y la decodificacion queda en 8,02 y 11,2 tok/s.
+- VRAM/NPU: la model card usa NPX_MEMORY_MB=18432 (18 GB de memoria reservada del NPU NPX6) para ambos ficheros, con contexto 4096 y flash attention.
+- Acelerador objetivo: una instancia NPU NPX6 del SoC Renesas R-Car X5H (12 núcleos, 1066 MHz).
+- Repositorio: 4,0 GB totales; se distribuyen FP16 (fichero externo de AI21) y W8A8 Q8_0 (fila escalada, ffn_down en FP16).
+- Ejecución en consumer GPU/CPU: no documentada en la información; al ser GGUF estándar de llama.cpp es teóricamente ejecutable en hardware compatible con llama.cpp (p. ej., RTX o Apple Silicon) aunque Renesas no aporta número alguno.
+- Opciones de despliegue: NPX_Toolkit 1.0-rc5 (llama-cli, llama-server con API OpenAI-compatible, llama-bench) sobre R-Car X5H con xOS v4.32; no se mencionan vLLM, Ollama ni TGI.
+- Latencia/throughput: decode 8,23 tok/s (FP16) y 11,6 tok/s (W8A8) en NPX6; prefill ~49 tok/s para prompt de 512 tokens; con 2048 tokens en caché, decode 8,02/11,2 tok/s.
+- Requisitos de plataforma: driver NPU cargado, login myRenesas para descargar el SDK, y ejecución como root en el board.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Jamba-Reasoning-3B (Renesas GGUF) | Llama 3.2 3B Instruct | Qwen2.5 3B Instruct |
-|---|---|---|---|
-| Parametros | ~3B | 3,2B | 3,09B |
-| Arquitectura | Hibrida Transformer+Mamba | Transformer denso | Transformer denso |
-| Contexto | 4.096 en los ejemplos | 128k | 32k |
-| Licencia | Apache 2.0 | Llama 3.2 Community | Apache 2.0 |
-| Formato principal | GGUF FP16/CPU+NPU (NPX_Toolkit) | GGUF, safetensors | GGUF, safetensors |
-| Rendimiento en benchmark: no disponible para este port | — | — | — |
-| Disponibilidad en NPU R-Car X5H | si (validado con SDK) | no documentado | no documentado |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Renesas/Jamba-Reasoning-3B-GGUF | 3,2B | 4096 (configuración de ejemplo) | Apache 2.0 | Hugging Face (este repo) |
+| ai21labs/AI21-Jamba-Reasoning-3B | 3,2B | No disponible | Apache 2.0 | Hugging Face (upstream) |
+| ai21labs/AI21-Jamba-Reasoning-3B-GGUF (F16) | 3,2B | No disponible | Apache 2.0 | Hugging Face (revisión 462e08a) |
+| Otros LLM de 3B orientados a razonamiento (p. ej. Qwen2.5-3B-Instruct) | ~3B | No disponible | No disponible | No disponible en la información |
 
-Nota: la comparativa se limita a metas y no a mediciones, porque la informacion proporcionada no incluye resultados comparativos del modelo base frente a otros.
+No hay comparación de rendimiento con estos modelos publicada en la información disponible: los únicos números son los de NPX6, específicos de este hardware.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un port, no un model card autonomo: el modelo real, los pesos y los datos de entrenamiento estan en `ai21labs/AI21-Jamba-Reasoning-3B`; la model card de Renesas no cubre idiomas, sesgos, composicion del dataset ni evaluaciones academicas.
-- La licencia Apache 2.0 se hereda del modelo base y no impone restricciones adicionales, pero conviene revisar terminos de terceros del GGUF y del propio SDK (el SDK se distribuye por un portal seguro con login, sin licencia indicada en esta informacion).
-- Riesgo de alucinacion: un modelo de razonamiento de 3B tiene un espacio de conocimiento reducido y puede producir pasos de razonamiento plausibles pero incorrectos; los casos de uso autonomo (control de sistemas, atencion al cliente sin revision humana) requieren supervision.
-- La precision W8A8 degrada la salida respecto a FP16 (divergencia KL de 0,0067 frente a 2,8e-05; 96,3% de coincidencia en el token top). Para tareas sensibles conviene evaluar la precision en contexto.
-- El contexto de trabajo en los ejemplos es 4.096 tokens; no esta confirmado el maximo real de la arquitectura hibrida, y su gestión en NPU limita el estado disponible.
-- Dependencias del SDK: requiere R-Car X5H, xOS v4.32, driver de NPU y 18.432 MB asignados al NPU; no es portable a otros aceleradores sin adaptacion.
-- No hay documentacion de soporte de function calling, multilingue ni de plantillas de chat en la informacion disponible; cualquier integracion con agentes debe validarse manualmente.
-- El modelo base es de fecha temprana (2025) y el port es reciente (2026); no hay historial de mantenimiento publicado en la model card.
+- El modelo está verificado solo en R-Car X5H con xOS v4.32 y NPX_Toolkit 1.0-rc5; cualquier otro entorno carece de validación por parte de Renesas.
+- La cuantización W8A8 reduce la fidelidad: KL divergence 0,0067 y 96,3% de "same top token" frente a 99,5% en FP16; riesgo de degradación en tareas sensibles.
+- Idiomas soportados no documentados; no se garantiza calidad en español ni en idiomas distintos del inglés.
+- La ventana de contexto usada en los ejemplos es 4096 tokens; no se especifica si el modelo soporta más.
+- Riesgo de alucinación inherente a un modelo de 3B; no se documentan evaluaciones de fiabilidad.
+- El modelo base de AI21 está etiquetado como "Reasoning" pero no se aportan benchmarks que lo respalden en este repositorio.
+- Para uso comercial: licencia Apache 2.0 (permisiva), pero la ejecución en producción en R-Car X5H depende de acceso a un portal seguro de Renesas con login myRenesas y del cumplimiento de la documentación del SDK.
+- Sesgos conocidos: no hay documentación de sesgos en la información proporcionada.
+- El fichero W8A8 debe reconstruirse o descargarse en la revisión exacta c255638 (SHA-256: 86d171c2...); no usar otras revisiones sin verificar integridad.
 
 ## Enlaces
 
-- Repositorio del port: https://huggingface.co/Renesas/Jamba-Reasoning-3B-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/Renesas/Jamba-Reasoning-3B-GGUF
 - Modelo base: https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B
-- GGUF FP16 verificado: https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B-GGUF/blob/462e08a43c3c32f6b8b85f79ff0796e484d7b65a/jamba-reasoning-3b-F16.gguf
-- Repositorio GGUF de AI21: https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B-GGUF
-- Dashboard de IA de Renesas: https://huggingface.co/spaces/Renesas/AI-Dashboard
-- Portal seguro de Renesas (Gen5 R-Car X5x SW AI): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
+- GGUF FP16 (ruta directa al commit 462e08a): https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B-GGUF/blob/462e08a43c3c32f6b8b85f79ff0796e484d7b65a/jamba-reasoning-3b-F16.gguf
+- Space NPX_Toolkit: https://huggingface.co/spaces/Renesas/NPX_Toolkit
+- Guía de inicio NPX_Toolkit: https://renesas-npx-toolkit.static.hf.space/getting-started.html
+- Renesas AI Dashboard: https://huggingface.co/spaces/Renesas/AI-Dashboard
+- Portal seguro Gen5 R-Car X5x SW AI (requiere login myRenesas): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Commit de los pesos: `462e08a43c3c32f6b8b85f79ff0796e484d7b65a`

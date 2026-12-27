@@ -2,49 +2,49 @@
 
 ## Resumen
 
-SmolLM2-135M-Instruct-GLQ-4bpw es una cuantizacion del modelo SmolLM2-135M-Instruct de HuggingFaceTB, publicada por el usuario xv0y5ncu mediante la tecnica GLQ (Golay-Leech Quantization). El modelo base es un transformer decoder-only de 134,5 millones de parametros entrenado por Hugging Face para generacion de texto conversacional, con un contexto de 8.192 tokens y licencia Apache 2.0. Esta version aplica una cuantizacion post-entrenamiento basada en reticulos de Golay-Leech (E8 lattice) para reducir el peso de los pesos almacenados.
+SmolLM2-135M-Instruct-GLQ-4bpw es una version cuantizada del modelo instructivo SmolLM2-135M-Instruct de HuggingFaceTB, publicada por el usuario xv0y5ncu. La cuantizacion se ha realizado con GLQ (Golay-Leech Quantization), un esquema que codifica los pesos sobre la red de Leech y el codigo de Golay, con un ratio nominal de 4 bits por peso (bpw). El resultado es un checkpoint de transformers en formato safetensors que ocupa 0,2 GB en el repositorio del Hub.
 
-La relevancia de esta ficha es doble: por un lado ilustra una tecnica de cuantizacion poco habitual (reticulos E8 en lugar de escalado por bloques tipo GPTQ/AWQ), y por otro documenta un caso de advertencia importante. La propia model card indica que esta build queda sustituida por `SmolLM2-135M-Instruct-GLQ-block-diagonal-4bpw`, porque el padding de la transformada de Hadamard (FHT) de potencia de dos se almaceno como bits reales, elevando la tasa efectiva a ~10,07 bpw en lugar de los 4,0 bpw nominales. El autor mantiene los pesos publicados para no romper referencias existentes.
+El modelo base es un transformer decoder-only de 135 millones de parametros (95.669.568 parametros reportados en los metadatos del Hub, cifra que corresponde al checkpoint cuantizado empaquetado) afinado para seguir instrucciones y sostener conversaciones. Es relevante porque permite ejecutar un modelo de chat minimo en hardware muy modesto, si bien el autor advierte de que esta build ha quedado sustituida por una version con RHT block-diagonal que corrige el sobrecoste de almacenamiento.
 
-El dato de safetensors refleja 95.669.568 parametros almacenados, coherente con un modelo base de ~135M mas tensores auxiliares de cuantizacion. El repositorio ocupa 0,2 GB. No se dispone de informacion sobre idiomas soportados declarados por el autor de la cuantizacion.
+Existe una advertencia tecnica importante: el propio autor indica en la model card que esta version quedo superada por `xv0y5ncu/SmolLM2-135M-Instruct-GLQ-block-diagonal-4bpw`, ya que el padding de la FHT potencia-de-dos se almacenaba como bits reales y la tasa efectiva no es de 4,0 bpw sino de aproximadamente 10,07 bpw segun el aviso de version sustituida (la nota adicional de la misma tarjeta habla de unos 6,4 bpw efectivos por el padding de hidden_size=576 a 1024). Los pesos se mantienen disponibles para no romper referencias existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base SmolLM2), pesos cuantizados con GLQ (reticulo E8 / Golay-Leech) |
-| Parametros totales | 95.669.568 (safetensors del repo cuantizado); modelo base SmolLM2-135M-Instruct ~135M |
+| Arquitectura | Transformer decoder-only (familia llama) con cuantizacion GLQ sobre red de Leech y codigo de Golay |
+| Parametros totales | 95.669.568 (según metadatos del Hub del checkpoint cuantizado); 135M en el modelo base |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada para esta build (el modelo base SmolLM2-135M-Instruct declara 8.192 tokens) |
-| Tipos de cuantizacion | GLQ 4 bpw nominal; tasa efectiva ~6,4 bpw segun nota de la model card, y ~10,07 bpw segun el aviso de supersesion (padding FHT almacenado como bits reales) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GLQ a 4 bpw nominales (tasa efectiva reportada de ~10,07 bpw en el aviso de sustitucion y ~6,4 bpw en la nota de padding) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (requiere `glq >= 0.2.8`, `transformers >= 5.0`, `torch >= 2.0`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SmolLM2-135M-Instruct es un transformer decoder-only de la familia SmolLM2 de Hugging Face, disenado para generacion de texto y conversacion en entornos con recursos limitados. Esta publicacion no reentrena el modelo: aplica cuantizacion post-entrenamiento con GLQ, una tecnica que representa los pesos sobre un reticulo E8 (Golay-Leech) en lugar del escalado por grupos habitual en GPTQ o AWQ. La implementacion usa una transformada de Hadamard rapida (FHT) con padding a potencia de dos para rotar los pesos antes de cuantizar.
+El modelo es un transformer decoder-only de la familia llama, base de la serie SmolLM2 de HuggingFaceTB. El checkpoint aqui descrito no se ha entrenado desde cero: parte de `HuggingFaceTB/SmolLM2-135M-Instruct`, ya afinado para instrucciones, y aplica una cuantizacion post-entrenamiento con GLQ (Golay-Leech Quantization) a 4 bits por peso nominales.
 
-La innovacion tecnica es el uso de reticulos E8 para el redondeo, que en teoria permite una mejor relacion distorsion/tasa que el redondeo escalar. Sin embargo, esta build concreta tiene un defecto documentado por el propio autor: el padding dimensional (hidden_size=576 redondeado a 1024) se almaceno como bits reales, lo que eleva la tasa efectiva muy por encima de la nominal. La version sucesora `GLQ-block-diagonal-4bpw` corrige este problema con RHT block-diagonal. No hay informacion sobre datos de entrenamiento especificos de esta cuantizacion, mas alla de los del modelo base (no detallados en la informacion proporcionada).
+La particularidad tecnica de GLQ es el uso de la red de Leech y el codigo de Golay como reticulado de cuantizacion, junto con una transformada rapida de Hadamard (FHT) cuya longitud debe ser potencia de dos. Esto obliga a rellenar dimensiones: en este checkpoint, `hidden_size=576` se relleno hasta 1024, lo que eleva la tasa efectiva de almacenamiento muy por encima de los 4 bpw nominales. El autor documenta esa perdida y publica una build posterior con RHT block-diagonal que elimina el desperdicio. No consta informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni la presencia de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y conversacion multi-turno (hereda las capacidades del modelo base SmolLM2-135M-Instruct).
-- Instrucciones en formato chat: el modelo base esta ajustado para seguir instrucciones.
-- Generacion de codigo basico y respuestas a preguntas sencillas, limitado por el tamano del modelo base (135M).
+- Generacion de texto y conversacion multi-turno en modo instructivo (pipeline `text-generation`, etiqueta `conversational`).
+- Seguimiento de instrucciones y respuesta a prompts de tipo chat gracias al ajuste instructivo del modelo base.
+- Razonamiento basico y respuesta a preguntas simples, limitado por el tamano de 135M de parametros.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
 - Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el tamano del modelo base hace poco probable un rendimiento solido en estas tareas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponibles; es un modelo solo de texto.
 
 ## Casos de uso
 
-- Prototipado rapido de pipelines de generacion de texto en local: el modelo ocupa 0,2 GB en el repositorio, por lo que se puede cargar en entornos con muy poca memoria y validar flujos de inferencia antes de escalar a modelos mayores.
-- Pruebas de integracion de la libreria GLQ: sirve como caso de referencia para verificar que `glq.hf_integration` funciona con `transformers` y `vllm`, dado que el autor documenta el comando `vllm serve ... --quantization glq`.
-- Educacion y experimentacion con cuantizacion por reticulos: util para comparar el comportamiento de GLQ frente a GPTQ/AWQ en un modelo pequeno y de licencia permisiva.
-- Generacion de texto en dispositivos con restricciones severas de memoria: el modelo base de 135M es adecuado para tareas de autocompletado o respuestas cortas en CPU o GPU de gama baja, aunque la tasa efectiva de esta build (~10,07 bpw) reduce la ventaja esperada.
-- Baseline en evaluaciones de compresion: permite medir el impacto de la cuantizacion en calidad frente al modelo original sin cuantizar en tareas de lenguaje acotadas.
-- Filtrado o clasificacion de texto ligera: con prompts adecuados puede usarse para etiquetado simple o reformulacion, siempre que se acepte la calidad limitada de un modelo de 135M.
+- Clasificacion y enrutado de texto en produccion: con 135M de parametros y un checkpoint de 0,2 GB, el modelo puede usarse como clasificador ligero o para decidir a que flujo deriva una consulta, ejecutandose en CPU o en una GPU pequena.
+- Chat de bajo coste en entornos embebidos: util como asistente conversacional minimo en dispositivos con pocos recursos donde no cabe un modelo de varios miles de millones de parametros.
+- Generacion de borradores cortos y autocompletado: adecuado para tareas de continuacion de texto breve o resumenes muy concisos en herramientas locales.
+- Prototipado de pipelines de cuantizacion GLQ: sirve para validar la integracion `glq.hf_integration` con transformers >= 5.0 y vLLM antes de pasar a modelos mayores con el mismo esquema.
+- Pruebas de inferencia con vLLM y TGI: el tag `endpoints_compatible` y el soporte de `--quantization glq` lo hacen util para validar despliegues de servidor con cuantizacion de reticulado.
+- Experimentacion academica con cuantizacion de extrema baja precision: permite medir el impacto real del padding de la FHT sobre el rendimiento y la tasa efectiva de bits.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 0,2 GB; la inferencia con `dtype="float16"` y `device_map="cuda"` requiere aproximadamente 0,5-1 GB de VRAM incluyendo overhead de activaciones y tokenizer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4060, T4, L4 y superiores. Tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con `glq.hf_integration` (requiere `transformers >= 5.0`, `torch >= 2.0`, `glq >= 0.2.8`) y vLLM con `--quantization glq`. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El modelo base de 135M es de baja latencia por naturaleza, pero la cuantizacion GLQ puede anadir overhead de decodificacion no cuantificado en la informacion disponible.
+- VRAM estimada para inferencia: el checkpoint pesa 0,2 GB en safetensors; en fp16 con los pesos descomprimidos cabe holgadamente en menos de 1 GB de VRAM (el modelo base de 135M en fp16 ocupa unos 270 MB).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien funciona en GPU de datacenter (A100, H100) aunque estan muy sobredimensionadas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer, e incluso en CPU.
+- Opciones de despliegue: vLLM con `vllm serve xv0y5ncu/SmolLM2-135M-Instruct-GLQ-4bpw --quantization glq`; transformers >= 5.0 con el paquete `glq >= 0.2.8` (`pip install 'glq[vllm]'`); text-generation-inference segun los tags del Hub. llama.cpp, Ollama y GGUF no estan soportados en esta build.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Cuantizacion | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolLM2-135M-Instruct-GLQ-4bpw (este) | ~95,7M almacenados (base ~135M) | no disponible | Apache 2.0 | GLQ 4 bpw nominal, ~10,07 bpw efectivo | Sustituido por la build block-diagonal |
-| SmolLM2-135M-Instruct (base) | ~135M | 8.192 tokens | Apache 2.0 | FP16/BF16 | Modelo original de Hugging Face |
-| SmolLM2-135M-Instruct-GLQ-block-diagonal-4bpw | no disponible | no disponible | Apache 2.0 | GLQ 4 bpw sin desperdicio de padding | Version recomendada por el autor |
-| Otros modelos ~135M (p. ej. Qwen2.5-0.5B, no comparable directamente por tamano) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| xv0y5ncu/SmolLM2-135M-Instruct-GLQ-4bpw | 135M (95,7M metadatos cuantizados) | no disponible | GLQ 4 bpw nominal (~10,07 bpw efectivos) | apache-2.0 | Hugging Face (sustituido por la variante block-diagonal) |
+| HuggingFaceTB/SmolLM2-135M-Instruct | 135M | no disponible | fp32/bf16 original | apache-2.0 | Hugging Face |
+| xv0y5ncu/SmolLM2-135M-Instruct-GLQ-block-diagonal-4bpw | 135M | no disponible | GLQ 4 bpw sin desperdicio de padding | apache-2.0 | Hugging Face (recomendado por el autor) |
+| Qwen2.5-0.5B-Instruct | 0,5B | no disponible | fp16 / GPTQ / AWQ | apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La build esta marcada como supersedida por el propio autor: la tasa efectiva es ~10,07 bpw en lugar de 4,0 bpw por el padding FHT almacenado como bits reales. Para nuevos despliegues se recomienda la version `block-diagonal-4bpw`.
-- El modelo base de 135M tiene capacidad limitada de razonamiento, matematicas y codigo; las alucinaciones son frecuentes en tareas abiertas.
-- No hay informacion sobre sesgos especificos ni sobre composicion del dataset de entrenamiento en la informacion proporcionada.
-- Idiomas soportados no declarados; el rendimiento fuera del ingles puede degradarse notablemente.
-- Requiere versiones muy recientes de dependencias (`transformers >= 5.0`, `glq >= 0.2.8`), lo que puede complicar la integracion en stacks existentes.
-- No se documenta soporte para llama.cpp, Ollama o TGI, lo que limita las opciones de despliegue.
-- Licencia Apache 2.0 permite uso comercial, pero la calidad del modelo base de 135M hace recomendable validar su comportamiento en el dominio concreto antes de produccion.
+- El autor marca esta build como sustituida: la tasa efectiva real es de ~10,07 bpw (frente a los 4,0 bpw nominales) por el padding de la FHT almacenado como bits reales, por lo que no ofrece la compresion esperada.
+- Modelo de 135M de parametros: capacidad de razonamiento, conocimiento del mundo y calidad de generacion muy limitadas en comparacion con modelos de miles de millones de parametros; riesgo alto de alucinacion y de respuestas incoherentes en tareas complejas.
+- Requiere `transformers >= 5.0`, `torch >= 2.0` y `glq >= 0.2.8`; no es compatible con llama.cpp, Ollama ni con las herramientas GGUF habituales.
+- Idiomas soportados no documentados en la informacion disponible; el comportamiento multilingue no esta garantizado.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones del proyecto SmolLM2.
+- No hay datos publicados de benchmarks ni de contexto maximo que permitan estimar su calidad en produccion.
+- Sin soporte documentado de tool calling, agentes ni modo de razonamiento extendido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xv0y5ncu/SmolLM2-135M-Instruct-GLQ-4bpw
-- Version sucesora: https://huggingface.co/xv0y5ncu/SmolLM2-135M-Instruct-GLQ-block-diagonal-4bpw
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- Build sustituta (block-diagonal): https://huggingface.co/xv0y5ncu/SmolLM2-135M-Instruct-GLQ-block-diagonal-4bpw
 - Repositorio GLQ: https://github.com/cnygaard/glq

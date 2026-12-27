@@ -2,117 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-REAP-20B-12GB-GGUF es una cuantizacion GGUF de un modelo derivado de Qwen/Qwen4-35B-A3B, un modelo MoE multimodal (image-text-to-text) desarrollado por Qwen. La variante concreta ha sido creada por el usuario verycoololiver (obstudio.org) aplicando poda de expertos enrutados mediante la tecnica REAP (Layerwise Cerebras REAP, arXiv:2510.13999) sobre la version TableFree de gr0010/Qwen4-35B-A3B-TableFree, que a su vez elimina la tabla PLE de n-gramas de 41 GB del modelo original.
+Qwen4-35B-A3B-REAP-20B-12GB-GGUF es una version cuantizada y podada del modelo Qwen/Qwen4-35B-A3B, desarrollada por el usuario verycoololiver. El proceso parte de la variante TableFree de gr0010, en la que se elimina la tabla n-gram de enrutamiento lexico (PLE) de 41 GB, y aplica poda de expertos enrutados mediante la tecnica Layerwise Cerebras REAP (arXiv:2510.13999). El resultado reduce los expertos de 256 a 128 en las 40 capas MoE, dejando aproximadamente 20,2 mil millones de parametros totales con 3 mil millones activos.
 
-El resultado es un modelo de aproximadamente 20.200 millones de parametros totales con unos 3.000 millones activos por token, obtenido al podar los expertos enrutados de 256 a 128 en las 40 capas MoE. El objetivo es claro: hacer viable la inferencia en calidad 4-bit real dentro de 12 GB de VRAM o 16 GB de RAM, algo imposible con el modelo original (cuyo Q4_K_M pesa unos 33 GB mas un sidecar Engram de 10-38 GB) y tambien con el TableFree sin podar (20,56 GiB en Q4_K_XL). Los archivos IQ4_XS (9,88 GiB) y Q4_K_M (11,10 GiB) caben en GPUs de 12 GB y Macs de 16 GB, conservando vision (mmproj) y MTP, y sin necesidad de flag `--ple` ni archivo sidecar.
-
-Es relevante ahora porque demuestra que la poda estructurada de expertos sobre un MoE multimodal permite mantener capacidades de razonamiento y codigo (90% en GSM8K y 70-85% en HumanEval pass@1 segun la evaluacion del autor) con la mitad del peso, abriendo el despliegue en hardware de consumo.
+El objetivo es hacer viable la inferencia cuantizada a 4 bits reales en tarjetas graficas de 12 GB de VRAM y equipos Apple Silicon de 16 GB de RAM. Sin la poda, el modelo TableFree en Q4_K_XL pesa 20,56 GiB; tras la poda, la variante Q4_K_M ocupa 11,10 GiB y la IQ4_XS 9,88 GiB, ambas en un unico archivo GGUF sin sidecar adicional. El repo incluye capturas de evaluacion con HumanEval pass@1 del 70% y 85% (segun cuantizacion) y GSM8K del 90%, y soporta vision mediante mmproj y decodificacion especulativa con MTP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) multimodal image-text-to-text, derivada de Qwen4-35B-A3B con poda REAP de expertos enrutados (256 a 128 en 40 capas MoE) |
-| Parametros totales | 19.355.674.496 (metadatos del Hub); ~20,2B segun la model card |
-| Parametros activos | ~3B (A3B) |
-| Longitud de contexto | 32.768 tokens verificados en los benchmarks del autor (`-c 32768`); contexto maximo nominal no disponible |
-| Tipos de cuantizacion | IQ4_XS (9,88 GiB), Q4_K_M (11,10 GiB), Q5_K_M (12,91 GiB), Q6_K (14,84 GiB), Q8_0 (19,20 GiB); calibradas con imatrix desde Q8_0 |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Transformer MoE (Qwen4 MoE) con poda REAP de expertos enrutados; variante TableFree sin tabla PLE |
+| Parametros totales | 19.355.674.496 (~20,2 B segun el autor) |
+| Parametros activos | ~3 B |
+| Longitud de contexto | Verificada en los benchmarks hasta 32K (`-c 32768`); no se especifica el maximo nominal |
+| Tipos de cuantizacion | IQ4_XS (9,88 GiB), Q4_K_M (11,10 GiB), Q5_K_M (12,91 GiB); calibradas con imatrix desde Q8_0 |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (single-file, sin sidecar PLE/Engram) |
+| Formato de pesos | GGUF (unico archivo, sin sidecar; compatible con llama.cpp, Ollama y LM Studio) |
+| Modelo base | Qwen/Qwen4-35B-A3B y gr0010/Qwen4-35B-A3B-TableFree (relacion: quantized) |
+| Pipeline | image-text-to-text (soporte de vision mediante mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal de Qwen4 con 35B de parametros totales y 3B activos, pensado para tareas image-text-to-text. La variante TableFree elimina la tabla PLE (n-gram sidecar) de 41 GB que el modelo original requiere en la capa 2. Sobre esa base, el autor aplica poda REAP (`weighted_ean_sum`) capa a capa, reduciendo los expertos enrutados de 256 a 128 en las 40 capas MoE.
+El modelo hereda la arquitectura MoE de Qwen4-35B-A3B con 40 capas MoE, de las que se han eliminado 128 de los 256 expertos enrutados por capa mediante Layerwise Cerebras REAP con ponderacion `weighted_ean_sum`. Ademas, parte de la variante TableFree, que ya habia prescindido de la tabla PLE n-gram de capa 2 de 41 GB. Segun la model card, sobre un conjunto de calibracion de 128 muestras (65.536 tokens) de codigo, matematicas/razonamiento y dominio general, los 128 expertos conservados retienen el 89,0% de la masa de activacion ponderada por router y el 82,6% de los enrutamientos, sin expertos de pico raro (minimo de enrutamientos: 278).
 
-La seleccion de expertos se calibro con un conjunto equilibrado de 128 muestras de chat Qwen4 (codigo, matematicas/razonamiento y general) con 65.536 tokens. Segun la model card, los 128 expertos conservados retienen el 89,0% de la masa de activacion ponderada por router y el 82,6% de todos los enrutamientos, sin expertos raros de pico (conteo minimo de enrutamiento 278). Las cuantizaciones se generaron con llama.cpp (commit `10c75011184e`) a partir de Q8_0 y calibracion imatrix. Se conservan intactos los componentes de vision (mmproj) y MTP (multi-token prediction).
+Las cuantizaciones GGUF se generaron desde Q8_0 con imatrix usando llama.cpp commit `10c75011184e`. Se conservan intactos el modulo de vision (mmproj) y el soporte de MTP (multi-token prediction). No se detalla en la informacion disponible el numero de tokens de entrenamiento original del modelo base ni el uso de RLHF o DPO.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Razonamiento y matematicas: 90,0% de exact-match en GSM8K (subconjunto de 20 problemas) tanto en Q4_K_M como en IQ4_XS.
-- Generacion de codigo: 70,0% HumanEval pass@1 con Q4_K_M y 85,0% con IQ4_XS (subconjunto de 20 problemas, ejecucion real).
-- Vision: pipeline image-text-to-text con mmproj conservado.
-- MTP (multi-token prediction) intacto en los GGUF.
-- Modo de razonamiento con etiquetas think y parametro `reasoning_effort` (evaluado con `reasoning_effort=low`).
-- Compatibilidad con endpoints y con el ecosistema llama.cpp, Ollama y LM Studio.
-- Soporte de `--lora` en llama.cpp: probado junto con el LoRA de agente `qwen4-35b-a3b-pi-all-efforts-f16.gguf` de verycoololiver/Qwen4-35B-A3B-Agent-LoRA-GGUF.
-- Tool calling y soporte de agentes: no documentado de forma explicita en la informacion disponible (el LoRA de agente asociado sugiere uso agentico, pero no hay detalle de la API).
+- Razonamiento y matematicas: evaluado en GSM8K con resultados registrados.
+- Generacion de codigo: evaluado con ejecucion de HumanEval (`pass@1`).
+- Entrada de imagen y texto (pipeline image-text-to-text, con mmproj para vision).
+- Modo de razonamiento con etiquetas think controlable por `reasoning_effort` (evaluado en nivel `low`).
+- Decodificacion especulativa mediante MTP.
+- Compatible con endpoints y con pila de adaptadores LoRA en tiempo de ejecucion (`--lora`), segun las pruebas del autor.
 
 ## Casos de uso
 
-- Asistente de codigo local en GPU de 12 GB: con Q4_K_M (11,10 GiB) o IQ4_XS (9,88 GiB) se puede ejecutar en una RTX 3060 12GB o RTX 4070 con `-ngl 99`, generando codigo Python con 70-85% de pass@1 en HumanEval y sin offload a RAM.
-- Razonamiento matematico en estaciones de trabajo modestas: el 90% de exact-match en GSM8K con 3B de parametros activos permite resolver problemas aritmeticos de varios pasos en portatiles con 16 GB de RAM a traves de llama.cpp u Ollama.
-- Analisis de imagenes con descripcion textual: al conservar el mmproj, se puede usar como pipeline image-text-to-text para describir capturas, diagramas o documentos escaneados en un Mac de 16 GB (Apple Silicon) con IQ4_XS.
-- Agente con LoRA especializado: el autor verifico la carga combinada del GGUF Q4_K_M con su LoRA de agente en una Tesla T4 de 16 GB, lo que habilita flujos agenticos multi-paso en hardware de gama media.
-- Despliegue en contexto largo (32K): verificado con `-c 32768` en T4 con `-ngl 99 -fa on`, adecuado para resumir documentos largos o mantener conversaciones extensas con atencion flash.
-- Servidor de inferencia con vLLM/TGI alternativo: al ser GGUF, el despliegue natural es llama.cpp u Ollama; para entornos con endpoints compatibles se puede usar llama.cpp server o LM Studio, aunque no hay datos de integracion con vLLM/TGI en la informacion disponible.
-- Prototipado de investigacion sobre poda MoE: el modelo sirve como referencia reproducible para comparar calidad frente a peso (PPL de WikiText-2 pasa de 7,72 a 13,79-14,06) en experimentos de compresion.
+- Asistente de codigo en estacion de trabajo con GPU de 12 GB: la variante Q4_K_M (11,10 GiB) cabe completamente en VRAM con `-ngl 99`, permitiendo ejecutar un MoE de 20B con solo 3B activos de forma local para autocompletado, explicacion y refactorizacion.
+- Automatizacion de pruebas y CI en equipos modestos: los resultados del autor muestran HumanEval pass@1 del 70% (Q4_K_M) y 85% (IQ4_XS), suficiente para generar parches de codigo y ejecutarlos en un runner con GPU consumer.
+- Razonamiento matematico en local: con 90% de acierto en GSM8K (18/20 exactas), puede usarse en herramientas de resolucion de problemas paso a paso sin enviar datos a terceros.
+- Analisis de imagenes combinado con texto: el soporte mmproj permite tareas de descripcion o interpretacion de capturas en aplicaciones de escritorio, con latencias verificadas en T4.
+- Despliegue en Mac de 16 GB: la IQ4_XS (9,88 GiB) deja margen amplio para contexto largo y KV cache, adecuada para asistentes personales en Apple Silicon.
+- Investigacion sobre destilacion de MoE: la diferencia entre el baseline 256E TableFree y la variante 128E REAP (con datos de PPL, HumanEval y GSM8K) ofrece un caso de estudio reproducible sobre el compromiso entre compresion y calidad.
+- Agentes locales con LoRA: el autor verifica la carga conjunta de un LoRA de agente con el Q4_K_M en una sola T4, habilitando pipelines de agente con llamadas a herramientas en hardware limitado.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor con ajustes deterministas (`temperature=0`, `reasoning_effort=low`, `max_tokens=1536`, llama.cpp, mismos subconjuntos de 20 problemas):
+Evaluacion del autor con `temperature=0`, `reasoning_effort=low`, `max_tokens=1536`, llama.cpp y subconjuntos identicos:
 
 | Metrica | TableFree 256E Q4_K_XL (20,56 GiB) | REAP 128E Q4_K_M (11,10 GiB) | REAP 128E IQ4_XS (9,88 GiB) |
 |---|---:|---:|---:|
-| Tamano del GGUF | 20,56 GiB | 11,10 GiB (-46%) | 9,88 GiB (-52%) |
-| GSM8K exact-match | 95,0% (19/20) | 90,0% (18/20) | 90,0% (18/20) |
-| HumanEval pass@1 | 65,0% (13/20) | 70,0% (14/20) | 85,0% (17/20) |
-| Etiqueta think limpia / tasa de parada | 100% / 95-100% | 100% / 85-90% | 100% / 95-100% |
-| Perplejidad WikiText-2 (10 chunks) | 7,7198 | 13,7872 | 14,0595 |
-| Velocidad decode en CPU (Xeon 4 vCPU) | 4,4 tok/s | 4,9 tok/s | 4,2 tok/s |
+| Tamano GGUF | 20,56 GiB | 11,10 GiB (-46%) | 9,88 GiB (-52%) |
+| GSM8K exact-match (20 problemas) | 95,0% (19/20) | 90,0% (18/20) | 90,0% (18/20) |
+| HumanEval ejecucion pass@1 (20 problemas) | 65,0% (13/20) | 70,0% (14/20) | 85,0% (17/20) |
+| Tasa de cierre de etiquetas think / stop | 100% / 95-100% | 100% / 85-90% | 100% / 95-100% |
+| WikiText-2 Perplejidad (10 fragmentos) | 7,7198 | 13,7872 | 14,0595 |
+| Decodificacion CPU (vCPU Xeon, 4 hilos) | 4,4 tok/s | 4,9 tok/s | 4,2 tok/s |
 
-Rendimiento en GPU (1x NVIDIA Tesla T4, 16 GB VRAM, 320 GB/s, llama.cpp b13467 CUDA 12.8, `-ngl 99 -fa 1 -r 3`):
+Rendimiento en una unica NVIDIA Tesla T4 (16 GB VRAM, 320 GB/s, llama.cpp b13467 CUDA 12.8, `-ngl 99 -fa 1`, 100% en GPU):
 
 | Cuantizacion | Tamano | Prefill pp512 | Prefill pp2048 | Decode tg128 | Contexto verificado |
 |---|---:|---:|---:|---:|---|
 | IQ4_XS | 9,88 GiB | 1.121,1 ± 159,0 tok/s | 1.178,3 ± 3,5 tok/s | 55,07 ± 0,77 tok/s | 8K y 32K |
-| Q4_K_M | 11,10 GiB | 1.141,6 ± 0,8 tok/s | 1.114,5 ± 4,5 tok/s | 55,16 ± 0,59 tok/s | 8K y 32K + `--lora` |
-| Q5_K_M | 12,91 GiB | 1.112,8 ± 2,0 tok/s | no disponible | 52,00 ± 0,41 tok/s | 8K |
+| Q4_K_M | 11,10 GiB | 1.141,6 ± 0,8 tok/s | 1.114,5 ± 4,5 tok/s | 55,16 ± 0,59 tok/s | 8K y 32K, con `--lora` |
+| Q5_K_M | 12,91 GiB | 1.112,8 ± 2,0 tok/s | No publicado | 52,00 ± 0,41 tok/s | 8K |
 
-No hay resultados de benchmarks estandar completos (MMLU, HumanEval completo, etc.) en la informacion disponible; los datos anteriores corresponden a subconjuntos de 20 problemas definidos por el autor.
+Nota del autor: la caida de perplejidad en WikiText-2 (7,72 a 13,79) se atribuye a la poda del 50% de expertos sobre una variante TableFree que ya habia eliminado la tabla lexica n-gram, en linea con lo documentado en el articulo de REAP.
 
 ## Requisitos de hardware
 
-- IQ4_XS (9,88 GiB): cabe en GPUs de 12 GB (RTX 3060 12GB, RTX 4070) y Macs de 16 GB; verificado en T4 de 16 GB con contexto de 32K.
-- Q4_K_M (11,10 GiB): recomendado como opcion por defecto; cabe en 12 GB de VRAM y 16 GB de RAM con margen para KV cache; probado con `-ngl 99` y `--lora` en T4.
-- Q5_K_M (12,91 GiB): requiere GPU de 16 GB o Mac de 24 GB.
-- Q6_K (14,84 GiB): requiere GPU o Mac de 24 GB.
-- Q8_0 (19,20 GiB): requiere 24 GB o mas (la model card esta truncada en este punto; el requisito exacto no esta disponible).
-- GPU recomendadas segun los datos: NVIDIA Tesla T4 16 GB (medida), cualquier GPU de 12 GB para IQ4_XS/Q4_K_M.
-- Despliegue: llama.cpp (commit de referencia `10c75011184e` o posterior), Ollama, LM Studio, servidor llama.cpp con endpoints compatibles. No hay datos de vLLM o TGI.
-- Throughput medido en T4: ~55 tok/s de decode con ambas cuantizaciones 4-bit y ~1.110-1.180 tok/s de prefill. En CPU Xeon de 4 vCPU: 4,2-4,9 tok/s.
+- VRAM estimada: 9,88 GiB (IQ4_XS) y 11,10 GiB (Q4_K_M) para los pesos; con KV cache, encajan en GPU de 12 GB para contexto de hasta 32K segun la verificacion del autor.
+- GPU recomendadas: NVIDIA Tesla T4 de 16 GB (medida por el autor), cualquier GPU consumer de 12 GB o mas; la variante Q5_K_M (12,91 GiB) requiere GPU de 16 GB.
+- Equipos Apple Silicon: 16 GB de RAM unificada con IQ4_XS o Q4_K_M (recomendacion del autor).
+- Opciones de despliegue: llama.cpp (con `-ngl 99 -fa 1`), Ollama, LM Studio; el repo declara compatibilidad con endpoints.
+- Latencia y throughput medidos en T4: decodificacion de 55 tok/s y prefill superior a 1.100 tok/s; en CPU Xeon de 4 vCPU, 4,2-4,9 tok/s.
+- El modelo no requiere sidecar y funciona en un unico archivo; soporta carga adicional de LoRA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (original) | ~35B / 3B | no disponible | referencia; Q4_K_M ~33 GB + sidecar Engram 10-38 GB | Apache 2.0 (base) | Hugging Face |
-| TableFree 256E Q4_K_XL | ~35B / 3B | no disponible | GSM8K 95%, HumanEval 65%, PPL 7,72 (20,56 GiB) | Apache 2.0 | Hugging Face |
-| Este modelo (REAP 128E Q4_K_M) | ~20,2B / 3B | 32K verificado | GSM8K 90%, HumanEval 70%, PPL 13,79 (11,10 GiB) | Apache 2.0 | Hugging Face, 4.021 descargas |
-| Este modelo (REAP 128E IQ4_XS) | ~20,2B / 3B | 32K verificado | GSM8K 90%, HumanEval 85%, PPL 14,06 (9,88 GiB) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Formato / cuantizacion | Tamano en disco | GSM8K (autor) | HumanEval pass@1 (autor) | Licencia |
+|---|---:|---|---:|---:|---:|---|
+| Este modelo (REAP 128E, Q4_K_M) | ~20,2 B (3 B activos) | GGUF, un archivo | 11,10 GiB | 90,0% | 70,0% | Apache 2.0 |
+| gr0010/Qwen4-35B-A3B-TableFree (256E Q4_K_XL) | 35 B originales sin tabla PLE | GGUF | 20,56 GiB | 95,0% | 65,0% | Apache 2.0 |
+| Qwen/Qwen4-35B-A3B (stock Q4_K_M, segun el autor) | 35 B (3 B activos) | GGUF + Engram/PLE (10-38 GB sidecar) | ~33 GB + sidecar | No disponible | No disponible | Apache 2.0 |
 
-No hay datos de otros modelos MoE comparables de terceros en la informacion proporcionada; la comparativa se limita a las variantes del mismo linaje Qwen4-35B-A3B.
+La poda reduce el tamano un 46-52% frente al TableFree sin podar, con una perdida de 5 puntos porcentuales en GSM8K (según el subconjunto de 20 problemas) y mejora observada en HumanEval en el mismo subconjunto. Solo se dispone de datos de un unico modelo base comparado; no hay benchmarks publicados de modelos de terceros en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Perplejidad en WikiText-2 degradada: pasa de 7,72 a 13,79-14,06 tras la poda y la eliminacion de la tabla PLE, lo que indica peor cobertura de conocimiento factual de cola larga (trivia de Wikipedia).
-- Evaluaciones con subconjuntos pequenos (20 problemas) y ajustes deterministas; los porcentajes tienen alta varianza y no sustituyen a benchmarks completos.
-- Tasa de parada en Q4_K_M de 85-90% (frente a 95-100% en IQ4_XS), lo que puede dejar respuestas truncadas o sin cierre en algunos casos.
-- Solo ingles y chino; no hay soporte multilingue documentado para espanol.
-- Contexto maximo nominal no disponible; solo se ha verificado 32K con atencion flash.
-- Capacidades de tool calling y agentes no documentadas de forma explicita; el uso agentico depende del LoRA externo del mismo autor.
-- Modelo comunitario derivado (no oficial de Qwen) con solo 2 likes y 4.021 descargas; la reproducibilidad depende de un commit concreto de llama.cpp (`10c75011184e`).
-- La model card esta truncada en la seccion de Q8_0; faltan datos de requisitos para esa cuantizacion.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B y del TableFree antes de produccion.
-- Riesgo de alucinacion no medido en la informacion disponible; la degradacion de PPL sugiere mayor propension en conocimiento factual.
+- Alucinaciones: la poda de expertos y la eliminacion de la tabla PLE degradan la perplejidad en dominio general (7,72 a 13,79 en WikiText-2), por lo que aumenta el riesgo de contenido impreciso en conocimiento de cola larga.
+- Evaluacion con muestras pequenas (20 problemas por benchmark), de modo que las cifras tienen alta varianza; son datos del autor, no de laboratorio independiente.
+- La tasa de parada en modo razonamiento bajo Q4_K_M baja al 85-90% frente al 95-100% del baseline IPC.
+- Idiomas limitados a ingles y chino; no se garantiza buen rendimiento en castellano.
+- Licencia Apache 2.0 permisiva para uso comercial, pero los pesos base dependen de Qwen/Qwen4-35B-A3B y de la variante TableFree, conviene verificar sus terminos.
+- Los cuantizados Q4_K_M y IQ4_XS son, segun la model card, compromisos entre precision y memoria; para tareas que exijan maxima fidelidad conviene valorar el modelo sin podar.
+- El rendimiento en GPU de 12 GB exactos depende del driver y del build de llama.cpp; la prueba documentada fue en una T4 de 16 GB.
+- La cuantizacion IQ4_XS muestra perplejidad ligeramente peor que Q4_K_M (14,06 frente a 13,79) aunque humanEval sea superior en la muestra del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/verycoololiver/Qwen4-35B-A3B-REAP-20B-12GB-GGUF
-- Resultados de benchmark GPU: https://huggingface.co/verycoololiver/Qwen4-35B-A3B-REAP-20B-12GB-GGUF/blob/main/gpu_bench_results.json
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Base TableFree: https://huggingface.co/gr0010/Qwen4-35B-A3B-TableFree
-- LoRA de agente: https://huggingface.co/verycoololiver/Qwen4-35B-A3B-Agent-LoRA-GGUF
-- Paper REAP: https://arxiv.org/abs/2510.13999
-- Autor: https://obstudio.org
+- Repositorio GGUF: https://huggingface.co/verycoololiver/Qwen4-35B-A3B-REAP-20B-12GB-GGUF
+- Modelo base TableFree: https://huggingface.co/gr0010/Qwen4-35B-A3B-TableFree
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Articulo REAP (Cerebras): https://arxiv.org/abs/2510.13999
+- Guia y comandos del autor: https://obstudio.org/models/qwen4-reap-20b-12gb/
+- Todos los modelos del autor: https://obstudio.org/models/
+- LoRA de agente compatible: https://huggingface.co/verycoololiver/Qwen4-35B-A3B-Agent-LoRA-GGUF
+- Resultados de benchmark en GPU: https://huggingface.co/verycoololiver/Qwen4-35B-A3B-REAP-20B-12GB-GGUF/blob/main/gpu_bench_results.json

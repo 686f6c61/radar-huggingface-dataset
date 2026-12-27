@@ -2,61 +2,55 @@
 
 ## Resumen
 
-ScamBranch LoRA es una colección de 18 adaptadores LoRA de bajo rango publicados por Rishi Ahuja, Kumar Prateek y Simranjit Singh (Departamento de Tecnología de la Información, Dr. B. R. Ambedkar National Institute of Technology Jalandhar) como artefacto de investigación asociado al artículo "It's Not What the Scammer Says, It's How You Reply: Small Scam Detectors Judge Code-Mixed Fraud Calls by the Victim" (AAAI-27 Student Abstract). No es un modelo base nuevo, sino un conjunto de adaptadores PEFT que se montan sobre Qwen2.5-0.5B-Instruct y Qwen2.5-1.5B-Instruct para convertir estos modelos conversacionales en clasificadores binarios de fraude telefónico.
+ScamBranch LoRA es un conjunto de 18 adaptadores LoRA de bajo rango publicados por Rishi Ahuja, Kumar Prateek y Simranjit Singh (Dr. B. R. Ambedkar National Institute of Technology Jalandhar) para la deteccion de llamadas fraudulentas en conversaciones con mezcla de codigos (code-mixing) hindi-ingles, tamil-ingles y telugu-ingles. Los adaptadores se aplican sobre los modelos base Qwen2.5-0.5B-Instruct y Qwen2.5-1.5B-Instruct, y el detector puntua una transcripcion de llamada mediante la softmax sobre los logits de los tokens `fraud` y `legitimate`, con umbral fijado en el conjunto de validacion.
 
-El problema que aborda es la detección de llamadas fraudulentas en entornos de code-mixing, concretamente hindi, tamil y telugu romanizados mezclados con inglés. La innovación metodológica del trabajo no está en el modelo sino en el protocolo de entrenamiento: se comparan tres "brazos" (unbranched, branched y branched con penalización de consistencia) que controlan si el detector ve una única respuesta de la víctima o las cuatro variantes de una misma historia, y si se penaliza la varianza de P(fraude) entre esas cuatro ramas.
+El trabajo asociado, presentado como Student Abstract en AAAI-27, explora una hipotesis concreta: si un detector de fraude depende de lo que pide el estafador o de como responde la victima. Para ello se entrenan tres ramas experimentales (unbranched, branched y branched + consistency) con un presupuesto identico de 408 llamadas de entrenamiento y tres semillas, lo que permite medir estabilidad entre ejecuciones. El resultado principal es que el modelo de 1.5B mejora el macro-F1 zero-shot (0,57 a 0,73) hasta aproximadamente 0,86 con LoRA, y que el entrenamiento branched reduce la disagreement entre las cuatro respuestas posibles de una misma historia (0,22 frente a 0,29 en la proporcion de conjuntos con veredictos distintos).
 
-Es relevante ahora porque demuestra que modelos de 0,5B y 1,5B parámetros, con adaptadores LoRA de rango 16, alcanzan macro-F1 en torno a 0,85 en test sobre llamadas sintéticas, y porque aporta evidencia de que los detectores responden a la respuesta de la víctima tanto o más que a las peticiones del estafador. La licencia es Apache 2.0 y el repositorio ocupa 1,0 GB.
+Es relevante ahora por dos motivos: demuestra que adaptadores LoRA de rango 16 sobre modelos de 0,5B y 1,5B parametros son suficientes para una tarea de clasificacion binaria de fraude en texto code-mixed, y libera las predicciones y el codigo de evaluacion, lo que facilita la reproduccion. No obstante, el autor advierte explicitamente que solo se ha entrenado y probado con llamadas sinteticas generadas por LLM, no con llamadas reales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only) con adaptadores LoRA PEFT |
-| Parámetros totales | No disponible para los adaptadores; base Qwen2.5-0.5B-Instruct (0,49B) y Qwen2.5-1.5B-Instruct (1,54B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Qwen2.5) |
-| Tipos de cuantización | No disponible en la información proporcionada (los adaptadores se publican en safetensors; la cuantización depende del despliegue del base) |
-| Idiomas soportados | Hindi, tamil, telugu (romanizados) e inglés, en registros code-mixed |
+| Arquitectura | Adaptadores LoRA (rank 16, alpha 32, dropout 0.05) sobre proyecciones de atencion y MLP de Qwen2.5-0.5B-Instruct y Qwen2.5-1.5B-Instruct (transformers decoder-only) |
+| Parametros totales | No disponible para los adaptadores; modelo base 0,5B y 1,5B parametros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma especifica en la model card; heredada de Qwen2.5 (32.768 tokens en la familia) |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | hi, ta, te, en (en transcripciones romanizadas con mezcla de codigos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptadores LoRA PEFT) |
-| Rango LoRA | 16 |
-| Alpha LoRA | 32 |
-| Dropout LoRA | 0,05 |
-| Módulos objetivo | Todas las proyecciones de atención y MLP |
-| Número de adaptadores | 18 (2 bases × 3 brazos × 3 semillas) |
-| Dataset de entrenamiento | rishia2220/scambranch, 408 llamadas por brazo |
+| Formato de pesos | safetensors (adaptadores PEFT), libreria peft |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se aplican sobre Qwen2.5-Instruct en dos escalas (0,5B y 1,5B). La arquitectura subyacente es un transformer decoder-only de Qwen2, y los LoRA se insertan en todas las proyecciones de atención y MLP con rango 16, alpha 32 y dropout 0,05. El detector no genera texto libre: lee una transcripción de llamada y la puntuación de fraude se obtiene aplicando softmax sobre los logits del siguiente token para las palabras `fraud` y `legitimate`, con un umbral fijado en el split de validación. El prompt, el formato de transcripción y el umbralizado están en el repositorio de código (`src/scambranch/eval/`).
+Los 18 adaptadores se organizan en la jerarquia `qwen2.5-{0.5b,1.5b}/{unbranched,branched,branched_consistency}/seed{0,1,2}/`. Todos usan LoRA con rank 16, alpha 32 y dropout 0,05 aplicado a todas las proyecciones de atencion y MLP del modelo base. El entrenamiento parte de un presupuesto fijo de 408 llamadas: en la rama **unbranched** se usan 408 historias con una rama aleatoria cada una; en la rama **branched** se usan 102 historias con sus cuatro ramas; y en la rama **branched + consistency** se anade una penalizacion sobre la varianza de P(fraud) entre las cuatro ramas de una misma historia.
 
-El entrenamiento se organiza en tres brazos con el mismo presupuesto de 408 llamadas. En *unbranched*, cada una de las 408 historias se empareja con una rama (respuesta de la víctima) aleatoria. En *branched*, se usan 102 historias con las cuatro ramas completas. En *branched + consistency* se añade una penalización sobre la varianza de P(fraude) entre las cuatro ramas de una misma historia. Los datos son llamadas sintéticas escritas por un LLM en hindi, tamil y telugu romanizados mezclados con inglés. No se documenta en la información disponible el uso de RLHF o DPO; el ajuste es supervisado sobre la tarea de clasificación.
+La tarea de inferencia es una clasificacion binaria por prompting: el modelo lee la transcripcion de la llamada y se calcula la softmax sobre los logits del siguiente token correspondientes a las palabras `fraud` y `legitimate`, aplicando un umbral ajustado en el split de validacion. El prompt, el formato de transcripcion y el procedimiento de umbralizacion estan en el repositorio de codigo, en `src/scambranch/eval/`. Los datos de entrenamiento provienen del dataset `rishia2220/scambranch`, compuesto por llamadas sinteticas escritas por LLM en hindi, tamil y telugu romanizados mezclados con ingles. No se menciona en la model card el uso de RLHF o DPO; el entrenamiento es supervisado con LoRA.
 
 ## Capacidades
 
-- Clasificación binaria de fraude (fraude / legítimo) sobre transcripciones de llamadas telefónicas code-mixed.
-- Lectura de conversaciones multi-turno con estructura de historia más respuesta de la víctima.
-- Manejo de code-mixing romanizado hindi-inglés, tamil-inglés y telugu-inglés.
-- Puntuación calibrada mediante softmax sobre logits de dos tokens y umbral derivado de validación.
-- Consistencia de veredicto entre las cuatro variantes de respuesta de una misma historia (brazo branched + consistency).
-- No soporta tool calling, function calling, agentes, visión, audio ni modo thinking; es un adaptador de clasificación, no un asistente general.
-- Capacidad multilingüe limitada a los cuatro idiomas del entrenamiento y al registro sintético empleado.
+- Clasificacion binaria de transcripciones de llamadas como `fraud` o `legitimate` mediante softmax sobre logits de tokens.
+- Deteccion de fraude telefonico en texto con mezcla de codigos hindi-ingles, tamil-ingles y telugu-ingles (romanizados).
+- Analisis sensible a la respuesta de la victima: las ramas branched evaluan variaciones de la respuesta del usuario para una misma historia de estafa.
+- Evaluacion con consistencia entre ramas: la rama branched + consistency reduce la varianza de la probabilidad de fraude entre las cuatro variantes de una historia.
+- Soporte de inferencia via PEFT (`PeftModel.from_pretrained`) y evaluacion reproducible con las predicciones liberadas.
+- Capacidades generales heredadas del modelo base Qwen2.5 (generacion de texto, razonamiento, codigo, math, tool calling, multilingue) pero no fine-tuneadas para ellas; su uso en este adaptador se limita a la tarea de deteccion.
 
 ## Casos de uso
 
-- Investigación en detección de fraude telefónico: servir como línea base reproducible para comparar estrategias de aumento de datos (unbranched frente a branched) sobre un presupuesto fijo de 408 llamadas.
-- Estudio de sesgos de respuesta: analizar si el detector se apoya en la petición del estafador o en la réplica de la víctima, usando los tres brazos como ablación controlada.
-- Evaluación de modelos pequeños en code-mixing: medir hasta qué punto un modelo de 0,5B con LoRA rango 16 se aproxima a uno de 1,5B en macro-F1 (0,799 frente a 0,864 en la media de semillas).
-- Prototipado académico de clasificadores de fraude en hindi, tamil y telugu romanizados, siempre sobre datos sintéticos y con validación posterior en datos reales.
-- Reproducción de experimentos AAAI: los 18 adaptadores y las predicciones liberadas permiten replicar las tablas del artículo con distintas semillas.
-- Análisis de consistencia de veredictos: cuantificar la tasa de conjuntos de cuatro ramas con veredictos discrepantes (0,22 en branched frente a 0,29 en unbranched para el 1,5B).
+- Investigacion academica sobre deteccion de fraude telefonico: permite reproducir el experimento de las tres ramas con tres semillas y comparar macro-F1 y consistencia entre ramas, gracias a que las predicciones y el codigo de evaluacion estan publicados.
+- Estudio de sesgo del detector hacia el estafador frente a la victima: las ramas branched y branched + consistency permiten medir si el veredicto cambia segun como responde la victima, un analisis que no ofrece un clasificador binario estandar.
+- Prototipado de filtros de fraude en entornos de bajo recurso: un adaptador LoRA sobre Qwen2.5-0.5B o 1.5B puede ejecutarse en una GPU de consumo para explorar umbrales y prompts antes de escalar a un modelo mayor.
+- Generacion de conjuntos de evaluacion code-mixed: el adaptador y el dataset sirven como linea base para comparar nuevos detectores entrenados sobre llamadas reales frente a llamadas sinteticas.
+- Analisis de robustez entre semillas: los seis adaptadores por modelo base permiten calcular la varianza de macro-F1 entre seeds (por ejemplo, 0,844 a 0,894 en Qwen2.5-1.5B unbranched) y elegir el adaptador mas estable para un piloto.
+- Docencia sobre fine-tuning eficiente: el repositorio con 18 adaptadores de rango 16 y tres semillas es un ejemplo practico de LoRA con penalizacion de consistencia sobre un modelo base pequeno.
+- Benchmarking de modelos base pequenos en tareas de clasificacion de texto: la comparacion zero-shot (0,57 y 0,73) frente a LoRA (0,75 a 0,86) sirve para evaluar el impacto del ajuste fino en modelos de 0,5B y 1,5B.
 
 ## Benchmarks y rendimiento
 
-Macro-F1 en test sobre la llamada completa, por adaptador, según la model card:
+Macro-F1 en test sobre la llamada completa, por adaptador (predicciones liberadas):
 
-| Base | Brazo | seed0 | seed1 | seed2 | Media |
+| Base | Arm | seed0 | seed1 | seed2 | Mean |
 |---|---|---:|---:|---:|---:|
 | Qwen2.5-1.5B | unbranched | 0,844 | 0,894 | 0,852 | 0,864 |
 | Qwen2.5-1.5B | branched | 0,810 | 0,879 | 0,900 | 0,863 |
@@ -65,43 +59,43 @@ Macro-F1 en test sobre la llamada completa, por adaptador, según la model card:
 | Qwen2.5-0.5B | branched | 0,830 | 0,727 | 0,753 | 0,770 |
 | Qwen2.5-0.5B | branched + consistency | 0,750 | 0,722 | 0,787 | 0,753 |
 
-Referencias zero-shot: Qwen2.5-1.5B obtiene 0,73 y Qwen2.5-0.5B 0,57. En el 1,5B, el entrenamiento branched iguala el macro-F1 de unbranched mientras reduce la proporción de conjuntos de cuatro ramas con veredictos discrepantes (0,22 frente a 0,29). Los fraudes en los que la víctima coopera siguen siendo los más difíciles de detectar. El propio autor advierte que el recálculo puede diferir ligeramente por no determinismo en bf16.
+Referencias zero-shot: Qwen2.5-1.5B obtiene 0,73 y Qwen2.5-0.5B obtiene 0,57 de macro-F1. Para el modelo de 1,5B, el entrenamiento branched iguala el macro-F1 del unbranched mientras mejora la consistencia entre las cuatro respuestas (proporcion de conjuntos con veredictos distintos: 0,22 frente a 0,29). El autor advierte que las estafas en las que la victima coopera siguen siendo las mas dificiles de detectar y que un re-scoring puede diferir ligeramente por no-determinismo de bf16.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: despreciable (LoRA rango 16 sobre proyecciones de atención y MLP); el coste real lo determina el modelo base.
-- Qwen2.5-0.5B-Instruct en bf16: aproximadamente 1 GB de pesos, cabe en cualquier GPU consumer con 4 GB o más.
-- Qwen2.5-1.5B-Instruct en bf16: aproximadamente 3 GB de pesos, cabe en GPUs consumer de 6-8 GB (RTX 3060, RTX 4060, RTX 2070).
-- GPU recomendadas para evaluación por lotes: RTX 4090, A100 o H100 si se procesan muchas llamadas en paralelo; para inferencia individual basta una GPU consumer modesta o incluso CPU.
-- Opciones de despliegue: transformers + peft (ruta documentada en la model card); vLLM y TGI admiten adaptadores LoRA, aunque no se documenta compatibilidad explícita en la información disponible; llama.cpp y Ollama requerirían fusionar el adaptador en el base y convertir a GGUF, procedimiento no documentado por el autor.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible en la model card. Como referencia, un adaptador LoRA rank 16 sobre Qwen2.5-0.5B o 1.5B anade pocos MB sobre el modelo base; el repositorio pesa 1,0 GB en total (los 18 adaptadores).
+- GPU recomendadas: no disponibles. Los modelos base de 0,5B y 1,5B caben holgadamente en GPU de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090 en bf16 o cuantizados.
+- Cabe en consumer GPU: si, para ambos modelos base, dependiendo de la cuantizacion elegida.
+- Opciones de despliegue: PEFT con `PeftModel.from_pretrained` y Transformers (documentado en la model card). El repositorio esta en la libreria peft y no incluye pesos GGUF, por lo que llama.cpp, Ollama o vLLM requeririan fusionar el adaptador con el modelo base antes de usarlos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ScamBranch LoRA (este) | Adaptadores sobre 0,5B y 1,5B | No disponible | Clasificación de fraude en llamadas code-mixed | Apache 2.0 | Hugging Face, 18 adaptadores |
-| Qwen2.5-1.5B-Instruct zero-shot | 1,54B | No disponible | Clasificación por prompt sin ajuste | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B-Instruct zero-shot | 0,49B | No disponible | Clasificación por prompt sin ajuste | Apache 2.0 | Hugging Face |
+No se han publicado en la informacion disponible comparativas contra clasificadores de fraude independientes. La unica comparacion disponible es interna, entre los propios adaptadores y frente a sus modelos base en zero-shot:
 
-La comparación relevante es interna al propio trabajo: el ajuste LoRA eleva el macro-F1 de 0,73 a 0,864 (1,5B) y de 0,57 a 0,799 (0,5B) en la media de semillas del brazo unbranched. No se dispone de comparación con otros detectores de fraude publicados en la información proporcionada.
+| Modelo | Parametros del base | Tarea | Macro-F1 (media) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Qwen2.5-1.5B + ScamBranch LoRA (branched/unbranched) | 1,5B | Fraude/legitimo en llamadas code-mixed | ~0,863-0,864 | Apache 2.0 | Hugging Face, 18 adaptadores |
+| Qwen2.5-1.5B zero-shot | 1,5B | Misma tarea | 0,73 | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B + ScamBranch LoRA (unbranched) | 0,5B | Misma tarea | 0,799 | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B zero-shot | 0,5B | Misma tarea | 0,57 | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado únicamente con llamadas sintéticas escritas por un LLM; no validado con llamadas reales.
-- El propio autor indica explícitamente que no es apto como filtro de fraude desplegado en producción.
-- Cobertura lingüística restringida a hindi, tamil y telugu romanizados mezclados con inglés; no se ha validado en otras lenguas ni en escritura nativa.
-- Los fraudes en los que la víctima coopera son el caso más difícil y concentran los errores.
-- Alta varianza entre semillas: en el 0,5B branched se observa un rango de 0,727 a 0,830 de macro-F1, lo que desaconseja seleccionar un adaptador sin validación previa.
-- El veredicto depende de un umbral fijado en validación; recalibrar fuera de ese split puede degradar el rendimiento.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos y negativos en la clasificación.
-- No se documentan análisis de sesgos demográficos, geográficos o de género en la información disponible.
-- Licencia Apache 2.0 permite uso comercial del artefacto, pero la ausencia de validación con datos reales hace desaconsejable ese uso sin auditoría propia.
+- Entrenado y probado unicamente con llamadas sinteticas escritas por LLM; no se ha validado con llamadas reales y el autor indica explicitamente que no es apto como filtro de fraude desplegado en produccion.
+- Cobertura linguistica limitada a hindi-ingles, tamil-ingles y telugu-ingles romanizados; no se garantiza generalizacion a otros pares de idiomas ni a escritura nativa en devanagari, tamil o telugu.
+- Riesgo de alucinacion y de calibracion: el veredicto se obtiene por softmax sobre dos tokens en un modelo de lenguaje pequeno; el umbral debe reajustarse por dominio y los resultados pueden variar por no-determinismo de bf16.
+- Casos dificiles conocidos: las estafas en las que la victima coopera siguen siendo las mas dificiles de detectar.
+- Varianza entre semillas notable en algunos adaptadores (por ejemplo, branched + consistency de 1,5B: 0,790 en seed1 frente a 0,933 en seed2), por lo que no conviene elegir un unico adaptador sin evaluar.
+- La licencia Apache 2.0 se aplica al repositorio de adaptadores; para uso comercial del modelo base habria que revisar tambien la licencia de Qwen2.5.
+- No se distribuyen pesos cuantizados ni formatos alternativos (GGUF), lo que anade un paso de fusion antes de usar runtimes como llama.cpp u Ollama.
+- La model card no describe datos de entrenamiento en detalle (numero exacto de tokens, composicion del dataset ni proceso de RLHF/DPO), lo que limita la auditoria de sesgos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rishia2220/scambranch-lora
+- Hugging Face: https://huggingface.co/rishia2220/scambranch-lora
 - Dataset: https://huggingface.co/datasets/rishia2220/scambranch
-- Código: https://github.com/SPELLAILab/ScamBranch
+- Codigo: https://github.com/SPELLAILab/ScamBranch
+- Pagina del articulo: https://rishia.in/pub/ahuja2027scambranch
 - Modelo base Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LiveFoot: mercato, transfert, live foot en direct de football",
-      "url": "https://www.livefoot.fr/",
-      "snippet": "Live Foot c'est l'actualité mercato du football et des transferts. Livefoot c'est aussi les scores et résultats de matchs de football"
-    }
-  ]
+  "sources": []
 }

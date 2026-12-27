@@ -2,80 +2,92 @@
 
 ## Resumen
 
-LOGOSv1.5-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo LOGOSv1.5 (publicado por LOGOS-Hub), generada por el usuario mradermacher utilizando cuantizacion con pesos ponderados mediante matriz de importancia (imatrix). El repositorio pone a disposicion del usuario final versiones comprimidas del modelo original para su uso en entornos de inferencia local con herramientas compatibles con GGUF, como llama.cpp, Ollama o LM Studio.
+LOGOSv1.5-i1-GGUF es la colección de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base LOGOS-Hub/LOGOSv1.5, un modelo de lenguaje científico de tipo mixture-of-experts (MoE) y autoregresivo. El modelo original está orientado al razonamiento científico y cubre dominios como ADN, ARN, proteínas, anticuerpos, moléculas, retrosíntesis y ciencia de materiales, según los metadatos de la model card.
 
-El modelo base cuenta con 34.660.610.688 parametros (aproximadamente 34,7 mil millones), lo que lo situa en la categoria de modelos de escala media-grande orientados a generacion conversacional. La cuantizacion imatrix permite reducir el peso del modelo manteniendo una degradacion controlada de la calidad, facilitando su ejecucion en GPUs de consumo con VRAM limitada.
+El repositorio reúne cuantizaciones con método imatrix (etiquetadas como i1) en un rango que va desde IQ1_S (7,7 GB) hasta Q6_K (28,6 GB), lo que permite ejecutar el modelo en hardware muy diverso, desde equipos de escritorio con GPU de consumo hasta servidores. El modelo base declara 34.660.610.688 parámetros según los metadatos del Hub, aunque al ser MoE el número de parámetros activos no está disponible.
 
-El repositorio ocupa 13,4 GB e incluye un amplio abanico de niveles de cuantizacion, desde Q2_K e IQ1_S (los mas agresivos y ligeros) hasta Q6_K (el mas cercano al modelo original en precision). La fecha de creacion coincide con la de actualizacion (24 de diciembre de 2026), lo que indica una publicacion reciente.
+Su relevancia radica en que ofrece una vía práctica de despliegue local de un modelo especializado en ciencias biológicas y químicas con licencia CC-BY-4.0, permisible para uso comercial con atribución, y con 6.042 descargas registradas en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 34.660.610.688 (~34,7 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_M, IQ3_S, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_NL, small-IQ4_NL, IQ4_XS, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Mixture-of-experts (MoE) autoregresiva; detalles internos (número de capas, expertos, atención) no disponibles |
+| Parámetros totales | 34.660.610.688 (según metadatos del Hub) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | imatrix (i1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (más archivo imatrix para crear cuantizaciones propias) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base está en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo LOGOSv1.5, ni los datos de entrenamiento, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Se trata de una cuantizacion derivada del modelo base LOGOS-Hub/LOGOSv1.5, cuyo detalle arquitectonico y proceso de entrenamiento no se documenta en la model card del repositorio de cuantizaciones.
+El modelo base LOGOSv1.5 es un modelo de lenguaje científico autoregresivo con arquitectura de mezcla de expertos (MoE), según las etiquetas de la model card: mixture-of-experts y autoregressive. Los metadatos del Hub indican 34.660.610.688 parámetros totales. No se dispone de información sobre el número de capas, el tamaño de la dimensión oculta, el número de expertos, la estrategia de enrutamiento ni la longitud de contexto máxima.
 
-La innovacion tecnica principal de esta publicacion es el uso de cuantizacion con imatrix (matriz de importancia), que asigna un peso diferenciado a cada tensor en funcion de su impacto en la calidad de salida. Esto permite generar cuantizaciones de menor tamano (como IQ1_S o Q2_K) con perdidas de rendimiento menores en comparacion con la cuantizacion uniforme. Los metadatos de la model card indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, coherentes con el proceso estandar de conversion a GGUF a partir de pesos en formato Hugging Face.
+Tampoco se han publicado detalles sobre el corpus de entrenamiento (número de tokens, composición del dataset), el proceso de alineación (RLHF, DPO u otros) ni innovaciones técnicas específicas. Este repositorio concreto no entrena el modelo: mradermacher aplica cuantización con pesos de importancia calculados mediante imatrix (fichero LOGOSv1.5.imatrix.gguf de 0,5 GB), lo que produce cuantizaciones i1 de mayor fidelidad que las estáticas equivalentes. Existe además un repositorio paralelo con cuantizaciones estáticas: mradermacher/LOGOSv1.5-GGUF. La model card menciona que es un modelo de visión y que los ficheros mmproj, si existen, residen en el repositorio estático.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun indica la etiqueta "conversational" del repositorio.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere que puede desplegarse detras de APIs compatibles con el estandar de inferencia de Hugging Face.
-- Ejecucion en herramientas de inferencia local compatibles con GGUF (llama.cpp, Ollama, LM Studio, etc.).
-- No se documentan en la informacion disponible capacidades concretas de razonamiento, generacion de codigo, matematicas, vision, tool calling, agentes, multilingue, modo de pensamiento ni audio.
+- Generación de texto y razonamiento científico en dominios de biología molecular (ADN, ARN, proteínas, anticuerpos), química (moléculas, retrosíntesis) y ciencia de materiales, según las etiquetas de la model card.
+- Formato conversacional, por la etiqueta conversational del Hub.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Capacidad de visión declarada en la model card (los ficheros mmproj, si existen, están en el repositorio estático).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según la etiqueta language.
+- Otras capacidades especiales (thinking mode, audio, etc.): no disponibles.
 
 ## Casos de uso
 
-- Inferencia conversacional en local: el modelo puede ejecutarse en equipos con GPU de consumo usando cualquiera de las cuantizaciones disponibles, lo que permite mantener conversaciones sin depender de una API externa. La disponibilidad de multiples niveles de cuantizacion permite ajustar el equilibrio entre calidad y recursos de hardware.
-- Prototipado rapido en pipelines de desarrollo: integrable en entornos como llama.cpp o Ollama para pruebas de concepto de asistentes conversacionales antes de decidir el despliegue en produccion.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece muchos niveles (desde IQ1_S hasta Q6_K), lo que permite a investigadores medir el impacto de la cuantizacion en la calidad de salida usando el mismo modelo base.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse localmente, se evita el envio de datos a servicios externos, lo cual es relevante para casos conversacionales con datos sensibles.
-- Servicio de inferencia compatible con endpoints: la etiqueta `endpoints_compatible` indica que puede integrarse en infraestructura que use APIs compatibles, facilitando su inclusion en aplicaciones ya existentes.
-- Investigacion sobre modelos conversacionales de ~34 B: al ser una cuantizacion de un modelo de esta escala, puede usarse como base para estudiar tecnicas de compresion, evaluacion de calidad bajo cuantizacion o benchmarking de inferencia local.
+- Análisis de secuencias biológicas asistido por lenguaje: plantear preguntas en inglés sobre secuencias de ADN, ARN o proteínas y obtener explicaciones o resúmenes funcionales, aprovechando la especialización del modelo en estos dominios.
+- Soporte a la predicción de estructura y función de proteínas: generar hipótesis textuales sobre dominios, motivos o interacciones a partir de descripciones, como apoyo a pipelines de bioinformática que requieren explicaciones legibles.
+- Diseño asistido de anticuerpos: consultas sobre regiones variables, CDR y estrategias de humanización, integradas en herramientas internas de investigación que necesiten resúmenes técnicos en inglés.
+- Planificación de rutas de retrosíntesis: proponer descomposiciones retrosintéticas preliminares y discutir alternativas de reactivos, útil como borrador inicial para químicos antes de validación experimental.
+- Exploración de ciencia de materiales: consultar propiedades y estrategias de síntesis en inglés para cribado preliminar de candidatos, combinado con bases de datos externas.
+- Despliegue local de un asistente científico en servidor: usar la cuantización Q4_K_M (21,3 GB) o Q5_K_M (24,8 GB) en una GPU de 24-32 GB para experimentación con datos sensibles sin salida a servicios externos.
+- Evaluación comparativa de cuantizaciones: emplear el archivo imatrix y las distintas variantes para medir en pipelines propios el compromiso entre tamaño, velocidad y calidad en tareas científicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card de este repositorio de cuantizaciones no incluye tablas de evaluación (MMLU, HumanEval, GSM8K ni específicos de dominios científicos), y no se dispone de datos del modelo base en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del nivel de cuantizacion. Modelo de ~34,7 B parametros. Valores orientativos segun el peso en disco de cada cuantizacion (el repositorio ocupa 13,4 GB en total con todas las variantes). La cuantizacion Q4_K_M suele situarse en torno a 4 bits por peso, aproximadamente unos 20-21 GB de VRAM; Q6_K en torno a unos 28-30 GB; cuantizaciones IQ2 o Q2_K en torno a 10-12 GB. Estos valores son estimaciones tecnicas, no datos confirmados en la informacion disponible.
-- GPU recomendadas (orientativo): para cuantizaciones ligeras (Q2_K, IQ2, Q3), GPUs de 12-24 GB como RTX 3090, RTX 4090 o RTX A5000; para cuantizaciones medias (Q4_K_M, Q5), GPUs de 24-32 GB; para cuantizaciones altas (Q6_K), GPUs de 40-48 GB o superiores (A6000, A100 40 GB, H100).
-- Cabe en consumer GPU: si, al menos en cuantizaciones bajas y medias (por ejemplo, Q2_K a Q4_K_M) en GPUs de 12-24 GB. No es posible confirmar el comportamiento exacto en cada GPU sin datos de la model card.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otras herramientas compatibles con GGUF; los endpoints compatible con el formato de Hugging Face pueden permitir servicios adicionales.
+- VRAM estimada para inferencia: depende de la cuantización elegida; aproximadamente el tamaño del fichero más el contexto y el overhead. Referencias: IQ1_S ~7,7 GB, IQ2_M ~11,8 GB, IQ3_M ~15,6 GB, Q4_K_M ~21,3 GB, Q5_K_M ~24,8 GB, Q6_K ~28,6 GB.
+- GPU recomendadas: para Q4_K_M y superiores, GPU de 24 GB (RTX 4090, RTX 3090) o profesionales (A10, L4, A100, H100); para cuantizaciones IQ2/IQ3, GPU de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) o inferencia parcial en CPU.
+- Cabe en GPU de consumo: sí, con cuantizaciones IQ1 a IQ3 en tarjetas de 8-16 GB, y con Q4_K_M/Q5_K_M en tarjetas de 24 GB; en configuraciones con poca VRAM puede recurrirse a offload a RAM mediante llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base en formato transformers puede servirse con vLLM o TGI si existe soporte para su arquitectura MoE (no disponible en la información).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de benchmarks ni de comparativas con otros modelos de escala y categoria equivalentes publicadas por el autor. No es posible establecer una comparativa cuantitativa fiable.
+No se dispone en la información proporcionada de modelos comparables del mismo tamaño ni de la misma especialización científica con datos verificables (parámetros activos, contexto, benchmarks). Se incluye el modelo base como referencia directa:
 
-| Modelo | Parametros | Contexto | Licencia | Observaciones |
+| Modelo | Parámetros totales | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| LOGOSv1.5 (GGUF, imatrix, mradermacher) | ~34,7 B | no disponible | no disponible | Objeto de esta ficha |
-| Modelos de ~30-35 B en GGUF (categoria general) | ~30-35 B | variable | variable | No hay datos especificos proporcionados para comparar |
+| LOGOSv1.5-i1-GGUF (este) | 34,66 B | GGUF cuantizado (i1/imatrix) | CC-BY-4.0 | Hugging Face, 6.042 descargas |
+| LOGOS-Hub/LOGOSv1.5 (base) | 34,66 B | transformers (safetensors, presumiblemente) | CC-BY-4.0 | Hugging Face |
+| LOGOSv1.5-GGUF (cuantizaciones estáticas) | 34,66 B | GGUF estático | CC-BY-4.0 | Hugging Face |
+| Otros modelos científicos comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones agresivas (IQ1_S, IQ1_M, IQ2_XXS, Q2_K_S) pueden degradar de forma notable la calidad de generacion; conviene validar el nivel elegido sobre las tareas concretas antes de usarlo en produccion.
-- La model card del repositorio no documenta sesgos, idiomas soportados, contexto maximo ni licencia del modelo base; es necesario consultar el repositorio original LOGOS-Hub/LOGOSv1.5 para conocer las condiciones de uso comercial.
-- No se dispone de informacion sobre la longitud de contexto, lo que limita la planificacion de aplicaciones que requieran ventanas largas.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; todo modelo de lenguaje puede generar contenido incorrecto con apariencia veraz, especialmente en dominios especializados.
-- Restricciones de licencia: la licencia no aparece en los metadatos del repositorio de cuantizaciones; verificar siempre en el repositorio del modelo original antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; se trata de una publicacion reciente (creada el 24 de diciembre de 2026) que aun no cuenta con validacion de la comunidad.
-- Los datos sobre hardware, latencia y rendimiento no estan documentados por el autor; las estimaciones de VRAM son orientativas y dependen del nivel de cuantizacion y de la implementacion de inferencia.
+- Sesgos conocidos: no disponibles; no hay documentación sobre sesgos en la información proporcionada.
+- Riesgo de alucinación: no evaluado; como modelo generativo, puede producir afirmaciones científicas plausibles pero incorrectas, especialmente en cuantizaciones de muy baja precisión (IQ1, Q2) que el propio autor califica como «for the desperate» o «very low quality».
+- Limitaciones de idioma: el modelo está etiquetado únicamente en inglés; no hay garantía de calidad en castellano.
+- Limitaciones de contexto: la longitud de contexto no está disponible, lo que impide planificar usos con documentos largos.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; es necesario citar autoría y mantener el aviso de licencia.
+- Caveats para producción: las cuantizaciones i1 de baja precisión degradan la calidad; se recomienda Q4_K_M o superior para tareas críticas. La model card advierte de que es un modelo de visión y que los ficheros mmproj, si existen, están en el repositorio estático, por lo que el soporte multimodal en este repositorio puede ser incompleto. El repositorio ocupa 372,1 GB en total, lo que exige planificar el almacenamiento. Los parámetros activos del MoE no se han publicado, por lo que el coste real de cómputo por token es incierto.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/LOGOSv1.5-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones imatrix): https://huggingface.co/mradermacher/LOGOSv1.5-i1-GGUF
 - Modelo base: https://huggingface.co/LOGOS-Hub/LOGOSv1.5
-- Perfil del autor: https://huggingface.co/mradermacher
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/LOGOSv1.5-GGUF
+- Página de resumen del modelo en hf.tst.eu: https://hf.tst.eu/model#LOGOSv1.5-i1-GGUF
+- Guía de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Preguntas frecuentes y solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Gráfica comparativa de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Perfil de nicoboss: https://huggingface.co/nicoboss

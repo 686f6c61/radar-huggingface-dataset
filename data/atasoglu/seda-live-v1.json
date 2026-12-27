@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "atasoglu/seda-live-v1",
+  "slug": "atasoglu-seda-live-v1",
+  "author": "atasoglu",
+  "url": "https://huggingface.co/atasoglu/seda-live-v1",
+  "created_at": "2026-12-27T12:52:41.000Z",
+  "updated_at": "2026-12-27T18:05:37.000Z",
+  "license": "mixed",
+  "license_family": "unknown",
+  "pipeline_tag": "audio-to-audio",
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "onnx",
+    "gguf",
+    "speech-to-speech",
+    "spoken-dialogue",
+    "conversational",
+    "voice",
+    "live",
+    "half-duplex",
+    "turkish",
+    "talker-reasoner",
+    "conversational-infill",
+    "on-device",
+    "lora",
+    "webgpu",
+    "audio-to-audio",
+    "tr",
+    "dataset:atasoglu/convfill-dataset-tr-10k",
+    "arxiv:2511.07397",
+    "arxiv:2607.02770",
+    "base_model:atasoglu/seda-v0.2",
+    "base_model:adapter:atasoglu/seda-v0.2",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 18216548,
+  "parameters_human": "18.2M",
+  "storage_bytes": 4013774835,
+  "storage_human": "4.0 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E2B-it, atasoglu/seda-v0.2, canberkkkkkk/ema-lightning",
+  "formats": [
+    "gguf",
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "在哪里可以下载lively wallpaper壁纸？ - 知乎",
+      "url": "https://www.zhihu.com/question/437236078",
+      "snippet": "安装lively wallpaper之后，除了自带的12款壁纸，还可以去哪里下载别的壁纸啊。别说换成wallpaper engine…"
+    }
+  ]
+}

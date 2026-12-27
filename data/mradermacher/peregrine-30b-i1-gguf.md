@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Peregrine-30B-i1-GGUF es la version cuantizada con imatrix del modelo Negix/Peregrine-30B, distribuida por mradermacher. El modelo base es un LLM de aproximadamente 27.850 millones de parametros (etiquetado comercialmente como "30B"), afinado para tareas de programacion, salida estructurada y ciberseguridad orientada a SOC ("cybersoc"), segun las etiquetas de la model card. Incorpora etiquetas propias de la familia "muse_glimmer", "peregrine" y "verified-rsi", y un adaptador LoRA fusionado en los pesos.
+Peregrine-30B-i1-GGUF es la publicacion de cuantizaciones GGUF con imatrix del modelo Negix/Peregrine-30B, realizada por el usuario mradermacher, especialista habitual en cuantizacion de modelos abiertos. Se trata de un modelo de 27.854.794.240 parametros (aproximadamente 27,9 mil millones) con licencia Apache 2.0, orientado a generacion conversacional, programacion y salida estructurada.
 
-Esta publicacion concreta ofrece pesos en formato GGUF generados con calibracion imatrix, pensados para ejecucion local mediante llama.cpp y derivados (Ollama, LM Studio, etc.). La model card indica que se trata de un modelo con capacidad de vision, con ficheros mmproj disponibles en el repositorio estatico. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+El modelo base esta etiquetado con los identificadores muse_glimmer, verified-rsi, lora-merged, coding, structured-output y cybersoc, lo que sugiere un entrenamiento con fusion de adaptadores LoRA y un enfoque en tareas de codigo y seguridad operativa. La model card indica que es un modelo de vision, con archivos mmproj disponibles en el repositorio estatico hermano.
 
-Su relevancia practica reside en que permite desplegar el modelo en hardware de consumo o servidores modestos sin GPU de gran formato, manteniendo un rango amplio de cuantizaciones (desde q2 hasta q6). No obstante, la informacion publicada es muy limitada: no hay datos de arquitectura, contexto, entrenamiento ni benchmarks.
+Su relevancia practica radica en la disponibilidad de cuantizaciones con imatrix en un rango muy amplio de tamanos (desde 6,6 GB en IQ1_S hasta 23,0 GB en Q6_K), lo que permite ejecutar un modelo de casi 28 mil millones de parametros en hardware de consumo con llama.cpp y Ollama. El repositorio acumula 5597 descargas y fue creado y actualizado el 24 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiquetas de la model card: "muse_glimmer"; pesos convertidos a GGUF con transformers) |
-| Parametros totales | 27.854.794.240 (segun metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | imatrix (fichero de calibracion), Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, IQ4_NL (small-IQ4_NL), IQ4_XS (listado de tags de quants) |
-| Idiomas soportados | ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repositorio estatico alternativo con quants adicionales y mmproj) |
+| Arquitectura | no disponible (etiqueta muse_glimmer; transformer segun la libreria transformers) |
+| Parametros totales | 27.854.794.240 (aprox. 27,9 B) |
+| Parametros activos | no disponible (no indicado como MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | imatrix; IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio estatico hermano con safetensors/modelo original en Negix/Peregrine-30B) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura en detalle: la model card solo incluye etiquetas ("muse_glimmer", "peregrine", "lora-merged", "k&n" no aplicable). Se deduce que el modelo es un transformer decoder-only estandar, dado que los pesos se serializan como GGUF a partir de un checkpoint en transformers; la mencion a "lora-merged" indica que se fusiono un adaptador LoRA en el modelo base para producir los pesos finales.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base. La libreria declarada es transformers y la etiqueta principal es muse_glimmer, sin especificar si se trata de un transformer denso, un MoE o una arquitectura hibrida. Con 27.854.794.240 parametros y la etiqueta lora-merged, se infiere que el modelo fue obtenido fusionando adaptadores LoRA sobre un modelo preentrenado, aunque no se indica el modelo origen.
 
-Tampoco se documentan datos de entrenamiento: ni volumen de tokens, ni composicion del dataset, ni si se aplico RLHF, DPO o un pipeline de "verified-rsi". Las etiquetas "coding", "structured-output" y "cybersoc" sugieren un ajuste fino orientado a generacion de codigo, formatos estructurados y tareas de seguridad operativa, pero no hay detalle tecnico. La model card indica que es un modelo de vision, con ficheros mmproj en el repositorio estatico, lo que implica soporte multimodal de imagen, aunque sin especificaciones de resolucion ni tower visual.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La etiqueta verified-rsi apunta a un proceso de entrenamiento o verificacion con reinforcement learning con self-improvement, pero la model card no aporta detalles. La cuantizacion usa imatrix (importance matrix) generada por el propio mradermacher, con la variante i1, que suele ofrecer mejor calidad que las cuantizaciones estaticas de tamano equivalente. El archivo imatrix.gguf de 0,1 GB permite crear cuantizaciones propias.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (etiqueta "conversational").
-- Generacion y asistencia en codigo (etiqueta "coding").
-- Salida estructurada / JSON (etiqueta "structured-output"), util para tool calling y function calling.
-- Aplicaciones de ciberseguridad y operaciones en SOC (etiqueta "cybersoc").
-- Capacidad multimodal / vision: la model card indica que es un modelo con capacidad de imagen y remite a ficheros mmproj, sin detalle adicional.
-- Razonamiento y agentes multi-paso: no confirmado en la informacion disponible.
-- Multilingue: no; solo ingles declarado.
-- Modo "thinking" o etiquetas think: no disponible.
+- Generacion de texto conversacional, segun la etiqueta conversational y la naturaleza chat del modelo base.
+- Programacion y asistencia de codigo, segun la etiqueta coding.
+- Salida estructurada (structured-output), util para JSON y formatos restringidos.
+- Capacidades de vision: la model card indica explicitamente "This is a vision model", con archivos mmproj en el repositorio estatico mradermacher/Peregrine-30B-GGUF.
+- Enfoque en Cybersoc (seguridad y operaciones de ciberseguridad) declarado por etiqueta.
+- Idiomas: unico idioma declarado, ingles.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programacion local: el modelo puede integrarse en flujos tipo IDE (Continue, Aider) a traves de endpoints compatibles con OpenAI usando el GGUF servido por llama.cpp u Ollama; su etiqueta "coding" y el ajuste fino sugieren utilidad en autocompletado y generacion de funciones.
-- Generacion de salidas estructuradas: por su etiqueta "structured-output", encaja en pipelines que extraen datos de texto y producen JSON validable mediante grammar-guided decoding en llama.cpp, por ejemplo para extraer entidades de incidencias.
-- Automatizacion de operaciones de seguridad (SOC): etiqueta "cybersoc" indica un ajuste orientado a analisis de alertas; puede desplegarse on-premise para clasificar logs o resumir incidentes sin enviar datos a la nube.
-- Procesamiento de imagenes en local: al ser modelo de vision, puede usarse para describir capturas de pantalla, diagramas o imagenes de soporte tecnico si se sirve con el mmproj correspondiente via llama.cpp.
-- Prototipado en hardware modesto: al ofrecerse cuantizaciones desde 2 a 6 bits, permite experimentar con un modelo de ~28B en una unica GPU de consumo (por ejemplo RTX 4090 para Q4) o incluso en Apple Silicon.
-- Evaluacion comparativa offline: sirve como candidato local para evaluaciones de calidad en entornos air-gapped, dado que los pesos completos y el imatrix se pueden descargar sin dependencia de API.
+- Asistente de programacion en local: con 27,9 B de parametros y cuantizacion Q4_K_M (17,0 GB), el modelo puede ejecutarse en una GPU de 24 GB como la RTX 4090 y ofrecer asistencia de codigo sin enviar datos a la nube.
+- Generacion de JSON y salidas estructuradas: la etiqueta structured-output permite usarlo en pipelines que necesitan respuestas con esquema fijo, por ejemplo extraccion de entidades o construccion de llamadas a API.
+- Triaje y analisis en ciberseguridad: las etiquetas cybersoc y coding lo orientan a tareas de revision de logs, analisis de alertas o generacion de scripts de remediacion, con ejecucion local para cumplir requisitos de confidencialidad.
+- Analisis de imagenes en entornos privados: al ser un modelo de vision con archivos mmproj, puede procesar capturas de pantalla o diagramas en flujos de documentacion tecnica sin salida de datos.
+- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones IQ3_S (12,6 GB) e IQ4_XS (15,3 GB) permiten ejecutar el modelo en GPUs de 16 GB o 12 GB con contexto reducido.
+- Evaluacion comparativa de cuantizaciones: el archivo imatrix y la matriz completa de cuantizaciones permiten a un equipo medir la degradacion de calidad por nivel de compresion antes de elegir una variante para produccion.
+- Chat conversacional en ingles: con la etiqueta conversational, sirve como base para un asistente de uso interno en ingles en despliegues offline con llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada (orientativa, segun tamano del repositorio de 39,7 GB y cuantizacion): Q2 alrededor de 10-11 GB; Q4_K_M en torno a 16-18 GB; Q6_K aproximadamente 22-24 GB; pesos de alta precision (f16) ~55 GB.
-- GPU recomendadas: para Q4_K_M cabe en una RTX 4090 (24 GB) o RTX 3090; para Q6_K se recomienda A6000 (48 GB) o A100 40 GB; para f16, A100 80 GB o H100. Si el modelo es multimodal, hay que sumar el coste del mmproj.
-- En GPU de consumo: si, la serie RTX 30/40 de 24 GB o superior para quants Q4 o inferiores; modelos de 16 GB pueden quedarse cortos.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio, y endpoints compatibles con OpenAI; tambien vLLM si se usa el modelo base en transformers (no el GGUF).
-- Latencia y throughput: no disponible.
+- VRAM estimada segun cuantizacion (solo pesos): IQ1_S 6,6 GB; Q2_K 10,8 GB; IQ3_M 12,9 GB; IQ4_XS 15,3 GB; Q4_K_M 17,0 GB; Q5_K_M 19,9 GB; Q6_K 23,0 GB. A estos valores hay que anadir la KV cache y los buffers de contexto, que el modelo no documenta porque la longitud de contexto es no disponible.
+- GPU recomendadas: Q4_K_M y Q5_K_M encajan en una RTX 4090 (24 GB) o A100 40 GB; Q6_K requiere 24 GB o mas y margen para contexto; las cuantizaciones IQ3 e IQ2 permiten usar GPUs de 12-16 GB (RTX 4080, RTX 3080 Ti, RTX 4070 Ti).
+- En consumer GPU: si, en RTX 4090 con Q4_K_M o Q5_K_M; en GPUs de 12 GB solo con cuantizaciones IQ2/IQ3 y contexto limitado; en GPUs de 8 GB solo IQ1_S/IQ1_M con calidad muy reducida.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio y otros frontends compatibles con GGUF; la model card etiqueta el modelo como endpoints_compatible. Para vision hay que cargar el archivo mmproj del repositorio estatico.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato disponible | Notas |
 |---|---|---|---|---|---|
-| Peregrine-30B-i1-GGUF | ~27,8B | No disponible | No disponible | Apache 2.0 | Hugging Face (GGUF) |
-| Negix/Peregrine-30B (base) | ~27,8B | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Alternativas de ~30B tipo Llama/Qwen: no disponible en la informacion proporcionada | - | - | - | - | - |
-
-No se dispone de datos suficientes para establecers una comparativa cuantitativa con modelos similares: no se ha publicado ninguna tabla de benchmarks ni especificaciones tecnicas completas del modelo original.
+| mradermacher/Peregrine-30B-i1-GGUF | 27,9 B | no disponible | Apache 2.0 | GGUF (imatrix) | Cuantizaciones dinamicas i1; vision via mmproj en repo estatico |
+| mradermacher/Peregrine-30B-GGUF | 27,9 B | no disponible | Apache 2.0 | GGUF (estatico) | Mismo modelo base con cuantizaciones estaticas y archivos mmproj |
+| Negix/Peregrine-30B | 27,9 B | no disponible | Apache 2.0 | safetensors / transformers | Modelo base sin cuantizar; pesos de referencia |
+| Alternativas de tamano similar (p. ej. familias de 27-32 B) | no disponible | no disponible | no disponible | no disponible | No hay datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: no se documenta arquitectura, longitud de contexto, datos de entrenamiento ni benchmarks; no es recomendable usarlo en produccion sin evaluacion propia.
-- Solo ingles soportado: el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
-- Etiqueta "verified-rsi" y "lora-merged" sugieren un proceso de ajuste experimental; no hay evidencia publicada de calidad.
-- Riesgo de alucinacion: como cualquier LLM de 28B sin datos de evaluacion, puede generar contenido incorrecto, especialmente en ciberseguridad.
-- Capacidad de vision declarada pero sin especificacion de requisitos; el mmproj esta en el repositorio estatico y puede no estar en este repo.
-- Algunas cuantizaciones (Q2, IQ1, IQ2) degradan significativamente la calidad; se recomienda Q4_K_M o superior para uso practico.
-- Licencia Apache 2.0 permite uso comercial y modificacion, pero conviene verificar los terminos del modelo base Negix/Peregrine-30B.
-- Repo con 0 descargas y 0 likes en el momento de redaccion: sin evidencia de comunidad ni mantenimiento.
+- Idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
+- Longitud de contexto desconocida: no es posible planificar casos de uso con ventanas largas sin probar el modelo.
+- Arquitectura no documentada: la etiqueta muse_glimmer y la ausencia de detalles impiden anticipar comportamiento en inferencia (p. ej. si soporta atencion lineal o decodificacion especulativa).
+- Cuantizaciones de baja precision: las variantes IQ1 y IQ2 (6,6-9,9 GB) tienen calidad degradada segun la propia model card ("for the desperate", "very low quality" en Q2_K_S), por lo que no son recomendables para produccion.
+- Vision dependiente de archivos externos: los mmproj no estan en este repositorio sino en el estatico; un despliegue que solo descargue este repo perdera las capacidades de vision.
+- Riesgo de alucinacion: no se documentan evaluaciones de fiabilidad ni de tasas de alucinacion.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar las condiciones del modelo base Negix/Peregrine-30B y de los datos de entrenamiento, no documentadas aqui.
+- Etiquetas de seguridad: aunque se menciona cybersoc, no se especifican filtros de seguridad ni politicas de uso aceptable; en aplicaciones de ciberseguridad conviene validar las salidas.
+- Sesgos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Peregrine-30B-i1-GGUF
+- Modelo cuantizado (este repositorio): https://huggingface.co/mradermacher/Peregrine-30B-i1-GGUF
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Peregrine-30B-GGUF
 - Modelo base: https://huggingface.co/Negix/Peregrine-30B
-- Repositorio estatico de quants (mencionado en la model card): https://huggingface.co/mradermacher/Peregrine-30B-GGUF
-- Pagina de overview de quants: https://hf.tst.eu/model#Peregrine-30B-i1-GGUF
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ y peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Notas sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Web del autor (nethype GmbH): https://www.nethype.de/
+- Pagina de resumen del autor para este modelo: https://hf.tst.eu/model#Peregrine-30B-i1-GGUF
+- Solicitudes de cuantizacion y FAQ del autor: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- README de referencia de TheBloke para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Perfil del autor: https://huggingface.co/mradermacher
+- Empresa del autor: https://www.nethype.de/

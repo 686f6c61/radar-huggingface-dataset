@@ -2,90 +2,102 @@
 
 ## Resumen
 
-QuVis-Mol v2 es un ajuste fino (finetune) del modelo Qwen/Qwen4-35B-A3B orientado a quimica cuantica y modelado molecular, publicado por el usuario Thomasche en Hugging Face bajo licencia Apache 2.0. El modelo se presenta como un LLM multimodal especializado en tareas de quimica, empleando una combinacion de tecnicas de entrenamiento que el autor denomina Zero-Gated Residual Pareto Fusion, un puente de atencion llamado Chem-DeepStack y una perdida contrafactual anti-atajo llamada MolPO, junto con GRPO verificado por fisica.
+QuVis-Mol v2.0 es un modelo multimodal de química cuántica desarrollado por Thomasche, construido como fine-tuning de Qwen/Qwen4-35B-A3B. El modelo acopla encoders congelados de estructura electrónica y mecánica cuántica 3D (MACE-OFF23 y AIMNet2) a un LLM MoE de 35B parámetros mediante un scalarizador quiral invariante SE(3) de paridad impar, fusión residual con compuertas cero y una pila de atención química ("Chem-DeepStack").
 
-El backbone es Qwen/Qwen4-35B-A3B, un modelo Mixture-of-Experts con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (deducido de la nomenclatura A3B). El repositorio ocupa solo 0,2 GB, lo que indica que se publican adaptadores o pesos cuantizados en 4 bits, no los pesos completos en precision nativa. Se trata de un modelo muy reciente (creado el 24 de diciembre de 2026) con cero descargas y cero likes en el momento de la consulta, por lo que su calidad y reproducibilidad no estan verificadas de forma independiente.
+El problema que aborda es la estereoquímica y la reactividad molecular: los LLM convencionales, incluso los multimodales, fallan al distinguir enantiómeros, quiralidad axial o sitios reactivos porque operan sobre representaciones 2D (SMILES) sin información geométrica. QuVis-Mol v2.0 genera respuestas sin SMILES en tiempo de inferencia, forzando al modelo a razonar sobre la geometría 3D real.
 
-La relevancia de este modelo radica en el nicho: aplicar LLMs de gran escala a problemas de quimica cuantica computacional (energias conformacionales, quiralidad, propiedades electronicas) mediante un puente multimodal que procesa representaciones moleculares 3D, un campo emergente con escasa oferta de modelos abiertos.
+Es relevante ahora porque introduce entrenamiento con pérdida contrafactual anti-atajo (MolPO) y GRPO verificado físicamente, lo que reduce el "bluff" en tareas de quiralidad. El checkpoint entrenable es de 53,35M parámetros (0,098% del total cargado de 54,68B) entrenado en BF16 sobre una única GPU Colab G4 de 96 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (base: Qwen/Qwen4-35B-A3B) con puente Chem-DeepStack |
-| Parametros totales | 35,0 B (heredados del backbone Qwen4-35B-A3B) |
-| Parametros activos | Aproximadamente 3,0 B (A3B, heredado del backbone) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (el autor indica backbone `4bit`); resto no disponible |
-| Idiomas soportados | No disponibles |
+| Arquitectura | LLM MoE (base Qwen/Qwen4-35B-A3B) + encoders 3D congelados (MACE-OFF23, AIMNet2) + scalarizador SE(3)-invariante + Chem-DeepStack |
+| Parametros totales | 54,68B cargados (53,35M entrenables) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (entrenado en BF16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (tamano del repo: 0,2 GB, compatible con safetensors o adaptadores) |
+| Formato de pesos | PyTorch (librería pytorch); safetensors no confirmado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un Mixture-of-Experts de 35.000 millones de parametros con unos 3.000 millones activos por token. Sobre ese backbone, el autor aplica tres componentes propietarios: Zero-Gated Residual Pareto Fusion, un mecanismo de fusion de residuos con compuerta que el autor describe como Pareto-optimo; Full-Attention-snapped Chem-DeepStack, un puente de atencion que integra las representaciones moleculares 3D con las del LLM; y MolPO, una perdida contrafactual anti-atajo que penaliza que el modelo acierte por correlaciones superficiales en lugar de por fisica. El ajuste final se realiza con Physics-Verified GRPO (Group Relative Policy Optimization), una variante de refuerzo donde el verificador es un criterio fisico.
+El modelo parte de Qwen4-35B-A3B (MoE) y le acopla dos encoders 3D congelados de estructura cuántica y electrónica: MACE-OFF23 y AIMNet2. La conexión se realiza mediante un scalarizador quiral exacto, invariante SE(3) y de paridad impar (0o), seguido de Zero-Gated Residual Pareto Fusion y una pila Chem-DeepStack con atención completa ajustada. Esta arquitectura permite inyectar información geométrica molecular en el espacio latente del LLM sin entrenar los encoders.
 
-Los benchmarks listados por el autor (`conformer_delta_e`, `chiral_mirror`, `chiral_axial`, `seechem_3d`, `qm9_electronic`, `regiosqm`, `moleculeace`) apuntan a tareas de quimica computacional: energia relativa de conformeros, quiralidad axial y de espejo, modelos fisicoquimicos 3D, propiedades electronicas sobre QM9, regioselectividad y bioactividad molecular. No se detalla la composicion del dataset de entrenamiento, el numero de tokens ni la procedencia de las etiquetas fisicas, por lo que no es posible evaluar el riesgo de fuga de datos ni la calidad de la supervision.
+El entrenamiento combina MolPO (pérdida contrafactual anti-atajo, con `cf_every=1`) y GRPO verificado por física en una etapa Stage 3. Se entrenó en BF16 sobre una GPU Colab G4 de 96 GB, con la tabla PLE n-gram residente en CPU. No se especifican el número total de tokens de entrenamiento, la composición del dataset ni si se usó RLHF/DPO clásico; MolPO y GRPO sustituyen funcionalmente a esas etapas.
 
 ## Capacidades
 
-- Modelado molecular 3D: procesamiento de conformeros y geometrias moleculares mediante el puente Chem-DeepStack.
-- Prediccion de propiedades quimicas y fisicoquimicas: energia relativa de conformeros, propiedades electronicas, regioselectividad.
-- Razonamiento sobre quiralidad: distincion de enantiomeros y quiralidad axial, tarea historicamente dificil para LLMs.
-- Clasificacion de bioactividad molecular: el benchmark `moleculeace` sugiere capacidad de predecir actividad biologica.
-- Capacidades generales del backbone Qwen4-35B-A3B: generacion de texto, razonamiento y codigo, aunque no verificadas en este finetune.
-- Soporte de tool calling y agentes: no documentado en la informacion disponible; las etiquetas del backbone no se detallan.
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento adicional: no documentado.
+- Razonamiento sobre estructura molecular 3D a partir de geometría, sin SMILES en tiempo de inferencia.
+- Predicción de estereoquímica: centros quirales (R/S), quiralidad axial (P/M), enantiómeros espejo y configuración regioquímica.
+- Detección de sitios reactivos (RegioSQM20) mediante punteros a átomo (`<atom_ptr>`).
+- Predicción de propiedades electrónicas y orbitales frontera (HOMO, LUMO, gap) sobre QM9.
+- Evaluación de actividad farmacológica y "cliffs" de actividad en MoleculeACE.
+- Predicción de conformaciones y diferencias de energía conformacional (TorsionNet500).
+- Capacidades de LLM multimodal heredadas de la base Qwen4-35B-A3B (texto, visión general), aunque no detalladas en la model card.
+- Razonamiento multi-paso y agentes: no se documenta explícitamente tool calling ni function calling.
 
 ## Casos de uso
 
-- Cribado virtual de conformeros: el modelo puede estimar diferencias de energia entre conformaciones moleculares (`conformer_delta_e`) antes de lanzar calculos DFT, reduciendo el coste computacional en pipelines de descubrimiento de farmacos.
-- Analisis de quiralidad en sintesis: la evaluacion `chiral_mirror` y `chiral_axial` lo hace adecuado para revisar propuestas de moleculas quiralmente inestables o con riesgo de racemizacion.
-- Prediccion de propiedades electronicas sobre conjuntos tipo QM9 (`qm9_electronic`) para prefiltrar candidatos en proyecto de materiales.
-- Prediccion de regioselectividad (`regiosqm`) en planificacion de rutas sinteticas, priorizando posiciones de reaccion antes de validacion experimental.
-- Clasificacion de bioactividad (`moleculeace`) como primera etapa de un embudo de drug discovery, descartando compuestos con bajo perfil de actividad.
-- Modelado fisicoquimico 3D (`seechem_3d`) para evaluar representaciones moleculares tridimensionales en tareas de docking o comparacion estructural.
-- Asistente de investigacion sobre quimica cuantica: la naturaleza multimodal del modelo permite combinar texto tecnico con representaciones moleculares, si bien la ausencia de benchmarks generales limita la confianza en tareas de razonamiento abierto.
+- Filtrado de enantiomeros en pipelines de descubrimiento de fármacos: el modelo distingue R/S y quiralidad axial sobre geometría 3D, adecuado para cribar librerías antes de síntesis.
+- Predicción de reactividad y regioselectividad: el mecanismo `<atom_ptr>` permite señalar el átomo reactivo probable en síntesis orgánica.
+- Predicción de orbitales frontera y propiedades electrónicas: útil para diseño de materiales orgánicos y semiconductores moleculares donde importan HOMO/LUMO y gap.
+- Detección de cliffs de actividad en quimioinformática: sirve para priorizar pares de compuestos muy similares con actividad divergente en MoleculeACE.
+- Generación de conformaciones para dinámica molecular: las predicciones de ΔE conformacional (0,418 kcal/mol MAE) alimentan cribados conformacionales previos a DFT.
+- Validación de pipelines de visión química: como baseline con cero SMILES para auditar si un VLM 2D está "adivinando" la estereoquímica.
+- Asistente de química computacional: integrable en notebooks (existe cuaderno Colab G4) para consultas guiadas sobre moléculas cargadas por coordenadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card unicamente enumera los nombres de los benchmarks evaluados (`conformer_delta_e`, `chiral_mirror`, `chiral_axial`, `seechem_3d`, `qm9_electronic`, `regiosqm`, `moleculeace`) sin indicar metricas ni valores concretos. No se ha realizado, por tanto, comparacion cuantitativa verificable.
+| Benchmark | QuVis-Mol v2.0 | Referencia más cercana publicada |
+|---|---|---|
+| TorsionNet500 Conformer ΔE | 97,39% Acc; 0,9978 AUROC; 0,418 kcal/mol; ρ = 0,9843; 100% blind gen | ANI-2x (1,30), GFN2-xTB (0,73), MACE-OFF23-S (~0,50), AIMNet2 (0,32) |
+| SeeChem-3D Stereochemistry | 91,89% Acc; 100% MCR; 90,62% blind gen | E(3) molecular LLMs: 50,0%; Qwen3-VL-32B 2D: 25,6% |
+| Axial Chirality (P/M) | 87,65% Acc; 92,19% blind gen | E(3) molecular LLMs y SMILES no isoméricos: 50,0% |
+| Mirror Enantiomers (R/S) | 85,50% Acc; 99,0% MCR; 82,81% blind gen | E(3) molecular LLMs: 50,0% |
+| RegioSQM20 Reactive Site | 92,31% Top-1 / 97,44% Top-2 | IBM RXN (76,3–85,0%), WLN (89,1%), RegioSQM20 GFN1-xTB (90,7–92,7%) |
+| QM9 Electronic (scaffold, zero SMILES) | 0,5304 Std MAE (HOMO 0,388; LUMO 0,418; Gap 0,557 eV) | 3D-MoLM (0,42 / 0,44 eV), 2D-MoLM (0,78 / 0,47 / 0,39 eV) |
+| MoleculeACE Activity Cliffs | 1,327 Pooled Cliff RMSE | SVM/RF+ECFP (~0,75–0,78), ChemBERTa/GNNs (~0,80–0,90+) |
+
+Los resultados se reportan con splits de scaffold/fragmento sin fuga, cero SMILES en test y `use_raw_energy=False`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repo de 0,2 GB sugiere adaptadores o pesos parciales; no se indica el tamano final en memoria ni la cuantizacion exacta de todos los componentes.
-- Backbone de 35B MoE: para bf16 completo se requieren aproximadamente 70 GB de VRAM; en cuantizacion 4 bits puede estimarse un rango de 18-22 GB, aunque esta cifra no la proporciona el autor y debe considerarse orientativa.
-- GPU recomendadas: no especificadas por el autor. Un backbone de esta categoria encaja habitualmente en A100 40/80 GB, H100 80 GB o dos RTX 4090 en 4 bits, pero no es un dato verificado para este finetune.
-- Consumer GPU: la cuantizacion 4 bits del backbone podria encajar en una RTX 4090 de 24 GB, pero el puente Chem-DeepStack y la cabeza multimodal anaden memoria no cuantificada.
-- Opciones de despliegue: no documentadas. Sistemas compatibles con Qwen MoE como vLLM, llama.cpp o TGI deberian ser aplicables en principio, sin garantia del autor.
+- Base Qwen4-35B-A3B MoE: para inferencia en BF16 se requiere aproximadamente 110–140 GB de VRAM según el reparto de parámetros activos; no disponible el dato exacto de GPU recomendada.
+- Entrenamiento: el autor indica una única GPU Colab G4 de 96 GB en BF16, con la tabla PLE n-gram en CPU.
+- Adaptadores entrenables: 53,35M parámetros, muy ligeros respecto al total.
+- GPU consumer: no confirmado; la base de 35B MoE excede lo práctico en RTX 4090 (24 GB) sin cuantización fuerte, que no está documentada.
+- Opciones de despliegue: no disponibles en la model card (no se citan vLLM, llama.cpp, Ollama ni TGI).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque quimico | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Estereoquímica 3D | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QuVis-Mol v2 (Qwen4-35B-A3B) | 35B (3B activos) | No disponible | Quimica cuantica 3D, quiralidad | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | No disponible | Generalista | No disponible en la informacion | Hugging Face |
-| Modelos especializados en quimica abiertos (p. ej. ChemLLM, MolInstructions) | No disponible | No disponible | Prediccion molecular en texto 1D | No disponible | No disponible |
-
-La comparacion cuantitativa no es posible porque el autor no publica resultados numericos ni existe en la informacion proporcionada un catalogo de modelos comparables con datos de rendimiento verificables.
+| QuVis-Mol v2.0 (este) | 54,68B (MoE) | no disponible | Sí (SE(3), quiral) | Apache 2.0 | HF (58 descargas) |
+| QuVis-Mol v2.1 (companion) | 54,68B (MoE) | no disponible | Sí, mejor en QM9 y MoleculeACE | Apache 2.0 | HF |
+| QuVis-Mol v2.1 Muse-Glimmer-1.5-30B | 30B denso | no disponible | Sí | Apache 2.0 | HF |
+| Qwen3-VL-32B (2D VLM) | 32B | no disponible | No (25,6% SeeChem-3D) | Qwen license | HF |
+| 3D-MoLM | no disponible | no disponible | Parcial (QM9 0,42/0,44 eV) | investigación | HF |
 
 ## Limitaciones y advertencias
 
-- Resultados no verificados: cero descargas y cero likes; los benchmarks se mencionan por nombre pero sin valores, y no hay evaluacion independiente.
-- Repositorio insuficiente para reproducir el modelo: 0,2 GB es consistente con adaptadores o pesos cuantizados parciales, no con un checkpoint completo de 35B. La ausencia de pipeline y de formatos declarados impide confirmar como cargarlo.
-- Entrenamiento opaco: no se describen datasets, numero de tokens, composicion ni procedencia de las verificaciones fisicas, lo que impide evaluar sesgos y fuga de datos.
-- Riesgo de alucinacion: la perdida MolPO esta disenada precisamente para corregir atajos, pero sin metricas publicadas no es seguro que el modelo no confunda correlaciones quimicas con causalidad.
-- Capacidades generales del backbone no acreditadas: no hay evidencia en la model card de que el finetune preserve razonamiento, codigo o multilingue.
-- Contexto desconocido: no se especifica la ventana de contexto, lo que limita el diseno de pipelines con moleculas de gran tamano o documentos extensos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el finetune hereda cualquier restriccion de licencia del backbone Qwen4-35B-A3B, cuya licencia no se detalla.
-- Idiomas no disponibles: no se documenta soporte de castellano ni de otros idiomas.
-- Caveat de produccion: en un entorno critico de quimica o farmacia, las predicciones deben verificarse con metodos fisicos (DFT, docking), pues el modelo no circula como validado.
+- El modelo se presenta con un número de descargas muy bajo (58) y 0 likes: es un checkpoint experimental reciente (diciembre de 2026), sin validación externa independiente.
+- Las métricas de benchmarks proceden de la propia model card; la modelo card advierte de "zero-bypass" y "anti-ilusión" pero no hay terceros que lo hayan reproducido.
+- En MoleculeACE el RMSE (1,327) es peor que baselines clásicos (SVM/RF+ECFP ~0,75–0,78); el modelo no supera métodos específicos en actividad.
+- QM9 electrónico (0,5304 MAE) es peor que 3D-MoLM (0,42/0,44 eV); el autor remite a la versión v2.1 para mejoras (0,355 / 0,259 eV).
+- Idiomas soportados no declarados: probablemente hereda los de Qwen4 pero no se confirma; riesgo en prompts no ingleses.
+- Longitud de contexto no declarada; para moléculas grandes o conversaciones largas puede ser insuficiente.
+- La licencia Apache 2.0 permite uso comercial, pero la licencia de la base (Qwen4) debe verificarse por separado.
+- Riesgo de alucinación en tareas fuera del dominio químico 3D; el MolPO mitiga atajos en quiralidad pero no garantiza corrección global.
+- El modelo requiere geometría 3D de entrada (coordenadas) y encoders congelados MACE-OFF23/AIMNet2, lo que añade dependencias de despliegue no documentadas en detalle.
+- No se documentan cuantizaciones oficiales: desplegarlo en hardware limitado puede no ser viable sin trabajo adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thomasche/quvis-mol-v2-qwen4-35b-a3b
+- Hugging Face: https://huggingface.co/Thomasche/quvis-mol-v2-qwen4-35b-a3b
+- Checkpoint v2.1: https://huggingface.co/Thomasche/quvis-mol-v2-qwen4-35b-a3b-v21
+- Companion denso 30B: https://huggingface.co/Thomasche/quvis-mol-v21-muse-glimmer-1_5-30b
+- Repositorio y cuaderno Colab: https://github.com/Thomasche69/quvis-mol-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Perfil del autor: https://huggingface.co/Thomasche
-- Papers, blogs o repositorios adicionales: no disponible

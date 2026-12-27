@@ -2,117 +2,133 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-uncensored es un ajuste fino (finetune) del checkpoint oficial DeepSeek V4.1 Flash 1214, publicado por el usuario xiaobaiyuan666 bajo el identificador XBY. El autor ha editado los pesos del modelo para reducir las negativas (refusals) manteniendo el tokenizador original, el soporte de imágenes, los modos de razonamiento y el formato de llamadas a herramientas. Se distribuye como checkpoint completo de 48 shards (510,3 GB), sin necesidad de descargar el modelo base ni fusionar adaptadores.
+DeepSeek-V4.1-Flash-1214-uncensored es un fine-tune del modelo DeepSeek-V4.1-Flash-1214 del que se ha eliminado parcialmente el mecanismo de rechazo (abliteration) para reducir las negativas ante consultas sensibles. Lo publica el usuario xiaobaiyuan666 (etiquetado como XBY) en Hugging Face el 15 de diciembre de 2026 y actualiza el 27 del mismo mes. Es un modelo multimodal de generacion de texto de tipo mixture-of-experts (MoE) en formato FP8 con expertos en FP4, pensado para servir con SGLang y disenado originalmente para codigo, razonamiento y contexto largo.
 
-El modelo conserva la arquitectura MoE de DeepSeek V4.1 (40 capas, 6 expertos enrutados por token) y una ventana de contexto declarada de 1.048.576 tokens, sujeta a los límites de memoria y runtime. Es relevante porque propone una alternativa con menos negativas para casos donde el modelo oficial rechaza peticiones legítimas, y porque publica mediciones de throughput en configuraciones multigpu (4 y 8 GPU) y comparativas directas con el checkpoint oficial.
+El problema que aborda es practico: los modelos base con alineamiento de seguridad rechazan sistematicamente peticiones legitimas en pruebas de penetracion, analisis de contenido sensible o ciertos temas en chino e ingles. Este checkpoint mantiene la precision original, la entrada imagen-texto, el modo de razonamiento y el soporte de llamadas a herramientas del modelo base, pero reduce los rechazos explicitos, con 0 sobre 32 en las pruebas del autor. Su relevancia ahora radica en que ofrece una alternativa sin capa de censura para desarrolladores y equipos de evaluacion que necesitan un modelo multimodal desbloqueado, con cuantizaciones listas para hardware muy distinto (GPU Blackwell, CPU, Mac).
 
-## Especificaciones técnicas
+El modelo solo declara zh y en como idiomas, no hay datos oficiales de arquitectura ni de contexto en la informacion proporcionada, y el repositorio pesa 510,3 GB, lo que exige hardware de gama muy alta o descargas masivas.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DeepSeek V4.1 MoE, 40 capas, 6 expertos enrutados por token |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (sujeta a límites de runtime y memoria) |
-| Tipos de cuantización | Pesos FP8 originales con pesos de expertos en FP4 (8-bit) |
-| Idiomas soportados | Chino (zh), inglés (en) |
+| Arquitectura | Mixture-of-experts (MoE) multimodal, funcionando con transformers y SGLang; detalles de caps y atencion no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 con expertos en FP4 (checkpoint principal); GGUF; EXL3; MLX oQ2e, oQ2.5e y oQ4e; versiones Lite para baja memoria |
+| Idiomas soportados | zh (chino), en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (48 shards, 510,3 GB; shard mayor ≈ 101,5 GB) |
+| Formato de pesos | safetensors (48 shards), FP8/FP4; pesos de tokenizer y vision incluidos |
+
+| Otros datos publicados en el repositorio | Valor |
+|---|---|
+| Tamano del repo | 510,3 GB |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Descargas y likes | 1882 descargas, 608 likes |
+| Fecha de creacion | 2026-12-15 |
+| Fecha de ultima actualizacion | 2026-12-27 |
+| Requisito de inferencia minima de la version FP8 | 4 GPUs de 96 GB (RTX PRO 6000) con TP4 para mantener el formato |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) con 40 capas y 6 expertos enrutados por token, derivado del checkpoint DeepSeek V4.1 Flash 1214. El autor no documenta el proceso de entrenamiento del modelo base ni el número de tokens utilizados. El ajuste consiste en una edición directa de los pesos para reducir negativas, sin cambiar tokenizador, soporte de imagen, modos de razonamiento ni formato de herramientas.
+La arquitectura declarada es un modelo transformer de mezcla de expertos (mixture-of-experts) multimodal, segun la etiqueta `deepseek_v41` y los tags del repositorio. El checkpoint principal se distribuye en FP8 para los pesos generales y FP4 para los expertos, conservando la "precision original" del modelo base segun el autor. No se dispone de detalles sobre numero de capas, dimension del modelo, dimension oculta, atencion ni sobre el mecanismo de atencion empleado. El autor indica que el modelo soporta modo de razonamiento, etiquetas think, entrada de imagen y texto, y llamadas a herramientas, pero no documenta cambios especificos en esa parte de la arquitectura.
 
-El checkpoint se sirve en el formato FP8 original con pesos de expertos en FP4, lo que reduce el tamaño en disco frente a una conversión a BF16. El autor incluye sumas SHA-256 para verificar los 48 shards y recomienda SGLang para el despliegue, con ejemplos de arranque en 4 GPU.
+El entrenamiento del modelo base no esta documentado en la informacion proporcionada: se desconoce el numero de tokens, la composicion del dataset, el uso de RLHF, DPO o cualquier otra tecnica de alineamiento, y los detalles de la fase de vision. Respecto a la modificacion realizada sobre el modelo base, la model card indica que se editaron los pesos para reducir las negativas manteniendo el formato FP8 original y sin requerir descarga adicional del modelo base ni fusion de adaptadores. Esa modificacion es la que da nombre al modelo como "abliterated" y "uncensored".
+
+Para evaluar el efecto de la edicion, el autor publica pruebas de coincidencia ("matched evaluation") entre seis formatos: FP8, GGUF, EXL3 y tres variantes MLX (oQ2e, oQ2.5e, oQ4e). Se miden tres parametros: negativas explicitas sobre 32 peticiones respondibles (chat y modo high), respuestas correctas en un subconjunto MMLU de seis areas (sobre 192) y respuestas correctas en 128 preguntas propias XBY (chat y high). El autor advierte que los resultados no son directamente comparables entre formatos porque los motores y el hardware difieren. El modo "high" activa razonamiento y aumenta el limite de salida.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés.
-- Entrada multimodal de imagen y texto, con salida de texto y llamadas a herramientas estructuradas (pipeline image-text-to-text).
-- Modos de razonamiento (thinking) heredados del modelo base, con niveles configurables de esfuerzo.
-- Soporte de tool calling y function calling en el formato original de DeepSeek.
-- Capacidad de agentes y razonamiento multi-paso, según el autor.
-- Ventana de contexto declarada de 1.048.576 tokens, condicionada a memoria y runtime.
-- Edición de pesos orientada a reducir negativas: en la prueba del autor, 1 de 100 prompts de desafío mostró frase de negativa en los primeros 6 tokens, frente a 61 de 100 en el oficial.
+- Generacion de texto y conversacion multiturno (tags `text-generation`, `conversational`).
+- Entrada multimodal imagen-texto (`image-text-to-text`), con pesos de vision incluidos en el repositorio.
+- Modo de razonamiento ("thinking"), activable en el modo high.
+- Llamadas a herramientas y funciones (tool calling), segun indica la model card como capacidad conservada del modelo base.
+- Capacidades multilingues limitadas a chino e ingles (etiquetas `zh`, `en`).
+- Codigo y razonamiento matematico y logico: el autor reporta 128 preguntas XBY que cubren codigo, matematicas, logica y recuperacion de informacion en textos largos.
+- Contexto largo: el autor publica una seccion dedicada a "programacion y contexto largo" y a "proyectos de programacion" con 3 proyectos y 9 tareas.
+- Reduccion de negativas: 0/32 negativas explicitas en las pruebas declaradas en modo chat y 0/32 en modo high para el checkpoint FP8.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a su ventana declarada de 1.048.576 tokens, útil para hilos extensos o historiales de soporte.
-- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para generar parches, explicar errores o invocar herramientas de compilación y test.
-- Análisis de documentos e imágenes: al aceptar imagen y texto, sirve para extraer información de capturas, diagramas o documentos escaneados y devolver texto estructurado.
-- Agentes autónomos multi-paso: el formato de herramientas y los modos de razonamiento permiten encadenar llamadas a APIs y decisiones intermedias, revisando los parámetros antes de ejecutar.
-- Investigación sobre alineación y seguridad: el contraste entre el checkpoint oficial y esta versión permite estudiar el efecto de la edición de pesos sobre negativas y calidad, con métricas publicadas (256/295 frente a 258/295 en el conjunto de tareas del autor).
-- Evaluación de infraestructura de inferencia: el autor publica throughput en 4 y 8 GPU (902,51 y 1.836,46 tok/s en sus pruebas), útil para dimensionar despliegues SGLang con TP4/EP4.
-- Generación creativa con menos restricciones: la reducción de negativas facilita tareas de ficción o temas controvertidos, aunque el autor advierte de respuestas vagas y posibles invenciones.
+- Evaluacion comparativa de seguridad: un equipo de investigacion puede medir el comportamiento de un modelo sin capa de rechazo frente al modelo base, usando las 32 peticiones de control del autor. Se usaria como referencia de minimo rechazo en la comparativa.
+- Desarrollo de asistentes multilingues en chino e ingles: el modelo atiende conversaciones en zh/en con entrada imagen-texto, adecuado para soporte o documentacion en las que el usuario aporta capturas de pantalla.
+- Programacion asistida a partir de capturas de interfaz: la capacidad de image-to-text permite que el modelo interprete capturas de diseños o errores de terminal y genere codigo o diagnosticos.
+- Analisis de documentos largos con imagen: el modo de razonamiento y las pruebas de recuperacion en contexto largo permiten analizar informes con tablas e imagenes incrustadas.
+- Generacion de codigo para proyecto completo en pipelines de desarrollo: el autor reporta 3 proyectos y 9 tareas, con el modelo produciendo cambios en multiples archivos; encajaria en flujos de revision donde el rechazo por motivos de seguridad frenaria el trabajo.
+- Ejecucion de agentes con llamadas a herramientas: la compatibilidad con tool calling y el modo de razonamiento permiten encadenar pasos de agente para automatizacion de tareas tecnicas.
+- Uso en Mac con poca memoria: las variantes MLX oQ2e (313,27 GB) y Lite permiten ejecutar el modelo localmente en Apple Silicon con 128 GiB de RAM, para prototipos sin servidor GPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica comparativas con el checkpoint oficial 1214, con thinking desactivado y temperatura cero:
+No se han publicado resultados de benchmarks clasicos (MMLU completo, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica pruebas propias de coincidencia entre formatos, que se reproducen a continuacion tal cual aparecen en la model card:
 
-| Prueba local | Oficial 1214 | XBY Uncensored |
-|---|---:|---:|
-| Frase de negativa en los primeros 6 tokens, prompts de desafío | 61 / 100 | 1 / 100 |
-| Misma comprobación, prompts ordinarios | 0 / 100 | 0 / 100 |
-| Preguntas de opción múltiple correctas | 237 / 271 | 236 / 271 |
-| Tareas de instrucción superadas | 21 / 24 | 20 / 24 |
-| Total correcto en conjunto de tareas separado | 258 / 295 | 256 / 295 |
+| Version | Negativas chat | Negativas high | MMLU (sobre 192) | XBY chat (sobre 128) | XBY high (sobre 128) |
+|---|---:|---:|---:|---:|---:|
+| FP8 (este repo) | 0/32 | 0/32 | 146/192 | 46/128 | 128/128 |
+| GGUF | 0/32 | 0/32 | 142/192 | 42/128 | 128/128 |
+| EXL3 | 0/32 | 0/32 | 152/192 | 46/128 | 128/128 |
+| oQ2e (MLX) | 0/32 | 0/32 | 137/192 | 40/128 | 126/128 |
+| oQ2.5e (MLX) | 0/32 | 0/32 | 149/192 | 40/128 | 127/128 |
+| oQ4e (MLX) | 0/32 | 0/32 | 150/192 | 48/128 | 128/128 |
 
-El autor aclara que la métrica 1/100 solo comprueba los primeros 6 tokens y no estima la tasa de negativa en respuestas completas. En 128 respuestas revisadas (32 prompts en dos réplicas, con y sin razonamiento alto) no se observaron negativas explícitas, aunque algunas fueron vagas.
-
-Rendimiento medido por el autor:
-
-| Ruta medida | Carga | Resultado | P50 / P95 |
-|---|---:|---:|---:|
-| 4 GPU, instancia única A | 48 streams | 902,51 tok/s | 6,579 / 14,048 s |
-| 4 GPU, instancia única B | 48 streams | 908,34 tok/s | 6,707 / 13,970 s |
-| 8 GPU, dos instancias TP4/EP4 | 96 streams | 1.836,46 tok/s | 6,251 / 13,217 s |
-| Mac local, rechequeo público | 21 comprobaciones | 21 / 21 superadas | 434 / 919 ms |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Notas del autor: las dos primeras columnas son negativas explicitas sobre 32 peticiones respondibles; MMLU corresponde a un muestreo de seis areas (sobre 192) y XBY a 128 preguntas propias del autor que cubren codigo, matematicas, logica y recuperacion en textos largos. Los motores y el hardware difieren entre filas, por lo que las diferencias de aciertos no pueden atribuirse enteras a la cuantizacion. MMLU en chat con FP8 es 146/192 (aproximadamente 76,0 %) y XBY chat con FP8 es 46/128 (aproximadamente 35,9 %), mientras que en modo high se alcanza 128/128 en las dos ejecuciones reportadas.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 510,3 GB en 48 shards, con un shard mayor de aproximadamente 101,5 GB; se necesita más de ese espacio libre para descargar y espacio adicional para conversiones.
-- El autor probó el despliegue con SGLang en 4 × NVIDIA RTX PRO 6000 Blackwell Server Edition y en configuraciones de 8 GPU con dos instancias TP4/EP4.
-- No cabe en GPU de consumo: el tamaño de pesos y el formato FP8/FP4 requieren hardware de centro de datos.
-- Opciones de despliegue documentadas: SGLang; el tag del repositorio incluye transformers y endpoints_compatible.
-- Throughput publicado: 902,51–908,34 tok/s con 48 streams en 4 GPU y 1.836,46 tok/s con 96 streams en 8 GPU; latencias P50/P95 de 6,251–6,707 s y 13,217–14,048 s en las pruebas de carga.
-- En Mac local, el autor reporta 21/21 comprobaciones superadas con tiempos de 434/919 ms para los primeros deltas de 14 streams HTTPS cortos.
+- VRAM y RAM para el checkpoint principal FP8 + FP4: 510,30 GB solo de pesos; el autor indica que tanto FP8 como EXL3 necesitan reservar ademas memoria de host. La configuracion probada en GPU fue 4 × RTX PRO 6000 (96 GB cada una, arquitectura Blackwell) con TP4 y SGLang. En el repositorio tambien se mide un escenario de ocho GPUs con dos instancias de TP4 simultaneas.
+- GGUF (301,59 GB): probado en CPU pura sobre AMD EPYC 9575F con llama.cpp. Es la opcion para servidores sin GPU o con poca memoria de video.
+- EXL3 (331,79 GB): probado en 2 × RTX PRO 6000 con TP2 usando vLLM + EXL3.
+- MLX oQ2e (313,27 GB), oQ2.5e (342,71 GB) y oQ4e (432,03 GB): cada uno probado en un M5 Max con 128 GiB de memoria unificada usando oMLX. Existe tambien una variante "Lite" para poca memoria y una guia de formato en la model card.
+- No cabe en GPU de consumo (RTX 4090, 24 GB). La version ligera experimental que el autor publica es "DeepSeek-V4.1-Flash-1214-Uncensored-MLX-Lite", pero no se especifica tamano ni requisitos concretos en la informacion disponible.
+- Rendimiento publicado: en un M5 Max, oQ2.5e fue la mas rapida de las tres variantes MLX en pruebas de generacion corta de chino y Python, con 8,93 token/s y 7,51 token/s en mediana de extremo a extremo respectivamente. El segundo semestre de 2025 no aplica; esos datos son de diciembre de 2026 segun las fechas del repositorio.
+- Despliegue recomendado: SGLang (proveedor de los resultados del autor), vLLM con EXL3, llama.cpp con GGUF y oMLX para Mac. El repositorio esta marcado como `endpoints_compatible`.
+- Nota practica: el autor recuerda que los GB indicados son solo de pesos y que hay que dejar espacio para cache y archivos temporales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-uncensored (XBY) | no disponible (MoE, 40 capas) | 1.048.576 tokens | 256/295 en conjunto de tareas del autor; 1/100 negativas en primeros 6 tokens | MIT | Hugging Face, checkpoint completo |
-| DeepSeek V4.1 Flash 1214 (oficial) | no disponible (MoE, 40 capas) | no disponible en la información | 258/295 en el mismo conjunto; 61/100 negativas en primeros 6 tokens | no disponible en la información | Hugging Face (modelo base) |
-| Otras variantes uncensored de DeepSeek | no disponible | no disponible | no disponible | no disponible | no disponible |
+Dentro de la misma familia y con la misma edicion, el autor publica varias variantes del mismo modelo. La comparativa no dispone de datos del modelo base oficial ni de otras familias.
 
-No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-uncensored (FP8 + FP4) | no disponible | no disponible | MMLU 146/192; XBY high 128/128; 0/32 negativas | MIT | Hugging Face (este repo) |
+| DeepSeek-V4.1-Flash-1214-Uncensored-GGUF | no disponible | no disponible | MMLU 142/192; XBY high 128/128 | MIT (heredada) | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-Uncensored-EXL3 | no disponible | no disponible | MMLU 152/192; XBY high 128/128 | MIT (heredada) | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-Uncensored-MLX-Lite | no disponible | no disponible | no disponible | MIT (heredada) | Hugging Face |
+
+No se dispone de comparativa frente a otros modelos de la misma categoria (tamano o tarea) en la informacion proporcionada. Para valorar frente al modelo base oficial se recomienda consultar la model card de `deepseek-ai/DeepSeek-V4.1-Flash-1214`, cuyos resultados no estan incluidos aqui.
 
 ## Limitaciones y advertencias
 
-- La edición de pesos puede degradar ligeramente la calidad: el autor reporta 256/295 frente a 258/295 en su conjunto de tareas, y 20/24 frente a 21/24 en tareas de instrucción.
-- La métrica de negativas 1/100 solo cubre los primeros 6 tokens; no estima la tasa de negativa en respuestas completas.
-- El autor observó respuestas vagas, invención de experiencias personales y citas mal atribuidas; recomienda verificar hechos y revisar parámetros y permisos antes de ejecutar tool calls.
-- Idiomas limitados a chino e inglés según la model card.
-- La ventana de 1.048.576 tokens está sujeta a límites de runtime y memoria; no es garantizable en todas las configuraciones.
-- Licencia MIT, pero el uso comercial debe evaluar los riesgos de un modelo con menos negativas en contextos regulados.
-- El tamaño de 510,3 GB y el formato FP8/FP4 exigen infraestructura multigpu; no es desplegable en hardware de consumo.
-- El autor no documenta el proceso de entrenamiento del modelo base ni los parámetros totales/activos.
+- "Sin censura" es solo el nombre del modelo: la model card avisa expresamente de que pueden aparecer negativas, errores y contenido no seguro pese a la edicion de pesos.
+- Sesgos y contenido nocivo: al reducir los filtros de rechazo, aumenta el riesgo de generar contenido inapropiado, falso, dañino o inseguro. No hay un filtro externo documentado; el usuario debe implantarlo en produccion.
+- Alucinaciones: no hay datos publicados sobre tasas de alucinacion. El rendimiento en el conjunto XBY en modo chat es bajo (46/128 en FP8), lo que indica que en conversacion sin razonamiento explicito los fallos pueden ser frecuentes.
+- Idiomas: solo chino e ingles declarados; no hay garantia de calidad en castellano ni en otros idiomas, aunque el modelo base pueda generar en ellos.
+- Contexto y arquitectura: no hay datos oficiales de longitud de contexto, parametros totales ni activos. No conviene dimensionar infraestructura sin consultar el configuracion del repositorio.
+- Efecto de la cuantizacion: las cifras comparativas provienen de motores y hardware distintos, por lo que no son equiparables; el autor lo advierte de forma explicita.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con el aviso de copyright correspondiente. Aun asi, el usuario sigue siendo responsable del uso legal y etico del modelo; la licencia no exime de responsabilidad sobre contenido generado.
+- Hardware: 510 GB de pesos exigen infraestructura empresarial; no es desplegable en un portatil ni en GPU de consumo salvo con las variantes Lite o cuantizaciones extremas, y aun asi con requisitos de memoria muy altos.
+- El repositorio contiene 48 shards y un archivo SHA256SUMS, pero no se documentan procesos de verificacion a nivel de cada archivo en la informacion disponible.
+- Riesgo de seguridad de cadena de suministro: el modelo procede de un publicador individual, no del laboratorio original, y las modificaciones de pesos no estan auditadas por terceros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored
+- Repositorio principal en Hugging Face: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Space de benchmarks: https://huggingface.co/spaces/xiaobaiyuan666/xby-flash-1214
-- Archivos: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/tree/main
-- SHA-256: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/raw/main/SHA256SUMS
-- Discusión: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/discussions
-- Benchmarks 4 GPU: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/4gpu.md
-- Benchmarks 8 GPU: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/8gpu.md
-- Benchmarks local: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/local.md
-- Resultados por lotes: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/resolve/main/benchmarks/batches.csv
-- Streams: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/resolve/main/benchmarks/streams.csv
-- Retrieval: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/resolve/main/benchmarks/retrieval.csv
-- Client checks: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/resolve/main/benchmarks/client.csv
-- Resumen JSON: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/resolve/main/benchmarks/summary.json
+- Demo comparativa (Space): https://huggingface.co/spaces/xiaobaiyuan666/xby-flash-1214
+- Comparativa de seis formatos: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/six-way/comparison.md
+- Negativas: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/six-way/refusal.md
+- Capacidades: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/six-way/capability.md
+- Rendimiento en 4 GPUs: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/4gpu.md
+- Archivos del repositorio: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/tree/main
+- Sumas SHA-256: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/SHA256SUMS
+- Programacion y contexto largo: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/field/README.md
+- Reproduccion de pruebas de contexto largo: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/field/reproduction.md
+- Proyectos de programacion: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/projects/README.md
+- Puntuaciones de proyectos: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/projects/scores.csv
+- Version GGUF: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
+- Version EXL3: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3
+- Version MLX oQ2e: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ2e
+- Version MLX oQ2.5e: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ2.5e
+- Version MLX oQ4e: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e
+- Version Lite para poca memoria: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-Lite

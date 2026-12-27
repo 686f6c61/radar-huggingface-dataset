@@ -2,85 +2,92 @@
 
 ## Resumen
 
-GPT-4o Reborn es un ajuste fino mediante LoRA del modelo SmolLM2-360M-Instruct de HuggingFaceTB, publicado por el usuario chambtai-sys (Perseu) como homenaje conversacional. No es un modelo de OpenAI ni contiene pesos de GPT-4o o GPT-3: se trata de un adaptador PEFT de 34 MB que se carga sobre la base de 360 millones de parametros con licencia Apache-2.0.
+GPT-4o Reborn es un ajuste fino (fine-tune) mediante LoRA del modelo base SmolLM2-360M-Instruct, desarrollado por el usuario chambtai-sys (Perseu). Se presenta como un modelo tributo que busca recuperar el tono conversacional cálido y la chispa creativa asociados a GPT-4o y GPT-3, pero sin ninguna relación con OpenAI: bajo el capó hay un transformer de 360 millones de parámetros con licencia Apache-2.0, entrenado sobre aproximadamente 298 conversaciones sintéticas originales.
 
-El objetivo declarado es recuperar un tono calido y creativo en conversaciones cortas en ingles y portugues: chat amistoso, lluvia de ideas, relatos breves, explicaciones sencillas y ayuda basica de programacion. El entrenamiento se hizo con unos 298 ejemplos sinteticos originales generados para el proyecto, sin copiar salidas de OpenAI, y se completo en CPU (4 nucleos, ~8 GB de RAM) en 111 pasos.
+El modelo resuelve un caso de uso muy concreto: ofrecer un asistente conversacional ligero, honesto sobre sus limitaciones y capaz de ejecutarse en CPU, orientado a charla amistosa, explicaciones sencillas, escritura creativa breve y ayuda básica de programación en inglés y portugués. Su relevancia radica en ser un ejemplo reproducible de ajuste fino de bajo coste (entrenamiento solo con CPU, 4 núcleos y unos 8 GB de RAM) y en su transparencia declarada sobre lo que no es.
 
-Su relevancia es limitada pero ilustrativa: demuestra el flujo completo de publicacion de un adaptador LoRA sobre un modelo pequeno con licencia permisiva, y sirve como caso de estudio de ajuste fino de bajo coste. No compite con modelos frontera en razonamiento, documentos largos ni codigo complejo.
+El repositorio distribuye únicamente el adaptador LoRA (34 MB) que debe cargarse sobre el modelo base con la librería PEFT; también se ofrecen pesos GGUF cuantizados en q4_k_m para despliegue con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base SmolLM2-360M-Instruct) con adaptador LoRA |
-| Parametros totales | 360M en el modelo base; adaptador LoRA de 34 MB (r=16, alfa=32) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (entrenamiento con seq 512) |
-| Tipos de cuantizacion | No disponible; el ejemplo de uso carga la base en float32 |
-| Idiomas soportados | Ingles y portugues (otros idiomas sin garantia) |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); el modelo base se descarga por separado |
+| Arquitectura | Transformer (SmolLM2-360M-Instruct) con adaptador LoRA |
+| Parametros totales | 360 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el entrenamiento usó secuencias de 512 tokens) |
+| Tipos de cuantizacion | GGUF q4_k_m disponible; el adaptador se distribuye en safetensors |
+| Idiomas soportados | Ingles y portugues |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (adaptador LoRA, 34 MB) y GGUF q4_k_m en 9 partes |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino con LoRA sobre SmolLM2-360M-Instruct, un transformer decoder-only ya instruido. El adaptador usa rango 16, alfa 32, dropout 0,05 y se aplica a todas las proyecciones de atencion y MLP, con SFT enmascarado en el prompt. El repositorio publica unicamente el adaptador, no los pesos fusionados.
+El modelo es un transformer decoder-only de 360 millones de parámetros (SmolLM2-360M-Instruct, ya ajustado para instrucciones) al que se ha aplicado un adaptador LoRA con rango 16, alpha 32 y dropout 0.05 sobre todas las proyecciones de atención y MLP. El entrenamiento empleó SFT con enmascaramiento de prompt (prompt-masked SFT) durante 3 épocas, con tasa de aprendizaje 2e-4 y planificador coseno, tamaño de lote efectivo de 8 (1×8 con acumulación de gradientes), longitud de secuencia 512 y semilla 42.
 
-Los datos son aproximadamente 298 conversaciones sinteticas originales repartidas en `data/train.jsonl` y `data/eval.jsonl`, cubriendo identidad y honestidad, ayuda calida, explicaciones, programacion, escritura creativa, razonamiento, utilidades practicas, portugues, seguridad y conversaciones multi-turno. El entrenamiento se ejecuto durante 3 epocas con tasa de aprendizaje 2e-4 coseno, batch 1 con acumulacion de gradiente de 8, secuencia de 512 tokens y semilla 42, completando 111/111 pasos el 22 de diciembre de 2026 con una perdida final registrada de 0,6912. No se menciona RLHF ni DPO; el proceso es SFT puro.
+Los datos de entrenamiento consisten en aproximadamente 298 ejemplos de chat sintéticos originales escritos específicamente para el proyecto (archivos `data/train.jsonl` y `data/eval.jsonl`), cubriendo identidad y honestidad, ayuda cálida, explicaciones, programación, escritura creativa, razonamiento, casos prácticos, portugués, seguridad y conversaciones multiturno. No se copiaron salidas de OpenAI. El entrenamiento se realizó íntegramente en CPU (4 núcleos, ~8 GB de RAM) y completó 111 de 111 pasos el 22 de diciembre de 2026, con una pérdida final registrada de 0.6912. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y portugues, con un tono calido y algo ludico segun el prompt de sistema recomendado.
-- Escritura creativa: relatos breves, poemas y lluvia de ideas.
-- Explicaciones sencillas de conceptos y ayuda ligera de programacion.
-- Conversaciones multi-turno de longitud corta.
-- Juego de roles sobre el equipo de agentes "PawOps" y sus comandos (`/Boss`, `/Pika`, `/Q`, `/Q-voice`, `/Flash`, `/Q-team`), aunque el propio autor advierte que el enrutado es impreciso y que no puede invocar agentes reales.
-- Reconocimiento, con fiabilidad parcial, de que es un ajuste fino de homenaje y no un modelo de OpenAI.
-- No soporta tool calling, function calling, vision, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional con tono cálido y cercano, en inglés y portugués.
+- Charla amistosa y acompañamiento emocional básico (el ejemplo de la model card responde a un usuario que dice tener un mal día).
+- Explicaciones sencillas de conceptos.
+- Escritura creativa breve: historias cortas, poemas y lluvia de ideas.
+- Ayuda ligera de programación.
+- Razonamiento básico y respuestas a preguntas prácticas.
+- Conversaciones multiturno de longitud corta.
+- Reconocimiento (parcial) del equipo de agentes PawOps y de sus comandos (`/Boss`, `/Pika`, `/Q`, `/Q-voice`, `/Flash`, `/Q-team`), aunque el propio autor advierte que el enrutamiento es impreciso y que el modelo no puede invocar agentes reales.
+- Honestidad declarada sobre su identidad en inglés (se describe como fine-tune tributo, no como GPT-4o).
+- No se documenta soporte de tool calling, function calling, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en CPU: el adaptador se carga con PEFT sobre SmolLM2-360M-Instruct en float32 y permite levantar un chatbot de pruebas sin GPU, util para validar prompts de sistema y flujos de chat antes de pasar a un modelo mayor.
-- Demostracion educativa de ajuste fino con LoRA: el repositorio incluye los ficheros de datos y los hiperparametros exactos, lo que permite reproducir el entrenamiento completo en un equipo de 4 nucleos y 8 GB de RAM.
-- Generacion de texto creativo breve en portugues e ingles: relatos cortos, poemas y lluvia de ideas para contenidos de blog o redes, siempre con revision humana por el riesgo de imprecisiones factuales.
-- Chat de acompanamiento y entretenimiento: su prompt de sistema orientado a la calidez encaja en asistentes ligeros de charla, con la advertencia de no usarlo para consejo medico, legal o de seguridad.
-- Evaluacion de seguridad y honestidad en modelos pequenos: el autor publica los fallos detectados en evaluacion (identidad incorrecta en portugues, confusion en el enrutado de PawOps), lo que lo convierte en un caso practico para estudiar el comportamiento de modelos de 360M.
-- Banco de pruebas de despliegue ligero: sirve para medir latencia y consumo de un adaptador LoRA sobre una base pequena antes de escalar a un modelo de mayor tamano en produccion.
+- Asistente conversacional ligero en CPU: el modelo puede ejecutarse en un equipo sin GPU gracias a sus 360 millones de parámetros y a la disponibilidad de pesos GGUF q4_k_m, lo que lo hace adecuado para demos, prototipos y entornos con recursos muy limitados.
+- Chat de acompañamiento y soporte emocional informal: su ajuste sobre conversaciones cálidas lo orienta a respuestas empáticas en intercambios cortos, como el ejemplo de la model card con un usuario que atraviesa un mal día.
+- Generación de textos creativos breves: poemas, microrelatos y lluvia de ideas en inglés y portugués, aprovechando la inspiración declarada en GPT-3.
+- Explicaciones divulgativas para principiantes: reformulación de conceptos sencillos en lenguaje claro, útil en contextos educativos informales.
+- Ayuda básica de programación: resolución de dudas simples y fragmentos de código cortos, sin pretensión de sustituir a modelos de mayor tamaño en tareas complejas.
+- Prácticas de ajuste fino reproducible: el repositorio documenta hiperparámetros, datos y hardware (CPU de 4 núcleos), por lo que sirve como referencia didáctica para quien quiera replicar un fine-tune LoRA de bajo coste.
+- Integración en aplicaciones de chat con llama.cpp: el GGUF q4_k_m permite desplegar el modelo en servidores modestos o en el plan gratuito de Render (el autor reporta unos 3 tokens por segundo en CPU gratuita).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor unicamente reporta que las comprobaciones automatizadas de evaluacion pasaron 20/20, sin detallar las metricas empleadas, y una perdida final de entrenamiento de 0,6912.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor únicamente reporta que las comprobaciones automáticas de evaluación pasaron 20/20, sin detallar qué pruebas componen esa batería ni sus métricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 34 MB; el modelo base de 360M en float32 ronda 1,4 GB de pesos, por lo que la inferencia cabe en memoria de sistema sin GPU.
-- GPU recomendadas: ninguna en concreto; el autor indica ejecucion en CPU (4 nucleos, ~8 GB de RAM). Cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es sobrada.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en CPU.
-- Opciones de despliegue: PEFT + Transformers (flujo documentado en la model card con `pipeline("text-generation")`). No se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador PEFT, habria que fusionarlo con la base para usar esos motores.
-- Latencia y throughput: no disponible. El entrenamiento completo en CPU de 4 nucleos requirio 111 pasos con secuencia de 512, lo que da una idea del coste de calculo, pero no se publican cifras de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 360 millones de parámetros, la inferencia en fp32 ocupa del orden de 1,5 GB y en cuantización q4_k_m bastante menos, pero el autor no publica cifras exactas.
+- GPU recomendadas: no se especifican; el entrenamiento y la inferencia de referencia se realizaron en CPU.
+- Cabe en GPU de consumo: sí, por tamaño (360M) es compatible con cualquier GPU de consumo moderna, aunque no hay datos de rendimiento publicados.
+- Opciones de despliegue: PEFT + Transformers (cargando el adaptador sobre SmolLM2-360M-Instruct), llama.cpp con el GGUF q4_k_m, y despliegue web en Render (plan gratuito).
+- Latencia y throughput: aproximadamente 3 tokens por segundo en la instancia gratuita de CPU de Render, según el autor; el servicio se suspende por inactividad y la primera respuesta puede tardar un minuto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| GPT-4o Reborn (este) | 360M + LoRA r=16 | No disponible | Apache-2.0 | Adaptador PEFT en Hugging Face | Ajuste fino de homenaje con ~298 ejemplos sinteticos |
-| SmolLM2-360M-Instruct | 360M | No disponible | Apache-2.0 | Pesos completos en Hugging Face | Modelo base; mejor calidad general al no estar limitado a los datos del ajuste |
-| SmolLM2-1.7B-Instruct | 1,7B | No disponible | Apache-2.0 | Pesos completos en Hugging Face | Misma familia, mayor capacidad de razonamiento y codigo, requiere mas memoria |
-| Qwen2.5-0.5B-Instruct | 0,5B | No disponible | Apache-2.0 | Pesos completos en Hugging Face | Alternativa multilingual pequena con soporte de contextos mas amplios y tool calling |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| GPT-4o Reborn | 360M (base) + LoRA | no disponible (entrenado a 512) | Apache-2.0 | Fine-tune tributo conversacional en inglés y portugués |
+| SmolLM2-360M-Instruct | 360M | no disponible en la información | Apache-2.0 | Modelo base; ajustado para instrucciones, sin el tono tributo |
+| SmolLM2-135M-Instruct | 135M | no disponible en la información | Apache-2.0 | Alternativa más pequeña de la misma familia, menor capacidad |
+| Qwen2.5-0.5B-Instruct | 500M | no disponible en la información | Apache-2.0 | Alternativa de tamaño similar con soporte multilingüe más amplio |
 
 ## Limitaciones y advertencias
 
-- No es GPT-4o, ni GPT-3, ni un modelo de OpenAI; no existe afiliacion con OpenAI. El nombre es un homenaje y los pesos de esos modelos son cerrados.
-- Honestidad de identidad incompleta: en ingles se identifica correctamente como ajuste fino de homenaje, pero en portugues se ha atribuido a OpenAI/ChatGPT. No conviene confiar en su autodescripcion.
-- El enrutado de PawOps es confuso: mezcla roles del equipo y ha afirmado poder invocar agentes reales, cosa que no puede hacer.
-- Alucinacion: con 360M de parametros, los hechos pueden ser erroneos; hay que verificar cualquier dato relevante. No apto para consejo medico, legal ni de seguridad.
-- Cobertura idiomatica limitada a ingles y portugues; otros idiomas son fortuitos.
-- Contexto corto: el entrenamiento uso secuencias de 512 tokens y esta pensado para intercambios de tamano chat. La longitud de contexto real del modelo no se especifica en la informacion disponible.
-- Puede repetirse con temperaturas altas; se recomienda temperature 0,8, top_p 0,92 y repetition_penalty 1,08.
-- Licencia Apache-2.0 permisiva, incluido uso comercial, pero heredada de la base; los datos y el codigo del repositorio son originales del autor.
-- Es el primer modelo publicado del autor, con 0 descargas y 0 likes en el momento de la consulta; no hay historial de mantenimiento.
+- No es GPT-4o, ni GPT-3, ni un modelo de OpenAI; no existe afiliación con OpenAI. El nombre es un tributo y la model card lo aclara explícitamente.
+- Honestidad de identidad imperfecta: en inglés se identifica correctamente como fine-tune tributo, pero en portugués se ha vinculado a OpenAI/ChatGPT. No debe confiarse en su autodescripción.
+- El enrutamiento de PawOps es difuso: mezcla responsabilidades del equipo y ha afirmado poder invocar agentes reales, cosa que no puede hacer.
+- Con 360 millones de parámetros, los hechos pueden ser erróneos; no es apto para asesoramiento médico, legal ni para decisiones críticas de seguridad.
+- Cobertura lingüística limitada a inglés y algo de portugués; otros idiomas funcionan por azar.
+- Contexto corto: está pensado para intercambios de tamaño chat, no para documentos largos.
+- Puede repetirse ocasionalmente a temperaturas altas; el autor recomienda temperature=0.8, top_p=0.92 y repetition_penalty=1.08.
+- Licencia Apache-2.0 heredada del modelo base, sin restricciones adicionales para uso comercial según la información disponible.
+- El repositorio solo contiene el adaptador LoRA; es imprescindible cargar el modelo base SmolLM2-360M-Instruct para utilizarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chambtai-sys/GPT-4o-Reborn
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Otros enlaces (paper, blog, repositorio o demo): no disponible en la informacion proporcionada.
+- Demo de chat en Render: https://gpt-4o-reborn.onrender.com
+- Space de chat: https://huggingface.co/spaces/chambtai-sys/GPT-4o-Reborn
+- Space de evaluación: https://huggingface.co/spaces/chambtai-sys/GPT-4o-Reborn-Eval
+- Código de despliegue: https://github.com/chambtai-sys/GPT-4o-Reborn

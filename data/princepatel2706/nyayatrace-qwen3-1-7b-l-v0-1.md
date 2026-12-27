@@ -2,51 +2,50 @@
 
 ## Resumen
 
-NyayaTrace-Qwen3-1.7B-L-v0.1 es un adaptador LoRA (QLoRA) experimental desarrollado por PrincePatel2706 sobre el modelo base Qwen/Qwen3-1.7B, orientado al dominio del derecho penal indio dentro del proyecto de investigación MICO-NYAYA-TRACE. El adaptador se publica como artefacto de investigación exploratoria, no como un modelo listo para producción.
+NyayaTrace-Qwen3-1.7B-L-v0.1 es un adaptador LoRA de tipo QLoRA entrenado sobre el modelo base Qwen/Qwen3-1.7B y publicado por el usuario PrincePatel2706 en Hugging Face. Forma parte del proyecto de investigación MICO-NYAYA-TRACE y está orientado experimentalmente al ámbito del derecho penal indio. No es un modelo independiente: se distribuye como adaptador PEFT que requiere cargar el modelo base Qwen3-1.7B para funcionar.
 
-El problema que aborda es el ajuste ligero de un modelo fundacional de 1.7B parámetros a resoluciones judiciales en materia penal india, con un conjunto de entrenamiento muy reducido (8 sentencias y 48 ejemplos de instrucción). Es relevante únicamente como referencia metodológica para quienes experimentan con fine-tuning QLoRA en dominios legales de bajo recurso, dado que el propio autor reconoce que este experimento no demostró razonamiento legal fiable ni superioridad frente al modelo base.
+El adaptador se entrenó con un conjunto extremadamente reducido: 8 sentencias judiciales y 48 ejemplos de instrucción procedentes del dataset PrincePatel2706/NyayaTrace-Indian-Criminal-Law-v0.1. La configuración de entrenamiento emplea LoRA con rango 16 y alpha 32, con cuantización QLoRA. El tamaño del repositorio es de 0,1 GB, coherente con un adaptador y no con pesos completos.
 
-La arquitectura subyacente es la de Qwen3-1.7B, con el adaptador PEFT almacenado en safetensors y un tamaño de repositorio de 0.1 GB. No se declaran idiomas soportados ni parámetros de contexto específicos del adaptador.
+Su relevancia es fundamentalmente metodológica y documental: el propio autor lo describe como un artefacto de investigación exploratoria y advierte de que la experimentación 001 no logró demostrar razonamiento jurídico fiable ni superioridad frente al modelo base. Con 23 descargas y 0 likes en el momento de la consulta, se trata de un checkpoint de uso interno de proyecto, no de un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (QLoRA) sobre transformer decoder-only Qwen3-1.7B |
-| Parametros totales | 1.7B en el modelo base; adaptador LoRA con rango 16 y alpha 32 (número de parámetros del adaptador no disponible) |
+| Arquitectura | Adaptador LoRA (QLoRA) sobre transformer Qwen3-1.7B; el modelo base emplea una arquitectura Qwen3 con capacidades de razonamiento y modo think |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3-1.7B tiene 1.700 millones de parametros |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-1.7B; no especificada en la ficha) |
-| Tipos de cuantizacion | No disponible explícitamente; el entrenamiento emplea QLoRA (cuantización en 4 bits durante el ajuste) |
-| Idiomas soportados | No disponibles |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | QLoRA durante el entrenamiento; el adaptador se publica en safetensors y el modelo base admite las cuantizaciones habituales del ecosistema Qwen3, aunque no se detallan en la ficha |
+| Idiomas soportados | No disponibles en la ficha del adaptador; el modelo base Qwen3 soporta multiples idiomas, pero no se especifica cobertura para los datos de ajuste |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT) |
+| Formato de pesos | Safetensors (adaptador PEFT); requiere el modelo base Qwen/Qwen3-1.7B en safetensors o su equivalente cuantizado |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es un adaptador PEFT de tipo LoRA con rango 16 y alpha 32, entrenado mediante QLoRA sobre el modelo fundacional Qwen/Qwen3-1.7B (revisión 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e). Qwen3-1.7B es un transformer decoder-only de 1.7B parámetros. No se proporciona información sobre el conjunto de datos de preentrenamiento del modelo base, ni sobre técnicas de alineación como RLHF o DPO.
+El artefacto es un adaptador PEFT de tipo LoRA con rango 16 y alpha 32, entrenado mediante QLoRA sobre Qwen/Qwen3-1.7B en la revisión 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e. El repositorio contiene únicamente los pesos del adaptador (0,1 GB), lo que confirma que no se ha fusionado con el modelo base. La librería declarada es peft y el pipeline es text-generation.
 
-Los datos de ajuste consisten en 8 sentencias judiciales y 48 ejemplos de instrucción en el dominio del derecho penal indio, lo que constituye un corpus extremadamente pequeño. No se documentan innovaciones técnicas adicionales, composición detallada del dataset, procesamiento de datos, ni hiperparámetros de entrenamiento más allá del rango, alpha y la técnica QLoRA.
+Los datos de entrenamiento proceden del dataset PrincePatel2706/NyayaTrace-Indian-Criminal-Law-v0.1 y consisten en 8 sentencias judiciales y 48 ejemplos de instrucción. No se documenta el número de tokens, la composición detallada del corpus, ni si se aplicó RLHF, DPO o algún método de alineación posterior. Tampoco se describen innovaciones técnicas adicionales más allá del ajuste LoRA sobre el modelo base.
 
 ## Capacidades
 
-- Generación de texto en el dominio de derecho penal indio (entrenamiento de tipo instructivo muy acotado).
-- Conversación multi-turno según el pipeline declarado (text-generation, conversational).
-- No hay evidencia declarada de capacidades de razonamiento legal fiable; el autor indica que el experimento no las estableció.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo de razonamiento, visión, audio): no disponible en la ficha del adaptador; Qwen3-1.7B base puede incorporar modo de pensamiento, pero no se detalla su comportamiento en este adaptador.
+- Generación de texto conversacional en el dominio del derecho penal indio, según los datos de ajuste declarados.
+- Razonamiento jurídico experimental: el autor indica explícitamente que la experimentación 001 no estableció un razonamiento legal fiable.
+- Hereda del modelo base Qwen3-1.7B las capacidades generales de generación de texto y conversación, aunque el adaptador puede degradar o sesgar el comportamiento fuera del dominio de ajuste.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada para el adaptador.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el autor no reporta mejoras en este aspecto.
+- Capacidades multilingües: no disponibles en la ficha; los idiomas del adaptador no se especifican.
+- Capacidades especiales (modo think, visión, audio): no disponibles para el adaptador; el modelo base Qwen3 incorpora modo de razonamiento con etiquetas think, pero el impacto del ajuste sobre ese comportamiento no está documentado.
 
 ## Casos de uso
 
-- Investigación metodológica en fine-tuning legal de bajo recurso: sirve como ejemplo reproducible de un pipeline QLoRA (rango 16, alpha 32) aplicado a un dominio jurídico con pocos ejemplos.
-- Evaluación comparativa de adaptadores LoRA en modelos de 1.7B: el adaptador permite estudiar cómo cambia el comportamiento respecto al modelo base en tareas legales, dentro de entornos de investigación.
-- Docencia y formación en PEFT: ilustra el formato de publicación de adaptadores safetensors con metadatos de entrenamiento.
-- Prototipado exploratorio de asistentes jurídicos para derecho penal indio en fase de pruebas internas, siempre con supervisión humana y sin uso como asesoramiento.
-- Generación de borradores de texto de prueba en experimentos académicos del proyecto MICO-NYAYA-TRACE: permite validar hipótesis sobre formato de instrucción legal con recursos mínimos.
-- Despliegue en entornos de I+D con recursos limitados: al ser un adaptador de bajo tamaño (repositorio de 0.1 GB) sobre un modelo de 1.7B, puede cargarse en GPU de consumidor para experimentación.
-
-Nota: el propio autor advierte que este checkpoint no está destinado a asesoramiento legal profesional ni a decisiones judiciales.
+- Investigación académica sobre ajuste LoRA en dominios jurídicos de baja recursos: el adaptador sirve como caso reproducible de QLoRA con 48 ejemplos de instrucción sobre un modelo de 1,7B, útil para estudiar el efecto del ajuste con datos escasos y la degradación respecto al modelo base.
+- Reproducción de experimentos del proyecto MICO-NYAYA-TRACE: al publicarse el ID del dataset y la revisión del modelo base, otros investigadores pueden replicar el entrenamiento y comparar resultados con el checkpoint publicado.
+- Evaluación comparativa de adaptadores pequeños en derecho penal indio: permite medir, frente al Qwen3-1.7B sin ajustar, si el adaptador aporta terminología jurídica o si solo sobreajusta a las 8 sentencias del corpus. El autor ya advierte de que no se observó superioridad.
+- Prototipado educativo y demostraciones controladas: se puede usar en entornos de aula o laboratorio para mostrar la diferencia entre un modelo base y un adaptador de nicho, con supervisión humana y sin uso en decisiones reales.
+- Estudio de riesgos de alucinación en asistentes legales de baja escala: el adaptador constituye un caso de estudio sobre cómo un ajuste mínimo puede generar confianza aparente en un dominio sensible, relevante para diseñar evaluaciones de seguridad jurídica.
+- Base para entrenamiento incremental del adaptador: al estar en formato PEFT y safetensors, se puede continuar el ajuste con más sentencias y ejemplos de instrucción, validando cada iteración contra el modelo base antes de su uso.
+- No se recomienda para atención a usuarios finales, asesoría legal profesional, redacción de escritos ni decisiones judiciales en ninguno de estos casos.
 
 ## Benchmarks y rendimiento
 
@@ -54,32 +53,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador se carga junto con Qwen3-1.7B. En FP16/BF16 el modelo base requiere aproximadamente 3.5 GB de VRAM (estimación estándar para 1.7B; dato no confirmado en la información proporcionada). Cuantizado a 4 bits el requisito se reduce a unos 1-1.5 GB (estimación; dato no confirmado).
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño del modelo, cabe en GPU de consumo, pero no se especifican modelos concretos.
-- ¿Cabe en GPU de consumidor?: sí, por el tamaño del modelo base (1.7B) junto con el adaptador; no se detalla ninguna lista concreta de tarjetas.
-- Opciones de despliegue: no disponibles en la información. Se indica librería PEFT; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros.
-- Latencia y throughput estimados: no disponibles.
+- Memoria del adaptador: los pesos LoRA ocupan aproximadamente 0,1 GB en disco y una cantidad reducida de VRAM al cargarse junto al modelo base.
+- VRAM estimada para inferencia con el modelo base Qwen3-1.7B en precisión FP16/BF16: alrededor de 3,4-4 GB solo para los pesos, más overhead de contexto y activaciones (del orden de 1-2 GB adicionales según la longitud de secuencia).
+- VRAM estimada en cuantización de 4 bits: del orden de 1,5-2 GB para los pesos, con margen adicional para el contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A5000, A100 o H100 para despliegues con mayor throughput; el modelo cabe con holgura en GPU de consumo de 8 GB o más en cuantización de 4 bits.
+- Cabe en GPU de consumo: sí, en tarjetas de 8-12 GB con el modelo base cuantizado; en GPUs de 4 GB el margen es muy ajustado.
+- Opciones de despliegue: transformers + peft para cargar el adaptador sin fusionar; llama.cpp, GGUF, Ollama o vLLM requieren fusionar primero el adaptador con el modelo base y, en su caso, cuantizar el resultado; TGI es posible tras la fusión.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Para el modelo base de 1,7B se esperan decenas de tokens por segundo en GPUs de consumo, pero no se ha publicado medición alguna para este adaptador.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada.
-
-| Modelo | Parametros | Contexto | Benchmark | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NyayaTrace-Qwen3-1.7B-L-v0.1 | Adaptador LoRA sobre 1.7B | No disponible | No disponible | Apache 2.0 | Hugging Face (PEFT) |
-| Qwen/Qwen3-1.7B (modelo base) | 1.7B | No disponible en la info | No disponible | No especificada en la info | Hugging Face |
-| Alternativas legales indio | No disponible | No disponible | No disponible | No disponible | No disponible |
+| NyayaTrace-Qwen3-1.7B-L-v0.1 | Adaptador LoRA sobre 1,7B | No disponible | Derecho penal indio experimental, 48 ejemplos de instrucción | Apache 2.0 | Hugging Face, 23 descargas |
+| Qwen/Qwen3-1.7B (modelo base) | 1.700 millones | No disponible en la informacion proporcionada | Generación de texto y razonamiento general | Apache 2.0 | Hugging Face, amplia adopción |
+| Otros adaptadores LoRA jurídicos sobre modelos de 1-2B | No disponible | No disponible | Ajuste de dominio legal con datos escasos | Variables | Repositorios PEFT dispersos en Hugging Face |
+
+La comparación relevante es frente a su propio modelo base: el autor indica que el adaptador no superó al Qwen3-1.7B original en razonamiento jurídico fiable, por lo que, salvo para reproducir el experimento, el modelo base es la alternativa natural más segura y disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan. El modelo base Qwen3-1.7B puede arrastrar sesgos propios no evaluados.
-- Riesgo de alucinación: alto en contexto legal, dado que el ajuste se basa en 8 sentencias y 48 ejemplos, que no constan revisados legalmente de forma independiente.
-- Limitaciones de contexto o idioma: los idiomas soportados no están declarados; el entrenamiento se centra en derecho penal indio.
-- Restricciones de licencia: licencia Apache 2.0 en el adaptador; usar comercialmente el conjunto (adaptador + base) requiere además cumplir la licencia del modelo base Qwen3-1.7B.
-- Caveats para producción: el autor declara explícitamente que es un artefacto de investigación exploratorio, que el experimento 001 no demostró razonamiento legal fiable ni superioridad sobre el modelo fundacional, y que no debe utilizarse para asesoramiento legal profesional ni decisiones judiciales.
-- Datos de evaluación ausentes: no hay benchmarks ni métricas publicadas.
+- Artefacto experimental: el autor lo describe explícitamente como un checkpoint exploratorio de investigación, no apto para uso profesional.
+- Datos de entrenamiento mínimos: 8 sentencias judiciales y 48 ejemplos de instrucción; el riesgo de sobreajuste y de generalización pobre es alto.
+- Revisión legal no independiente: los datos de entrenamiento no han sido revisados por expertos legales independientes, por lo que pueden contener errores, sesgos o referencias normativas desactualizadas.
+- Razonamiento jurídico no fiable: la experimentación 001 no demostró capacidad de razonamiento legal ni superioridad sobre el modelo base.
+- Riesgo de alucinación elevado: al combinar un modelo de 1,7B con un ajuste escaso en un dominio normativo, es esperable que genere citas, artículos o sentencias inexistentes.
+- Prohibición de uso en asesoría legal profesional o decisiones judiciales: el autor declara explícitamente que el modelo no está destinado a asesoría legal profesional ni a decisiones judiciales.
+- Idiomas no documentados: la ficha no especifica qué idiomas cubre el adaptador, por lo que el comportamiento en castellano o en idiomas distintos del inglés o del hindi no está garantizado.
+- Licencia Apache 2.0: permite uso comercial del adaptador y del modelo base conforme a sus términos, pero la licencia no exime de la responsabilidad por los errores jurídicos ni de las advertencias del autor sobre su uso profesional.
+- Repositorio con muy baja adopción (23 descargas, 0 likes) y sin benchmarks publicados, lo que impide evaluar su rendimiento de forma objetiva.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PrincePatel2706/NyayaTrace-Qwen3-1.7B-L-v0.1
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Hugging Face del adaptador: https://huggingface.co/PrincePatel2706/NyayaTrace-Qwen3-1.7B-L-v0.1
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Dataset declarado en la model card: https://huggingface.co/datasets/PrincePatel2706/NyayaTrace-Indian-Criminal-Law-v0.1
+- Paper, blog, repositorio de código o demo del proyecto MICO-NYAYA-TRACE: no disponibles en la información proporcionada.

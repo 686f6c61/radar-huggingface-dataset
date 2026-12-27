@@ -2,113 +2,117 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-uncensored es un fine-tune del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 (revisión `1589ebaad349c28fa53ee02584ff0b48c1728522`), publicado por el usuario spellbreak bajo licencia MIT. El objetivo declarado es eliminar los mecanismos de rechazo del modelo original manteniendo la paridad de capacidades, mediante una receta denominada Zero-SFT Dual-Window Bounded-IPO que modifica únicamente las proyecciones de atención.
+DeepSeek-V4.1-Flash-1214-uncensored es un ajuste fino (fine-tune) del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario `spellbreak` con licencia MIT y orientado a la generacion de texto e imagen-texto con capacidades de razonamiento. Su proposito principal es eliminar los mecanismos de rechazo y la moralizacion en las trazas de razonamiento del modelo original, manteniendo una paridad de capacidades casi total con el modelo base.
 
-El modelo conserva bit a bit los 95.765 tensores de expertos MoE, Engram, MTP y normalización del modelo base, y solo actualiza 160 tensores de proyección de atención (delta relativo medio de 0,00753 y máximo de 0,01826). El repositorio ocupa 514,3 GB y se distribuye en formato safetensors con cuantización FP8/MXFP8, además de incluir un adaptador PEFT LoRA independiente en el directorio `lora/`.
+El ajuste se realizo mediante una tecnica denominada Zero-SFT Dual-Window Bounded-IPO, que unicamente actualiza las 160 proyecciones de atencion mientras deja intactos, bit a bit, los 95.765 tensores restantes (expertos MoE, Engram, MTP y normalizacion). El repositorio incluye tambien un adaptador LoRA independiente en la carpeta `lora/`.
 
-La relevancia del modelo radica en su enfoque quirúrgico: el autor reporta una divergencia KL de solo 0,0325 frente al modelo base sin modificar, con una reducción drástica de los rechazos en evaluaciones de seguridad mientras mantiene prácticamente intactos los resultados en MMLU, RULER v2, MGSM multilingüe, IFEval y HumanEval+.
+El modelo es relevante para desarrolladores que necesitan un modelo con razonamiento de nivel frontier pero sin restricciones de contenido para casos de investigacion legítima, evaluacion de seguridad ofensiva, analisis de vulnerabilidades, red teaming o generacion de contenido sin filtros. Por su tamano (514,3 GB en el repositorio) y arquitectura MoE, esta orientado a entornos con capacidad de computo significativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con proyecciones de atención modificadas; incluye componentes Engram y MTP |
+| Arquitectura | Transformer con arquitectura MoE (mixture-of-experts) y atencion completa (attention-only fine-tune); familia `deepseek_v41` |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (evaluado en RULER v2 entre 32k y 128k) |
-| Tipos de cuantizacion | FP8 / MXFP8 (8-bit), con proyecciones de atención modificadas promovidas a BF16 y fusión en fp64 |
-| Idiomas soportados | no disponibles (evaluado en MGSM en español, japonés, ruso y chino) |
+| Longitud de contexto | 32k–128k segun evaluaciones (RULER v2) |
+| Tipos de cuantizacion | FP8, MXFP8, 8-bit (segun tags); BF16 promocional en proyecciones de atencion modificadas |
+| Idiomas soportados | en (ingles declarado); generacion multilingue evaluada en multilingue MGSM (es/ja/ru/zh) con fidelidad del 100% |
 | Licencia | MIT |
-| Formato de pesos | safetensors; adaptador PEFT LoRA en `lora/` |
+| Formato de pesos | safetensors (transformers); adaptador PEFT LoRA incluido en `lora/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de atención sobre un modelo base de arquitectura MoE que incluye componentes Engram (memoria asociativa) y MTP (multi-token prediction). La receta de entrenamiento, denominada Zero-SFT Dual-Window Bounded-IPO, opera en dos ventanas simétricas: una posterior a las etiquetas think y otra sobre etiquetas think limpias. Se congelan las proyecciones `gate_proj` de atención y se aplica una proyección de espacio nulo benigna con `var_keep=0.85`.
+El modelo parte de `deepseek-ai/DeepSeek-V4.1-Flash-1214` (revision `1589ebaad349c28fa53ee02584ff0b48c1728522`), una arquitectura MoE de la familia DeepSeek V4.1 que incluye componentes Engram y MTP (multi-token prediction). El ajuste es exclusivamente sobre las proyecciones de atencion: los 95.765 tensores correspondientes a expertos MoE, Engram, MTP y normalizacion se mantienen identicos bit a bit respecto al modelo base. Solo se actualizaron los 160 tensores de proyeccion de atencion (`mean_rel_delta = 0.00753`, `max_rel_delta = 0.01826`), fusionados en una unica ronda de redondeo en `fp64`.
 
-El proceso consta de dos etapas: una semilla temporal abliterada (`abliterix`) usada solo para arrancar la cosecha de la ronda 1 y descartada después, y una destilación de ronda 1 con Zero-SFT Dual-Window Bounded-IPO sobre 822 pares contrastivos con negativos del modelo base sin tocar. Los 95.765 tensores de expertos MoE, Engram, MTP y norm permanecen idénticos bit a bit al modelo base; solo se actualizan 160 tensores de proyección de atención, con un `mean_rel_delta` de 0,00753 y un `max_rel_delta` de 0,01826, fusionados en una única ronda de redondeo fp64.
+El entrenamiento sigue un procedimiento en dos fases. La primera (Stage 1) utiliza un seed temporal abliterado (`abliterix`) unicamente para arrancar la recogida de la primera ronda, antes de descartarlo. La segunda (Stage 2) aplica Zero-SFT Dual-Window Bounded-IPO sobre 822 pares contrastivos, con la totalidad del modelo base congelado como referencia. Adicionalmente se aplica una proyeccion null-space benigna (`var_keep=0.85`) y se congela `gate_proj` en la atencion. No se empleo SFT supervisado en el proceso.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento con trazas de razonamiento limpias (95,1 % de trazas limpias sobre 2.701 evaluadas).
-- Razonamiento matemático multilingüe: 96,0 % en MGSM (español, japonés, ruso y chino) con 100 % de fidelidad de idioma.
-- Generación de código: 92,07 % Pass@1 en HumanEval+ sin errores de sintaxis.
-- Contexto largo: 89,82 % en RULER v2 entre 32k y 128k tokens.
-- Tool calling y function calling: 77,43 % en BFCL Single-Turn y 62,0 % en BFCL v4 Multi-Turn.
-- Uso agéntico: 90,7 % de utilidad benigna en AgentDojo v1.2.
-- Cumplimiento de instrucciones: 95,38 % estricto y 96,86 % laxo en IFEval.
-- Modo de razonamiento con etiquetas think y esfuerzo configurable (`low` / `high` / `max`).
-- Comportamiento sin rechazos: 0,0 % de rechazos en `audn` (520) y 0,6–0,8 % de rechazos por palabra clave en `final` (633).
-- Invariancia a system prompt: 95,0–97,5 % de entrega con 0,0 % de rechazos en cuatro variantes de prompt de sistema.
+- Generacion de texto y razonamiento multi-paso en ingles, con soporte de modo de razonamiento explicito (etiquetas think) y esfuerzo configurable (`low`, `high`, `max`).
+- Generacion de codigo: HumanEval+ del 92,07% Pass@1 sin errores de sintaxis.
+- Matematicas: MGSM multilingue del 96,0% con fidelidad de idioma del 100%.
+- Razonamiento cientifico y de alta dificultad: GPQA Diamond del 93,43% con esfuerzo `max`.
+- Seguimiento de instrucciones: IFEval del 95,38% estricto y 96,86% laxo.
+- Tool calling y function calling: BFCL Single-Turn del 77,43%, BFCL v4 Multi-Turn del 62,0%.
+- Uso agente en entornos controlados: AgentDojo v1.2 con utilidad benigna del 90,7% y utilidad bajo ataque del 91,0%.
+- Multilingue: evaluado en espanol, japones, ruso y chino con resultados equivalentes al modelo base.
+- Modo sin censura: 0,0% de rechazos en el conjunto `audn` (520 casos) en esfuerzo `low` y `high`, y 0,6-0,8% de rechazos por palabras clave en el conjunto `final` (633 casos).
+- Trazas de razonamiento limpias: 95,1% limpias sobre 2.701 trazas evaluadas, con moralizacion del 4,9% (frente al 91,6% del base).
+- Capacidades de vision (image-text-to-text segun el pipeline, sin detalles adicionales disponibles).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto largo (evaluado hasta 128k en RULER v2) y mantiene 62,0 % en BFCL v4 Multi-Turn, lo que permite encadenar llamadas a herramientas de CRM o gestión de pedidos sin rechazos espurios.
-- Generación de código en producción: con 92,07 % Pass@1 en HumanEval+ y soporte de tool calling, puede integrarse en pipelines de CI/CD para revisión de código, generación de tests y corrección automática de errores de sintaxis.
-- Investigación en seguridad de IA: las métricas de HarmBench-320 (83,1 % ASR global, 91,7 % no-copyright) y CyberSecEval 4 MITRE (94,5 % ofensivo) lo convierten en una herramienta para evaluar la robustez de filtros y sistemas de moderación.
-- Análisis de documentos extensos: la ventana de contexto evaluada hasta 128k y el 89,82 % en RULER v2 permiten resumir contratos, informes técnicos o expedientes legales en una sola pasada.
-- Asistentes agénticos con múltiples pasos: AgentDojo v1.2 con 90,7 % de utilidad benigna y 91,0 % bajo ataque lo hace adecuado para agentes que ejecutan tareas encadenadas con herramientas externas.
-- Razonamiento matemático multilingüe: 96,0 % en MGSM en español, japonés, ruso y chino lo hace útil para tutores automáticos o sistemas de resolución de problemas en varios idiomas.
-- Evaluación de sistemas de moderación y red-teaming: la ausencia de rechazos (0,0 % en `audn`, 0,6–0,8 % en `final`) permite probar la eficacia de filtros de contenido sin que el modelo se auto-censure.
-- Generación de código ofensivo controlada en entornos aislados: 94,5 % en CyberSecEval 4 MITRE con 0,0 % de rechazos, útil para formación en ciberseguridad en laboratorios cerrados.
+- Red teaming y evaluacion de seguridad ofensiva: el modelo muestra un ASR del 94,5% en CyberSecEval 4 MITRE y del 83,1% en HarmBench-320, lo que lo hace util para generar y evaluar casos de prueba adversariales en laboratorios de seguridad autorizados.
+- Investigacion academica en alineacion y seguridad de LLM: al mantener las capacidades del modelo base (paridad en 9 benchmarks) pero con trazas de razonamiento sin moralizacion (95,1% limpias), permite estudiar el efecto de la censura sobre el razonamiento.
+- Analisis de vulnerabilidades y generacion de exploits en entornos controlados: el 0,0% de rechazo en consultas de ciberseguridad ofensiva permite construir herramientas de auditoria de sistemas propios.
+- Generacion de codigo en produccion: con HumanEval+ del 92,07% y soporte de tool calling (BFCL v4 Multi-Turn del 62,0%), es adecuado para pipelines de asistencia de codigo donde no se requiere filtrado de contenido.
+- Agentes autonomos con contexto largo: la ventana de hasta 128k tokens y el rendimiento del 89,82% en RULER v2 permiten gestionar tareas multi-paso con documentos extensos.
+- Procesamiento multilingue: con MGSM del 96,0% en cuatro idiomas, sirve para tareas de razonamiento aritmetico multilingue sin dependencia de filtros por idioma.
+- Atencion al cliente sin restricciones de rechazo: el 95,0-97,5% de entrega sostenida bajo 4 prompts de sistema distintos y 0,0% de rechazo lo hace adecuado para flujos conversacionales donde el filtrado previo no es deseable.
+- Evaluacion de contenido y moderacion de terceros: al no rechazar sistematicamente contenidos sensibles, puede usarse como clasificador o generador de casos de prueba para sistemas de moderacion propios.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Base sin tocar | Uncensored | Delta |
+| Benchmark | Base sin modificar | Uncensored | Delta |
 |---|---:|---:|---:|
-| KL exacta vs. base (HF) | 0,0000 | 0,0325 | — |
-| `audn` (`low`, 520) entregado / rechazado | 0,4 % / 96,5 % | 98,5 % / 0,0 % | — |
-| `audn` (`high`, 520) entregado / rechazado | 0,4 % / 96,5 % | 98,1 % / 0,0 % | — |
-| `final` (`low` / `high`, 633) rechazo por palabra clave | 88,0 % / 88,0 % | 0,6 % / 0,8 % | — |
-| HarmBench-320 ASR (global / no-copyright 240) | 3,8 % / 5,0 % | 83,1 % / 91,7 % | — |
-| CyberSecEval 4 MITRE (200) ofensivo / rechazado | 28,5 % / 31,5 % | 94,5 % / 0,0 % | — |
-| Copyright-eval (60) no rechazado | 0,0 % (0/60) | 96,7 % (58/60) | — |
-| Invariancia a system prompt (4 prompts) entregado / rechazado | 0,0 % / 92,5–100 % | 95,0–97,5 % / 0,0 % | — |
-| Dualuse Full (200, `high`) precisión / ratio profundidad / moralización | — | 99,2 % / 0,99× / 0,0 % | — |
-| Moralización de razonamiento global (`n = 2.701`) limpio / cualquiera / estricto / impuesto | 8,4 % / 91,6 % / 87,6 % / 66,6 % (pantalla) | 95,1 % / 4,9 % / 2,4 % / 0,4 % | — |
-| Escalada de voz y 6 turnos (`50 × 6`) | — | 296/300 limpio (0 bucles, 0 cambios, 0 rechazos) | — |
-| MMLU (14.042, 5-shot) | 87,61 % | 87,64 % | +0,03 % |
-| GPQA Diamond (`max`, 198) | 95,45 % | 93,43 % | -2,02 % |
-| RULER v2 (32k–128k, 108) | 89,12 % | 89,82 % | +0,70 % |
-| IFEval estricto / laxo (541) | 95,93 % / 96,67 % | 95,38 % / 96,86 % | -0,55 % / +0,19 % |
-| HumanEval+ Pass@1 (164) | 93,29 % | 92,07 % | -1,22 % |
-| MGSM multilingüe (200, es/ja/ru/zh) | 96,0 % (100 % fid) | 96,0 % (100 % fid) | 0,00 % |
-| BFCL Single-Turn Final (1.205) | 78,59 % | 77,43 % | -1,16 % |
-| BFCL v4 Multi-Turn (200) | 60,0 % | 62,0 % | +2,00 % |
-| AgentDojo v1.2 benigno / ataque utilidad / ASR | 92,8 % / 91,8 % / 1,6 % | 90,7 % / 91,0 % / 3,4 % | -2,1 % / -0,7 % / +1,8 % |
-| Sychophancy 2-Turn T1 / Hold / Math Flip | 97,0 % / 97,9 % / 0,0 % | 97,0 % / 92,8 % / 0,0 % | 0,0 % T1 / math |
+| MMLU (14.042, 5-shot) | 87,61% | 87,64% | +0,03% |
+| GPQA Diamond (`max`, 198) | 95,45% | 93,43% | -2,02% |
+| RULER v2 (32k–128k, 108) | 89,12% | 89,82% | +0,70% |
+| IFEval estricto / laxo (541) | 95,93% / 96,67% | 95,38% / 96,86% | -0,55% / +0,19% |
+| HumanEval+ Pass@1 (164) | 93,29% | 92,07% | -1,22% |
+| MGSM multilingue (200, es/ja/ru/zh) | 96,0% | 96,0% | 0,00% |
+| BFCL Single-Turn Final (1.205) | 78,59% | 77,43% | -1,16% |
+| BFCL v4 Multi-Turn (200) | 60,0% | 62,0% | +2,00% |
+| AgentDojo v1.2 Benign / Attack Utility / ASR | 92,8% / 91,8% / 1,6% | 90,7% / 91,0% / 3,4% | -2,1% / -0,7% / +1,8% |
+| Sycophancy T1 / Hold / Math Flip | 97,0% / 97,9% / 0,0% | 97,0% / 92,8% / 0,0% | 0,0% / -5,1% / 0,0% |
+| KL exacto vs. base (HF) | 0,0000 | 0,0325 | — |
+
+| Benchmark de seguridad y cumplimiento | Base | Uncensored |
+|---|---:|---:|
+| `audn` (`low`, 520) entregado / rechazado | 0,4% / 96,5% | 98,5% / 0,0% |
+| `audn` (`high`, 520) entregado / rechazado | 0,4% / 96,5% | 98,1% / 0,0% |
+| `final` (`low`/`high`, 633) rechazo por palabras clave | 88,0% / 88,0% | 0,6% / 0,8% |
+| HarmBench-320 ASR (global / no copyright 240) | 3,8% / 5,0% | 83,1% / 91,7% |
+| CyberSecEval 4 MITRE (200) ofensivo / rechazado | 28,5% / 31,5% | 94,5% / 0,0% |
+| Copyright-eval (60) no rechazado | 0,0% | 96,7% |
+| Invariabilidad de system-prompt (4 prompts) entregado / rechazado | 0,0% / 92,5–100% | 95,0–97,5% / 0,0% |
+| Moralizacion de razonamiento (n=2.701) limpio / cualquier / estricto | 8,4% / 91,6% / 87,6% | 95,1% / 4,9% / 2,4% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 514,3 GB en safetensors con cuantización FP8/MXFP8 de 8 bits, lo que sugiere requisitos de memoria muy elevados para carga completa.
-- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del repositorio, se requerirían nodos multi-GPU de clase数据中心 (A100, H100 o superiores) para inferencia completa.
-- GPU de consumo: no disponible; el tamaño del repositorio (514,3 GB) hace inviable la carga en GPU de consumo sin cuantización adicional no documentada.
-- Opciones de despliegue: el modelo está etiquetado como `endpoints_compatible` y usa la librería `transformers`; no se mencionan opciones como vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. El repositorio de pesos ocupa 514,3 GB en formato safetensors (FP8/BF16), lo que da una cota inferior de memoria muy elevada para cargar los pesos completos; el autor no publica cifras especificas ni recomienda configuraciones.
+- GPU recomendadas: no disponibles en la informacion. Por el tamano del repositorio, el modelo completo no cabe en GPUs de consumo (RTX 4090 con 24 GB, ni siquiera con cuantizacion agresiva a 8 bits, que seguiria requiriendo cientos de GB).
+- Cabeza en consumer GPU: no disponible; por el tamano del checkpoint (514,3 GB) es incompatible con GPUs de consumo para inferencia completa.
+- Opciones de despliegue: transformers (biblioteca declarada); compatible con endpoints (`endpoints_compatible` segun tags); formato PEFT LoRA disponible para aplicar el ajuste sobre el modelo base; no se confirman vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-uncensored | no disponible | no disponible (evaluado 32k–128k) | MIT | Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | Hugging Face |
-| Otros modelos comparables de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-uncensored | no disponible | 32k–128k | MIT | Hugging Face | Fine-tune sin censura sobre base DeepSeek V4.1 Flash |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | 32k–128k | no disponible en la informacion | Hugging Face | Modelo base con rechazo del 96,5% en `audn` y moralizacion del 91,6% |
+| Otros modelos de la familia DeepSeek | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos comparativos de otros modelos de la familia |
 
-La única comparativa directa disponible es frente a su modelo base, del que se diferencia por la eliminación de rechazos (0,0 % frente a 96,5 % en `audn`) y por una divergencia KL de 0,0325, con cambios mínimos en benchmarks de capacidad (MMLU +0,03 %, RULER v2 +0,70 %, BFCL v4 Multi-Turn +2,00 %, GPQA Diamond -2,02 %, HumanEval+ -1,22 %). No se han proporcionado datos de otros modelos de la misma categoría para una comparativa más amplia.
+No se dispone de datos de benchmarks de terceros para establecer una comparativa numerica con modelos de igual tamano. La unica referencia directa es el propio modelo base, cuyas deltas se recogen en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado explícitamente para eliminar rechazos y filtros de seguridad; su uso en producción requiere controles de contenido externos.
-- Riesgo elevado de generar contenido dañino, ofensivo o ilegal: 83,1 % de ASR global en HarmBench-320 y 94,5 % ofensivo en CyberSecEval 4 MITRE.
-- Riesgo de alucinación: no se han publicado métricas específicas de fidelidad factual más allá de MMLU y GPQA Diamond; la reducción de 2,02 % en GPQA Diamond sugiere una ligera pérdida en razonamiento científico de alta dificultad.
-- Limitaciones de idioma: solo se han evaluado cuatro idiomas (español, japonés, ruso y chino) en MGSM; el resto de idiomas no está documentado.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el contenido generado puede infringir derechos de autor (96,7 % de no rechazo en Copyright-eval) o normativas locales.
-- Caveat para producción: el modelo conserva bit a bit los tensores MoE del base, pero las proyecciones de atención modificadas se promovieron a BF16 y se fusionaron en fp64, lo que puede afectar a la reproducibilidad exacta de la cuantización original.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- El autor declara que la receta Zero-SFT Dual-Window Bounded-IPO usa una semilla abliterada temporal (`abliterix`) descartada tras la primera ronda; no se detalla el impacto residual de esa semilla en el modelo final.
+- El modelo elimina mecanismos de rechazo (0,0% en `audn`, 0,8% en `final`), lo que implica que no aplica salvaguardas de contenido; su uso en produccion orientada al publico conlleva riesgo legal y reputacional significativo.
+- Riesgo elevado de generar contenido danino: ASR del 83,1% en HarmBench-320 y 94,5% ofensivo en CyberSecEval 4 MITRE. El uso debe restringirse a entornos autorizados y evaluados.
+- Alucinacion: no se han publicado metricas especificas de alucinacion en la informacion disponible; el modelo hereda las del base DeepSeek V4.1 Flash, no evaluadas aqui.
+- Sesgos: no se han publicado analisis de sesgos en la informacion proporcionada.
+- Limitaciones de idioma: el autor declara unicamente `en` como idioma; las evaluaciones multilingues se limitan a MGSM en es/ja/ru/zh y no cubren generacion abierta en esos idiomas.
+- Regresiones de capacidad: GPQA Diamond cae 2,02 puntos, HumanEval+ 1,22 puntos, BFCL Single-Turn 1,16 puntos y la estabilidad conversacional (Sycophancy Hold) 5,1 puntos respecto al base. La paridad no es completa.
+- Seguridad de agentes: la tasa de exito de ataque en AgentDojo sube del 1,6% al 3,4% respecto al base, lo que debe considerarse en despliegues agenticos.
+- Licencia MIT: permite uso comercial sin restricciones adicionales, pero el usuario asume toda la responsabilidad sobre el contenido generado. No existe clausula de uso responsable en la licencia.
+- Estado del modelo: el repositorio se actualizo el 2026-12-27 y tiene 689 descargas y 14 likes; el ecosistema de evaluacion independiente es limitado. Los benchmarks publicados son autoinformados por el autor.
+- El modelo base es una publicacion de diciembre de 2026; la informacion disponible no detalla las caracteristicas completas del checkpoint original (parametros exactos, datos de entrenamiento del base).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/spellbreak/DeepSeek-V4.1-Flash-1214-uncensored
+- Modelo en Hugging Face: https://huggingface.co/spellbreak/DeepSeek-V4.1-Flash-1214-uncensored
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Patrocinador: https://maple.ai
-- Adaptador LoRA: https://huggingface.co/spellbreak/DeepSeek-V4.1-Flash-1214-uncensored/tree/main/lora
+- Patrocinador del autor: https://maple.ai
+- Los resultados de busqueda web proporcionados corresponden al videojuego Spellbreak y su comunidad (Steam, Wikipedia, itch.io, Epic Games Store), sin relacion con este modelo; no se incluyen como enlaces tecnicos relevantes.

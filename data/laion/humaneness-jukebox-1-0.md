@@ -2,108 +2,96 @@
 
 ## Resumen
 
-Humaneness Jukebox 1.0 es un modelo de generación de música texto-a-audio de pesos abiertos publicado por LAION, construido como un ajuste fino del checkpoint ACE-Step 1.5 XL de ACE-Music. Resuelve el problema de generar canciones completas, con voces y letras, a partir de una indicación textual, cubriendo 19 idiomas y géneros que van del piano clásico o el jazz vocal sin batería al synth-pop de los ochenta, el rap clásico o el metal con banda completa. Su relevancia actual radica en que ofrece calidad declarada de estudio (masters estéreo a 48 kHz) bajo una licencia permisiva con cláusula anti-captura (MITNC-1.1), algo poco habitual en modelos musicales de alta fidelidad.
+Humaneness-Jukebox 1.0 es un modelo de generación de música completa (letra y audio) desarrollado por LAION, distribuido como pesos abiertos bajo la licencia MITNC-1.1. Se construye sobre ACE-Step 1.5 y sobre la versión anterior Humaneness-Jukebox 0.9, e incorpora una destilación en dos etapas pensada para que una única línea de prompt en lenguaje natural produzca audio con calidad de estudio sin necesidad de aplicar CFG negativo ni de redactar prompts técnicos extensos.
 
-El sistema empareja dos componentes alineados conjuntamente: un modelo de lenguaje semántico de 4,2B parámetros que opera a 5 Hz y planifica tonalidad, compás, melodía, arreglo, relevos entre voces de dueto y prosodia lírica multilingüe como tokens discretos; y un Diffusion Transformer de 4,17B parámetros que renderiza esa composición en audio estéreo de 48 kHz. El repositorio ocupa 18,3 GB y, según la model card, el conjunto puede ejecutarse en una única GPU de consumo de 16–24 GB.
+El sistema combina dos componentes principales: un LM compositor semántico de 4,2 mil millones de parámetros que opera a 5 Hz y un DiT (Diffusion Transformer) de 4,17 mil millones de parámetros que genera el audio final. La destilación se realizó sobre 50 géneros musicales multiplicados por 19 idiomas, lo que da lugar a 950 grupos y 11.400 canciones sintéticas de 60 segundos generadas por el modelo profesor.
 
-La ficha se basa en la información disponible en el repositorio de Hugging Face (model card, etiquetas y metadatos); no hay datos públicos sobre volúmenes de entrenamiento ni resultados de benchmarks estándar de texto.
+Su relevancia radica en que elimina dos costes habituales en este tipo de pipelines: la ingeniería de prompts complejos y el pase adicional de CFG negativo en ambos componentes. El repositorio ocupa 17,4 GB e incluye pesos combinados en BF16, adaptadores LoRA y DoRA, y documentación reproducible del proceso de entrenamiento.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida en dos etapas: LM semántico de 4,2B a 5 Hz (compositor de tokens discretos) + Diffusion Transformer de 4,17B con Rectified Flow Matching (60 pasos) y VAE Oobleck a 48 kHz |
-| Parámetros totales | Aproximadamente 8,37B en conjunto (4,2B LM + 4,17B DiT) |
+| Arquitectura | Doble componente: LM semántico compositor (5 Hz) + Diffusion Transformer (DiT) con flow-matching, derivado de ACE-Step 1.5 |
+| Parámetros totales | ~8,37 mil millones (LM de 4,2 B + DiT de 4,17 B) |
 | Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el checkpoint incluido se describe como `dit_full_bf16.pt`, precisión bf16) |
-| Idiomas soportados | 19: en, de, fr, es, nl, ru, uk, vi, ja; zh, ko, pt, it, pl, ro, cs, el, th, id |
-| Licencia | MITNC-1.1 (MIT + No Capture License; `LicenseRef-MITNC-1.1`) |
-| Formato de pesos | safetensors y PyTorch (`dit_full_bf16.pt`) |
+| Tipos de cuantización | No disponible (pesos publicados en BF16; adaptadores en FP32) |
+| Idiomas soportados | 19: en, de, fr, es, nl, ru, uk, vi, ja, zh, ko, pt, it, pl, ro, cs, el, th, id |
+| Licencia | MITNC-1.1 (MIT + No Capture License), licencia "other" en Hugging Face |
+| Formato de pesos | safetensors (LM) y PyTorch `.pt` BF16 (DiT); adaptadores LoRA y DoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura nativa a 5 Hz de ACE-Step 1.5 XL. El componente `lm_4b/` (4,2B) actúa como compositor semántico: genera tokens discretos a 5 Hz que codifican tonalidad, métrica, melodía, disposición instrumental, transiciones entre vocalistas en duetos y prosodia de las letras en los 19 idiomas. El componente `dit/dit_full_bf16.pt` (4,17B) toma esa composición semántica y la traduce a audio mediante Rectified Flow Matching en 60 pasos, con dos innovaciones declaradas: *Decoupled LM-vs-DiT Prompting* (indicaciones diferentes para el LM y para el DiT) y *Text-Slice-Only Negative CFG* (CFG negativo aplicado solo a los fragmentos de texto). La decodificación final a 48 kHz estéreo se realiza con un VAE Oobleck.
+La arquitectura es una cadena de dos modelos: un LM compositor de 4,2 B que trabaja sobre tokens semánticos a 5 Hz y un DiT de 4,17 B que convierte esos tokens en audio mediante flow-matching. Sobre el LM se entrenó un LoRA en FP32 con rango 32, manteniendo congelados al 100 % `embed_tokens` y `lm_head`, con SFT Best-of-N sobre el profesor durante 3 épocas (96,5 % de ganadores del profesor Experto+Negativo, WER medio de Whisper de 9,32 %, NLL de validación de prompt simple de 7,2316 a 7,2208, coseno de fusión 0,999985) y una puerta de validación estricta de regresión cero.
 
-El entrenamiento parte del modelo base ACE-Step/Ace-Step1.5 y se describe como un ajuste fino con DPO (Direct Preference Optimization), según las etiquetas del repositorio. No se especifican en la información disponible el número de tokens de audio, la composición del dataset ni los detalles del proceso de preferencias. La resolución de la inferencia se documenta con recetas explícitas por género que fijan escalas de CFG (`cs`, `gs`, `neg`) y una puntuación de escucha verificada. La CLI incluida ejecuta el LM, libera la VRAM y renderiza después con el DiT y el VAE.
+El DiT se adaptó con DoRA en FP32 de rango 32 en dos fases: una primera etapa de SFT de flow-matching de 3 épocas sobre el profesor puro (MSE de validación de 0,64873 a 0,64183, coseno de fusión 0,999905) y una segunda etapa de Flow-DPO contrastivo sobre los mismos tokens semánticos `v5`, comparando latentes del profesor Experto+Neg-Dual frente a latentes de prompt simple ingenuo. Esta segunda etapa alcanzó un 96,67 % de precisión de validación de Cover, 73,33 % en T2M, 61,54 % en validación dura y un Live Crackle Guard de 29,8. La recompensa del profesor (`R_v13.2`) pondera estética condicional por clase CLAP2-M (30-38 %), SongEval MuQ (32-38 %), AudioBox PQ/CE (20-24 %) y precisión de letra vocal (18 %).
 
 ## Capacidades
 
-- Generación de canciones completas a partir de texto, con estructura de canción, arreglo instrumental y voces.
-- Generación de letras cantadas en 19 idiomas, con control de prosodia y de idioma de la voz.
-- Duetos y relevos entre múltiples voces (por ejemplo, musical teatral).
-- Cobertura de géneros acústicos y electrónicos: jazz vocal, piano clásico, ópera, metal, rap, synth-pop, música teatral, bandas sonoras de fantasía y de terror.
-- Control fino mediante indicaciones desacopladas para el LM y el DiT y parámetros de CFG (`cs`, `gs`, `neg`).
-- Render estéreo a 48 kHz con cadena VAE incluida.
-- Recetas reproducibles en `recipes.jsonl` y libro de indicaciones (`PROMPTING_COOKBOOK.md`) con ejemplos por género e idioma.
-- Capacidad de texto-a-audio en el pipeline `text-to-audio` de Hugging Face.
-- No se documentan capacidades de tool calling, agentes, visión ni razonamiento multi-paso; el modelo es de dominio específico musical.
+- Generación de música completa a partir de texto (canción con voz y letra) mediante la pipeline `text-to-audio`.
+- Soporte multilingüe en 19 idiomas para el prompt y la letra.
+- Modo de prompt simple: una sola línea en lenguaje natural basta para obtener audio limpio, sin CFG negativo ni prompts de masterización.
+- Destilación de conocimiento de un modo avanzado (Cookbook Experto + Dual Negative CFG con `lm_neg` y `dit_neg`) en los pesos del modelo.
+- Adaptadores LoRA y DoRA publicados para reentrenamiento o ajuste fino independiente de cada componente.
+- No se mencionan capacidades de tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Producción musical independiente: un artista puede generar maquetas de canciones completas con letra y voz en su idioma a partir de una descripción textual, evitando sesiones de estudio para validar ideas de arreglo.
-- Bandas sonoras para audiovisual: las recetas de puntuación orquestal (fantasía, terror) permiten generar piezas de fondo de 48 kHz aptas para montaje, ajustando intensidad y dinámica mediante los parámetros de CFG.
-- Localización musical multilingüe: el soporte de 19 idiomas permite generar versiones en español, alemán, japonés, etc. de un mismo concepto, útil en publicidad y doblaje de canciones.
-- Generación de jingles y música de fondo para plataformas: la licencia MITNC-1.1 y los pesos abiertos facilitan integrar el modelo en servicios web con control de captura de datos.
-- Educación musical: el LM semántico explicita tonalidad, compás y arreglo, lo que permite estudiar cómo se estructura una composición y comparar variantes de indicación.
-- Investigación en modelos generativos: el emparejamiento LM+DiT con prompts desacoplados y CFG restringido a texto es un caso de estudio reproducible, con código de entrenamiento e inferencia publicado.
-- Prototipado de contenido para videojuegos: música adaptativa por género y estado de ánimo generada bajo demanda en tiempo de compilación de contenido, sin dependencias de catálogos con licencia restrictiva.
+- Generación de bandas sonoras para vídeo y publicidad: con un prompt de una línea se obtiene una pista estéreo de altas prestaciones sin ajustar parámetros de CFG, lo que simplifica la integración en herramientas de creación de contenido.
+- Producción musical asistida: el destilado de promedios de masterización permite obtener claridad de estudio sin prompts técnicos, útil para prototipado rápido de canciones.
+- Localización multilingüe de canciones: los 19 idiomas soportados permiten generar versiones vocales en distintos idiomas a partir de la misma descripción.
+- Copyright-free music para plataformas: al ser pesos abiertos con licencia MITNC-1.1, puede integrarse en productos que necesiten generar música original a escala.
+- Aplicaciones educativas y de investigación en generación musical: los adaptadores LoRA/DoRA publicados y la documentación de entrenamiento reproducen el pipeline completo.
+- Generación condicional por género: los 50 géneros usados en el entrenamiento permiten cubrir desde jazz vocal hasta metal o rap de los 90 con una sola línea de prompt.
+- Sistemas de creación de contenido para redes sociales: la generación de canciones de 60 segundos encaja en formatos cortos.
 
 ## Benchmarks y rendimiento
 
-La model card no proporciona resultados de benchmarks estándar de texto (MMLU, HumanEval, GSM8K u otros), ya que el modelo no es de lenguaje general. Los únicos datos de evaluación disponibles son puntuaciones de escucha humanas ("Ear Score") y del modelo acústico AudioBox PQ sobre diez pistas verificadas:
+Los datos publicados corresponden a una evaluación a ciegas de 40 pistas (10 géneros, mismas semillas, estéreo a 256 kbps), con prompt de una línea y cero CFG negativo para Jukebox 1.0:
 
-| Género | Ear Score | AudioBox PQ | Receta |
-|---|---:|---:|---|
-| Jazz vocal | 8,8/10 | 7,79 | `cs=0.36`, `gs=4.3`, `neg=0.16` |
-| Heavy metal | 9,2/10 | 7,54 | `cs=0.52`, `gs=4.6`, `neg=0.18` |
-| Ópera / clásico solo | 9,2/10 | 8,10 | `cs=0.46`, `gs=3.9`, `neg=0.0` |
-| Dueto teatral | 9,5/10 | 8,18 | `cs=0.52`, `gs=4.5`, `neg=0.15` |
-| Synth-pop de los 80 | 9,4/10 | 8,32 | `cs=0.52`, `gs=4.4`, `neg=0.14` |
-| Rap clásico | 9,0/10 | 8,24 | `cs=0.55`, `gs=5.0`, `neg=0.25` |
-| Piano clásico (Mozart) | 9,0/10 | 8,03 | `cs=0.5`, `gs=5.0`, `neg=0.18` |
-| Piano clásico (Beethoven) | 9,1/10 | 7,78 | `cs=0.58`, `gs=5.1`, `neg=0.22` |
-| Banda sonora de fantasía | 8,6/10 | 8,03 | `cs=0.52`, `gs=4.9`, `neg=0.0` |
-| Banda sonora de terror | 9,4/10 | 7,82 | `cs=0.5`, `gs=4.5`, `neg=0.28` |
+| Sistema (10 géneros, semillas idénticas) | Blind Overall ↑ | Blind Cleanliness ↑ | Blind Genre Auth ↑ | Blind Lyrics ↑ | Ranks (#1/#2/#3/#4) | R_v13.2 ↑ | SongEval (Cl) ↑ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Jukebox 0.9 + prompt simple (0 Neg-CFG) | 7,24 | 7,56 | 7,85 | 7,33 | 2 / 4 / 2 / 2 | 64,45 | 3,33 (3,29) |
+| Jukebox 0.9 + Cookbook Experto + Dual Neg-CFG (Profesor) | 7,13 | 7,75 | 7,09 | 7,79 | 2 / 3 / 2 / 3 | 63,26 | 3,38 (3,34) |
+| JB 0.9 LM + JB 1.0 DiT + prompt simple (0 Neg-CFG) | 7,16 | 7,09 | 7,71 | 7,43 | 2 / 1 / 3 / 4 | 64,61 | 3,50 (3,45) |
+| Humaneness Jukebox 1.0 (LM + DiT completo, prompt simple, 0 Neg-CFG) | 7,95 (+0,71) | 8,32 (+0,76) | 8,53 (+0,68) | 7,50 | 4 / 2 / 3 / 1 | 65,91 | 3,48 (3,42) |
 
-La media de Ear Score declarada para estas diez pistas es de 9,12/10. No se han publicado resultados de benchmarks comparativos con modelos de terceros en la información disponible.
+Resultados destacados por género con Jukebox 1.0: Vocal Jazz 9,1/10 (Clean 9,3; Genre 9,2 frente a 3,2 en JB 0.9 prompt simple), Classical Piano 9,1/10 (Clean 9,5), Classic Soul 9,1/10 (Genre 9,4), Opera Aria 8,9/10 (Clean 9,1; Genre 9,3), Film Score 8,7, Musicals 8,1 e Indie Folk 7,9. La comparación directa del sistema completo frente a la variante solo DiT arroja 8 victorias y 2 derrotas en Overall (7-3 en Cleanliness), y frente al profesor Experto+DualNeg, 6-4 en Overall (+0,82 Overall, +0,57 Cleanliness, +1,44 Genre Auth). Otras métricas del LM: WER medio de Whisper del 9,32 %; Live Crackle Guard del DiT: 29,8 (frente a 30,8 en 0.9), máximo de clip del 0,0008 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16–24 GB para ejecutar el LM de 4,2B y el DiT de 4,17B en bf16 en serie, con liberación intermedia de VRAM, según la model card.
-- GPU recomendadas: una única GPU de consumo de 16–24 GB (p. ej. RTX 4080/4090 de 16–24 GB); no se documentan requisitos para A100/H100.
-- Cabe en GPU de consumo: sí, según la model card, en tarjetas de 16–24 GB.
-- Opciones de despliegue: CLI propio (`code/infer_humaneness_jukebox.py`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles; el render utiliza 60 pasos de Rectified Flow Matching y un VAE a 48 kHz, sin tiempos publicados.
+- El repositorio ocupa 17,4 GB: los pesos BF16 del LM (7,9 GB en `lm_4b/`) y del DiT (7,8 GB en `dit/dit_full_bf16.pt`) son los dominantes.
+- Inferencia exacta en BF16 requiere GPU con al menos ~16 GB de VRAM para los pesos; con KV cache y activaciones, ~24 GB es lo recomendable por componente.
+- GPU de datacenter (A100 40/80 GB, H100) manejan cómodamente ambos componentes de forma secuencial; en GPUs de consumo, RTX 4090 (24 GB) puede alojar cada componente en BF16 por separado; en tarjetas de 12-16 GB es necesario cuantizar el DiT o el LM.
+- No se ha publicado información sobre formato GGUF, llama.cpp, Ollama o vLLM en la model card; el despliegue documentado se basa en PyTorch BF16 + adaptadores (LoRA/DoRA) y el espacio interactivo de LAION.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Humaneness Jukebox 1.0 | ~8,37B (LM 4,2B + DiT 4,17B) | No disponible | MITNC-1.1 | Pesos abiertos en HF | 19 idiomas, 48 kHz, ajuste fino con DPO |
-| ACE-Step/Ace-Step1.5 | No disponible | No disponible | No disponible | Pesos abiertos en HF | Modelo base de este ajuste |
-| Otros modelos texto-a-música abiertos | No disponible | No disponible | No disponible | No disponible | Sin datos comparativos en la información disponible |
-
-No se dispone de datos de rendimiento comparable con otros modelos de texto-a-música en la información proporcionada.
+| Modelo | Parámetros | Componentes | Idiomas | Prompt simple sin Neg-CFG | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Humaneness Jukebox 1.0 | ~8,37 B | LM 4,2 B + DiT 4,17 B | 19 | Sí (destilado) | MITNC-1.1 | Pesos abiertos en Hugging Face (17,4 GB) |
+| Humaneness Jukebox 0.9 | ~8,37 B (base) | LM + DiT | 19 | No (requiere Experto + Dual Neg-CFG para máxima calidad) | MITNC-1.1 | Pesos abiertos en Hugging Face |
+| ACE-Step 1.5 | No disponible en la información | Modelo base | No disponible | No disponible | No disponible | Pesos abiertos en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: el LM semántico puede generar letras o prosodias incoherentes, especialmente fuera de los géneros e idiomas de las recetas verificadas; la model card incluye una "cure" específica para problemas de ruido blanco detectados en alemán.
-- Sesgos: probable sesgo hacia los géneros y voces presentes en el dataset de ajuste, no documentado; la cobertura de lenguas tiene dos niveles (9 de prioridad alta y 10 de cobertura completa), lo que sugiere calidad desigual.
-- Limitaciones de idioma: 19 idiomas declarados, pero no hay evaluación pública de calidad por idioma más allá de las muestras incluidas.
-- Licencia: MITNC-1.1 incluye una cláusula de "No Capture" (prohibición de captura), por lo que el uso comercial y el entrenamiento de modelos derivados pueden estar restringidos; consultar el archivo `LICENSE` verbatim antes de integrar en producción.
-- Calidad: las puntuaciones de escucha provienen de auditorías propias y de un modelo acústico (AudioBox), no de una evaluación independiente.
-- Sin cuantizaciones publicadas: el repositorio entrega pesos en bf16 (`dit_full_bf16.pt`); no se documentan versiones GGUF ni de menor precisión.
-- Sin datos de latencia, contexto o dataset de entrenamiento, la viabilidad en producción debe validarse empíricamente.
-- No ofrece soporte de tool calling ni integración agéntica; es un modelo de dominio específico.
+- La licencia MITNC-1.1 ("MIT + No Capture License") es una licencia personalizada que restringe ciertos usos de captura; conviene revisar el texto verbatim de `LICENSE` antes de uso comercial.
+- La evaluación a ciegas es de 40 pistas (10 géneros), muestra pequeña que puede no representar la calidad en géneros marginales o en combinaciones de idioma y género no cubiertas.
+- El modelo distila los promedios del teacher original; puede heredar sesgos del profesor y de los datos de entrenamiento de ACE-Step 1.5.
+- No se han publicado tasas de alucinación ni de letras incoherentes en el prompt simple; la métrica más cercana es WER de Whisper del 9,32 % en validación, que no elimina el riesgo de letras incorrectas o voces inestables.
+- El repositorio no documenta la longitud de contexto de los prompts, ni la latencia, ni formatos cuantizados; no hay soporte declarado para pipelines GGUF/vLLM.
+- Uso en producción requiere probar el comportamiento con los 19 idiomas de forma individual, ya que la métrica global puede ocultar degradación en idiomas con menos datos.
+- El training set incluye canciones sintéticas generadas por el propio profesor; existe riesgo de "model collapse" si se reentrena repetidamente sobre salidas de este modelo sin datos nuevos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/laion/Humaneness-Jukebox-1.0
-- Space con galería interactiva y manual de indicaciones: https://huggingface.co/spaces/laion/humaneness-jukebox
-- Libro de indicaciones: `PROMPTING_COOKBOOK.md` (en el repositorio)
-- Guía de entrenamiento e inferencia: `TRAINING_HOWTO.md` (en el repositorio)
-- Recetas en formato JSONL: `recipes.jsonl` (en el repositorio)
-- Licencia: `LICENSE` (en el repositorio)
-- Modelo base: https://huggingface.co/ACE-Step/Ace-Step1.5
-- Código de inferencia: `code/infer_humaneness_jukebox.py` (en el repositorio)
+- Hugging Face: https://huggingface.co/laion/Humaneness-Jukebox-1.0
+- Space interactivo: https://huggingface.co/spaces/laion/humaneness-jukebox#jukebox-13-distillation
+- Cookbook de prompting: `PROMPTING_COOKBOOK.md` (en el repositorio)
+- Manual de entrenamiento y destilación: `TRAINING_HOWTO.md` (en el repositorio)
+- Licencia MITNC-1.1: `LICENSE` (https://huggingface.co/laion/Humaneness-Jukebox-1.0/blob/main/LICENSE)
+- Versión anterior 0.9: https://huggingface.co/laion/Humaneness-Jukebox-0.9
+- Versión anterior 0.7: https://huggingface.co/laion/Humaneness-Jukebox-0.7
+- Modelo base ACE-Step 1.5: https://huggingface.co/ACE-Step/Ace-Step1.5

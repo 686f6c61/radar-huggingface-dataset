@@ -2,55 +2,57 @@
 
 ## Resumen
 
-`gector-bert-de` es un modelo de corrección gramatical del alemán desarrollado por Proofbird, pensado para ejecutarse en el dispositivo del usuario (on-device) sobre CPU. Se basa en un encoder `dbmdz/bert-base-german-cased` (BERT base, 110 millones de parámetros, cased) al que se añade una cabeza de etiquetado secuencial con 1.913 etiquetas de edición y una cabeza de detección de errores, siguiendo el enfoque GECToR. El modelo se distribuye en formato ONNX (fp32) y su pipeline es `token-classification`.
+`proofbird/gector-bert-de` es un modelo de correccion gramatical del aleman (GEC) con enfoque GECToR, desarrollado por Proofbird como componente local ("on-device") de su asistente de escritura. Se basa en `dbmdz/bert-base-german-cased` y se distribuye en formato ONNX (fp32) para ejecutarse en CPU sin GPU ni clave de API, lo que permite integrarlo en aplicaciones de escritorio, navegador o movil con inferencia privada.
 
-El modelo no reescribe texto: para cada token predice una etiqueta de edición (mantener, borrar, reemplazar por una palabra, añadir palabra o coma, cambiar mayúsculas, cambiar forma verbal, restaurar diéresis, unir dos palabras) y aplica las ediciones hasta cinco iteraciones. Su relevancia actual radica en que permite integrar corrección gramatical alemana de forma local, sin API ni GPU, en asistentes de escritura como Proofbird, con sugerencias posicionadas a nivel de carácter para subrayar y ofrecer la corrección.
+El modelo no reescribe ni parafrasea: para cada token predice una etiqueta de edicion (mantener, borrar, reemplazar, anadir palabra o coma, cambiar mayusculas, cambiar forma verbal, restaurar dieresis, unir palabras) y aplica las ediciones reetiquetando la frase hasta cinco veces. Esta restriccion lo hace predecible y auditable, con salida en forma de sugerencias con posicion de caracter (`start`, `length`, `original`, `replacement`).
 
-La versión actual es la 2.6.0 (run `2026-12-12-2006`, tag `v2.6.0`), con 355 descargas y 1 like en Hugging Face. El repositorio ocupa 3,2 GB.
+Su relevancia actual radica en que combina un esquema de tagger compacto y bien conocido con un export ONNX cuantizado y una version fijada (`v2.7.0`, run `2026-12-25-2128`) pensada para distribucion en producto, con correcciones especificas de aleman (concordancia sujeto-verbo, casos tras preposicion, pronombres, coma subordinada, mayusculas de sustantivos, umlaut y ß).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT base (cased) con cabeza de etiquetado GECToR de 1.913 etiquetas de edición y cabeza de detección de errores |
-| Parametros totales | 110 millones (BERT base; no se desglosa el tamaño de las cabezas) |
+| Arquitectura | Transformer tipo BERT encoder-only (base `dbmdz/bert-base-german-cased`) + cabecera de token classification estilo GECToR |
+| Parametros totales | No disponible (heredados del base BERT-base german-cased; no desglosado en la informacion) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Exportación ONNX en fp32 (el repo incluye una variante cuantizada del modelo base, según los tags) |
-| Idiomas soportados | Alemán (de) |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | No disponible (depende del encoder base; no se indica en la ficha) |
+| Tipos de cuantizacion | Export ONNX fp32 (cuantizaciones adicionales no disponibles) |
+| Idiomas soportados | Aleman (`de`) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma GECToR: un encoder BERT base cased de `dbmdz/bert-base-german-cased` (MIT, del equipo MDZ Digital Library de la Biblioteca Estatal de Baviera) sobre el que se montan dos cabezas, una de etiquetado con 1.913 etiquetas de edición y otra de detección de errores. En inferencia, cada token recibe una etiqueta de edición y las ediciones se aplican iterativamente, re-etiquetando la frase hasta cinco veces. El modelo solo propone ediciones locales y nunca parafrasea.
+Se trata de un modelo encoder-only de la familia BERT en su variante alemana con distincion de mayusculas (`dbmdz/bert-base-german-cased`), sobre el que se anade una cabecera de clasificacion por token para predecir etiquetas de edicion GECToR. El esquema GECToR es iterativo: el texto se etiqueta, se aplican las ediciones propuestas y se vuelve a etiquetar hasta un maximo de cinco iteraciones. Las etiquetas cubren operaciones locales (keep, delete, replace, append, change case, cambio de forma verbal, restauracion de dieresis y union de palabras), de modo que el modelo nunca genera texto libre ni reformulaciones.
 
-El entrenamiento se realizó exclusivamente con datos sintéticos a partir de tres fuentes, con 3.250.000 frases antes del filtro ortográfico: 1.500.000 frases de Wikipedia en alemán (`wikimedia/wikipedia`, `20231101.de`) y 1.500.000 frases de los procedimientos del Parlamento Europeo (Europarl, sesiones anteriores a junio de 2011, vía OPUS), que aportan primera y segunda persona, preguntas, argumentación y frases largas. La model card se corta en la descripción de la tercera fuente, por lo que no se detalla su composición ni si hubo etapas de RLHF o DPO. Tampoco se especifican el número total de tokens de entrenamiento ni la longitud de contexto usada.
+En cuanto a datos de entrenamiento, la ficha solo indica el uso del dataset `wikimedia/wikipedia`. No se proporciona informacion sobre numero de tokens, composicion del corpus, ni si hubo etapas de RLHF, DPO u otro ajuste por preferencias. Tampoco se documentan innovaciones tecnicas adicionales aparte del propio esquema GECToR y el export ONNX para CPU. La ficha menciona una version `v2.7.0` con un run concreto (`2026-12-25-2128`) y una politica de versionado que distingue cambios de diseno, de entrenamiento y de tarjeta.
 
 ## Capacidades
 
-- Corrección de concordancia sujeto-verbo en presente y pasado, incluso con sujeto nominal alejado del verbo (`Die Kinder spielt` → `spielen`, `Die Kommission haben` → `hat`, `Die Ergebnisse der Studie zeigt` → `zeigen`).
-- Corrección de la persona verbal tras `du` e `ihr` (`Du hat` → `hast`, `Ihr ist` → `seid`).
-- Corrección de artículos, género y caso tras preposición (`der Haus` → `das`, `mit den Hund` → `dem`, `von meine Schwester` → `meiner`), y de preposiciones unidas a artículo incorrecto (`zur Bahnhof` → `zum`).
-- Corrección de `viel`/`viele` y `worden`/`geworden`.
-- Corrección de palabras homófonas (`Seit ihr schon da?` → `Seid`, `wieder`/`wider`, `nicht war` → `nicht wahr`).
-- Corrección de `das`/`dass` tras coma en ambos sentidos, también en frases largas, y de `wie` tras comparativo (`größer wie ihr Bruder` → `als`).
-- Inserción de comas ausentes antes de `dass`, `weil`, `ob`, `wenn`, `obwohl` y otras palabras que abren subordinada.
-- Corrección ortográfica reglada: mayúsculas en sustantivos e inicio de frase, diéresis ausentes, `ß` tras vocal larga o diptongo (`Strasse` → `Straße`), grafías anteriores a la reforma de 1996 (`daß` → `dass`), compuestos escritos separados y palabras duplicadas.
-- Detección de errores en frases de 40 palabras o más con una tasa casi igual a la de frases cortas.
-- Salida con sugerencias posicionadas por carácter (`start`, `length`, `original`, `replacement`) para subrayar y ofrecer la corrección.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es un etiquetador secuencial de corrección gramatical.
-- Capacidad multilingüe limitada al alemán.
+- Correccion gramatical en aleman mediante prediccion de ediciones locales por token.
+- Concordancia sujeto-verbo en presente y pasado, incluidos sujetos separados del verbo, y en Konjunktiv.
+- Ajuste de persona verbal tras `du` e `ihr`.
+- Eleccion de auxiliar `haben` / `sein` en tiempos perfectos.
+- Correccion de pronombres de objeto tras verbo o preposicion y de pronombres relativos.
+- Correccion de articulos, genero, caso tras preposicion, contracciones incorrectas (`zur`/`zum`) y adjetivos tras `ein` / `mein`.
+- Correccion de formas nominales: plurales con dieresis, exceso de `-n` y genitivo.
+- Desambiguacion de palabras homofonas (`Seit`/`Seid`, `wieder`/`wider`, `weis`/`weiß`) y de `das`/`dass`, y `wie` frente a `als` en comparativos.
+- Insercion y eliminacion de comas en subordinadas y relativas.
+- Reescritura ortografica normativa: mayusculas de sustantivos, dieresis, `ß` tras vocal larga o diptongo, formas anteriores a la reforma de 1996 y palabras escritas juntas.
+- Deteccion de palabras repetidas, tambien al inicio de frase, con proteccion frente a repeticiones legitimas.
+- Salida de sugerencias con posicion de caracter (`start`, `length`, `original`, `replacement`), apta para interfaces de subrayado y aplicacion selectiva.
+- Ejecucion on-device en CPU con ONNX Runtime; no requiere GPU ni clave de API.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistente de escritura en el navegador o en el escritorio: el modelo se ejecuta en CPU vía ONNX Runtime sin API ni GPU, por lo que puede integrarse en un editor de texto para corregir en tiempo real mientras el usuario escribe, devolviendo sugerencias con posición de carácter para subrayarlas.
-- Corrección de correos y documentos profesionales en alemán: detecta concordancias sujeto-verbo, casos tras preposición, `das`/`dass` y comas en subordinadas, errores frecuentes en textos formales.
-- Revisión de textos académicos o periodísticos: la capacidad de encontrar errores en frases de 40 palabras o más lo hace adecuado para párrafos largos con subordinadas, donde los correctores basados en reglas fallan.
-- Normalización ortográfica de corpus: puede aplicarse en pipelines de preprocesado para restaurar diéresis, `ß` y mayúsculas en textos alemanes antes de entrenar otros modelos.
-- Corrección de textos de hablantes no nativos: cubre errores típicos de aprendices (género de artículos, caso tras preposición, `wie`/`als`, palabras homófonas) sin reescribir el estilo.
-- Integración en herramientas de accesibilidad: al ser local y ligero en CPU, permite ofrecer corrección gramatical en entornos sin conexión o con requisitos de privacidad, sin enviar el texto a servidores externos.
-- Filtrado de calidad en plataformas de contenido generado por usuarios: puede marcar errores gramaticales y ortográficos en comentarios o publicaciones en alemán antes de su publicación.
+- Revision ortografica y gramatical en editores de texto y correo: el modelo devuelve sugerencias con posicion de caracter (`start`, `length`, `original`, `replacement`), lo que permite subrayar el error y ofrecer la correccion sin reescribir la frase.
+- Asistentes de escritura en escritorio y movil: al ejecutarse en ONNX Runtime sobre CPU, puede empaquetarse como libreria local en una aplicacion nativa o web sin enviar el texto a servidores, algo relevante para cumplimiento de privacidad.
+- Correccion de documentos largos por lotes: el modelo maneja errores aislados en frases de 40 palabras o mas con la misma fiabilidad que en frases cortas, adecuado para limpiar articulos, informes o corpus de texto antes de publicacion.
+- Preprocesamiento de datasets alemanes para entrenamiento de modelos: aplicar correccion de mayusculas, dieresis, `ß` y comas antes de indexar o entrenar mejora la consistencia de corpus procedentes de Wikipedia y fuentes similares.
+- Integracion en correctores de formularios o herramientas estilo "linting" de prosa alemana: al devolver ediciones tipadas (cambio de caso, sustitucion de palabra, insercion de coma), las reglas pueden filtrarse o priorizarse segun el contexto del formulario.
+- Ensenanza de aleman como lengua extranjera: las sugerencias explicables (el texto original y su reemplazo con posicion exacta) permiten mostrar al estudiante que se cambio y donde, sin parafraseo que opacaria el error.
+- Verificacion de subtitulos o transcripciones en aleman: detecta y corrige palabras homofonas frecuentes en transcripcion automatica (`Seit`/`Seid`, `das`/`dass`, `wieder`/`wider`, `weis`/`weiß`) y formas verbales mal concordadas.
 
 ## Benchmarks y rendimiento
 
@@ -58,41 +60,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo se exporta en ONNX fp32 y está diseñado para ejecutarse en CPU sin GPU, según la model card.
-- VRAM estimada: no aplica en el modo previsto (CPU); en GPU, un BERT base fp32 requiere aproximadamente 0,5-1 GB de memoria, aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: no disponibles; el caso de uso declarado es on-device en CPU.
-- Cabe en GPU de consumo: sí, cualquier GPU con al menos 1-2 GB de memoria podría ejecutar un BERT base, aunque no es el escenario objetivo.
-- Opciones de despliegue: ONNX Runtime (vía `onnxruntime`, `tokenizers` y `huggingface_hub`), con el script `quickstart.py` incluido en el repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Inferencia en CPU: el modelo se distribuye en ONNX fp32 y esta explicitamente disenado para ejecutarse en CPU sin GPU.
+- VRAM: no aplica en despliegue CPU; el uso principal es memoria RAM del proceso ONNX Runtime. El tamano del repositorio es de 3,6 GB, que incluye pesos y artefactos adicionales.
+- GPU recomendadas: no disponibles; no se documenta requisito ni optimizacion para GPU.
+- Cabe en hardware de consumidor: si, en CPU de portatil o sobremesa; no se especifican requisitos minimos de RAM ni de CPU.
+- Opciones de despliegue: ONNX Runtime (via `onnxruntime`); el autor incluye `quickstart.py` y un cuaderno de Colab. Compatibilidad con llama.cpp, Ollama, vLLM o TGI no disponible.
+- Latencia y throughput: no disponibles. Se conoce el mecanismo iterativo de hasta cinco pasadas de etiquetado por frase.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `proofbird/gector-bert-de` | 110 M (BERT base) | No disponible | Corrección gramatical alemana (GECToR, ONNX) | Apache 2.0 | Hugging Face, on-device CPU |
-| `dbmdz/bert-base-german-cased` | 110 M | No disponible | Encoder base alemán (no es corrector) | MIT | Hugging Face |
-| Correctores GECToR multilingües (p. ej. variantes de Grammarly) | No disponible | No disponible | Corrección gramatical | No disponible | No disponible |
+| Modelo | Base | Enfoque | Idiomas | Formato | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| `proofbird/gector-bert-de` | `dbmdz/bert-base-german-cased` | Tagger GECToR con ediciones locales | Aleman | ONNX fp32 | Apache-2.0 | On-device en CPU, sugerencias por caracter |
+| Otros modelos GECToR alemanes | BERT aleman | GECToR | Aleman | No disponible | Variable | No disponible en la informacion proporcionada |
+| Modelos generativos de correccion (p. ej. LLM multilingues) | Decoder-only | Reescritura generativa | Multiples | Safetensors / GGUF | Variable | Mayor coste de inferencia y riesgo de parafraseo; no disponible en la fuente |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y formato de despliegue.
+No se dispone de datos comparativos de rendimiento ni de especificaciones verificadas de alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo corrige ediciones locales: no parafrasea ni reescribe frases, por lo que no mejora el estilo ni la claridad más allá de errores puntuales.
-- Entrenado exclusivamente con datos sintéticos; el rendimiento en texto real fuera de las distribuciones de Wikipedia y Europarl no está documentado.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de precisión o recall.
-- Idioma limitado al alemán; no soporta otros idiomas.
-- Puede dejar sin corregir errores en construcciones que no cubre (por ejemplo, Konjunktiv I de instrucciones y discurso indirecto, repeticiones correctas como `Ist das das Haus von Anna?`, o textos escritos íntegramente con `ss` en lugar de `ß` al estilo suizo).
-- Riesgo de falsos positivos en repeticiones legítimas o en usos válidos de formas verbales; la model card indica que el modelo respeta algunos casos, pero no se cuantifica la tasa de error.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las obligaciones de la licencia del modelo base (MIT) y de los datos de entrenamiento (Wikipedia y Europarl tienen sus propias condiciones).
-- El repositorio ocupa 3,2 GB, lo que puede ser pesado para despliegues con espacio limitado.
-- La model card está incompleta en la sección de entrenamiento (se corta en la descripción de la tercera fuente de datos), por lo que faltan detalles sobre composición del dataset y posibles etapas de alineación.
+- Correccion limitada a ediciones locales: el modelo no reformula, no detecta errores que requieran reordenar frases ni cambios de estructura discursiva.
+- Solo aleman: no cubre otros idiomas ni variantes regionales; la ficha no detalla cobertura de variedades del aleman (austriaco, suizo).
+- Sesgos: no se documentan analisis de sesgos; al entrenarse sobre Wikipedia, puede reflejar la distribucion de registro enciclopedico y ser menos preciso en jerga, dialecto o texto informal.
+- Riesgo de falsos positivos: la ficha menciona explicitamente excepciones que el modelo deja intactas (repeticiones correctas, sustantivo seguido de su propio verbo, Konjunktiv I), pero no se documenta tasa de error ni evaluacion cuantitativa.
+- Riesgo de alucinacion: al no generar texto libre, el riesgo de contenido inventado es bajo; el riesgo se concentra en sustituciones erroneas de palabras o comas.
+- Licencia Apache-2.0: permite uso comercial con atribucion y sin restricciones copyleft; conviene revisar las condiciones del modelo base `dbmdz/bert-base-german-cased`.
+- Uso en produccion: la ficha recomienda fijar la revision (`revision="v2.7.0"`) para evitar cambios implicitos; las versiones anteriores permanecen bajo sus etiquetas.
+- Tamano del repositorio de 3,6 GB: puede complicar la distribucion en entornos con almacenamiento limitado; no se detalla que parte corresponde a pesos ONNX fp32 frente a otros artefactos.
+- No hay datos publicados de benchmarks, latencia ni consumo de memoria, por lo que la evaluacion en produccion requiere medicion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/proofbird/gector-bert-de
-- Tag v2.6.0: https://huggingface.co/proofbird/gector-bert-de/tree/v2.6.0
-- Quickstart en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-de/blob/main/quickstart.ipynb
-- Aplicación Proofbird: https://proofbird.app
+- Modelo en Hugging Face: https://huggingface.co/proofbird/gector-bert-de
+- Version fijada v2.7.0: https://huggingface.co/proofbird/gector-bert-de/tree/v2.7.0
+- Cuaderno de inicio rapido (Colab): https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-de/blob/main/quickstart.ipynb
+- Script de inicio rapido: https://huggingface.co/proofbird/gector-bert-de/blob/main/quickstart.py
 - Modelo base: https://huggingface.co/dbmdz/bert-base-german-cased
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- OPUS (Europarl): https://opus.nlpl.eu/
+- Dataset: https://huggingface.co/datasets/wikimedia/wikipedia
+- Producto Proofbird: https://proofbird.app

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Xylolabs/gemma-4-E4B-it-tt-model es un paquete de despliegue optimizado para servir el modelo conversacional google/gemma-4-E4B-it sobre hardware Tenstorrent Blackhole. No se trata de un modelo nuevo, sino de una conversión y empaquetado de los pesos del modelo base en formato bfp8 (*block floating point* de 8 bits) para ejecutarlo en un chip Blackhole mediante el ecosistema tt-model-manager y tensix-runner. Lo publica Xylolabs, un proyecto comunitario independiente sin afiliación con Tenstorrent Inc.
+`Xylolabs/gemma-4-E4B-it-tt-model` es un paquete de despliegue publicado por Xylolabs que permite servir `google/gemma-4-E4B-it`, un modelo instructivo de generacion de texto, sobre un unico chip Blackhole de Tenstorrent. No es un modelo entrenado desde cero: agrupa los pesos cuantizados en formato `bfp8-packed/` procedentes del repositorio `Xylolabs/gemma-4-E4B-it-Tenstorrent-Tensix` junto con la configuracion necesaria para exponer un endpoint de chat compatible con generacion de texto.
 
-El paquete resuelve un problema concreto de despliegue: ejecutar un modelo de chat de la familia Gemma 4 de aproximadamente 4 mil millones de parámetros (nomenclatura E4B) en un acelerador de inferencia dedicado, con un flujo de instalación reproducible (TT-NN 0.83.0, SFPI 7.96.0) y un servidor HTTP en el puerto 20000. Es relevante ahora porque permite evaluar y servir modelos abiertos de Google en silicio alternativo a las GPU, lo que interesa a equipos que buscan despliegues de bajo consumo o fuera de la cadena CUDA.
+La relevancia practica del paquete es que traslada un modelo instructivo de la familia Gemma 4 al ecosistema de aceleradores Tenstorrent mediante `tt-model-manager`, un stack de codigo abierto que instala TT-NN 0.83.0 y SFPI 7.96.0 y ejecuta la inferencia con `tensix-runner` y `tensix-kernels`. El endpoint acepta mensajes de texto y genera una respuesta cada vez utilizando la plantilla de chat de Gemma.
 
-El repositorio se creó el 20 de diciembre de 2026 y se actualizó el 22 de diciembre de 2026. Registra 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de un artefacto muy reciente y poco validado por la comunidad.
+El repositorio tiene traccion baja en el momento de la ficha (0 descargas y 0 likes) y se publica con licencia Apache-2.0. La informacion disponible no detalla arquitectura interna, numero de parametros, longitud de contexto ni resultados de benchmarks, por lo que esos apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (hereda la de google/gemma-4-E4B-it) |
-| Parametros totales | No disponible (nomenclatura E4B del modelo base, cifra exacta no publicada en la ficha) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bfp8 (*block floating point* de 8 bits), empaquetado en `bfp8-packed` |
-| Idiomas soportados | No disponible (el campo de idiomas no esta presente en los metadatos) |
-| Licencia | Apache-2.0 (tanto el codigo del bundle como los pesos) |
-| Formato de pesos | Checkpoint bfp8-packed para Tenstorrent; no se indica safetensors ni GGUF |
+| Arquitectura | no disponible (modelo base `google/gemma-4-E4B-it`; el paquete TT no detalla la arquitectura) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bfp8 (`bfp8-packed/`) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (codigo del bundle y pesos) |
+| Formato de pesos | paquete TT (`bfp8-packed/`), gestionado por `tt-model-manager` |
 
 ## Arquitectura y entrenamiento
 
-La ficha no describe la arquitectura interna del modelo base: no indica si google/gemma-4-E4B-it es un transformer denso, un MoE o un modelo hibrido, ni desglosa parametros totales frente a activos. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF, DPO o similares. Cualquier afirmacion sobre estos puntos seria especulativa y no se recoge aqui.
+La model card no describe la arquitectura del modelo base ni sus datos de entrenamiento. Se sabe que deriva de `google/gemma-4-E4B-it` (etiqueta `base_model:google/gemma-4-E4B-it` y `base_model:finetune:google/gemma-4-E4B-it`) y que el paquete distribuye pesos en precision bfp8 generados para el acelerador Tensix de Blackhole. No consta si hubo un ajuste fino posterior por parte de Xylolabs ni que datos, etapas de RLHF o DPO se emplearon.
 
-El aporte tecnico especifico de este repositorio es la conversion de los pesos a representacion bfp8 agrupada en bloques (`bfp8-packed/`), tomada del repositorio hermano Xylolabs/gemma-4-E4B-it-Tenstorrent-Tensix en el commit `bf3441b7c57c`. Esa cuantizacion reduce el ancho de cada peso a 8 bits con una escala compartida por bloque, lo que encaja con la unidad matricial Tensix del chip Blackhole. La ejecucion corre sobre tensix-runner y tensix-kernels, con versiones fijadas en `install.sh`, y el servidor utiliza la plantilla de chat de Gemma para renderizar las conversaciones.
+El elemento tecnico diferencial esta en la capa de ejecucion, no en el propio modelo: el paquete se sirve con `tt-model-manager` sobre x86-64 Linux y un chip Blackhole, instala TT-NN 0.83.0 y SFPI 7.96.0, y utiliza `tensix-runner` y `tensix-kernels` con commits fijados en `install.sh`. El endpoint genera una respuesta por vez con la plantilla de chat de Gemma. El changelog de 2026-12-27 anade soporte para resultados de herramientas en el formato propio del modelo, errores claros ante peticiones invalidas y conservacion de las etiquetas de herramienta en las respuestas.
 
 ## Capacidades
 
-- Generacion de texto conversacional de un solo turno de respuesta por peticion: el endpoint acepta mensajes de texto y genera una respuesta cada vez.
-- Aplicacion de la plantilla de chat de Gemma para estructurar los mensajes de usuario, sistema y asistente.
-- Razonamiento aritmetico basico en el ejemplo de verificacion incluido por el autor ("What is 17 * 24?").
-- Verificacion de despliegue mediante `tt-model check --no-tools`, lo que permite comprobar la inferencia sin herramientas externas.
-- Capacidades de vision, audio, tool calling nativo, agentes o modo de razonamiento extendido: no disponibles en la informacion proporcionada.
-- Soporte multilingue: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional a traves de un endpoint HTTP servido por `tt-model` (`tt-model serve ... --port 20000`).
+- Uso de la plantilla de chat de Gemma para estructurar conversaciones de usuario y asistente.
+- Soporte parcial de herramientas: la model card menciona resultados de herramientas en el formato del modelo y etiquetas de herramienta en las respuestas, junto con una comprobacion `tt-model check --no-tools` que desactiva las herramientas.
+- Comprobacion rapida de inferencia mediante `tt-model check --no-tools "What is 17 * 24?"`.
+- Razonamiento aritmetico basico verificable en la guia de inicio.
+- Generacion de una respuesta cada vez; no se documenta procesamiento por lotes ni streaming.
+- Capacidades de vision, audio, agentes multi-paso o modo de razonamiento extendido: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en un chip Blackhole: el paquete arranca con `tt-model serve --port 20000` y expone un endpoint de chat, adecuado para prototipos de asistente en entornos con un unico acelerador Tenstorrent y sin GPU.
-- Pruebas de portabilidad de modelos Gemini/Gemma fuera de CUDA: permite comparar el comportamiento de gemma-4-E4B-it frente a su ejecucion en GPU con la misma plantilla de chat, aislando diferencias atribuibles al backend.
-- Validacion de cuantizacion bfp8 en produccion: el flujo `tt-model pull ... --with-weights` y `tt-model check` sirve para medir la degradacion de calidad frente a los pesos originales antes de adoptar bfp8 en otros modelos.
-- Educacion y demostraciones de hardware alternativo: el instalador fija TT-NN 0.83.0 y SFPI 7.96.0, lo que da un entorno reproducible para talleres sobre aceleradores Tensix.
-- Inferencia de bajo coste para cargas de texto ligeras: al ser un modelo de escala 4B y una sola peticion simultanea, encaja en tareas internas de resumen, reescritura o clasificacion por lotes donde el throughput no es critico.
-- Integracion en pipelines con `tt-model-manager`: el endpoint HTTP del puerto 20000 puede consumirse desde scripts de automatizacion o un servicio intermedio, siempre que se respete la restriccion de una respuesta cada vez.
+- Despliegue local de un chatbot de texto sobre hardware Tenstorrent: el paquete permite levantar un endpoint de chat con dos comandos (`tt-model pull` y `tt-model serve`) en una maquina x86-64 Linux con un chip Blackhole, sin depender de GPUs.
+- Laboratorios de investigacion en aceleradores alternativos: sirve para evaluar el rendimiento y la precision de la inferencia en bfp8 sobre Tensix frente a GPUs convencionales con el mismo modelo base.
+- Prototipos de asistentes conversacionales con plantilla de chat de Gemma: el endpoint aplica dicha plantilla, lo que facilita integrar el modelo en interfaces de chat existentes que ya hablan el formato de Gemma.
+- Pruebas de integracion de tool calling: la version del 2026-12-27 gestiona resultados de herramientas en el formato del modelo y conserva las etiquetas de herramienta en las respuestas, lo que permite validar flujos de funcionamiento con herramientas antes de llevarlos a produccion.
+- Validacion de pipelines de despliegue de modelos: `tt-model-manager` actua como gestor de catalogo y cache (`tt-model-cache`, `tt-model-catalog`), por lo que el paquete puede usarse para probar flujos de aprovisionamiento de modelos en entornos con hardware Tenstorrent.
+- Docencia y demostraciones de inferencia en hardware no GPU: un equipo con un unico chip Blackhole y el prompt de inicio rapido permite mostrar un modelo instructivo funcional en clase o en talleres, con comprobaciones simples como la multiplicacion 17 x 24.
+- Banco de pruebas de cuantizacion bfp8: comparar las respuestas del paquete bfp8 con las del modelo base para medir la degradacion introducida por la cuantizacion en tareas de chat y aritmetica.
 
 ## Benchmarks y rendimiento
 
@@ -51,41 +53,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Acelerador: un chip Tenstorrent Blackhole (referenciado en las etiquetas como `p150` y `quietbox2`). No se indica soporte para Wormhole ni para GPU.
-- VRAM o memoria del dispositivo: no disponible. El autor no publica cifras de huella de memoria del checkpoint bfp8.
-- CPU y sistema operativo: x86-64 Linux.
-- Software: TT-NN 0.83.0 y SFPI 7.96.0, instalados por `install.sh`; ademas tt-model-manager, tensix-runner y tensix-kernels en commits fijados.
-- Despliegue: `tt-model pull Xylolabs/gemma-4-E4B-it-tt-model --with-weights` seguido de `tt-model serve Xylolabs/gemma-4-E4B-it-tt-model --port 20000`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Concurrencia: una respuesta cada vez (servicio secuencial), por lo que el throughput efectivo esta limitado a una generacion activa.
-- Latencia y throughput estimados: no disponibles.
+- Acelerador: un unico chip Tenstorrent Blackhole (etiquetas `blackhole`, `quietbox2`, `p150`; la card indica "on one Blackhole chip").
+- CPU y sistema operativo: x86-64 con Linux; `install.sh` instala TT-NN 0.83.0 y SFPI 7.96.0.
+- VRAM o memoria del acelerador estimada: no disponible (la card no publica cifras de memoria).
+- GPU compatibles: no aplica; el paquete esta orientado explicitamente a Blackhole y no documenta ejecucion en GPU convencionales.
+- Despliegue: `tt-model-manager` (`tt-model pull Xylolabs/gemma-4-E4B-it-tt-model --with-weights` y `tt-model serve Xylolabs/gemma-4-E4B-it-tt-model --port 20000`), con `tensix-runner` y `tensix-kernels` como componentes de ejecucion.
+- Latencia y throughput: no disponibles; la card solo indica que se genera una respuesta cada vez.
+- Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Prestacion de pesos: el paquete referencia `bfp8-packed/` en `Xylolabs/gemma-4-E4B-it-Tenstorrent-Tensix` en el commit `bf3441b7c57c9be35f4f87e34b40f342d30931e2`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Naturaleza | Hardware objetivo | Cuantizacion | Licencia | Valoraciones | Descargas |
-|---|---|---|---|---|---|---|
-| Xylolabs/gemma-4-E4B-it-tt-model | Paquete de despliegue del modelo base | 1 chip Tenstorrent Blackhole | bfp8-packed | Apache-2.0 | 0 | 0 |
-| google/gemma-4-E4B-it | Modelo base ajustado para instrucciones | GPU o CPU genericas | No especificada | No disponible en la informacion | No disponible | No disponible |
-| Xylolabs/gemma-4-E4B-it-Tenstorrent-Tensix | Repositorio de origen de los pesos bfp8 | Tenstorrent Tensix | bfp8-packed | No disponible en la informacion | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Acelerador objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/gemma-4-E4B-it-tt-model | no disponible | no disponible | Tenstorrent Blackhole | Apache-2.0 | Hugging Face, 0 descargas |
+| google/gemma-4-E4B-it | no disponible | no disponible | GPU convencional | no disponible en la informacion proporcionada | Hugging Face (modelo base) |
+| Xylolabs/gemma-4-E4B-it-Tenstorrent-Tensix | no disponible | no disponible | Tenstorrent Blackhole | no disponible en la informacion proporcionada | Hugging Face (origen de los pesos bfp8) |
 
-No hay datos de benchmarks que permitan comparar rendimiento entre estas opciones.
+La informacion disponible no permite establecer comparativas cuantitativas con alternativas de la misma categoria, ya que no se publican parametros, contexto ni resultados de evaluacion para ninguno de los tres repositorios citados.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware propietario: requiere un chip Blackhole y x86-64 Linux; no es ejecutable en GPU convencional con este formato de pesos.
-- Versionado estricto: las versiones de TT-NN (0.83.0), SFPI (7.96.0) y los commits de tensix-runner y tensix-kernels estan fijados; actualizar sin revisar puede romper la ejecucion.
-- Servicio secuencial: el endpoint genera una sola respuesta a la vez, lo que descarta escenarios de alta concurrencia.
-- Riesgo de alucinacion: no se documenta ningun procedimiento de mitigacion ni evaluacion de fidelidad en la ficha; aplica el riesgo habitual de un modelo de 4B sin datos de benchmarks publicados.
-- Idiomas: el campo de idiomas no figura en los metadatos, por lo que el soporte multilingue no esta verificado.
-- Licencia: el bundle y los pesos se declaran Apache-2.0, pero la licencia del modelo base google/gemma-4-E4B-it no aparece en la informacion proporcionada; conviene verificar la compatibilidad antes de un uso comercial.
-- Madurez: 0 descargas y 0 likes, publicacion de hace dos dias; sin validacion externa conocida.
-- Marcas: el proyecto es comunitario e independiente, no afiliado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de dicha empresa.
+- La model card no documenta sesgos, idiomas soportados ni evaluaciones de seguridad del modelo base.
+- Existe riesgo de alucinacion propio de un modelo generativo de texto; no se publican tasas de error ni evaluaciones de fidelidad factual.
+- La longitud de contexto no esta indicada, por lo que no se puede garantizar el manejo de conversaciones largas.
+- El endpoint genera una respuesta cada vez, lo que limita el throughput en cargas concurrentes.
+- El paquete solo esta documentado para x86-64 Linux con un chip Blackhole; no hay instrucciones para GPU, Apple Silicon u otros aceleradores.
+- El soporte de herramientas se describe de forma limitada (formato de resultados de herramienta y conservacion de etiquetas); no se detalla el esquema de llamadas a funciones ni su fiabilidad.
+- Licencia Apache-2.0 indicada tanto para el codigo del bundle como para los pesos; conviene verificar las condiciones del modelo base `google/gemma-4-E4B-it` antes de un uso comercial, ya que en esta ficha no se detallan.
+- El proyecto es comunitario e independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc., y sus marcas se citan solo como referencia.
+- El repositorio tiene 0 descargas y 0 likes en la fecha de la ficha; la validacion externa es escasa.
+- El changelog del 2026-12-27 indica que hay que volver a descargar el paquete para obtener las correcciones de formato de herramientas y de errores; las copias anteriores pueden comportarse de forma distinta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E4B-it-tt-model
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E4B-it-tt-model
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio de pesos de origen: https://huggingface.co/Xylolabs/gemma-4-E4B-it-Tenstorrent-Tensix/tree/bf3441b7c57c9be35f4f87e34b40f342d30931e2/bfp8-packed
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq (recursos graficos): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Pesos bfp8 de origen: https://huggingface.co/Xylolabs/gemma-4-E4B-it-Tenstorrent-Tensix/tree/bf3441b7c57c9be35f4f87e34b40f342d30931e2/bfp8-packed
+- Gestor de modelos Tenstorrent: https://github.com/tenstorrent/tt-model-manager
+- Runner Tensix: https://github.com/XylolabsInc/tensix-runner
+- Kernels Tensix: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio Tensix BFP GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -5,7 +5,7 @@
   "author": "sitao",
   "url": "https://huggingface.co/sitao/X-Tree-ScienceWorld-RLVR-3B",
   "created_at": "2026-12-18T10:02:33.000Z",
-  "updated_at": "2026-12-21T23:20:49.000Z",
+  "updated_at": "2026-12-27T05:15:35.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 134,
+  "downloads_30d": 147,
   "trending_score": 0,
   "parameters": 3085938688,
   "parameters_human": "3.09B",
@@ -55,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "30 incontournables de la rentrée littéraire 2026 avec le ... - Babelio",
-      "url": "https://www.babelio.com/liste/92328/30-incontournables-de-la-rentree-litteraire-2026-a",
-      "snippet": "Jul 21, 2026 · Pour succéder à John Boyne et \"Les Éléments\", 30 ouvrages de la rentrée ont été sélectionnés au Prix du Roman …"
-    }
-  ]
+  "sources": []
 }

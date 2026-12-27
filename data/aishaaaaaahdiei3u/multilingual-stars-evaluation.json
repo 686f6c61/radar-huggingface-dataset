@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Aishaaaaaahdiei3u/multilingual-stars-evaluation",
+  "slug": "aishaaaaaahdiei3u-multilingual-stars-evaluation",
+  "author": "Aishaaaaaahdiei3u",
+  "url": "https://huggingface.co/Aishaaaaaahdiei3u/multilingual-stars-evaluation",
+  "created_at": "2026-12-27T20:57:22.000Z",
+  "updated_at": "2026-12-27T20:57:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "evaluation",
+    "multilingual",
+    "text-classification",
+    "ar",
+    "en",
+    "base_model:nlptown/bert-base-multilingual-uncased-sentiment",
+    "base_model:finetune:nlptown/bert-base-multilingual-uncased-sentiment",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "nlptown/bert-base-multilingual-uncased-sentiment",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

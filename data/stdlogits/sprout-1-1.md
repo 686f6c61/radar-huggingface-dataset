@@ -2,120 +2,86 @@
 
 ## Resumen
 
-Sprout 1.1 es una familia de modelos de lenguaje base densos de aproximadamente 898 millones de parametros, desarrollados por Standard Logits como "organismos de interpretabilidad" para investigacion en interpretabilidad mecanistica. Se trata de una actualizacion de Sprout 1.0 (853M) que sustituye la atencion GQA por atencion multi-cabeza completa (8 cabezas Q y 8 cabezas KV, dimension 256) en las cuatro capas de atencion global y anade una compuerta de salida sigmoidea de rango completo sin sesgo en sus capas Gated DeltaNet.
+Sprout 1.1 es una suite de modelos base de lenguaje densos de aproximadamente 900 millones de parametros, desarrollada por Standard Logits como "organismos de interpretabilidad" para investigacion en interpretabilidad mecanistica. Se trata de una actualizacion de Sprout v1 (853M) que sustituye la atencion con GQA por atencion multi-cabeza completa (8 cabezas Q y 8 KV) y anade una puerta de salida sigmoide de rango completo sin sesgo en Gated DeltaNet. La arquitectura es hibrida: 16 capas y anchura 1536, combinando 12 capas de Gated DeltaNet con 4 capas de atencion global NoPE.
 
-La arquitectura es un hibrido de 16 capas y ancho 1536 (cuatro celdas de 4 capas): 12 capas de Gated DeltaNet (GDN) y 4 capas de atencion multi-cabeza global sin codificacion posicional (NoPE) en las capas L3, L7, L11 y L15. El modelo se entrena sobre el dataset DCLM (HuggingFaceFW/dclm_100BT-shuffled) con contexto de 4096 tokens y un horizonte de entrenamiento de 25x (18.66B tokens predichos, paso 17.799).
-
-Su relevancia actual radica en el diseno experimental: las variantes comparten inicializacion emparejada, geometria del tronco y orden de datos, lo que permite comparaciones controladas de mecanismos de compuerta QK y alineacion de bases. Los resultados publicados muestran una fuerte alineacion con la base coordenada (curtosis mediana de 36 a 337 en neuronas MLP) y un 0.0% de unidades muertas. Es un modelo base sin instrucciones ni ajuste por RLHF, orientado a investigadores mas que a despliegue en produccion.
+La relevancia del modelo reside en su diseno experimental: dos variantes emparejadas con inicializacion identica byte a byte, mismo orden de datos de entrenamiento (DCLM, `HuggingFaceFW/dclm_100BT-shuffled`) y misma geometria de tronco, que difieren unicamente en matrices bilineales de enrutamiento QK por cabeza (`B_h`). Esto permite comparaciones controladas de alineacion de bases y circuitos internos. El contexto de entrenamiento es de 4096 tokens y el modelo se distribuye bajo licencia MIT en formato PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 12 capas Gated DeltaNet + 4 capas MHA global NoPE; FFN SwiGLU denso; sin codificacion posicional en atencion global |
-| Parametros totales | 897.920.528 (variante TGA; todos activos, densa) |
+| Arquitectura | Hibrida: 12 capas Gated DeltaNet + 4 capas MHA global NoPE; FFN SwiGLU denso (ancho 6656) |
+| Parametros totales | 897.920.528 (TGA) / 903.163.408 (bTGA/bGDN); profundidad 16, d_model 1536 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4.096 tokens en entrenamiento |
-| Tipos de cuantizacion | No disponible (se distribuyen checkpoints PyTorch `.pt` en precision de entrenamiento; no hay GGUF publicados) |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | 4096 tokens (contexto de entrenamiento) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (formato de checkpoint v2: pesos, estado del optimizador y metadatos; ~5,9 GiB por checkpoint) |
+| Formato de pesos | PyTorch (checkpoints); otros formatos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-El tronco tiene 16 capas de ancho `d_model = 1536`, organizadas en cuatro celdas de 4 capas. Doce capas usan Gated DeltaNet con 16 cabezas de dimension 128, convolucion corta de ancho 4 y una compuerta de salida sigmoidea de rango completo sin sesgo (`g_proj`), que sustituye a la compuerta de cuello de botella de bajo rango de Sprout 1.0. Las cuatro capas restantes (L3, L7, L11, L15) son atencion multi-cabeza global sin posicionamiento: 8 cabezas Q y 8 cabezas KV con dimension 256, normalizacion RMS sobre Q y K, y compuerta de salida. La FFN es SwiGLU densa con ancho oculto 6656, y las embeddings GPT-NeoX estan desatadas (vocabulario de 50304 tokens).
+El modelo combina 12 capas de Gated DeltaNet (GDN) con 4 capas de atencion multi-cabeza global sin codificacion posicional (NoPE) en las capas L3, L7, L11 y L15, organizadas en cuatro celdas de 4 capas. Cada capa GDN usa 16 cabezas de dimension 128, convolucion corta de anchura 4 y una puerta de salida sigmoide de rango completo sin sesgo (en la variante bGDN se anade una matriz `B_h` de 128x128). Las capas MHA emplean 8 cabezas Q y 8 KV de dimension 256, RMSNorm sobre QK y puerta de salida (en bTGA se anade `B_h` de 256x256). El FFN es SwiGLU denso con anchura oculta de 6656, y los embeddings GPT-NeoX estan destados (vocabulario de 50.304 tokens).
 
-El entrenamiento usa `HuggingFaceFW/dclm_100BT-shuffled` con el mismo orden de documentos en todas las variantes, lo que hace que las diferencias observadas sean atribuibles al diseno de compuertas. La variante TGA (Triply Gated Attention) aplica `SiLU(Q)` y `SiLU(K)` antes de RMSNorm, mas compuerta de salida, y ha completado el horizonte 25x (18.66B tokens; paso 17.799 tras el limite de calentamiento posterior a la decaida en el paso 13.349). No se menciona RLHF ni DPO: es un modelo base puro. La variante bTGA/bGDN, con matrices bilineales de enrutamiento QK por cabeza (`B_h` de 256x256 en MHA y 128x128 en GDN), esta en entrenamiento y no se ha completado.
+El entrenamiento se realizo sobre `HuggingFaceFW/dclm_100BT-shuffled` con el mismo orden de documentos en ambas variantes, hasta un horizonte de 25x equivalente a 18,66B de tokens predichos (paso 17.799, con frontera de cooldown pre-decay en el paso 13.349). La innovacion principal es el enrutamiento QK bilineal: matrices `B_h` por cabeza inicializadas a la identidad sobre la esfera Hyperball de radio raiz de d, aplicadas tras SiLU y normalizacion sobre las queries, que desacoplan los diccionarios de caracteristicas de query y key sin alterar keys, values ni estado de decodificacion. La inicializacion pareada garantiza que todos los pesos compartidos son identicos en el paso 0 y que `B_h = I` arranca con logits identicos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles como modelo base (sin formato de instrucciones aprendido).
-- Razonamiento de sentido comun y preguntas de opcion multiple (evaluado en HellaSwag, PIQA, ARC, Winogrande, BoolQ, OBQA, SciQ y LAMBADA).
-- Modelado de lenguaje con contexto de 4096 tokens de entrenamiento.
-- Sin tool calling, sin function calling, sin modo de pensamiento y sin capacidades de vision o audio documentadas.
-- Sin capacidades de agentes ni razonamiento multi-paso nativo (es un checkpoint base).
-- Capacidad analitica de interpretabilidad: alineacion con la base coordenada medible en neuronas MLP y en los bloques OV y QK de GDN y MHA.
+- Generacion de texto autoregresiva en ingles (modelo base, sin ajuste instructivo).
+- Razonamiento de sentido comun y comprension lectora evaluados en tareas zero-shot (HellaSwag, PIQA, ARC, Winogrande, BoolQ, OBQA, SciQ, LAMBADA).
+- Procesamiento de secuencias de hasta 4096 tokens con atencion hibrida eficiente (GDN + MHA global).
+- Capacidades de interpretabilidad mecanistica: pesos disenados para alineacion de bases coordenadas, con unidades muertas del 0,0% y curtosis excesiva alta en neuronas MLP, OV y QK.
+- Soporte de experimentos controlados mediante inicializacion pareada entre variantes TGA y bTGA/bGDN.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanistica: el modelo sirve como organismo experimental para estudiar como evoluciona la alineacion de bases bajo cambios de compuerta QK, aprovechando que las variantes comparten inicializacion y orden de datos.
-- Comparaciones emparejadas de arquitecturas: su diseno permite aislar el efecto de pasar de GQA a MHA y de compuertas de bajo rango a rango completo, con registros por documento (`standard.17799.json`) para estadistica exacta.
-- Estudio de circuitos en capas hibridas MHA/GDN: con 12 capas GDN y 4 globales NoPE de 8 cabezas Q/K se pueden analizar patrones de atencion y roles de cabeza sin sesgo posicional.
-- Benchmarking reproducible de modelos base pequenos: con ~898M parametros y 18.7B tokens de entrenamiento, es un punto de referencia controlado en el rango sub-1B para validar tecnicas de evaluacion.
-- Extraccion de caracteristicas y embeddings en ingles: el vocabulario de 50304 y las embedding desatadas facilitan tareas de analisis linguistico y clustering de representaciones en investigacion academica.
-- Ensenanza y prototipado de arquitecturas hibridas GDN-MHA: el codigo y los checkpoints PyTorch permiten experimentar con decodificacion, decodificacion especulativa o intervenciones (ablations) en unidades concretas.
-- Base para ajuste fino propio: al ser un modelo base con licencia MIT, puede utilizarse para adaptar a tareas concretas en ingles siempre que se realice un posterior entrenamiento supervisado.
+- Investigacion en interpretabilidad mecanistica: el modelo permite analizar alineacion de bases en neuronas MLP, matrices OV y QK gracias a su diseno que favorece bases coordenadas interpretables (curtosis mediana de 36 a 337 en neuronas MLP).
+- Estudios controlados de enrutamiento QK: la pareja TGA vs. bTGA/bGDN, con pesos compartidos identicos en el paso 0, permite aislar el efecto de las matrices `B_h` en el comportamiento del modelo.
+- Experimentos de ablacion de arquitectura: la comparacion con Sprout 1.0 (GQA frente a MHA completa, puerta de salida de rango completo) facilita el analisis del impacto de cada componente hibrido.
+- Generacion de texto en ingles para prototipado: con 900M de parametros y contexto de 4096 tokens, es adecuado para pruebas de continuacion de texto y evaluacion de perplejidad (8,18 en LAMBADA para bTGA/bGDN).
+- Docencia e investigacion academica: la licencia MIT y el tamano moderado facilitan su uso en laboratorios con recursos limitados para estudiar modelos hibridos SSM-atencion.
+- Evaluacion de tecnicas de analisis de circuitos: los logs de telemetria de entrenamiento y evaluacion, junto con las probabilidades exactas por documento, permiten reproducir comparaciones de atribucion.
 
 ## Benchmarks y rendimiento
 
-Evaluacion zero-shot a 18.7B tokens (paso 17.799), `acc_norm` donde aplica, `acc` en el resto:
+Resultados zero-shot publicados en la model card al horizonte 25x (18,7B de tokens, paso 17.799):
 
-| Metrica | Sprout 1.1 TGA | Sprout 1.0 TGA (referencia, 17.5B tokens) |
-|---|---:|---:|
-| Val loss | 2.675 | 2.680 |
-| HellaSwag | 51.4 | No disponible |
-| PIQA | 70.8 | No disponible |
-| ARC-E | 55.8 | No disponible |
-| ARC-C | 29.4 | No disponible |
-| Winogrande | 57.3 | No disponible |
-| BoolQ | 57.3 | No disponible |
-| OBQA | 32.4 | No disponible |
-| SciQ | 79.8 | No disponible |
-| LAMBADA (acc / ppl) | 54.4 / 8.29 | No disponible |
-| Media de 9 tareas | 54.3% | 54.3% |
-
-Alineacion con la base coordenada (24 documentos de validacion, 6144 tokens):
-
-| Metrica | Sprout 1.1 TGA | Control rotado |
-|---|---:|---:|
-| Curtosis mediana MLP (16L x 6656) | 36–337 | 1.7–10.5 |
-| Curtosis mediana GDN OV | 14–52 | 0.7–4.1 |
-| Curtosis mediana GDN QK | 3.1–5.2 | -0.10–0.22 |
-| Curtosis mediana MHA OV | 9.5–42.3 | 2.1–9.4 |
-| Unidades muertas | 0.0% | No aplica |
-
-Alineacion MHA QK por capa global:
-
-| Capa MHA | Curtosis mediana K | Curtosis mediana Q | top5_dot | Top5 rotado |
-|---|---:|---:|---:|---:|
-| L3 | 4.84 | 6.83 | 39.4% | 13.2% |
-| L7 | 2.44 | 3.77 | 29.1% | 13.3% |
-| L11 | 1.16 | 1.52 | 21.0% | 14.0% |
-| L15 | 2.17 | 1.85 | 20.4% | 14.1% |
+| Modelo | Val loss | HellaSwag | PIQA | ARC-E | ARC-C | Winogrande | BoolQ | OBQA | SciQ | LAMBADA (acc / ppl) | Media 9 tareas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sprout 1.1 TGA | 2.675 | 51.4 | 70.8 | 55.8 | 29.4 | 57.3 | 57.3 | 32.4 | 79.8 | 54.4 / 8.29 | 54.3% |
+| Sprout 1.1 bTGA/bGDN | 2.671 | 51.2 | 72.1 | 56.0 | 29.4 | 57.0 | 55.4 | 35.0 | 79.8 | 54.9 / 8.18 | 54.5% |
+| Sprout 1.0 TGA (referencia) | 2.680 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | 54.3% (17,5B tok) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision nativa (fp32): unos 3.6 GB solo para pesos; con estado y activaciones, aproximadamente 5–7 GB. En bf16/fp16, unos 1.8 GB de pesos y aproximadamente 3–4 GB totales con contexto de 4096 tokens.
-- GPU recomendadas para uso de investigacion: NVIDIA RTX 4090 (24 GB) o A100/H100 para ejecutar el modelo completo junto con evaluaciones y analisis de activaciones.
-- Cabe en GPU de consumo: si, en tarjetas de 8–12 GB como RTX 3070/4070 en bf16, siempre que se use implementacion PyTorch con atencion eficiente o cuantizacion propia (no hay cuantizaciones prepublicadas).
-- Opciones de despliegue: al no haber pesos GGUF ni integracion en vLLM/TGI/Ollama, el uso previsto es PyTorch nativo con los scripts del autor; cualquier conversion a llama.cpp u otro motor requiere trabajo propio sobre las capas GDN.
-- Latencia y throughput estimados: no disponibles (no se publican mediciones).
+- VRAM estimada para inferencia en precision completa (FP32): en torno a 3,6 GB de pesos; en BF16/FP16, aproximadamente 1,8 GB, mas overhead de activaciones y cache KV para 4096 tokens.
+- GPU recomendadas para inferencia: cualquier GPU con 4 GB o mas de VRAM en BF16; modelos como RTX 3060, RTX 4070, RTX 4090, A100 o H100 son suficientes.
+- Cabe en GPU de consumo: si, en todas las GPUs consumer modernas con al menos 4 GB de VRAM en BF16 (RTX 3060 en adelante) y en GPUs integradas solo con cuantizacion (no confirmada por el autor).
+- Opciones de despliegue: el repo distribuido es PyTorch; no se documenta soporte oficial para vLLM, llama.cpp, Ollama o TGI. La conversion a GGUF u otros formatos requeriria trabajo adicional no documentado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Motivo de comparacion |
-|---|---:|---:|---|---|
-| Sprout 1.1 TGA | ~898M (denso) | 4096 | MIT | Modelo evaluado |
-| Sprout 1.0 | 853M (denso) | 4096 | No disponible en esta ficha | Version anterior; GQA 8/4 y compuerta GDN de bajo rango |
-| Qwen3-0.6B | ~0.6B | 32.768 | Apache 2.0 | Alternativa densa sub-1B de proposito general, pero post-entrenada para instrucciones |
-| SmolLM2-1.7B | ~1.7B | 8.192 | Apache 2.0 | Modelo base en el rango de 1–2B con evaluaciones publicas comparables |
-
-No se publican comparaciones directas con estos modelos en la informacion disponible; las cifras de rendimiento solo son contrastables dentro de la propia familia Sprout (1.0 frente a 1.1, misma media de 9 tareas del 54.3%). El resto de referencias corresponde a caracteristicas de posicionamiento, no a resultados head-to-head.
+| Modelo | Parametros | Contexto | Licencia | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|
+| Sprout 1.1 (TGA / bTGA-bGDN) | 898M / 903M | 4096 | MIT | 54,3% / 54,5% media 9 tareas; val loss 2,675 / 2,671 | Hugging Face (repo propio) |
+| Sprout 1.0 | 853M | no disponible | no disponible | 54,3% media 9 tareas (17,5B tokens); val loss 2,680 | Hugging Face (`stdlogits/sprout`) |
+| Modelos hibridos comparables (p. ej. Mamba, Zamba) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion facilitada |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste de instrucciones ni de conversacion: no sigue ordenes directamente y requiere SFT posterior para aplicaciones.
-- Solo entrenado en ingles; no hay capacidad multilingue documentada.
-- Contexto limitado a 4096 tokens en entrenamiento; no debe asumirse generalizacion a ventanas mayores.
-- Sin RLHF ni DPO: los sesgos del corpus DCLM permanecen y no se documentan analisis de sesgos ni suavizado.
-- Riesgo de alucinacion propio de un modelo base sub-1B entrenado solo 18.7B tokens.
-- Las cifras de rendimiento son modestas (media de 9 tareas del 54.3%); no es apto para tareas exigentes de razonamiento o codigo.
-- No hay cuantizaciones ni soporte en herramientas de inferencia estandar; el despliegue en produccion exige conversion manual.
-- La variante bTGA/bGDN aun no ha completado su entrenamiento; no debe usarse en comparativas como si estuviera finalizada.
-- Licencia MIT: permite uso comercial, pero el modelo se presenta como organismo de interpretabilidad; no se ofrece garantia de calidad para produccion.
+- Es un modelo base sin ajuste instructivo: no sigue instrucciones de forma fiable ni tiene alineacion de seguridad.
+- Solo soporta ingles; no se documentan capacidades multilingues.
+- Ventana de contexto limitada a 4096 tokens, lo que restringe tareas que requieran contexto largo.
+- Riesgo de alucinacion inherente a un modelo base entrenado sobre DCLM, un dataset web; los datos de sentido comun (OBQA 32,4-35,0%) y ARC-C (29,4%) son bajos, lo que refleja capacidad limitada en razonamiento complejo.
+- No se han publicado sesgos especificos ni evaluaciones de seguridad; el dataset DCLM puede introducir sesgos propios de datos web.
+- Licencia MIT: permite uso comercial sin restricciones, pero el modelo no esta calibrado ni validado para aplicaciones de produccion.
+- No se documentan formatos de cuantizacion ni soporte para frameworks de inferencia optimizados (vLLM, llama.cpp), lo que puede complicar su despliegue en produccion.
+- El modelo esta orientado a experimentos de interpretabilidad; su rendimiento en tareas downstream es modesto en comparacion con modelos mas grandes y no debe considerarse apto para tareas exigentes sin evaluacion adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stdlogits/sprout-1.1
-- Modelo anterior Sprout 1.0: https://huggingface.co/stdlogits/sprout
-- Dataset: https://huggingface.co/datasets/HuggingFaceFW/dclm_100BT-shuffled
+- Modelo en Hugging Face: https://huggingface.co/stdlogits/sprout-1.1
+- Version anterior: https://huggingface.co/stdlogits/sprout
+- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/dclm_100BT-shuffled

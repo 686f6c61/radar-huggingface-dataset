@@ -1,111 +1,109 @@
 # laion/ACE-Step-1.5-25Hz-LM-4B
 
 ## Resumen
+ACE-Step-1.5-25Hz-LM-4B es un modelo de lenguaje semántico de audio de 4.190 millones de parámetros publicado por LAION, con licencia Apache-2.0 y etiquetado como vista previa de investigación. Parte de ACE-Step/acestep-5Hz-lm-4B y se afina para generar de forma autorregresiva tokens semánticos musicales nativos a 25 Hz sobre un códec FSQ de 64.000 entradas, condicionados por descripción musical, letra, idioma y BPM en 19 idiomas. Frente al modelo base, que opera a 5 Hz, multiplica por cinco la resolución temporal de los tokens.
 
-ACE-Step-1.5-25Hz-LM-4B es un modelo de lenguaje Qwen3 de 4.189.554.176 parámetros, publicado por LAION, especializado en la generación autorregresiva de tokens semánticos de música a 25 Hz. Forma parte del ecosistema ACE-Step 1.5 de LAION, que combina un tokenizador semántico de audio, un Diffusion Transformer (DiT) de 4,17B y este LM compositor. El modelo resuelve la tarea de convertir texto (caption, letra, idioma y BPM) en secuencias de tokens semánticos que posteriormente un DiT renderiza a audio estéreo de 48 kHz.
+El modelo es la pieza lingüística de un ecosistema de tres componentes: el tokenizador semántico ACE-Step-1.5-25Hz-Semantic-Tokenizer, el transformer de difusión ACE-Step-1.5-XL-25Hz-DiT-FlowDPO (4,17 B) y este LM, que produce la secuencia de tokens que el DiT convierte en audio de 48 kHz estéreo. Está pensado para síntesis de música y voz cantada de alta fidelidad, no para conversión directa a forma de onda.
 
-La principal novedad técnica es la resolución temporal: frente al LM original de ACE-Step 1.5 a 5 Hz (un token cada 200 ms), este modelo opera a 25 Hz (un token cada 40 ms), lo que representa una resolución temporal cinco veces mayor para melodía, ritmo, armonía y emoción vocal. El vocabulario de tokens semánticos cubre 64.000 códigos, con 19 idiomas declarados y licencia Apache-2.0. Está marcado como "research preview" y sus pesos son un fine-tune completo (full-FT) sobre `ACE-Step/acestep-5Hz-lm-4B`.
-
-El modelo está pensado para encadenarse con el tokenizador semántico de 25 Hz y el DiT Flow-DPO de 25 Hz del mismo ecosistema. Su entrenamiento se realizó en 32× NVIDIA H100 (MareNostrum 5) con FSDP y una ventana de entrenamiento de 32 segundos, un dato clave para entender su comportamiento en clips más largos.
+Su relevancia inmediata radica en dos factores: la ventana de contexto suficiente para secuencias largas a 25 Hz y una guía de muestreo explícita publicada por el autor, necesaria porque el códec de 64.000 entradas colapsa hacia tokens de silencio o estática si se aplican temperaturas bajas o truncamiento agresivo por top_k. El modelo es un checkpoints único en bf16 con todas las claves de pesos (398/398) y un tamaño de repositorio de 8,4 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autoregresivo basado en Qwen3, con vocabulario de tokens semánticos de audio de 64.000 códigos |
+| Arquitectura | Transformer decoder-only derivado de Qwen3 (modelo de lenguaje autorregresivo sobre tokens semánticos de audio) |
 | Parametros totales | 4.189.554.176 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de entrenamiento de 796 tokens = 32,0 s a 25 Hz) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (el entrenamiento usa secuencias de 796 tokens a 25 Hz, equivalentes a 32 s, con recorte variable de 10 a 30 s) |
+| Tipos de cuantizacion | no disponible (los pesos publicados están en bf16; no se documentan variantes GGUF, AWQ ni GPTQ) |
 | Idiomas soportados | en, de, fr, nl, es, pt, it, ru, pl, uk, ro, cs, el, zh, ja, ko, vi, th, id (19 idiomas) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16, 398/398 claves, 8,4 GB de repositorio) |
+| Formato de pesos | safetensors (bf16, 398/398 claves completas) |
 
 ## Arquitectura y entrenamiento
+El modelo es un LM autorregresivo de tipo decoder-only basado en la familia Qwen3, afinado desde ACE-Step/acestep-5Hz-lm-4B para predecir tokens semánticos musicales del códec FSQ de 64.000 entradas a 25 Hz. El condicionamiento incluye tres componentes: una descripción musical en texto (caption), la letra de la canción, el idioma y el BPM. La generación de estos tokens es la entrada que consume el transformer de difusión XL-25Hz-DiT-FlowDPO en la siguiente etapa del pipeline.
 
-El modelo es un LLM Qwen3 de 4,19B utilizado como compositor de tokens semánticos de música. Genera de forma autorregresiva códigos especiales (`audio_code_0` a `audio_code_63999`) a partir de un prompt estructurado con el formato oficial de chat/CoT de ACE-Step 1.5: `# Instruction`, `# Caption`, `# Lyric` y un bloque YAML dentro de etiquetas think.
+El entrenamiento se realizó en MareNostrum 5 con 32 GPU NVIDIA H100 en paralelo de datos mediante FSDP con estrategia HYBRID_SHARD. Se usó un ciclo único de learning rate coseno con calentamiento inicial del 5 %, descendiendo de 6,0e-5 a 6,0e-6, en 1.223 pasos con tamaño de batch global de 256, sin valores NaN y en 44,4 minutos. La fase 1 cubrió 2 épocas sobre 151.624 canciones multilingües (32 s = 796 tokens a 25 Hz, con 15 % de dropout CFG de tipo "NO USER INPUT" y 40 % de recorte variable entre 10 y 30 s). La fase 2 añadió una época sobre 10.000 canciones de máxima estética ("HQ Gold"), equilibradas entre los 19 idiomas y sus subgéneros.
 
-El entrenamiento consistió en un fine-tune completo desde `ACE-Step/acestep-5Hz-lm-4B` con un esquema único de learning rate coseno con warmup del 5% (6,0e-5 → 6,0e-6), 61 pasos de warmup sobre 1.223 pasos totales, batch global de 256, 16,8 GB de VRAM por GPU, 0 NaN y 44,4 minutos de tiempo de pared en 32× H100 con FSDP `HYBRID_SHARD`. La fase 1 cubrió 2,0 épocas completas sobre 151.624 canciones multilingües pre-tokenizadas a 25 Hz (ventanas de 796 tokens = 32,0 s, 99,98% de códigos activos), con 15% de dropout CFG "NO USER INPUT" y 40% de recorte variable de duración entre 10 y 30 s. La fase 2 añadió 1,0 época de pulido HQ Gold sobre 10.000 canciones de alta estética balanceadas en 19 idiomas y subgéneros.
+La métrica principal del entrenamiento es la perplejidad del audio en validación (Val Audio PPL), que pasa de 8.312,39 en el paso 0 (evaluación zero-shot del modelo base de 5 Hz sobre códigos de 25 Hz) a 1.663,57 en el paso 1.223, una reducción de 5,0×. La precisión top-1 de validación sube del 0,60 % al 1,46 %, y la NLL de la cadena de pensamiento de validación (Val CoT NLL) baja de 6,3935 a 0,0143, lo que indica que el modelo aprende a producir de forma consistente un razonamiento previo al bloque de tokens musicales. No se documenta en la ficha el empleo de RLHF, DPO ni otro ajuste por preferencias para este LM en concreto; el DPO aparece en la etapa de difusión (Flow-DPO), no aquí.
 
 ## Capacidades
-
-- Generación autorregresiva de tokens semánticos de música a 25 Hz con 64.000 códigos.
-- Condicionamiento por caption musical, letra, idioma y BPM.
-- Razonamiento en formato CoT mediante un bloque YAML dentro de etiquetas think, con NLL de validación de 0,0143 tras el entrenamiento.
-- Generación en 19 idiomas (europeos, asiáticos y otros).
-- Producción de ventanas de hasta 32,0 s (796 tokens) dentro de la distribución de entrenamiento.
-- Integración con el tokenizador semántico de 25 Hz y el DiT Flow-DPO de 25 Hz del ecosistema ACE-Step 1.5.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de visión o audio directo: no disponible (el modelo opera sobre tokens semánticos, no sobre audio crudo).
+- Generación autorregresiva de tokens semánticos musicales a 25 Hz sobre un códec FSQ de 64.000 entradas, con una resolución temporal cinco veces mayor que la del modelo base de 5 Hz.
+- Condicionamiento por caption musical en texto, letra, idioma y BPM, lo que permite dirigir género, tempo y estructura vocal o instrumental.
+- Capacidad plurilingüe: 19 idiomas, con letras y condiciones en inglés, alemán, francés, neerlandés, español, portugués, italiano, ruso, polaco, ucraniano, rumano, checo, griego, chino, japonés, coreano, vietnamita, tailandés e indonesio.
+- Generación instrumental y con voz cantada (se documentan tanto pistas instrumentales como reinterpretaciones vocales).
+- Producción de una cadena de pensamiento (CoT) antes de los tokens musicales; el entrenamiento evalúa explícitamente la NLL de esa cadena.
+- Muestreo con clasificación libre (CFG) condicional frente a incondicional, con dropout específico del 15 % durante el entrenamiento.
+- No se documentan capacidades de tool calling, razonamiento agéntico multi-paso, visión ni audio de entrada; el modelo es de audio en salida: no transcribe ni analiza audio.
 
 ## Casos de uso
-
-- Composición de música a partir de texto y letra: el modelo genera tokens semánticos de 25 Hz condicionados por caption, letra e idioma; el DiT del ecosistema los renderiza a audio estéreo de 48 kHz. Adecuado por su resolución temporal de 40 ms por token.
-- Reinterpretación vocal multilingüe: el modelo puede generar variaciones vocales condicionadas por idioma en 19 lenguas; la demo del ecosistema incluye 20 reinterpretaciones vocales en inglés y alemán.
-- Prototipado de ideas musicales cortas: para clips de hasta 32 s el modelo opera dentro de la distribución de entrenamiento, con una perplejidad de audio de validación de 1.663,57 (5,0× inferior a la del modelo base a 5 Hz).
-- Generación condicionada por BPM y estructura: al aceptar BPM como parte del condicionamiento, es útil para producir bases rítmicas alineadas con tempo en flujos de producción musical.
-- Investigación en modelos de lenguaje de audio: el modelo sirve como referencia para estudiar la generación autorregresiva de tokens semánticos a alta tasa (25 Hz frente a 5 Hz) y el efecto de la ventana de entrenamiento en la extrapolación de longitud.
-- Cadena de generación texto-a-audio completa: combinado con el tokenizador semántico y el DiT Flow-DPO, permite construir pipelines de texto-a-música sin depender de modelos propietarios, con licencia Apache-2.0.
-- Evaluación comparativa de arquitecturas: el modelo se ha usado como brazo evaluado frente a DiT puros en el showcase de 28 canciones, por lo que es útil como baseline en experimentos de generación musical.
+- Síntesis de música instrumental de larga duración: el modelo puede generar secuencias de 76–78 s de tokens puros (verificado en el escenario de 28 canciones Gold) que el DiT decodifica a 48 kHz estéreo. Es adecuado porque a 25 Hz conserva estructura rítmica y armónica que a 5 Hz se degrada.
+- Composición de canciones con letra en idioma local: el condicionamiento por idioma y letra permite generar pistas con voz cantada en español, alemán o francés sin reentrenar. Es apropiado para prototipado musical multilingüe en producción editorial o publicitaria.
+- Reinterpretaciones vocales sobre una base existente: el pipeline permite usar cover_strength = 0.65 y guidance_scale = 5.5 para obtener la máxima calidad Flow-DPO; el caso está verificado con 20 reinterpretaciones en inglés y alemán (PQ = 7,752, CE = 7,375, AES = 2,686/5).
+- Generación condicionada por BPM para sincronía audiovisual: al fijar el BPM en la condición, el modelo puede alinear la estructura temática con puntos de corte concretos, útil en publicidad y bandas sonoras de video corto.
+- Producción de fondos musicales por género (jazz, metal, J-pop, NDW, etc.): el condicionamiento por caption permite generar variantes específicas de subgénero sin pipeline de ajuste fino; el autor documenta métricas por género (p. ej. jazz_de con AES 3,48/5).
+- Investigación en modelos de audio semánticos: el checkpoint sirve como banco de pruebas para estudiar el efecto de la resolución de tokenización (5 Hz frente a 25 Hz) y la dinámica de muestreo de códecs de 64.000 entradas, con métricas de referencia publicadas (Val Audio PPL, Top-1, CoT NLL).
+- Integración en un pipeline de generación musical de dos etapas (LM → DiT): el caso de uso canónico del repositorio, en el que el LM produce tokens y el DiT los decodifica. Es apropiado porque el LM no está diseñado para inferencia aislada.
 
 ## Benchmarks y rendimiento
+El autor proporciona métricas de validación del entrenamiento (no benchmarks académicos como MMLU o HumanEval, que no aplican a un LM de audio) y conjuntos propios de evaluación:
 
-Métricas de validación durante el entrenamiento (conjunto held-out):
+| Metrica | Modelo base zero-shot a 25 Hz (paso 0) | Final (paso 1.223) |
+|---|---|---|
+| Val Loss ↓ | 8,9689 | 7,2558 |
+| Val Audio NLL ↓ | 9,0255 | 7,4167 |
+| Val Audio PPL ↓ | 8.312,39 | 1.663,57 (5,0× menor) |
+| Val Top-1 ↑ | 0,60 % | 1,46 % |
+| Val CoT NLL ↓ | 6,3935 | 0,0143 |
 
-| Checkpoint | Paso | Val Loss ↓ | Val Audio NLL ↓ | Val Audio PPL ↓ | Val Top-1 Acc ↑ | Val CoT NLL ↓ |
-|---|---:|---:|---:|---:|---:|---:|
-| Base `ACE-Step/acestep-5Hz-lm-4B` (zero-shot sobre códigos 25 Hz) | 0 / 1.223 | 8,9689 | 9,0255 | 8.312,39 | 0,60% | 6,3935 |
-| Fin de fase 1, época 1 (151,6k canciones) | 592 / 1.223 | 7,2807 | 7,4422 | 1.706,46 | 1,42% | 0,0149 |
-| Fin de fase 1, época 2 | 1.184 / 1.223 | 7,2558 | 7,4167 | 1.663,57 | 1,45% | 0,0144 |
-| Final, fase 2 HQ Gold | 1.223 / 1.223 | 7,2558 | 7,4167 | 1.663,57 | 1,46% | 0,0143 |
+| Conjunto de evaluacion | Configuracion | PQ | CE | AES (497 generos) | Anti-Hiss | HF12-20 |
+|---|---|---|---|---|---|---|
+| 28 canciones Gold (76-78 s) | cs=1,00, gs=3,0, 100 % tokens LM | 7,256 | 6,628 | 2,255/5 | 0,803 | -27,66 dB |
+| 20 reinterpretaciones vocales EN+DE (20-31 s) | cs=0,65, gs=5,5 | 7,752 | 7,375 | 2,686/5 | 0,820 | -31,82 dB |
 
-Evaluación end-to-end en el showcase de 28 canciones (76–78 s, 4 idiomas × 7 géneros):
+Ejemplos por pista del autor (muestras de audio de 48 kHz estéreo a 192 kbps MP3):
 
-| Brazo del modelo | AudioBox PQ ↑ | AudioBox CE ↑ | AES 497 géneros ↑ | Anti-Hiss ↑ | HF 12–20 kHz ↓ |
-|---|---:|---:|---:|---:|---:|
-| LM 25 Hz (4,19B) → DiT Flow-DPO (`cover_strength=1.0`, 76–78 s) | 6,913 | 4,778 | 2,146 | 0,348 | -18,01 dB |
-| DiT 25 Hz Flow-DPO etapa 3 (T2M puro, `gs=7.0`) | 8,203 | 7,559 | 3,412 | 0,810 | -28,70 dB |
-| DiT 25 Hz Gold etapa 2D (T2M puro, `gs=7.0`) | 8,240 | 7,581 | 3,388 | 0,472 | -22,04 dB |
-| ACE-Step 1.5 XL Base (T2M puro, `gs=7.0`) | 7,930 | 7,354 | 3,120 | 0,726 | -27,26 dB |
-
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+| Pista | PQ | CE | AES | Anti-Hiss |
+|---|---|---|---|---|
+| jazz_de | 6,76 | 6,21 | 3,48/5 | 0,77 |
+| metal_en | 6,49 | 6,43 | 2,19/5 | 0,77 |
+| jpop_nl | 8,03 | 7,13 | 0,19/5 | 0,69 |
+| ndw_de | 6,63 | 5,45 | 2,64/5 | 0,96 |
+| chess_endgame_de | 5,61 | 5,40 | 4,12/5 | 0,93 |
 
 ## Requisitos de hardware
-
-- Pesos en BF16 de 4.189.554.176 parámetros: el repositorio ocupa 8,4 GB, lo que implica aproximadamente 8,4 GB de VRAM solo para pesos más el overhead de activaciones y KV cache.
-- GPU recomendadas: H100 o A100 para entrenamiento (el autor usó 32× H100 con 16,8 GB de VRAM por GPU en FSDP `HYBRID_SHARD`); para inferencia, GPU de 24 GB o más son suficientes en BF16.
-- Cabe en GPU de consumo: una RTX 4090 (24 GB) debería poder cargar los pesos en BF16; con cuantización a 8 o 4 bits el requisito se reduciría, aunque no se han publicado tipos de cuantización soportados.
-- Opciones de despliegue: no se especifican en la información disponible; al tratarse de un modelo Qwen3 con safetensors, es compatible con stacks de inferencia estándar para modelos Transformer, pero no se documenta soporte explícito de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en bf16: alrededor de 8,4 GB de pesos más estado de caché KV y activaciones; el repositorio completo ocupa 8,4 GB, por lo que la inferencia cabe en GPU de 16 GB o 24 GB con margen.
+- GPU recomendadas: el entrenamiento se hizo con 32 NVIDIA H100, pero para inferencia basta una GPU de gama alta de consumo o profesional. Concretamente, el bf16 completo puede cargarse en una RTX 4090 (24 GB), en una A100 (40/80 GB) o en una H100 con mucha holgura.
+- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más (RTX 4080/4090, RTX A4000/A5000). No se documentan cuantizaciones GGUF, GPTQ ni AWQ en el repositorio, por lo que no hay cifras oficiales para GPUs de 8–12 GB; en bf16 esos tamaños de VRAM no son suficientes.
+- Opciones de despliegue: el repositorio incluye un directorio inference_code/ con infer_25hz_lm_to_dit.py, que requiere torch, transformers, diffusers, peft, safetensors, soundfile y numpy. No se documenta compatibilidad ni soporte de vLLM, TGI, Ollama ni llama.cpp.
+- Latencia y throughput: no se documentan medidas de latencia ni de tokens por segundo. Lo único documentado es el tiempo de entrenamiento (44,4 minutos para 1.223 pasos en 32 H100 con batch global 256).
+- Configuración de muestreo obligatoria: temperature = 1,00, top_k = 0 (desactivado), top_p = 0,95, cfg_scale = 1,5, repetition_penalty = 1,00. En la etapa DiT: cover_strength = 1,00 con guidance_scale = 3,0 y 60 pasos APG, o cover_strength = 0,65 con guidance_scale = 5,5 para el acabado máximo de Flow-DPO.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Rendimiento (val PPL audio) | Licencia |
-|---|---|---|---|---|
-| ACE-Step-1.5-25Hz-LM-4B (este) | 4,19B | 796 tokens = 32,0 s a 25 Hz | 1.663,57 | Apache-2.0 |
-| ACE-Step/acestep-5Hz-lm-4B (base) | 4B | no disponible (5 Hz) | 8.312,39 en códigos 25 Hz zero-shot | Apache-2.0 |
-| DiT 25 Hz Flow-DPO (etapa 3) | 4,17B | no disponible | AES 3,412; PQ 8,203 en showcase | no disponible |
-| DiT 25 Hz Gold (etapa 2D) | no disponible | no disponible | AES 3,388; PQ 8,240 en showcase | no disponible |
+| Modelo | Parametros | Contexto | Resolucion de tokens | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ACE-Step-1.5-25Hz-LM-4B | 4,19 B | no disponible | 25 Hz, codebook 64.000 | 19 | Apache-2.0 | Checkpoint bf16 en HF |
+| ACE-Step-1.5-25Hz-DiT-FlowDPO | 4,17 B | no disponible | 25 Hz (etapa de difusion) | no disponible | no disponible | Checkpoint en HF |
+| ACE-Step-1.5-25Hz-Semantic-Tokenizer | no disponible | no disponible | 25 Hz | no disponible | no disponible | Checkpoint en HF |
+| acestep-5Hz-lm-4B (modelo base) | ~4 B | no disponible | 5 Hz (5× menor resolucion temporal) | no disponible | no disponible | Checkpoint en HF |
 
-Comparativa con modelos de generación musical de otras familias: no disponible en la información proporcionada.
+No se dispone de comparación con otros modelos de generación musical de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Ventana de entrenamiento de 32,0 s (796 tokens): generar clips de hasta 32 s permanece dentro de la distribución; extrapolar a 76–78 s (1.946 tokens, 2,45× la longitud de entrenamiento) con `cover_strength=1.0` introduce deriva en la parte final de algunas piezas.
-- En el showcase de 76–78 s, la cadena LM → DiT obtiene peores métricas de calidad (PQ 6,913, AES 2,146, HF -18,01 dB) que los DiT puros (PQ 8,203–8,240, AES 3,388–3,412, HF -27,26 a -28,70 dB); el modelo es una pieza de un pipeline, no un generador de audio autónomo.
-- Estado "research preview": no es un modelo de producción y no se documentan garantías de estabilidad.
-- Precisión top-1 de validación baja (1,46%) sobre el vocabulario de 64.000 códigos; la calidad final depende del DiT de renderizado.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo generativo autorregresivo sobre 64.000 códigos, puede producir secuencias poco plausibles.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero no se han documentado términos adicionales sobre los datos de entrenamiento ni derechos de las canciones usadas.
-- Idiomas: 19 declarados; no se detalla el rendimiento por idioma más allá de 20 reinterpretaciones vocales en inglés y alemán.
+- El almacenamiento de tokens en un códec de 64.000 entradas con perplejidad cercana a 1.663 implica que el espacio de salida es muy discontinuo y que el muestreo debe seguir estrictamente la guía del autor. Con temperature = 0,85, top_k = 100 y cfg = 2,0 la generación colapsa en tokens de silencio o estática con RMS cercano a -40 dBFS.
+- El modelo tiene una precisión top-1 en validación de solo el 1,46 %, lo que refleja la propia estructura del espacio de códigos; no debe interpretarse como un indicador de calidad de audio, pero advierte de la necesidad de un decodificador robusto (el DiT) aguas abajo.
+- El modelo solo produce tokens semánticos: no genera forma de onda directa ni es autosuficiente en inferencia sin el tokenizador y el DiT.
+- No se documentan sesgos específicos ni mediciones de toxicidad o sesgo cultural. Al entrenarse sobre 151.624 canciones multilingües sin filtros descritos en la ficha, la representación de géneros e idiomas puede estar desequilibrada (notablemente bajo AES en jpop_nl: 0,19/5).
+- Riesgo de alucinación: se asume el propio de un modelo autorregresivo, sin evaluación de fidelidad semántica frente a la caption publicada.
+- Restricción de licencia: la licencia Apache-2.0 permite uso comercial, pero la etiqueta research-preview advierte de que el modelo no se ha validado para producción.
+- Advertencia de seguridad: los derechos de autor sobre las letras y composiciones introducidas por el usuario no están cubiertos por el modelo; el usuario debe asegurarse de tener derechos sobre las letras y las referencias musicales introducidas.
+- El modelo no trabaja con audio de entrada: no transcribe, no analiza ni corrige audio existente. Cualquier caso de uso de "cover" o reinterpretación requiere pasar por el pipeline de difusión, no por el LM aislado.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/laion/ACE-Step-1.5-25Hz-LM-4B
 - Modelo base: https://huggingface.co/ACE-Step/acestep-5Hz-lm-4B
-- Tokenizador semántico 25 Hz: https://huggingface.co/laion/ACE-Step-1.5-25Hz-Semantic-Tokenizer
-- DiT Flow-DPO 25 Hz: https://huggingface.co/laion/ACE-Step-1.5-XL-25Hz-DiT-FlowDPO
-- Space de showcase: https://huggingface.co/spaces/laion/acestep-15-25hz-gold-showcase
-- Space de codec lab: https://huggingface.co/spaces/laion/acestep-15-25hz-codec-lab
+- Tokenizador semántico de 25 Hz: https://huggingface.co/laion/ACE-Step-1.5-25Hz-Semantic-Tokenizer
+- Transformer de difusión XL-25Hz-DiT-FlowDPO: https://huggingface.co/laion/ACE-Step-1.5-XL-25Hz-DiT-FlowDPO
+- Demo interactiva: https://huggingface.co/spaces/laion/acestep-15-25hz-gold-showcase
+- Laboratorio de códec y reconstrucción: https://huggingface.co/spaces/laion/acestep-15-25hz-codec-lab

@@ -49,9 +49,9 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "Banglish Shop Questions",
+      "dataset": "Online Shop Questions",
       "metric": null,
-      "value": 0.78
+      "value": 0.85
     }
   ],
   "sources": []

@@ -2,91 +2,87 @@
 
 ## Resumen
 
-FLUX 3 Image Klein para Tenstorrent Blackhole (repositorio `mando2222/flux3-klein-tt`) es un paquete fino ("thin bundle") de `tt-model-manager` v6 que permite servir el modelo de generacion de imagenes `black-forest-labs/flux-3-image-klein` sobre aceleradores Tenstorrent Blackhole (tarjetas p150a) a traves de la API de imagenes compatible con OpenAI de vLLM-Omni. El repositorio no contiene pesos: solo incluye codigo y un lanzador, y los pesos se descargan aparte del modelo base, que esta restringido por la FLUX Kommunity License.
+`mando2222/flux3-klein-tt` es un paquete "thin" de código y lanzador para Tenstorrent (tt-model-manager v6) que sirve el modelo de generación de imágenes `black-forest-labs/flux-3-image-klein` a través de la API de imágenes compatible con OpenAI de vLLM-Omni. El repositorio no contiene pesos: solo código de despliegue, perfiles de ejecución y configuración para ejecutar el pipeline completo (text encoder, DiT, VAE encoder y decoder) en ttnn sobre hardware Tenstorrent Blackhole (p150a).
 
-El sistema ejecuta en ttnn los tres componentes del pipeline: el codificador de texto (`Qwen/Qwen3-VL-4B-Instruct`, Apache-2.0), el DiT de difusion y el codificador y decodificador VAE. Ofrece generacion texto-a-imagen con tamanos arbitrarios multiplos de 16 (probados de 512x512 a 2048x2048 y relaciones de hasta 6:1 en dos tarjetas), edicion con hasta 10 imagenes de referencia, cajas de layout, LoRAs fusionados en los pesos del DiT y un upsampler de prompts opcional que delega en un servidor de chat compatible con OpenAI.
+El autor del paquete es `mando2222`, mientras que el modelo base original pertenece a Black Forest Labs. La relevancia de este bundle es su valor como receta reproducible de despliegue de FLUX 3 Klein sobre aceleradores Tenstorrent con perfiles de 1 o 2 tarjetas p150a, incluyendo soporte para LoRAs, cajas de layout y reescalado/upsampling opcional del prompt.
 
-Su relevancia es de nicho pero clara: es una via para desplegar FLUX 3 Klein en hardware que no es NVIDIA, con perfiles de una o dos tarjetas p150a, soporte de batching de LoRAs por peticion y una API estandar que permite integrarlo en pipelines existentes sin reescribir el cliente.
+El pipeline es text-to-image, con capacidades de edición sobre hasta 10 imágenes de referencia y tamaños de salida desde 512x512 hasta 2048x2048 (o hasta relaciones 6:1 en configuración de dos tarjetas).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) de FLUX 3 Klein con codificador de texto Qwen3-VL-4B-Instruct y VAE; ejecucion en ttnn sobre Tenstorrent Blackhole |
-| Parametros totales | no disponible (no se indica el tamano del DiT en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo base FLUX 3 Klein: DiT con text encoder Qwen3-VL-4B-Instruct; detalles internos no disponibles en la información proporcionada) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; los perfiles usan pesos bf16 |
-| Idiomas soportados | no disponible (la generacion de imagenes depende del codificador de texto Qwen3-VL-4B-Instruct) |
-| Licencia | FLUX Kommunity License (etiqueta `license: other`); el texto encoder es Apache-2.0 |
-| Formato de pesos | no disponible en este repo (bundle fino sin pesos); el modelo base se distribuye como safetensors, y las LoRAs admitidas son `.safetensors` |
+| Tipos de cuantización | no disponible (se menciona ejecución en bf16) |
+| Idiomas soportados | no disponible |
+| Licencia | flux-kommunity-license (FLUX Kommunity License, licencia "other") |
+| Formato de pesos | no incluidos en el repo (pesos gestionados externamente; LoRAs en `.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina un DiT de difusion de FLUX 3 Klein con un codificador de texto Qwen3-VL-4B-Instruct y un VAE, todos ejecutados en ttnn. En el perfil de dos tarjetas (`p150x2`, malla 1x2) el DiT se reparte con tensor parallelism y el decodificador VAE con row-split; el perfil de una tarjeta (`p150`) usa malla 1x1 con los mismos pesos bf16 y aproximadamente la mitad de velocidad. En edicion, las imagenes de referencia pasan por su propia proyeccion de entrada y 5 bloques tempranos del DiT antes de unirse a los bloques conjuntos, siguiendo el diseno de BFL.
+El paquete desplegado corresponde a FLUX 3 Klein, cuyo pipeline comprende un text encoder (Qwen3-VL-4B-Instruct, Apache-2.0), un DiT y un VAE encoder/decoder, todos ejecutados en ttnn sobre Tenstorrent Blackhole. En la edición, las imágenes de referencia reciben una proyección de entrada propia y pasan por 5 bloques tempranos del DiT antes de unirse a los bloques conjuntos, tal como en el DiT de BFL. Los pesos se mantienen en bf16.
 
-Klein es un modelo destilado de 16 pasos: `num_inference_steps` se respeta hasta 32 y los valores mayores (por ejemplo, 50 desde ComfyUI) vuelven a 16 con aviso, salvo control explicito mediante `FLUX3_HONOR_STEPS`. Las LoRAs se fusionan en los pesos del DiT al lanzar el servidor y por peticion; en un p150 se midieron 13-16 segundos para re-fusionar y resubir los 43 bloques cuando cambia el conjunto de LoRAs, y coste nulo si el conjunto se repite. No se especifican datos de entrenamiento, numero de tokens ni etapas de RLHF/DPO del modelo base en la informacion disponible.
+En la configuración de dos tarjetas `p150x2`, el DiT usa paralelismo tensorial sobre una malla 1x2 y el decoder VAE se divide por filas. La tarjeta única `p150` usa una malla 1x1 con los mismos pesos bf16, a aproximadamente la mitad de velocidad.
+
+No se proporcionan detalles sobre el número de tokens de entrenamiento, composición del dataset ni si el entrenamiento de FLUX 3 Klein incluyó RLHF o DPO. Como innovación aplicativa destacable del bundle, está la integración de LoRAs por petición: se fusionan en los pesos del DiT, por lo que una vez cargadas no añaden coste por imagen; cambiar el conjunto de LoRAs entre peticiones obliga a re-fusionar y re-subir los bloques modificados (13-16 s medidos con un perfil `p150`).
 
 ## Capacidades
 
-- Generacion texto-a-imagen mediante `/v1/images/generations`, con cualquier tamano cuyos lados sean multiplos de 16; probado de 512x512 a 2048x2048 y relaciones de hasta 6:1 (3072x512, 512x3072) con dos tarjetas, y hasta 2048x2048 con una.
-- Edicion de imagen mediante `/v1/images/edits` con 1 a 10 imagenes de referencia; con `size=auto` la salida toma el tamano de la primera referencia y las referencias se citan por posicion en el prompt.
-- Control por cajas de layout (`extra_args.boxes`) en generacion y edicion, y tambien mediante la tabla de caption de BFL anexada al prompt.
-- Upsampling de prompts opcional, desactivado por defecto: envia la peticion a un servidor de chat compatible con OpenAI configurado via `FLUX3_PROMPT_URL`; para edicion requiere un modelo con vision.
-- LoRAs arbitrarias al lanzar (`TT_LORAS`) y por peticion (campo `lora`), en formatos BFL-nativo, diffusers/PEFT y kohya; no se admiten LoKr, LoHa, DoRA, LoRAs de convolucion ni checkpoints completos.
-- API HTTP compatible con OpenAI en el puerto 20000, consumible con `curl` u otros clientes.
-- No se documentan capacidades de texto, codigo, matematicas, tool calling ni agentes: el modelo es exclusivamente de sintesis y edicion de imagenes.
+- Generación de imagen a partir de texto (`/v1/images/generations`), con tamaños cuyos lados son múltiplos de 16; probado de 512x512 a 2048x2048 y relaciones hasta 6:1 (3072x512, 512x3072) en dos tarjetas; hasta 2048x2048 en una.
+- Edición de imágenes (`/v1/images/edits`) con 1-10 imágenes de referencia; una referencia se ajusta bajo 4 MP y se rellena por reflexión a la rejilla de 16 px; varias referencias se limitan cada una a 1 MP. Con `size=auto` la salida adopta el tamaño de la primera referencia.
+- Cajas de layout mediante `extra_args.boxes` en generación (formato BFL: `[{"id", "desc", "bbox": [y_min, x_min, y_max, x_max]}]` en 0-1) y, en edición, `{"id", "desc", "from": "ref_image_0" | "target", "src_bbox", "tgt_bbox"}`; también admite la tabla de captions de BFL anexada al prompt (`<caption> [rows]` en lienzo 0-1000).
+- Prompt upsampling opcional (desactivado por defecto) delegando en cualquier servidor de chat compatible con OpenAI configurado mediante `FLUX3_PROMPT_URL`, con `FLUX3_PROMPT_MODEL`, `FLUX3_PROMPT_KEY` y `FLUX3_PROMPT_TIMEOUT` como variables opcionales; requiere un modelo con capacidad de visión para ediciones. Cada petición se puede marcar con `extra_args.upsample: false`.
+- Soporte de LoRAs en número arbitrario, tanto al arrancar como por petición: formatos BFL-native (ComfyUI, ai-toolkit), diffusers/PEFT y kohya (`lora_down`/`lora_up` con `.alpha`, `qkv` fusionado dividido en q/k/v). No soporta LoKr, LoHa, DoRA, LoRAs de convolución ni checkpoints completos; los LoRAs de text encoder se omiten con un aviso.
+- Carga de LoRAs desde nombre de LoRA en lanzamiento, archivo `.safetensors`, directorio, repo de Hugging Face o URL `http(s)://` (con caché `TT_LORA_URL_CACHE`, por defecto `~/.cache/tt-lora`); controles de seguridad mediante `TT_LORA_DIRS`, `TT_LORA_HF=0`, `TT_LORA_URLS=0`, `TT_LORA_MAX_MB` (2048 por defecto), `CIVITAI_TOKEN` y `HF_TOKEN`.
+- API compatible con OpenAI en el puerto `localhost:20000`, con despliegue mediante `tt-model pull` y `tt-model serve` con perfiles `p150x2` (dos tarjetas, por defecto) o `p150` (una tarjeta).
+- Capacidades multilingües, de código y de razonamiento: no disponibles (el pipeline es text-to-image).
 
 ## Casos de uso
 
-- Generacion de imagenes de producto en catalogo: creacion de imagenes 1024x1024 o 2048x2048 a partir de descripciones completas de escena, aprovechando que el modelo esta entrenado con captions largos y que el upsampler opcional puede enriquecer prompts cortos.
-- Edicion iterativa de fotografias publicitarias: cambiar elementos concretos ("put a red bandana around the dog's neck") pasando una o varias referencias a `/v1/images/edits`, manteniendo el tamano de la primera con `size=auto`.
-- Prototipado de composiciones con control espacial: definicion de cajas de layout en `extra_args.boxes` o con la tabla de caption para fijar la posicion de objetos antes de renderizar.
-- Personalizacion por estilo con LoRAs: carga de LoRAs artisticas o de dominio (por ejemplo, una LoRA de tarot) al lanzar el servidor o por peticion, util en estudios pequenos que cambian de estilo con frecuencia y quieren evitar coste por imagen una vez fusionada la LoRA.
-- Despliegue en infraestructura no NVIDIA: servir el pipeline en una o dos tarjetas Tenstorrent Blackhole p150a mediante `tt-model pull` y `tt-model serve`, exponiendo la misma API compatible con OpenAI que usan los clientes habituales.
-- Integracion en pipelines de generacion automatizada: llamadas HTTP a `/v1/images/generations` desde scripts o servicios internos; el campo `extra_args.upsample: false` permite desactivar el upsampling por peticion cuando los prompts ya llegan como captions completos.
-- Generacion de formatos panoramicos: relaciones de hasta 6:1 (3072x512 y 512x3072) en el perfil de dos tarjetas, adecuadas para banners o cabeceras.
+- Generación de imágenes en producción sobre hardware Tenstorrent: desplegar el bundle con `tt-model serve` en configuración `p150x2` y exponer `/v1/images/generations` para servir solicitudes de creación de imágenes a un tamaño fijo como 1024x1024, aprovechando la compatibilidad con OpenAI para integrarlo en clientes existentes.
+- Edición de imagen con múltiples referencias: usar `/v1/images/edits` con hasta 10 referencias para tareas como cambiar color de ropa, añadir objetos o componer escenas; la salida puede conservarse al tamaño de la primera referencia con `size=auto`.
+- Control de composición por layout: llamar a `/v1/images/generations` con `extra_args.boxes` para situar objetos en una escena con cajas normalizadas, útil en generación publicitaria o edición con maquetación controlada.
+- Aplicación de estilos personalizados mediante LoRAs: cargar LoRAs de estilo (por ejemplo, `diffusers-modular/flux3-tarot-lora` con escala 0,8) por petición en el campo `lora`, teniendo en cuenta que cambiar el conjunto obliga a re-fusionar y re-subir los bloques modificados; los LoRAs fijos al arrancar no consumen tiempo por imagen.
+- Sistemas de edición asistida con prompts detallados: activar `FLUX3_PROMPT_URL` apuntando a un servidor de chat compatible con OpenAI (con modelo de visión para ediciones) para que el servidor amplíe automáticamente los prompts antes de generar, replicando el upsampler de 9B que BFL usa en producción.
+- Generación en escenarios con límites de infraestructura: en despliegues con una sola tarjeta Tenstorrent `p150`, usar `--profile p150` para servir hasta 2048x2048, asumiendo aproximadamente la mitad de velocidad respecto a la configuración de dos tarjetas.
+- Experimentación e investigación en modelos de imagen: probar combinaciones de cajas de layout, captions `<caption> [rows]` y múltiples referencias en un entorno reproducible sobre ttnn, con supervisión del caption resultante registrado por el servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Tenstorrent Blackhole p150a. Perfil `p150x2` (por defecto) con 2 tarjetas en malla 1x2, tensor-parallel para el DiT y row-split para el decodificador VAE; perfil `p150` con 1 tarjeta en malla 1x1 y aproximadamente la mitad de velocidad.
-- VRAM o memoria: no disponible. No se publica el tamano del DiT ni el consumo de memoria en las tarjetas.
-- GPUs: no aplica en este bundle; el despliegue descrito es sobre aceleradores Tenstorrent, no sobre A100, H100 ni RTX 4090.
-- Opciones de despliegue: `tt-model-manager` v6 (`tt-model pull mando2222/flux3-klein-tt`, `tt-model serve ... --profile p150|p150x2`) y servidor vLLM-Omni con API compatible con OpenAI en `localhost:20000`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras absolutas. Se indica que el perfil p150 rinde aproximadamente la mitad que p150x2, y que re-fusionar y resubir los 43 bloques al cambiar el conjunto de LoRAs cuesta 13-16 segundos en un p150; repetir el mismo conjunto no tiene coste.
-- Tamano de salida soportado: de 512x512 a 2048x2048 en dos tarjetas, con hasta 6:1 de relacion de aspecto; hasta 2048x2048 en una.
+- Tarjeta única (perfil `p150`): una p150a, malla 1x1, pesos bf16; aproximadamente la mitad de velocidad que el perfil de dos tarjetas. Procesado de imágenes hasta 2048x2048.
+- Dos tarjetas (perfil `p150x2`, por defecto): dos p150a en malla 1x2, con paralelismo tensorial en el DiT y decoder VAE dividido por filas. Procesado de tamaños hasta 2048x2048 y relaciones hasta 6:1 (3072x512, 512x3072).
+- VRAM estimada para inferencia: no disponible.
+- GPUs consumer recomendadas (RTX 4090, etc.): no disponible; el bundle está orientado a aceleradores Tenstorrent Blackhole, no a GPU de usuario.
+- Opciones de despliegue: tt-model-manager v6 (`tt-model pull` / `tt-model serve`) y vLLM-Omni para la API de imágenes compatible con OpenAI. No se mencionan vLLM estándar, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: solo se reporta que los LoRAs de lanzamiento no añaden coste por imagen, y que cambiar el conjunto de LoRAs por petición implica 13-16 s de re-fusión y re-subida medidos en una p150.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `mando2222/flux3-klein-tt` | no disponible (DiT de FLUX 3 Klein + Qwen3-VL-4B-Instruct) | no disponible | sin benchmarks publicados; perfil p150a ~mitad de velocidad que p150x2 | FLUX Kommunity License | repo en Hugging Face con 0 descargas y 0 likes, creado el 17-12-2026 |
-| `black-forest-labs/flux-3-image-klein` | no disponible | no disponible | sin datos en la informacion proporcionada | FLUX Kommunity License (pesos con acceso restringido) | modelo base oficial en Hugging Face |
-| `Qwen/Qwen3-VL-4B-Instruct` | 4B (codificador de texto del pipeline) | no disponible | sin datos en la informacion proporcionada | Apache-2.0 | Hugging Face |
-
-No hay datos de rendimiento comparado entre estas opciones en la informacion disponible; la unica comparacion cuantitativa es entre los perfiles p150x2 y p150 del propio bundle.
+No disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos; sin aceptar la FLUX Kommunity License en la pagina del modelo base con la cuenta de Hugging Face que los descarga, el bundle no puede funcionar.
-- La FLUX Kommunity License permite uso no comercial y uso comercial solo para "Qualifying Users" dentro de su limite de ingresos; debe revisarse antes de cualquier despliegue en produccion.
-- Sesgos del modelo: no se documentan en la informacion disponible.
-- Riesgo de alucinacion visual: no se documenta; al tratarse de un modelo destilado de 16 pasos, los valores de `num_inference_steps` superiores a 32 se ignoran con aviso y vuelven a 16, lo que puede afectar a la calidad si se esperaba un muestreo mas largo.
-- El modelo esta entrenado con captions completos de escena; sin el upsampler activado, prompts breves pueden degradar el resultado.
-- El upsampler requiere un servidor de chat compatible con OpenAI externo y, para edicion, un modelo con vision; el caption final se registra en los logs del servidor.
-- Las LoRAs no soportadas (LoKr, LoHa, DoRA, de convolucion, checkpoints completos) se rechazan con un mensaje; las LoRAs del text encoder se omiten con un aviso.
-- Cambiar el conjunto de LoRAs por peticion introduce una penalizacion de 13-16 segundos en un p150, relevante para cargas con estilos alternantes.
-- No se documentan idiomas soportados ni limitaciones de contexto del codificador de texto.
-- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente (creado el 17-12-2026) sin validacion de la comunidad.
+- Licencia: FLUX Kommunity License. Permite uso no comercial y, para usuarios cualificados (`Qualifying Users`) bajo su límite de ingresos, salida comercial; debe revisarse antes de cualquier otro uso. Los pesos del modelo base están gated en la página de Hugging Face y requieren aceptar la licencia con la cuenta que los descargue.
+- El repositorio no contiene pesos; su utilidad depende del modelo base `black-forest-labs/flux-3-image-klein` y del acuerdo de licencia correspondiente.
+- Requiere hardware Tenstorrent Blackhole (una o dos p150a); no es ejecutable directamente sobre GPU convencional según la información disponible.
+- Tamaños de salida restringidos: lados múltiplos de 16; en una sola tarjeta el máximo probado es 2048x2048, en dos hasta relaciones 6:1.
+- Edición: las referencias se recortan y rellenan según las reglas de BFL (una referencia bajo 4 MP; varias, cada una bajo 1 MP), por lo que detalles finos podrían no conservarse.
+- LoRAs no soportados: LoKr, LoHa, DoRA, LoRAs de convolución y checkpoints completos (se rechazan con mensaje); los LoRAs de text encoder se omiten con aviso.
+- Cambiar el conjunto de LoRAs entre peticiones introduce una penalización de 13-16 s en una p150, lo que puede afectar la latencia en flujos interactivos.
+- Por defecto, el prompt no se reescala; si el modelo se entrenó con captions completos, enviar prompts cortos puede degradar la calidad hasta configurar `FLUX3_PROMPT_URL` con un servidor compatible con OpenAI y un modelo con visión para ediciones.
+- Sesgos conocidos y riesgo de alucinación a nivel de imagen: no disponibles.
+- Idiomas soportados: no disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mando2222/flux3-klein-tt
-- Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein
-- Licencia del modelo base (FLUX Kommunity License): https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/main/LICENSE.md
-- Codificador de texto (Qwen3-VL-4B-Instruct): https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo o demos.
+- [Repositorio Hugging Face: mando2222/flux3-klein-tt](https://huggingface.co/mando2222/flux3-klein-tt)
+- [Modelo base: black-forest-labs/flux-3-image-klein](https://huggingface.co/black-forest-labs/flux-3-image-klein)
+- [Licencia FLUX Kommunity](https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/main/LICENSE.md)
+- [Text encoder: Qwen/Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct)

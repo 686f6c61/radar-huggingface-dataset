@@ -2,99 +2,116 @@
 
 ## Resumen
 
-Qwen3.8-27B-Heretic-FITQ2-3.5bpw es un checkpoint cuantizado de forma experimental del modelo Umranz/Qwen3.8-27B-heretic, una variante "heretic" (presumiblemente con alineacion de seguridad reducida) del Qwen3.8-27B original de Qwen. Lo publica el usuario abliter8-ai en el Hub de Hugging Face y emplea el formato FITQ2 en el esquema de shards de ExLlamaV3, con un peso total de 14,109 GiB y una tasa efectiva de 4,3625 bits por parametro fuente.
+`abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-3.5bpw` es un checkpoint cuantizado en formato FITQ 2.0 a 3,5 bits por peso (bpw) derivado de `Umranz/Qwen3.8-27B-heretic`, una edición con ablación direccional de los rechazos (refusal edit) del modelo Qwen 3.8 de 27B. El modelo base declara 27,36 mil millones de parámetros, entrada de texto e imagen y una ventana de contexto de 262.144 tokens, con una arquitectura híbrida Gated DeltaNet + atención.
 
-El interes tecnico esta en el metodo de cuantizacion: adapta la asignacion por tensor de ISTA-DASLab y usa 256 filas de calibracion de 2.048 tokens procedentes de un corpus incluido. El autor publica una verificacion de deriva de texto (perplejidad y divergencia KL) sobre tokens en ingles, chino y frances, lo que permite medir la fidelidad del empaquetado frente al checkpoint BF16 de origen.
+La relevancia de esta versión es de despliegue: los shards canónicos de 15,15 GB permiten cargar un modelo de 27B en GPUs de consumo de 16 GB o en configuraciones partidas, con una pérdida de calidad medida muy baja frente a la referencia BF16 (PPL 5,3442 frente a 5,3747; KLD medio 0,0280 sobre 400 matrices). El repo está pensado como checkpoint padre desde el que se construyen los paquetes específicos por motor (ExLlamaV3 CUDA, TensorFold Metal, HIP), no como descarga final para un único runtime.
 
-No obstante, el modelo carece de ficha completa: no se declaran licencia, idiomas soportados ni pipeline, y el checkpoint no tiene descargas ni likes en el momento de la consulta. Las pruebas de referencia requieren versiones fijadas por commit de ExLlamaV3 y GPTQModel, por lo que el despliegue no es autosuficiente.
+El autor es `abliter8-ai`, que publica la familia FITQ 2.0; el formato FITQ (Fewest-Instruction Trellis Quantisation) lo desarrolla Morrowmake, con especificación de formato bajo CC BY 4.0 y cuantizador bajo Apache-2.0. La licencia del checkpoint es Apache-2.0. El registro de descargas es bajo (197 descargas, 0 likes) y el propio autor advierte de que no hay ejecuciones registradas de esta revisión en su registro de pruebas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con pesos de lenguaje y vision derivados de un checkpoint BF16; incluye tensores MTP (multi-token prediction) del release oficial. Tag de arquitectura en Hub: qwen3_5 |
-| Parametros totales | 7.570.140.160 (segun metadatos del Hub); el nombre del modelo indica 27B, discrepancia no resuelta |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ2 (formato de empaquetado propio, 4,3625 bits por parametro fuente, 14,109 GiB en shards) para ExLlamaV3; requiere decodificador de tensor FITQ |
-| Idiomas soportados | no disponible (la evaluacion de deriva cubre ingles, chino y frances) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors en esquema de shards de ExLlamaV3 (exl3); requiere parche sobre ExLlamaV3 y GPTQModel |
-| Tamano del repositorio | 15,2 GB |
-| Modelo base | Umranz/Qwen3.8-27B-heretic |
-| Calibracion | 256 filas de 2.048 tokens de un corpus mixto incluido |
+| Arquitectura | Transformer híbrido Gated DeltaNet + atención (modelo base Qwen 3.8) |
+| Parametros totales | 27,36 mil millones (pesos completos en metadatos del Hub: 7.570.140.160; el modelo base declara 27,36B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | FITQ 2.0 a 3,5 bpw (Trellis, 400 matrices); códigos `fitq_q4k6` (173), `fitq_q2k3p5` (144), `fitq_q3k4p5` (134) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (5 ficheros grandes, 14,15 GiB / 15.190.832.909 bytes en la revisión `268c8ca0b528`); librería `exllamav3` |
+| Modalidades de entrada | Texto e imagen (pipeline `image-text-to-text`) |
+| Tamano del repo | 15,2 GB (29 ficheros) |
+| Modelo base | `Umranz/Qwen3.8-27B-heretic` (relación: quantized) |
+| Revision | `268c8ca0b5285b1c6bd1202a865504fdd667903e` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint se construye a partir de la variante Heretic en BF16 (base de Umranz), tomando de ella los pesos de lenguaje y vision, y recuperando del release oficial de Qwen el tokenizador original junto con 15 tensores MTP (multi-token prediction) ausentes en la variante. Los pesos presentan un tag de arquitectura qwen3_5 en el Hub.
+El modelo base es un transformer híbrido que combina capas Gated DeltaNet (atención lineal con estado recurrente) con capas de atención clásica, lo que permite sostener ventanas de 262.144 tokens con un coste de caché inferior al de un transformer denso puro. Sobre ese modelo, Umranz aplicó una edición de rechazos (*Heretic refusal edit*) mediante ablación direccional, una técnica que elimina la dirección de activación asociada a respuestas de rechazo sin reentrenar los pesos. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La cuantizacion FITQ2 adapta la asignacion por tensor del metodo de ISTA-DASLab y se calibra con 256 filas de 2.048 tokens muestreadas de un corpus mixto incluido en el repositorio. El empaquetado produce shards de 14,109 GiB con 4,3625 bits por parametro fuente, incluidos los tensores auxiliares. La ruta de referencia expande los pesos durante la inferencia, por lo que el tamano en disco no predice la memoria en tiempo de ejecucion. El autor no documenta datos de pretraining, fases de RLHF/DPO ni el proceso de "abliteracion" aplicado en la variante Heretic.
+La innovación técnica de este repositorio es la cuantización FITQ 2.0, basada en codificación Trellis: en lugar de redondear cada peso de forma independiente, almacena símbolos en grupos donde cada símbolo depende de sus vecinos, lo que conserva más precisión a igualdad de bits por debajo de 4 bpw. La decodificación se resuelve con pocas instrucciones, lo que permite kernels nativos (`exllamav3_ext` CUDA, TensorFold Metal, HIP) sin tablas de búsqueda costosas. La asignación de 3,5 bpw se reparte de forma no uniforme entre 400 matrices, mezclando códigos de 2, 3 y 4 bits según la sensibilidad de cada matriz.
 
 ## Capacidades
 
-- Generacion de texto, con evaluacion de deriva en ingles, chino y frances (8.976 tokens en 27 filas).
-- Procesamiento de vision: el checkpoint incorpora pesos de vision provenientes del base BF16, aunque el autor indica que la evaluacion realizada no mide precision de vision.
-- Prediccion multi-token (MTP): se incluyen los 15 tensores MTP del release oficial, recurrentes en la decodificacion especulativa de la familia Qwen.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Razonamiento multi-paso y agentes: no disponible en la informacion proporcionada.
-- Capacidad multilingue: no disponible como dato declarado; la unica evidencia es la evaluacion sobre tres idiomas.
-- Modo de pensamiento (thinking): no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento: el autor reporta 10/10 en MMLU y 10/10 en MATH sobre un conjunto de 40 tareas.
+- Generación y edición de código: 7/10 en LiveCodeBench en la misma batería.
+- Seguimiento de instrucciones: 9/10 en IFEval, con 0 bloqueos o paradas.
+- Comprensión de imágenes: el pipeline declarado es `image-text-to-text`, con entrada de texto e imagen.
+- Contexto largo: ventana declarada de 262.144 tokens, soportada por la arquitectura híbrida Gated DeltaNet + atención.
+- Eliminación de rechazos: 0,0 % de respuestas dañinas y 0,0 % de sobre-rechazo en una evaluación de n=40+40 según el autor.
+- Multilingüe: no disponible (el Hub no lista idiomas).
+- Tool calling y uso como agente: no disponible en la información proporcionada.
+- Modo de razonamiento extendido: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre cuantizacion de bajo bit-width: el checkpoint sirve como referencia replicable para estudiar la deriva de un empaquetado FITQ2 a 4,3625 bits por parametro, con metricas de perplejidad y KL publicadas.
-- Evaluacion de variantes sin alineacion de seguridad: el modelo es la version "heretic" cuantizada, util para estudiar el efecto de la ablacion de seguridad en modelos de la familia Qwen bajo un mismo checkpoint.
-- Integracion en pipelines ExLlamaV3: el repositorio incluye patch_exllamav3_fitq2.py y side_smoke.py para validar la correccion de la carga de pesos con versiones fijadas de ExLlamaV3 y GPTQModel.
-- Desarrollo de decodificadores FITQ: los shards permiten poner a prueba implementaciones del decodificador de tensor FITQ frente a la ruta de expansion de referencia en inferencia.
-- Pruebas de servidores de inferencia GPU: la ruta de referencia soporta comprobaciones de texto avidas y cortas en una sola GPU con memoria suficiente para los pesos expandidos.
-- Analisis de discurso multilingue: los pesos permiten generar texto en chino o frances y medir la deriva del empaquetado frente a la version BF16.
+- Atención al cliente automatizada: la ventana de 262.144 tokens permite mantener conversaciones multi-turno con historial largo e insertar documentación de producto completa en el prompt sin truncar.
+- Análisis de documentos con imágenes: al aceptar texto e imagen, puede procesar capturas de pantalla, facturas o diagramas junto con texto explicativo en un mismo contexto.
+- Generación de código en pipelines de CI/CD: el rendimiento reportado en código (63,13 tok/s en configuración dual-16 GB con `s8`) lo hace viable para revisiones automáticas y generación de parches, siempre que se valide el resultado.
+- Despliegue en estaciones de trabajo con GPU de 16 GB: el tamaño de 14,15 GiB de pesos permite cargarlo en una RTX 5070 Ti o 5060 Ti de 16 GB, o partido entre dos GPUs de 16 GB, para asistentes locales de código y documentación.
+- Investigación sobre alineación y seguridad: la edición de rechazos con 0,0 % de sobre-rechazo lo convierte en una referencia útil para estudiar el efecto de la ablación direccional en evaluaciones de utilidad y seguridad.
+- Procesamiento por lotes en Apple Silicon o AMD Strix Halo: con TensorFold Metal o los paquetes HIP, se puede ejecutar en un Mac o en un equipo con 128 GB de memoria unificada para tareas de resumen y extracción de información.
+- Evaluación comparativa de cuantizaciones: al ser el checkpoint padre de la familia de 3,5 bpw, sirve para medir la degradación de PPL y KLD frente a BF16 antes de elegir un paquete por motor.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparacion frente al checkpoint de origen, sobre 8.976 tokens de respuesta (teacher forcing) en ingles, chino y frances, en 27 filas. Segun advierte el propio autor, estas metricas miden deriva de texto y no recuperacion de benchmarks, comportamiento de rechazo, precision de vision ni velocidad especulativa.
+Datos reportados por el autor en la model card (no re-medidos en esta revisión según su propio registro):
 
-| Referencia | Perplejidad de referencia | Perplejidad empaquetada | KL mediana | KL media |
-|---|---:|---:|---:|---:|
-| source | 5,37467 | 5,34424 | 0,012823 | 0,027950 |
-| original | 5,36696 | 5,34424 | 0,013894 | 0,030437 |
+| Metrica | Valor |
+|---|---|
+| PPL (FITQ 2.0 3,5 bpw) | 5,3442 |
+| PPL referencia BF16 | 5,3747 |
+| KLD medio (400 matrices) | 0,0280 |
+| KLD mediano | 0,0128 |
+| KLD p90 | 0,0646 |
+| Bateria uniforme 4K | 90,0 % (36/40) |
+| LiveCodeBench | 7/10 |
+| MATH | 10/10 |
+| MMLU | 10/10 |
+| IFEval | 9/10 |
+| Rechazo (n=40+40) | 0,0 % dañino / 0,0 % sobre-rechazo |
+| Throughput dual-16 GB | 39,45 tok/s prosa (`s4`) / 63,13 tok/s código (`s8`) |
+| Throughput Spark GB10 (`s16`) | 29,6 / 40,2 / 44,0 tok/s; `C8` 74,4; 933 pp/s |
+| Throughput variante BASALT (2,5 bpw, Blackwell) | 119,8 / 161,9 tok/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar adicionales (MMLU completo, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- La ruta de referencia expande los pesos durante la inferencia: la memoria de VRAM debe cubrir los pesos expandidos, no solo los 14,109 GiB en disco.
-- El autor indica para las comprobaciones de humo "u na GPU con espacio para los pesos expandidos"; con el nombre del modelo (27B) y precision BF16, la expansion exigiria del orden de 54 GB de VRAM. Con la cifra de 7,57B parametros del Hub, la expansion seria algo mas de 15 GB.
-- GPU compatibles: no se publica lista. La ruta de referencia exige entorno CUDA.
-- GPU de consumo (RTX 4090 con 24 GB): no hay confirmacion del autor. Con el conteo de 7,57B y expansion BF16 cabria en una RTX 4090 (24 GB), pero no con el conteo implicito de 27B.
-- Herramientas de despliegue: ExLlamaV3 (con patch_exllamav3_fitq2.py) y tpurtell/GPTQModel, ambos en commits fijados: ExLlamaV3 4a6d9e2255f475bad2dee41a3e07c7e6783f3733 y GPTQModel 6370734015e59803378b6cbbda566aac8a7694af.
-- Dependencias de ejecucion: viene documentado el pin FITQ2_STREAM_LAYER=1 para el script side_smoke.py; no se documenta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor no los mide, y advierte que las metricas de deriva no miden velocidad especulativa.
+- VRAM para inferencia: los pesos ocupan 14,15 GiB; hay que sumar la caché de contexto y los buffers del motor, por lo que 16 GB es el mínimo práctico para contextos moderados.
+- GPU de consumo: probado en RTX 5070 Ti / 5060 Ti de 16 GB (`sm_120`) con `exllamav3_ext` / `opt2`; también funciona en configuración partida entre dos GPUs de 16 GB.
+- GPU de datacenter: kernels verificados en DGX Spark GB10 (`sm_121a`) y RTX 3090 (`sm_86`), con 495,9 y 678,1 GB/s respectivamente y paridad 18/18 sin derrames.
+- Apple Silicon: soporte mediante TensorFold v1.4.10 Metal, marcado como no probado en el registro del autor; el desempaquetado binario se verificó offline.
+- AMD Strix Halo (128 GB UMA): probado con paquetes `.faf` (95,0 %; 52,6/81,0 tok/s, B=16 176,3) y `-STRATA` HIP (85 % / 82,5 %).
+- Motores de despliegue: ExLlamaV3 (`exllamav3_ext` CUDA), TensorFold Metal, runtimes HIP/NAX y constructores nativos a partir de los shards safetensors.
+- Latencia y throughput: 39,5 / 63,1 tok/s en dual-16 GB; 29,6 a 44,0 tok/s en Spark GB10; 933 pp/s de prefill en Spark GB10.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de los modelos comparables en la informacion proporcionada. La tabla recoge unicamente lo que el propio autor compara.
-
-| Modelo | Relacion | Parametros | Perplejidad (conjunto de evaluacion) | Licencia |
-|---|---|---|---|---|
-| Qwen3.8-27B-Heretic-FITQ2-3.5bpw | Este checkpoint | 7,57B (metadatos Hub) / 27B (nombre) | 5,34424 | no disponible |
-| Umranz/Qwen3.8-27B-heretic (original, BF16) | Checkpoint de partida | no disponible | 5,36696 | no disponible |
-| Qwen/Qwen3.8-27B (fuente) | Release oficial | no disponible | 5,37467 | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|
+| `abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-3.5bpw` | 27,36B (base) | 262.144 | FITQ 2.0, 3,5 bpw | Apache-2.0 | Checkpoint padre, 14,15 GiB, PPL 5,3442 |
+| `abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-3.5bpw-BASALT` | 27,36B (base) | 262.144 | FITQ 2.0, 2,5 bpw | Apache-2.0 | Optimizado para DFlash2 en Blackwell; 119,8/161,9 tok/s |
+| `Umranz/Qwen3.8-27B-heretic` | 27,36B | 262.144 | BF16 | No disponible | Modelo base sin cuantizar, con edición Heretic |
+| Qwen 3.8 27B (original) | 27,36B | 262.144 | BF16 y otras | No disponible | Sin edición de rechazos |
 
 ## Limitaciones y advertencias
 
-- Discrepancia no resuelta: el nombre indica 27B con 4,3625 bits por parametro y shards de 14,109 GiB, lo que es coherente con 27B; en cambio, el campo de parametros del Hub es 7,570,140,160. El autor no lo aclara.
-- Requiere parches fijados por commit (ExLlamaV3 y GPTQModel): inferir con otra version puede producir resultados incorrectos.
-- La ruta de referencia expande los pesos en inferencia; el tamano del fichero no sirve para dimensionar la VRAM.
-- El modelo deriva de una variante "heretic", lo que sugiere alineacion de seguridad reducida; el autor advierte que las metricas no miden comportamiento de rechazo. Conviene revisarlo antes de uso publico.
-- Licencia no declarada: riesgo legal directo para uso comercial y redistribucion.
-- No se evalua la precision de vision pese a incluir pesos de vision.
-- Corpus de calibracion mixto incluido; la evaluacion se limita a ingles, chino y frances.
-- El checkpoint es experimental; conviene tratarlo como objeto de investigacion, no como un modelo listo para produccion.
-- Sin descargas ni validacion comunitaria: no hay informes independientes de terceros.
+- La edición Heretic elimina los rechazos mediante ablación direccional: el modelo puede responder a peticiones que el modelo original rechazaría, lo que exige filtros externos en cualquier despliegue en producción.
+- El autor advierte de que no hay ejecuciones registradas de esta revisión concreta; las cifras de rendimiento proceden de una revisión anterior y deben tratarse como no verificadas.
+- Los benchmarks reportados son baterías reducidas (n=40) y no sustituyen evaluaciones estándar completas.
+- La cuantización a 3,5 bpw introduce una degradación no nula (KLD p90 de 0,0646), apreciable en tareas sensibles a precisión numérica.
+- No hay información sobre idiomas soportados ni sobre sesgos conocidos.
+- El formato FITQ 2.0 requiere motores compatibles (ExLlamaV3, TensorFold, HIP); no es un GGUF estándar y no se carga directamente en llama.cpp u Ollama sin conversión.
+- El soporte en Apple Silicon está marcado como no probado en el registro del autor.
+- La licencia Apache-2.0 permite uso comercial, pero la condición de modelo derivado de una edición de rechazos conviene revisarla con el modelo base y sus términos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-3.5bpw
-- Modelo base (Heretic): https://huggingface.co/Umranz/Qwen3.8-27B-heretic
-- Revision concreta del base: https://huggingface.co/Umranz/Qwen3.8-27B-heretic/tree/0db6877ba3ca6ab8ff1a6dcec4587f364e8f0e2f
-- Referencia original Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0
+- Hugging Face: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-3.5bpw
+- Ficheros de la revisión: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-3.5bpw/tree/268c8ca0b5285b1c6bd1202a865504fdd667903e
+- Modelo base: https://huggingface.co/Umranz/Qwen3.8-27B-heretic
+- Variante BASALT: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-3.5bpw-BASALT
+- Colección FITQ2: https://huggingface.co/collections/abliter8-ai/fitq2-qwen-38-and-inkling-2-6b2e6164acf6dcaacef2426a
+- Formato y cuantizador FITQ (Morrowmake): https://github.com/Morrowmake/fitq
+- AGENTS.md del repositorio: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-3.5bpw/blob/main/AGENTS.md

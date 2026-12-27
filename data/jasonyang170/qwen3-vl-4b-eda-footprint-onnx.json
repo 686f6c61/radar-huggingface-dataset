@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "JasonYANG170/Qwen3-VL-4B-EDA-Footprint-ONNX",
+  "slug": "jasonyang170-qwen3-vl-4b-eda-footprint-onnx",
+  "author": "JasonYANG170",
+  "url": "https://huggingface.co/JasonYANG170/Qwen3-VL-4B-EDA-Footprint-ONNX",
+  "created_at": "2026-12-27T17:22:59.000Z",
+  "updated_at": "2026-12-27T17:24:12.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "onnx",
+    "qwen3_vl",
+    "onnxruntime",
+    "qwen3-vl",
+    "eda",
+    "pcb",
+    "image-text-to-text",
+    "conversational",
+    "zh",
+    "base_model:JasonYANG170/Qwen3-VL-4B-EDA-Footprint",
+    "base_model:quantized:JasonYANG170/Qwen3-VL-4B-EDA-Footprint",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8902567881,
+  "storage_human": "8.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-4B-Instruct, JasonYANG170/Qwen3-VL-4B-EDA-Footprint",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

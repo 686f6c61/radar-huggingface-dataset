@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/EE-Maid-7B-Slerp-GGUF",
+  "slug": "mradermacher-ee-maid-7b-slerp-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/EE-Maid-7B-Slerp-GGUF",
+  "created_at": "2024-11-02T14:04:30.000Z",
+  "updated_at": "2026-12-27T18:48:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "merge",
+    "mergekit",
+    "lazymergekit",
+    "SanjiWatsuki/Silicon-Maid-7B",
+    "maywell/Synatra-7B-v0.3-RP",
+    "en",
+    "base_model:ND911/EE-Maid-7B-Slerp",
+    "base_model:quantized:ND911/EE-Maid-7B-Slerp",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 136,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929815424,
+  "storage_human": "63.9 GB",
+  "context_length": 8192,
+  "base_model": "ND911/EE-Maid-7B-Slerp",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

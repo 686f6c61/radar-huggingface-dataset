@@ -55,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MEV-Boost in a Nutshell",
-      "url": "https://boost.flashbots.net/",
-      "snippet": "Sep 22, 2022 · MEV-Boost is an implementation of proposer-builder separation (PBS) built by Flashbots for proof of stake Ethereum. …Read more"
-    }
-  ]
+  "sources": []
 }

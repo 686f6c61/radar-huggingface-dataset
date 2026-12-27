@@ -2,100 +2,98 @@
 
 ## Resumen
 
-GLQ-6bpw es una cuantizacion del modelo multimodal `google/gemma-4-26B-A4B-it` realizada por el usuario `xv0y5ncu`. Se trata de una variante de pesos comprimidos a 6,0 bits por peso mediante GLQ (E8-lattice codebook, transformada de Hadamard aleatorizada y LDLQ), que se descomprimen al vuelo en kernels CUDA fusionados. El modelo base es un Gemma 4 de Google con arquitectura Mixture-of-Experts (el identificador indica 26B totales y 4B activos), disenado para entrada imagen-texto y salida de texto, con modo thinking.
+GLQ-6bpw es una version cuantizada a 6,0 bits por peso del modelo multimodal `google/gemma-4-26B-A4B-it`, publicada por el usuario `xv0y5ncu`. Emplea el metodo GLQ, que combina un codebook sobre la red E8, una transformada de Hadamard aleatorizada (RHT) y cuantizacion LDLQ, con descompresion en caliente mediante kernels CUDA fusionados. El resultado es un unico checkpoint de 21,1 GB en safetensors compatible con Transformers y con vLLM.
 
-La relevancia de esta ficha es practica: es una cuantizacion de 6 bpw que, segun el autor, mantiene la fidelidad del bf16 en tareas de razonamiento (AIME, MMLU-Pro) dentro del ruido estadistico de las muestras evaluadas, y su mayor ventaja no es el ahorro de pesos sino la posibilidad de combinarla con una cache KV E8 (aproximadamente 4x mas pequena), lo que permite contextos mas largos o mayor concurrencia en la misma VRAM.
+El modelo base sigue una arquitectura Mixture-of-Experts (denotada A4B, es decir, aproximadamente 4.000 millones de parametros activos sobre un total nominal de 26.000 millones) y procesa entradas de texto e imagen. La cuantizacion se aplica unicamente al decodificador de texto; las torres de vision y audio permanecen en su formato nativo. La relevancia principal en 6,0 bpw no es tanto el ahorro de peso como la posibilidad de combinarlo con la cache KV basada en E8, que reduce aproximadamente cuatro veces su huella y permite contextos mas largos o mayor concurrencia en la misma VRAM.
 
-El repo ocupa 21,1 GB y declara 10.545.504.206 parametros en safetensors, un dato que no coincide con el nombre "26B" del modelo base; conviene tratar esa cifra como la realmente almacenada en este checkpoint y no como el total del modelo original. La licencia declarada es Apache 2.0, aunque el modelo base remite a la licencia de Gemma 4 de Google.
+La publicacion es reciente (actualizada en diciembre de 2026) y cuenta con 46 descargas y ningun "like", por lo que debe considerarse un artefacto de nicho orientado a usuarios de vLLM que quieran ejecutar gemma-4 con memoria restringida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4, MoE segun nomenclatura A4B) con decodificador de texto cuantizado |
-| Parametros totales | 10.545.504.206 (safetensors del checkpoint); el nombre del base indica 26B |
-| Parametros activos | 4B (segun nomenclatura A4B del modelo base) |
-| Longitud de contexto | No disponible de forma explicita; los ejemplos de serving usan `max_model_len=4096` y las evaluaciones emplean presupuestos de 16k, 32k y 64k tokens |
-| Tipos de cuantizacion | GLQ 6,0 bits/peso uniforme (E8 shell codebook + RHT + LDLQ); torres de vision y audio en formato nativo |
+| Arquitectura | Decodificador transformer multimodal (texto e imagen) con mezcla de expertos; cuantizacion GLQ en el decodificador de texto |
+| Parametros totales | 10.545.504.206 (metadatos del Hub; el nombre del modelo indica 26B-A4B) |
+| Parametros activos | No disponible explicitamente; el sufijo A4B sugiere ~4.000 millones activos |
+| Longitud de contexto | No disponible en la informacion; los benchmarks usan presupuestos de 4k, 16k, 32k y 64k tokens en modo thinking |
+| Tipos de cuantizacion | GLQ 6,0 bits por peso uniforme (codebook E8 + RHT + LDLQ); SQNR medio 27,06 dB sobre 7.885 capas |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | Safetensors; libreria transformers; compatible con vLLM mediante plugin `glq` |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no entrena un modelo nuevo: cuantiza el decodificador de texto de `google/gemma-4-26B-A4B-it`, un modelo multimodal de Google con torres de vision y audio que se conservan en su formato original. La cuantizacion usa un codebook de cascara E8, una transformada de Hadamard aleatorizada (RHT) y LDLQ, con 6,0 bits por peso uniformes sobre 7.885 capas cuantizadas. La calibracion se realizo con 128 muestras de 2.048 tokens de WikiText-2, y el SQNR medio de pesos reportado es de 27,06 dB.
+El modelo base `google/gemma-4-26B-A4B-it` es un transformer multimodal con mezcla de expertos orientado a dialogos imagen-texto. GLQ sustituye los pesos del decodificador por una representacion cuantizada a 6,0 bpw construida con un codebook de capa E8 (retícula E8), una transformada de Hadamard aleatorizada aplicada a los pesos y cuantizacion LDLQ. La calibracion se realizo con 128 muestras de 2.048 tokens de WikiText-2, y la fidelidad media en terminos de SQNR fue de 27,06 dB sobre 7.885 capas cuantizadas. Los pesos permanecen comprimidos en memoria y se descomprimen en tiempo de ejecucion mediante kernels CUDA fusionados.
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo RLHF o DPO; esos datos pertenecen a la model card de Google, no a esta cuantizacion. La innovacion tecnica destacable es el par GLQ + cache KV E8: segun el autor, la cache KV se reduce aproximadamente 4x, lo que habilita contextos mas largos o mas peticiones concurrentes en la misma VRAM. Los pesos permanecen comprimidos en memoria y se descomprimen al vuelo mediante kernels CUDA fusionados.
+Las torres de vision y audio no se cuantizan y conservan su formato original, de modo que el checkpoint sigue siendo valido para el pipeline `image-text-to-text` aunque la card recomienda desactivarlas en despliegues solo de texto (`limit_mm_per_prompt={"image": 0, "video": 0, "audio": 0}`). El modelo esta pensado para ejecutarse en modo thinking, y la propia card advierte que la evaluacion con la tarea `mmlu_pro` por defecto de lm-eval, sin plantilla de chat y con thinking desactivado, degrada a ~31 % en ambas precisiones por un artefacto de extraccion de respuestas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking, que es el modo de uso previsto por el autor.
-- Entrada multimodal imagen-texto (pipeline `image-text-to-text`); las torres de vision y audio no estan cuantizadas.
-- Razonamiento matematico de competicion: evaluado en AIME-2024 y AIME 2025+2026 con presupuestos de hasta 64k tokens.
-- Conocimiento general y profesional: evaluado en MMLU-Pro.
-- Serving como endpoint compatible con OpenAI mediante `vllm serve`, lo que permite integrarlo en agentes de codigo como pi-code y opencode.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible, aunque la integracion como endpoint OpenAI-compatible lo hace plausible.
-- Capacidades multilingues: no disponibles.
-- Etiquetas think para activar el modo de razonamiento (`enable_thinking=True` en la plantilla de chat).
+- Generacion de texto y razonamiento conversacional en modo thinking, con cadenas de razonamiento extensas (hasta 64k tokens segun los benchmarks).
+- Resolucion de problemas matematicos competitivos: los resultados en AIME-2024 y AIME 2025+2026 muestran capacidad de razonamiento simbolico de alto nivel.
+- Procesamiento multimodal imagen-texto en el modelo base (la capa cuantizada es el decodificador de texto).
+- Conocimiento general y respuesta a preguntas de nivel avanzado (MMLU-Pro).
+- Compatible con servidores OpenAI-compatibles mediante vLLM, lo que habilita agentes de codificacion como pi-code u opencode.
+- Capacidad multilingue: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no documentado explicitamente en la card.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo mantiene en GLQ-6bpw un rendimiento de 28/30 en AIME-2024 y 54/60 en AIME 2025+2026, por lo que sirve para resolver problemas de competicion con cadenas de razonamiento largas y sin truncamientos adicionales respecto al bf16.
-- Agentes de codigo en local: sirviendo con `vllm serve` en el puerto 8000 se obtiene un endpoint compatible con OpenAI que se puede conectar a pi-code u opencode mediante configuracion JSON, sin depender de APIs externas.
-- Evaluacion de fidelidad de cuantizaciones: util como referencia para comparar tecnicas de cuantizacion a 6 bpw frente a bf16 en tareas de razonamiento con subconjuntos pareados y semilla fija.
-- Despliegue con contexto largo: la combinacion con cache KV E8 reduce el coste de memoria por token, lo que permite mantener conversaciones o documentos largos en una GPU con VRAM limitada.
-- Procesamiento de documentos con imagen: al conservar las torres de vision en formato nativo, puede recibir capturas, escaneos o graficos junto a preguntas de texto.
-- Servicio de chat multi-turno: la plantilla de chat de gemma-4 y el endpoint OpenAI-compatible permiten montar un asistente conversacional con `temperature=1.0`, `top_p=0.95` y `top_k=64`, los parametros usados en las evaluaciones.
-- Investigacion sobre cuantizacion extrema: el autor senala que GLQ rinde mejor en el rango de 2 a 4 bpw, por lo que este checkpoint a 6 bpw sirve como punto de control para estudiar el limite superior de la tecnica.
+- Servicio de razonamiento en produccion con VRAM contenida: el checkpoint de 21,1 GB permite desplegar un modelo MoE de gama alta en una sola GPU cuando el bf16 completo no entra, con latencia aceptable en vLLM.
+- Evaluacion de agentes de codificacion: la integracion documentada con pi-code y opencode mediante `vllm serve` permite conectar el modelo a un agente como backend OpenAI-compatible.
+- Resolucion de problemas matematicos asistida: los resultados de AIME 2025+2026 (90,0 % con presupuesto de 64k tokens) lo hacen util como asistente para entrenamiento competitivo o generacion de soluciones paso a paso.
+- Atencion al cliente o asistencia tecnica multi-turno: la arquitectura instructa y el modo thinking permiten respuestas razonadas con contexto conversacional, siempre que se configure una ventana compatible con la memoria disponible.
+- Extraccion y analisis de informacion a partir de imagenes: al ser un modelo `image-text-to-text`, puede emplearse para preguntas sobre capturas, documentos escaneados o graficos si se habilita la torre de vision.
+- Prototipado y desarrollo local: un unico checkpoint de 21,1 GB cabe en GPU de 24 GB, lo que facilita experimentar con gemma-4 en estaciones de trabajo sin clúster.
+- Integracion como backend de chat interno: compatible con vLLM y Transformers, se puede exponer via API compatible OpenAI sin reentrenamiento adicional.
+- Comparativa de tecnicas de cuantizacion: util como caso de estudio para investigadores que evaluen la perdida de fidelidad de GLQ-6bpw frente a bf16 en tareas de razonamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, en modo thinking, subconjuntos pareados con semilla fija y pass@1 de una sola muestra. No son puntuaciones de leaderboard.
+Resultados publicados en la card, comparando bf16 frente a GLQ 6bpw en modo thinking:
 
 | Benchmark | bf16 base | GLQ 6bpw |
 |---|---|---|
-| MMLU-Pro (n=60, presupuesto 16k) | 91,7% (55/60) | 88,3% (53/60) |
-| AIME-2024 (n=30, presupuesto 32k) | 93,3% (28/30) | 93,3% (28/30) |
-| AIME 2025+2026 (n=60, presupuesto 64k) | 93,3% (56/60) | 90,0% (54/60) |
-| Truncamientos a 64k en AIME 2025+2026 | 7/60 | 7/60 |
+| MMLU-Pro (n=60, 16k) | 91,7 % | 88,3 % |
+| AIME-2024 (n=30, 32k) | 93,3 % (28/30) | 93,3 % (28/30) |
+| AIME 2025+2026 (n=60, 64k) | 93,3 % (56/60), 7 truncados | 90,0 % (54/60), 7 truncados |
 
-El autor indica que las diferencias estan dentro del ruido para n pequeno (IC del 95% aproximado de +-8% en MMLU-Pro y +-15% en AIME). Tambien advierte que la tarea `mmlu_pro` por defecto de lm-eval, sin plantilla de chat y con thinking desactivado, puntua en torno al 31% en ambas precisiones por un artefacto de extraccion de respuestas, por lo que recomienda evaluar siempre en modo thinking.
+Los intervalos de confianza para muestras pequenas (≈ ±8 % en MMLU-Pro y ±15 % en AIME) hacen que las diferencias descritas se consideren ruido estadistico. En particular, GLQ-6bpw no trunca mas cadenas que bf16 en AIME 2025+2026 (7/60 en ambos), a diferencia de variantes de 4 bits que truncan 14/60. La tarjeta tambien advierte que una ejecucion estandar de `mmlu_pro` sin pensar da ~31 % en ambas precisiones por un artefacto de extraccion de respuestas, por lo que la evaluacion debe hacerse con thinking activado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 21,1 GB en safetensors; a 6 bpw los pesos del decodificador ocupan menos que en bf16, pero hay que sumar las torres de vision y audio en formato nativo y la cache KV.
-- La cache KV E8 reduce el consumo aproximadamente 4x frente a la cache estandar, lo que permite contextos mas largos o mas concurrencia en la misma VRAM.
-- GPU recomendadas: no disponibles de forma explicita. Por el tamano del checkpoint, se necesita al menos una GPU con 24 GB para pesos y cache en configuraciones modestas; una A100 o H100 de 80 GB ofrece margen para contextos largos y varias peticiones concurrentes.
-- GPU de consumo: no confirmado. El checkpoint de 21,1 GB no cabe en GPUs de 16 GB sin tecnicas adicionales; en una RTX 4090 de 24 GB podria intentarse con contexto corto, pero no hay datos publicados.
-- Despliegue: vLLM es el runtime recomendado; tambien hay integracion con Transformers mediante `glq.hf_integration`. No se mencionan llama.cpp, Ollama ni TGI.
-- Versionado critico: `transformers>=5.13.1,<5.15`; la version 5.15.0 rompe gemma-4 al mover la configuracion a por capa y hacer fallar `config.head_dim`. Verificado con 5.14.1 y vLLM 0.27.1.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: ~21,1 GB solo para los pesos en 6,0 bpw, mas la cache KV; los pesos se mantienen comprimidos y se descomprimen en tiempo de ejecucion.
+- GPU recomendadas: A100 40GB/80GB, H100 80GB o RTX 4090 24GB. En 4090 cabe el modelo en modo texto y con ventana moderada; para ventanas de 64k tokens o concurrencia alta se recomienda combinar con la cache KV E8 o subir a A100/H100.
+- Compatibilidad con consumer GPU: si en RTX 4090 24GB, siempre que se limite `max_model_len` y se desactiven las torres multimodales en despliegues solo de texto.
+- Opciones de despliegue: vLLM 0.27.1 (recomendado) con `quantization="glq"`, y Transformers con `transformers>=5.13.1,<5.15` y el paquete `glq`. No hay soporte documentado para llama.cpp, Ollama ni TGI.
+- Requisito importante: `transformers<5.15` obliga a fijar la version, porque 5.15.0 paso gemma-4 a configuracion por capa y rompe la carga en vLLM (aplica tambien al bf16 stock de gemma-4).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLQ-6bpw (esta ficha) | 10.545.504.206 en safetensors | No disponible; evaluado hasta 64k | MMLU-Pro 88,3%; AIME-2024 93,3% | Apache 2.0 | Hugging Face, 50 descargas |
-| google/gemma-4-26B-A4B-it (bf16) | 26B totales / 4B activos segun nombre | No disponible | MMLU-Pro 91,7%; AIME-2024 93,3% | Licencia Gemma 4 de Google | Hugging Face |
-| Variante GLQ 4-bit mencionada por el autor | No disponible | No disponible | Trunco 14/60 en AIME 2025+2026 y quedo unos 5 puntos por debajo | Apache 2.0 | No disponible |
+| `xv0y5ncu/gemma-4-26B-A4B-it-GLQ-6bpw` | ~26B nominales, 10,5B en el checkpoint cuantizado | No disponible (benchmarks hasta 64k) | MMLU-Pro 88,3 %; AIME-2024 93,3 %; AIME 2025+2026 90,0 % | Apache 2.0 | Hugging Face (46 descargas) |
+| `google/gemma-4-26B-A4B-it` (bf16) | ~26B | No disponible | MMLU-Pro 91,7 %; AIME-2024 93,3 %; AIME 2025+2026 93,3 % | Apache 2.0 | Hugging Face |
+| Variantes GLQ de 4 bits del mismo base | ~26B | No disponible | Tasa de truncado 14/60 en AIME 2025+2026 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+En este caso el competidor natural es el propio bf16 del modelo base: GLQ-6bpw практически iguala su rendimiento (diferencia de 2 preguntas en MMLU-Pro y 2 sobre 60 en AIME 2025+2026, dentro del ruido) ofreciendo un checkpoint de 21,1 GB en lugar del bf16 completo. No se han encontrado otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las evaluaciones son de n pequeno (30 a 60 preguntas) y el propio autor las califica de comprobaciones de fidelidad, no de leaderboard; las diferencias frente a bf16 no son concluyentes.
-- El dato de parametros del checkpoint (10.545.504.206) no coincide con el "26B" del nombre del modelo base; hay que verificar el total real antes de planificar capacidad.
-- La cuantizacion solo afecta al decodificador de texto; vision y audio permanecen en formato nativo y consumen VRAM adicional.
-- Riesgo de alucinacion: no documentado en la informacion disponible, pero es un riesgo inherente a los modelos generativos.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados: no disponibles.
-- Restricciones de licencia: aunque el repo declara Apache 2.0, el modelo base remite a la licencia de Gemma 4 de Google; conviene revisar ambas antes de uso comercial.
-- En produccion, fijar `transformers` por debajo de 5.15 y usar la guarda `__main__` en scripts con vLLM, porque el metodo de arranque `spawn` reimporta el archivo y puede provocar un bucle de procesos.
-- El autor advierte que la ventaja de GLQ es mayor a 2-4 bpw; a 6 bpw el ahorro de pesos es modesto y el beneficio principal es la cache KV E8.
+- Sesgos conocidos: no documentados en la card; al ser una cuantizacion del base, hereda los sesgos de `google/gemma-4-26B-A4B-it`.
+- Riesgo de alucinacion: no medido en la informacion disponible; el modelo es de razonamiento y puede generar cadenas extensas, por lo que conviene limitar presupuestos de thinking.
+- Pensar en modo thinking es obligatorio hacia la calidad: sin plantilla de chat y sin thinking activado, los benchmarks de la propia card caen a ~31 % de acierto por artefacto de extraccion, lo que advierte contra integraciones naive.
+- Restriccion de version de librerias: con `transformers>=5.15` el modelo no carga en vLLM; hay que fijar `<5.15`.
+- Cuantizacion solo del decodificador: la torre de vision y la de audio permanecen en su formato nativo, asi que el ahorro de memoria en despliegues multimodales es parcial.
+- Limitaciones de idioma y contexto: no documentadas; la card no indica idiomas soportados ni ventana nominal maxima.
+- Licencia: se declara Apache 2.0, pero la card remite tambien a la licencia de Gemma 4 (`ai.google.dev/gemma/docs/gemma_4_license`); conviene revisar el uso comercial y las condiciones que pueda imponer esa licencia.
+- Artefacto de nicho: 46 descargas y ningun "like" en el Hub; el mantenimiento por parte de un usuario individual puede ser irregular.
+- Compatibilidad: los modos de serializacion y cuantizacion GLQ requieren `glq[vllm]` y no funcionan con `llama.cpp`, `Ollama` ni `TGI` segun la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xv0y5ncu/gemma-4-26B-A4B-it-GLQ-6bpw
+- Hugging Face: https://huggingface.co/xv0y5ncu/gemma-4-26B-A4B-it-GLQ-6bpw
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Repositorio GLQ: https://github.com/cnygaard/glq
 - Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Configuracion de opencode: https://opencode.ai/config.json

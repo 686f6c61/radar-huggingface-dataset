@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "ttsfree/mirror-cakebyvpbank-piper-pgl-v4-vi_vn-version39_epoch39",
+  "slug": "ttsfree-mirror-cakebyvpbank-piper-pgl-v4-vi_vn-version39_epoch39",
+  "author": "ttsfree",
+  "url": "https://huggingface.co/ttsfree/mirror-cakebyvpbank-piper-pgl-v4-vi_vn-version39_epoch39",
+  "created_at": "2026-12-27T14:15:27.000Z",
+  "updated_at": "2026-12-27T14:15:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 77100991,
+  "storage_human": "77 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

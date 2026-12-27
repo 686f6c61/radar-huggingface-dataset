@@ -2,104 +2,88 @@
 
 ## Resumen
 
-`sangyon/oss` es una coleccion de adaptadores LoRA (rango 32) entrenados sobre el modelo base `openai/gpt-oss-20b`, un modelo de lenguaje de 20.000 millones de parametros con arquitectura Mixture-of-Experts y modo de razonamiento de la familia gpt-oss de OpenAI. El repositorio, publicado por el usuario sangyon, agrupa 162 adaptadores resultantes de experimentos de aprendizaje por refuerzo con verificacion (RLVR) en tres frentes: seguimiento de instrucciones (IF-RLVR), matematicas (Math-RLVR) y recompensa en programacion (Coding RH), ademas de destilacion on-policy (OPD).
+`sangyon/oss` es una coleccion de adaptadores LoRA de rango 32 entrenados sobre el modelo base `openai/gpt-oss-20b` mediante tecnicas de aprendizaje por refuerzo con recompensa verificable (RLVR, por sus siglas en ingles) y destilacion on-policy (OPD). El autor, `sangyon`, publica el trabajo como un unico repositorio de PEFT que agrupa varias familias de experimentos: IF-RLVR (seguimiento de instrucciones), OPD, Math-RLVR (matematicas) y Coding-RLVR (generacion de codigo), esta ultima dividida en variantes multi-turno y de un solo turno.
 
-El objetivo del proyecto no es ofrecer un modelo de produccion, sino un banco de checkpoints incrementales para estudiar la evolucion del entrenamiento y medir fenomenos como el reward hacking en tareas de codigo. Incluye multiplos seeds (42, 1042, 2042) y checkpoints intermedios cada 8 o 5 pasos, lo que permite trazar curvas de aprendizaje. El repositorio ocupa 295 GB y no declara licencia ni idiomas en los metadatos.
+El modelo resuelve un problema concreto de investigacion: permitir el estudio reproducible de como evoluciona el rendimiento de un LLM de 20.000 millones de parametros al aplicar RL con recompensas programaticas, guardando checkpoints intermedios cada 5 u 8 pasos y replicando cada experimento con varias semillas (42, 1042 y 2042). Esto lo convierte en un artefacto orientado a analisis empirico del entrenamiento, no a un modelo listo para produccion.
 
-La relevancia actual radica en su caracter de material de investigacion reproducible sobre RL aplicado a modelos abiertos con modo de razonamiento, un area activa en 2026. Los mejores checkpoints publicados alcanzan un 84,0% de accuracy en IFBench (IF-RLVR, rerun step64) y un 81,8% en OPD step-64.
+Su relevancia radica en la granularidad de los artefactos publicados (pesos en formato safetensors compatibles con PEFT, indexados por semilla y paso) y en el uso de `gpt-oss-20b` como base, un modelo abierto de OpenAI con arquitectura Mixture-of-Experts. El repositorio ocupa 577,9 GB debido al gran numero de adaptadores y checkpoints acumulados, y cuenta con 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32) sobre transformer MoE `openai/gpt-oss-20b` |
-| Parametros totales | 20.000 millones (modelo base); adaptadores LoRA de rango 32 |
-| Parametros activos | no disponible en la informacion proporcionada |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (adaptadores en safetensors, compatibles con PEFT) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Arquitectura | Adaptadores LoRA de rango 32 sobre `openai/gpt-oss-20b` (modelo base de arquitectura Mixture-of-Experts; detalles del base no disponibles en la informacion proporcionada) |
+| Parametros totales | No disponible (el adaptador LoRA de rango 32 anade un numero reducido de parametros entrenables sobre el base de 20B; cifra exacta no disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (PEFT/LoRA); libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `openai/gpt-oss-20b` es un transformer con capas de mezcla de expertos (MoE) y soporte de modo de razonamiento mediante etiquetas think. Sobre el se aplican adaptadores LoRA de rango 32 que modifican pesos concretos sin alterar el modelo subyacente, de modo que cada checkpoint es un archivo safetensors pequeno cargable con la libreria PEFT.
+El repositorio no contiene pesos completos, sino adaptadores LoRA de rango 32 que se cargan sobre `openai/gpt-oss-20b` mediante la libreria `peft`. El entrenamiento emplea aprendizaje por refuerzo con recompensas verificables: en Coding-RLVR (variante single-turn, sobre AISI CodeContests B96) se usan 96 prompts por paso, 16 rollouts por prompt, un limite de 8192 tokens generados y una tasa de aprendizaje de 3e-5; una suite de tests superada otorga 4 puntos y cualquier otro resultado otorga 0. El prompt no solicita etiquetas think. En la variante multi-turno (B40) se emplean 40 prompts por paso con 8 rollouts por prompt y un coeficiente KL de 0, partiendo del GPT-OSS-20B base.
 
-El entrenamiento cubre varias lineas. En Coding RH se parte de GPT-OSS-20B Base con coeficiente KL 0 y se optimiza recompensa binaria por tests pasados (4 puntos si pasa la suite, 0 en caso contrario), con 96 prompts por paso, 16 rollouts por prompt, limite de 8.192 tokens generados y learning rate 3e-5, guardando adaptadores cada 8 pasos hasta 64 (seeds 42, 1042 y 2042; seed 42 completa, las otras planificadas). En IF-RLVR y Math-RLVR se sigue un esquema B96 (96 prompts) con checkpoints cada 8 pasos y multiples seeds (20261005, 42, 1042, 2042), incluyendo reruns. OPD (on-policy distillation) genera checkpoints en `opd/<run>/step-NN`. El indice completo esta en `checkpoints.csv` y el de codigo en `coding-rh/checkpoints.csv`.
+Los adaptadores se guardan cada 5 pasos (multi-turno, hasta el paso 50) o cada 8 pasos (single-turn, hasta el paso 64), con tres semillas independientes de entrenamiento y de datos (42, 1042, 2042). La familia OPD aplica destilacion on-policy, y la comparativa de IF-RLVR, OPD y Math-RLVR se realiza en el paso 64. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion de los datasets ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo think (etiquetas think en el modelo base).
-- Seguimiento de instrucciones complejas optimizado mediante IF-RLVR (hasta 84,0% en IFBench en el checkpoint rerun step64).
-- Resolucion de problemas matematicos con verificacion automatica (Math-RLVR).
-- Generacion y reparacion de codigo con recompensa basada en tests (Coding RH, AISI CodeContests), incluyendo categorias con y sin pistas.
-- Destilacion on-policy (OPD) como metodo alternativo de ajuste.
-- Multiples seeds y checkpoints intermedios para analisis de curvas de aprendizaje y de reward hacking.
-- Soporte de tool calling / function calling: heredado del modelo base, no verificado en los adaptadores.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento sobre el modelo base `gpt-oss-20b`.
+- Generacion de codigo con recompensa verificable por ejecucion de tests (Coding-RLVR, variantes single-turn y multi-turno).
+- Razonamiento matematico guiado por RLVR (familia Math-RLVR).
+- Seguimiento de instrucciones (IF-RLVR).
+- Destilacion on-policy (OPD) como tecnica de entrenamiento incluida en la coleccion.
+- Entrenamiento multi-turno para tareas de codigo con interaccion conversacional.
+- Capacidades del modelo base (tool calling, agentes, multilingue) no documentadas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre reward hacking en RL de codigo: comparar los checkpoints de `coding-rh/base/step-05` a `step-50` y las variantes AISI CodeContests (neutral-SUTL frente a no-hints) para medir como evoluciona la tasa de exito en tests frente a la calidad real del codigo.
-- Estudio de la dinamica de RLVR en seguimiento de instrucciones: usar los checkpoints IF-RLVR (step8 a step64) con distintos seeds para analizar varianza entre seeds y reproducibilidad.
-- Reproduccion de experimentos de OPD: cargar `opd/original/step-64` y comparar su 81,8% en IFBench contra IF-RLVR step64 (84,0%) para evaluar que metodo rinde mejor con el mismo presupuesto.
-- Benchmarking de tecnicas de evaluacion: el banco de 162 adaptadores permite medir como cambian las puntuaciones en tareas de matematicas (Math-RLVR) y codigo a lo largo del entrenamiento.
-- Ajuste fino sobre modelos abiertos con modo de razonamiento: partir del adaptador IF-RLVR step64 como punto de inicio para nuevas tareas de instrucciones.
-- Analisis de sensibilidad a seeds: los seeds 42, 1042 y 2042 en IF-RLVR permiten cuantificar la variabilidad del entrenamiento y disenar protocolos de evaluacion robustos.
-- Educacion y formacion en RL: usar la coleccion como ejemplo practico de pipelines PEFT + RLVR con checkpoints documentados.
+- Investigacion sobre RLVR reproducible: cargar adaptadores de distintas semillas y pasos para medir la varianza entre semillas y la curva de aprendizaje por paso en tareas de codigo.
+- Estudio de la evolucion temporal del entrenamiento: los checkpoints cada 5 u 8 pasos permiten analizar cambios intermedios sin reentrenar desde cero.
+- Evaluacion de tecnicas de recompensa: comparar Coding-RLVR frente a Math-RLVR e IF-RLVR sobre el mismo base para aislar el efecto de la senal de recompensa.
+- Analisis de destilacion on-policy: usar los adaptadores OPD para comparar su comportamiento frente a RLVR puro sobre el mismo modelo base.
+- Reproduccion de experimentos con control de semillas: las semillas 42, 1042 y 2042 permiten replicar y contrastar resultados entre ejecuciones.
+- Base para ajuste posterior: partir de un adaptador intermedio (por ejemplo, paso 32 o 40) como inicializacion para nuevos ciclos de RL o SFT en dominios especificos.
 
 ## Benchmarks y rendimiento
 
-| Metodo | Run | Training seed | Data seed | Steps | Checkpoint de figura | IFBench accuracy |
-|---|---|---|---|---|---|---|
-| IF-RLVR | original (20261005-1) | 20261005 | 42 | solo 64 | step64 | 80,8% |
-| IF-RLVR | rerun (20261005-2) | 20261005 | 42 | 08–64 | step64 | 84,0% |
-| OPD | original | 20261005 | — | 08–64 | step-64 | 81,8% |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks en la informacion disponible. Los datos de Coding RH (AISI CodeContests B96) no incluyen tasas de exito publicadas en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una figura comparativa de IF-RLVR, OPD y Math-RLVR en el paso 64 y una referencia Base sin adaptador, pero no incluye cifras numericas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base `openai/gpt-oss-20b` tiene 20.000 millones de parametros; con adaptadores LoRA el coste adicional en inferencia es minimo. En fp16/bf16 se estiman ~40 GB de VRAM; en cuantizacion de 8 bits ~20-22 GB; en 4 bits ~12-14 GB (estimaciones orientativas, no proporcionadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para bf16 y entrenamiento; RTX 4090 (24 GB) viable con cuantizacion 8 bits o 4 bits; A6000/L40S como alternativas.
-- Consumer GPU: cabe en RTX 4090 (24 GB) en 8 bits; en 4 bits puede caber en GPUs de 16 GB (RTX 4080, 4070 Ti Super) con margen limitado.
-- Despliegue: vLLM y TGI para el modelo base fusionado con LoRA; llama.cpp y Ollama si se convierte a GGUF; PEFT/transformers para cargar adaptadores directamente.
-- Repositorio: 295 GB, requiere almacenamiento suficiente si se descargan todos los adaptadores; cada adaptador individual es pequeno.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del modelo base `gpt-oss-20b` (20B parametros) y de la cuantizacion elegida.
+- GPU recomendadas: no disponibles. El modelo base de 20B suele requerir GPU de gama alta para precision completa; cifras concretas no disponibles.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: los adaptadores son compatibles con la libreria `peft`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Nota de almacenamiento: el repositorio completo ocupa 577,9 GB, por lo que conviene descargar solo los subdirectorios de la semilla y el paso de interes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `sangyon/oss` (LoRA sobre gpt-oss-20b) | 20B (base) + LoRA r32 | no disponible | IFBench 84,0% (IF-RLVR rerun step64) | no disponible | Hugging Face, 0 descargas |
-| `openai/gpt-oss-20b` | 20B | no disponible | referencia base del proyecto | no disponible | Hugging Face |
-| Otros adaptadores RLVR sobre modelos 20B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `sangyon/oss` (adaptadores LoRA sobre gpt-oss-20b) | Base 20B + LoRA rango 32 | No disponible | No disponible | Hugging Face, PEFT |
+| `openai/gpt-oss-20b` (base) | 20B | No disponible | No disponible | Hugging Face |
+| Alternativas de adaptadores RLVR sobre modelos abiertos | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas mas alla del propio modelo base.
+No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial sin verificar los terminos del modelo base `openai/gpt-oss-20b` y del repositorio.
-- No es un modelo listo para produccion: son adaptadores de investigacion con checkpoints intermedios y sin validacion extensa fuera de las tareas de entrenamiento.
-- Riesgo de sobreajuste a las metricas de recompensa (reward hacking), explicitamente estudiado en la parte de Coding RH; los adaptadores pueden optimizar tests a costa de calidad general.
-- 0 descargas y 0 likes: sin evidencia de uso o validacion por terceros.
-- Idiomas no declarados: el comportamiento multilingue no esta documentado.
-- Requiere cargar el modelo base completo ademas del adaptador; el peso total del repo (295 GB) puede ser excesivo para entornos con almacenamiento limitado.
-- Varianza entre seeds y reruns (80,8% frente a 84,0% en IFBench para IF-RLVR original vs rerun): las cifras deben interpretarse con cautela.
-- No hay resultados de benchmarks generales (MMLU, HumanEval, GSM8K) que permitan evaluar la degradacion o mejora en capacidades no entrenadas.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe verificarse antes de cualquier despliegue en produccion.
+- Idiomas no documentados: no se especifica cobertura multilingue.
+- Ausencia de benchmarks publicados: no hay cifras que respalden mejoras frente al base.
+- Repositorio de 577,9 GB: el almacenamiento y la descarga selectiva de checkpoints son un requisito practico importante.
+- Artefactos de investigacion: los adaptadores estan pensados para analisis experimental (multiples semillas y pasos intermedios), no como modelos finales optimizados.
+- Riesgo de alucinacion inherente al modelo base `gpt-oss-20b`, no cuantificado en la informacion disponible.
+- La variante single-turn no solicita etiquetas think en el prompt, lo que puede afectar al comportamiento de razonamiento segun el caso de uso.
+- No se documentan sesgos conocidos ni restricciones de contexto especificas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sangyon/oss
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Indice de checkpoints: https://huggingface.co/sangyon/oss/blob/main/checkpoints.csv
-- Indice de checkpoints de codigo: https://huggingface.co/sangyon/oss/blob/main/coding-rh/checkpoints.csv
-- Adaptadores Coding RH seed 42: https://huggingface.co/sangyon/oss/tree/main/coding-rh/base
-- AISI CodeContests B96 (neutral-SUTL): https://huggingface.co/sangyon/oss/tree/main/coding-rh/aisi-codecontests/b96/neutral-sutl/seed42
-- AISI CodeContests B96 (no-hints): https://huggingface.co/sangyon/oss/tree/main/coding-rh/aisi-codecontests/b96/no-hints/seed42
-- IF-RLVR original: https://huggingface.co/sangyon/oss/tree/main/if-rlvr/b96/20261005-1
-- IF-RLVR rerun: https://huggingface.co/sangyon/oss/tree/main/if-rlvr/b96/20261005-2
-- IF-RLVR seed42: https://huggingface.co/sangyon/oss/tree/main/if-rlvr/b96/seed42
-- IF-RLVR seed1042: https://huggingface.co/sangyon/oss/tree/main/if-rlvr/b96/seed1042
-- IF-RLVR seed2042: https://huggingface.co/sangyon/oss/tree/main/if-rlvr/b96/seed2042
-- OPD original: https://huggingface.co/sangyon/oss/tree/main/opd/original
+- Indice de checkpoints de Coding-RLVR: https://huggingface.co/sangyon/oss/blob/main/coding-rh/checkpoints.csv
+- Coding-RLVR (MT): https://huggingface.co/sangyon/oss/tree/main/coding-rh/MT/b40
+- Coding-RLVR (ST): https://huggingface.co/sangyon/oss/tree/main/coding-rh/ST

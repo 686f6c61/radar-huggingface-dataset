@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "KrynexAI/TinyStories-Instruct-1M-FI-LoRA",
+  "slug": "krynexai-tinystories-instruct-1m-fi-lora",
+  "author": "KrynexAI",
+  "url": "https://huggingface.co/KrynexAI/TinyStories-Instruct-1M-FI-LoRA",
+  "created_at": "2026-12-27T16:17:35.000Z",
+  "updated_at": "2026-12-27T16:17:38.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "fi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "finnish",
+    "gpt-neo",
+    "lora",
+    "numpy",
+    "synthetic",
+    "tiny",
+    "fi",
+    "base_model:roneneldan/TinyStories-Instruct-1M",
+    "base_model:adapter:roneneldan/TinyStories-Instruct-1M",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 602320,
+  "storage_human": "602320 B",
+  "context_length": null,
+  "base_model": "roneneldan/TinyStories-Instruct-1M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,100 +2,117 @@
 
 ## Resumen
 
-Cascade-3-30B-A3B-NVFP4-MXFP8 es una cuantificación mixta del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, publicada por el usuario willyb23 en Hugging Face. El modelo base es un Mixture-of-Experts (MoE) orientado a coding agéntico, tool use y razonamiento, con arquitectura híbrida Mamba2 + atención. Esta build reduce el peso de 63 GB a 19,3 GB mediante NVFP4 en los expertos enrutados y MXFP8 en las capas densas, manteniendo los tensores de atención, router, embeddings y normas en BF16 sin cambios.
+Cascade-3 30B-A3B en NVFP4/MXFP8 es una cuantización mixta publicada por el usuario willyb23 del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, un modelo de mezcla de expertos (MoE) orientado a programación agéntica, uso de herramientas y razonamiento. La propuesta principal es reducir el peso original de 63 GB a 19,3 GB mediante cuantización selectiva: los expertos enrutados (el 93 % de los pesos) pasan a NVFP4 de 4 bits y las proyecciones Mamba, los expertos compartidos y la capa de salida a MXFP8 de 8 bits, mientras la atención, el router, los embeddings y las normas permanecen en BF16 sin cambios.
 
-El objetivo es doble: por un lado, hacer que el modelo quepa en una única GPU de consumo NVIDIA Blackwell (RTX 5090 de 32 GB) y en estaciones DGX Spark; por otro, acelerar la inferencia. Según las mediciones del autor, pasa de no caber en una RTX 5090 a generar 387 tok/s con una petición, y en una DGX Spark sube de 29 tok/s a 72 tok/s. Los benchmarks reportados se mantienen dentro del margen estadístico de ruido: GSM8K 95,2% idéntico, MMLU-Pro 71,3% frente a 71,7%, y tareas de agente de código 84% frente a 85%.
+El resultado permite ejecutar un modelo MoE de 30B con arquitectura híbrida Mamba2 atención en una sola GPU de consumo como la RTX 5090 (32 GB), algo imposible con el modelo original. El autor reporta ganancias de velocidad de entre 2 y 2,7 veces frente al modelo de NVIDIA en hardware Blackwell, manteniendo prácticamente las mismas puntuaciones en GSM8K (95,2 %) y MMLU-Pro (71,3 % frente a 71,7 %), y mejorando las tareas de agente de programación resueltas (92 de 104 frente a 88).
 
-Es relevante ahora porque permite desplegar en local un modelo de 30B con expertos en FP4 sobre hardware Blackwell, usando vLLM con backends específicos (b12x para MoE, flashinfer para Mamba) y una ventana de contexto de hasta 262.144 tokens.
+Es relevante ahora porque demuestra que la cuantización de precisión mixta de bajo nivel (FP4 para expertos, FP8 para capas densas) es viable sin datos de calibración y permite servir modelos de razonamiento con contexto de 262 144 tokens en estaciones de trabajo pequeñas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida Mamba2 + atención (nemotron_h), mixture-of-experts |
-| Parametros totales | 30B (según nomenclatura del modelo base 30B-A3B; recuento sin verificar) |
-| Parametros activos | ~3B (según nomenclatura A3B; no confirmado en la ficha) |
-| Longitud de contexto | 262.144 tokens (configurado en los comandos del autor; el modelo base soporta ventanas de 31K y 104K según benchmarks) |
-| Tipos de cuantizacion | NVFP4 (4 bits, solo pesos) en expertos enrutados; MXFP8 (8 bits) en proyecciones Mamba, expertos compartidos y capa de salida; BF16 sin cambios en atención, router, embeddings y normas |
+| Arquitectura | MoE híbrida tipo nemotron_h (Mamba2 + atención), con expertos enrutados |
+| Parametros totales | 30B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | A3B (aproximadamente 3B activos por token, según el nombre) |
+| Longitud de contexto | 262 144 tokens (configuración recomendada en vLLM) |
+| Tipos de cuantizacion | NVFP4 (4 bits, expertos enrutados), MXFP8 (8 bits, proyecciones Mamba, expertos compartidos y capa de salida), BF16 sin cambios en atención, router, embeddings y normas |
 | Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (modelo base: license other) |
+| Licencia | openmdw-1.1 (etiquetada como "other" en Hugging Face) |
 | Formato de pesos | safetensors (repo de 19,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nemotron-Labs-Cascade-3-30B-A3B emplea una arquitectura híbrida que combina capas Mamba2 con mecanismos de atención y un bloque de mixture-of-experts con 128 expertos por capa, de los cuales 6 se activan por token. Esta build conserva íntegramente la arquitectura y solo aplica cuantización post-entrenamiento: los expertos enrutados, que representan el 93% de los pesos, se comprimen a NVFP4 con escalas por bloque de 16 pesos elegidas por mínima suma de error cuadrático; las proyecciones Mamba, expertos compartidos y capa de salida pasan a MXFP8 escalando las entradas en tiempo de ejecución. El resto de tensores se mantiene idéntico bit a bit al modelo original.
+El modelo base es Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, una mezcla de expertos con arquitectura híbrida Mamba2 y atención (tipo nemotron_h). Según la model card, cada capa tiene 128 expertos enrutados de los que solo 6 trabajan por token, lo que explica la diferencia entre los 30B de parámetros totales y los aproximadamente 3B activos. Esta cuantización no altera el entrenamiento original: parte de los pesos BF16 de NVIDIA y aplica cuantización post-entrenamiento selectiva.
 
-La cuantización no necesitó datos de calibración. Según el autor, tras el proceso se leyeron y compararon todos los tensores con los originales: 5.888 matrices en 4 bits, 93 en 8 bits y otros 262 tensores idénticos. El principal acierto técnico es cuantizar también las capas densas a 8 bits en lugar de limitarse a los expertos, lo que reduce la lectura por token de 6,4 GB (original) y 4,5 GB (solo expertos en 4 bits) a 2,8 GB. No se dispone de información detallada sobre los datos de entrenamiento del modelo base, número de tokens, composición del dataset ni uso de RLHF/DPO en la información proporcionada.
+La innovación técnica está en el criterio de cuantización. En lugar de cuantizar solo los expertos, el autor también pasa a 8 bits las capas que se ejecutan en cada token (proyecciones Mamba, expertos compartidos y capa de salida), reduciendo la lectura por token de 6,4 GB a 2,8 GB. El proceso no usó datos de calibración: las escalas de 4 bits se eligen por bloque de 16 pesos minimizando el error cuadrático, y las capas de 8 bits escalan sus entradas en tiempo de ejecución. El autor verificó tensor a tensor contra el original: 5 888 matrices en 4 bits, 93 en 8 bits y 262 tensores idénticos.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento con modo thinking (activado por defecto; el autor recomienda mantenerlo activo).
-- Coding agéntico: tareas de lectura de módulos, corrección de código y ejecución de tests dentro de un repositorio (38.000 tokens de contexto por agente en las pruebas).
-- Tool calling y function calling, con soporte de parser `qwen3_coder` y razonamiento `nemotron_v3` en vLLM.
-- Razonamiento aritmético verificada al 95,2% en GSM8K.
-- Manejo de contextos largos: el autor reporta la lectura de un prompt de 242.000 tokens en 23 segundos en una RTX 5090, y pruebas de búsqueda exacta en prompts de 31K y 104K tokens.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Servidor compatible con la API OpenAI al desplegarse con vLLM.
+- Generación de texto conversacional en inglés como idioma principal del modelo base (idiomas adicionales no disponibles).
+- Programación agéntica: resolución de tareas de código en repositorios, lectura de módulos, aplicación de parches y ejecución de pruebas.
+- Razonamiento en modo "thinking" con etiquetas think, soportado mediante el parser `nemotron_v3` de vLLM.
+- Uso de herramientas y function calling, con el parser `qwen3_coder` habilitado mediante `--enable-auto-tool-choice`.
+- Razonamiento matemático y de opción múltiple (evaluado en GSM8K y MMLU-Pro).
+- Recuperación exacta en contextos muy largos: evaluado con búsquedas exactas en prompts de 31K y 104K tokens.
+- Atención de contexto largo de hasta 262 144 tokens.
+- Soporte de decodificación sin modelo borrador (no requiere draft model).
 
 ## Casos de uso
 
-- Coding agéntico local en hardware de consumo: con 19,3 GB de pesos cabe en una RTX 5090 de 32 GB y permite ejecutar agentes que clonan un repositorio, leen un módulo, aplican una corrección y corren los tests, con thinking activado y 288 tok/s por agente según el autor.
-- Asistente de programación en estaciones de trabajo con DGX Spark: el modelo sube de 29 tok/s a 72 tok/s en una sola unidad y escala a 1.085 tok/s agregados con cuatro DGX Spark y 32 peticiones concurrentes.
-- Atención al cliente automatizada multi-turno: la ventana de 262.144 tokens (configurada en los comandos del autor) permite mantener historiales extensos y usar prefijos cacheados con `--enable-prefix-caching` para reducir costes en conversaciones repetidas.
-- Análisis de documentos largos: la capacidad medida de búsqueda exacta en prompts de 31K y 104K tokens y la lectura de 242K tokens en 23 segundos lo hacen adecuado para tareas de extracción y QA sobre documentos extensos.
-- Servidor de inferencia autoalojado con API compatible OpenAI: el autor proporciona un Dockerfile para una imagen vLLM de nightly con soporte Blackwell y parámetros concretos para RTX 5090, RTX PRO 6000 y DGX Spark.
-- Automatización de pipelines CI/CD con agentes: al soportar tool calling y modo razonamiento, puede integrarse como paso de revisión de código o generación de parches dentro de un flujo de integración continua, desplegado en una RTX PRO 6000 o en un servidor con dos de ellas (730 tok/s agregados con seis agentes).
-- Prototipado de investigación en NLP local: permite experimentar con un MoE de 30B en una sola GPU de consumo sin depender de API externas ni de clústeres, manteniendo métricas cercanas al modelo original (GSM8K idéntico, MMLU-Pro dentro del margen estadístico).
+- Agente de programación en estación de trabajo local: con 19,3 GB cabe en una RTX 5090 y el autor reporta 288 tok/s por agente y 587 tok/s con seis agentes sobre un mismo repositorio de 38 000 tokens, suficiente para iterar sobre código con razonamiento activado sin depender de la nube.
+- Servicio multi-cliente en una GPU profesional: en una RTX PRO 6000 el modelo logra 380 tok/s con una petición y 2 286 tok/s con 32 peticiones, por lo que es adecuado para APIs internas de desarrollo con decenas de usuarios concurrentes.
+- Asistente de código integrado en CI/CD: el soporte de tool calling y de parser tipo Qwen3 coder permite encadenar lectura de archivos, edición y ejecución de pruebas como pasos de un pipeline automatizado.
+- Análisis de repositorios grandes: la ventana de 262 144 tokens permite cargar módulos completos o varios archivos de un proyecto; el autor midió la lectura de un prompt de 242 000 tokens en 23 segundos en una RTX 5090.
+- Despliegue en clústeres de bajo consumo: en un DGX Spark el modelo rinde 72 tok/s por petición frente a 29 del original, y con cuatro DGX Spark alcanza 195 tok/s, una opción viable para entornos privados con limitaciones de energía y espacio.
+- Búsqueda y recuperación sobre documentación extensa: las pruebas de lookups exactos en prompts de 31K y 104K tokens (78,4 %) lo hacen utilizable para preguntas puntuales sobre manuales largos, aunque con margen de error.
+- Evaluación de cuantizaciones en investigación: como caso secundario, el repositorio sirve de referencia reproducible para estudiar el impacto de NVFP4/MXFP8 en modelos MoE híbridos.
 
 ## Benchmarks y rendimiento
 
-Accuracy (temperature 0, thinking activado, mismas preguntas que el original):
+Datos publicados por el autor de la cuantización. Las comparaciones son frente al Nemotron-Labs-Cascade-3-30B-A3B original de NVIDIA.
 
-| Benchmark | Original NVIDIA | Esta build |
+| Benchmark | Original | Esta cuantización |
 |---|---|---|
-| GSM8K (1.319 preguntas) | 95,2% | 95,2% (1.256 aciertos en cada uno) |
-| MMLU-Pro (3.000 preguntas) | 71,7% | 71,3% (p = 0,61, dentro del azar) |
-| Búsqueda exacta en prompts de 31K y 104K (260 preguntas, dos pasadas) | 83,7% | 81,5% (dentro del azar) |
-| Tareas de agente de código resueltas | 17 de 20 (85%) | 83 de 99 (84%) |
+| GSM8K (1 319 preguntas) | 95,2 % | 95,2 % (1 256 aciertos en ambos) |
+| MMLU-Pro (3 000 preguntas) | 71,7 % | 71,3 % (diferencia dentro del azar, p = 0,61) |
+| Tareas de agente de código resueltas (104 por configuración, ocho agentes simultáneos) | 88 (85 %) | 92 (88 %) |
+| Búsquedas exactas en prompts de 31K y 104K tokens (1 300 preguntas) | 81,4 % | 78,4 % |
 
-Throughput (sin modelo draft, prompts de ~2.000 tokens, 512 tokens de salida, temperature 1.0, top_p 0.95):
+Rendimiento en inferencia (tokens por segundo, sin modelo borrador, prompts de ~2 000 tokens, 512 tokens generados, temperature 1,0, top_p 0,95):
 
-| Setup | 1 petición | 8 peticiones | 32 peticiones | Original (1/8/32) |
+| Hardware | 1 petición | 8 peticiones (total) | 32 peticiones (total) | Original (1 / 8 / 32) |
 |---|---|---|---|---|
-| RTX 5090 | 387 tok/s | 1.261 tok/s | 2.239 tok/s | no cabe |
-| 1x RTX PRO 6000 | 380 tok/s | 1.268 tok/s | 2.286 tok/s | 190 / 526 / 997 |
-| 2x RTX PRO 6000 | 447 tok/s | 1.796 tok/s | 3.271 tok/s | no medido |
-| 1x DGX Spark | 72 tok/s | 224 tok/s | 400 tok/s | 29 / 82 / 155 |
-| 4x DGX Spark | 195 tok/s | 644 tok/s | 1.085 tok/s | 76 / 238 / 463 |
+| RTX 5090 | 387 | 1 261 | 2 239 | no cabe |
+| 1 RTX PRO 6000 | 380 | 1 268 | 2 286 | 190 / 526 / 997 |
+| 2 RTX PRO 6000 | 447 | 1 796 | 3 271 | no medido |
+| 1 DGX Spark | 72 | 224 | 400 | 29 / 82 / 155 |
+| 4 DGX Spark | 195 | 644 | 1 085 | 76 / 238 / 463 |
 
-Como agente de código (38.000 tokens de repo por agente, thinking activado): RTX 5090 288 tok/s con un agente y 587 tok/s con seis; RTX PRO 6000 228 y 553; dos RTX PRO 6000 265 y 730; cuatro DGX Spark 157 y 323; una DGX Spark 62 tok/s con un agente y 91 tok/s con cuatro.
+Rendimiento como agente de programación (38 000 tokens de repositorio por agente, pensamiento activado):
+
+| Hardware | 1 agente | 6 agentes (total) |
+|---|---|---|
+| 2 RTX PRO 6000 | 265 tok/s | 730 tok/s |
+| RTX 5090 | 288 tok/s | 587 tok/s |
+| 1 RTX PRO 6000 | 228 tok/s | 553 tok/s |
+| 4 DGX Spark | 157 tok/s | 323 tok/s |
+| 1 DGX Spark | 62 tok/s | 91 tok/s (4 agentes) |
 
 ## Requisitos de hardware
 
-- VRAM: el repo ocupa 19,3 GB, por lo que cabe en GPUs de 32 GB. La configuración del autor para RTX 5090 limita `--gpu-memory-utilization` y reserva `--kv-cache-memory-bytes 5368709120` (5 GB de KV cache); para DGX Spark usa `--kv-cache-memory-bytes 17179869184` (16 GB).
-- GPU soportadas: exclusivamente NVIDIA Blackwell según el autor (RTX 5090, RTX PRO 6000, DGX Spark). El modelo base sin cuantizar necesita 63 GB y no cabe en una RTX 5090.
-- Consumer GPU: sí, cabe en una RTX 5090 de 32 GB.
-- Despliegue: vLLM (nightly con los backends `b12x` para MoE y `flashinfer` para Mamba, más `--use-replayssm`). No se mencionan llama.cpp, Ollama ni TGI.
-- Throughput y latencia: 387 tok/s en RTX 5090 con una petición; lectura de un prompt de 242K tokens en 23 s; 2.286 tok/s agregados en RTX PRO 6000 con 32 peticiones.
-- Advertencia: las cifras se midieron con un nightly de vLLM más pull requests abiertos; el autor publica un Dockerfile en su repo Mistral-5-Nano-95B para reproducir el entorno.
+- VRAM para inferencia: el repositorio pesa 19,3 GB; con caché KV y sobrecargas de vLLM el autor ejecuta en RTX 5090 de 32 GB limitando `--kv-cache-memory-bytes` a 5 368 709 120 bytes y `--max-num-seqs` a 32.
+- GPU recomendadas: NVIDIA Blackwell exclusivamente (NVFP4 requiere esta arquitectura). El autor cita RTX 5090, RTX PRO 6000 y DGX Spark (ARM).
+- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB. En GPUs de generación anterior o con menos de 32 GB no se indica soporte.
+- Opciones de despliegue: vLLM 0.35 o superior sin parche (aproximadamente 295 tok/s en una RTX PRO 6000); vLLM nightly con una imagen Docker propia del autor para los datos de rendimiento de la tabla, con backend MoE `b12x`, backend Mamba `flashinfer`, `--use-replayssm` y `--enable-prefix-caching`.
+- Configuración multipetición: `--max-num-seqs 64 --max-num-batched-tokens 16384 --gpu-memory-utilization 0.85` en RTX PRO 6000; `--max-num-seqs 32 --max-num-batched-tokens 8192` en RTX 5090; tensor parallelism de 2 para dos RTX PRO 6000.
+- Latencia y throughput: 387 tok/s por petición en RTX 5090, 380 en RTX PRO 6000, 72 en DGX Spark; lectura de un prompt de 242 000 tokens en 23 segundos en RTX 5090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento GSM8K / MMLU-Pro | Licencia | Disponibilidad |
+| Modelo | Tamaño | Contexto | Rendimiento observado | Licencia | Hardware |
 |---|---|---|---|---|---|
-| Cascade-3-30B-A3B (NVIDIA, original BF16) | 30B (A3B), expertos BF16 | hasta 104K en pruebas del autor | 95,2% / 71,7% | openmdw-1.1 | https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B |
-| Este build (NVFP4 + MXFP8) | 30B (A3B), pesos ~19,3 GB | 262.144 tokens configurados | 95,2% / 71,3% | openmdw-1.1 | https://huggingface.co/willyb23/Cascade-3-30B-A3B-NVFP4-MXFP8 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de otras builds ni de modelos de la misma categoría para comparar más allá del original.
+| Cascade-3-30B-A3B NVFP4/MXFP8 (esta versión) | 19,3 GB en disco | 262 144 tokens | 380 tok/s (1 petición, RTX PRO 6000); GSM8K 95,2 % | openmdw-1.1 | Blackwell (RTX 5090, RTX PRO 6000, DGX Spark) |
+| Nemotron-Labs-Cascade-3-30B-A3B original (BF16) | 63 GB | 262 144 tokens | 190 tok/s (1 petición, RTX PRO 6000); GSM8K 95,2 % | openmdw-1.1 | Blackwell; no cabe en RTX 5090 |
+| Cuantización solo de expertos en 4 bits (referencia del autor) | no disponible | no disponible | 248 tok/s (1 petición, RTX PRO 6000); 38 tok/s en DGX Spark | no disponible | Blackwell |
+| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Requiere GPU NVIDIA Blackwell: no funciona en Ampere, Ada ni Hopper según el autor. Esto limita su uso fuera de RTX 5090, RTX PRO 6000 y DGX Spark.
-- Dependencia de vLLM nightly y pull requests abiertos: el despliegue establece backends concretos (`--moe-backend b12x`, `--mamba-backend flashinfer`) que pueden cambiar en versiones estables.
-- Riesgo de alucinación: como todo modelo de lenguajes, no hay métrica de alucinación publicada; en búsqueda exacta en prompts largos pierde 2,2 puntos (81,5% frente a 83,7%), aunque el autor la considera dentro del margen estadístico.
-- Idiomas: la ficha no lista idiomas soportados; conviene validar el rendimiento en castellano antes de producción.
-- Licencia: openmdw-1.1 con etiqueta license:other; el usuario debe revisar los términos exactos del fichero LICENSE, especialmente para uso comercial en productos derivados.
-- Recuento de parámetros sin verificar: el autor advierte de que no debe inferirse el tamaño de pesos ni la VRAM a partir de ese contador.
-- El modo thinking está activado por defecto y el autor recomienda mantenerlo; desactivarlo puede degradar la fiabilidad.
-- Sensibilidad a la configuración de motor: el autor indica que buena parte de la ganancia en RTX PRO 6000 depende de dos ajustes de vLLM (unos 10% adicional).
+- Requiere GPU NVIDIA Blackwell: NVFP4 no se ejecuta en arquitecturas anteriores, lo que excluye A100, H100, RTX 4090 y similares.
+- La pérdida de precisión se aprecia en recuperación exacta sobre contextos largos: 78,4 % frente a 81,4 % del original en prompts de 31K y 104K tokens; conviene validar esta capacidad antes de usarla en producción.
+- El modelo base está orientado a programación agéntica; no hay información sobre idiomas distintos del inglés ni sobre calidad fuera de ese dominio.
+- No se han publicado datos de sesgos ni de tasas de alucinación en la información disponible.
+- La cuantización se verificó tensor a tensor, pero no se han publicado evaluaciones independientes; los benchmarks y tasas de tokens provienen del propio autor.
+- Licencia openmdw-1.1: las condiciones de uso comercial deben consultarse en el archivo LICENSE del repositorio; no se detallan en la información disponible.
+- El despliegue de máximo rendimiento usa una imagen Docker y parches de vLLM no incluidos en una versión estable, lo que añade coste de mantenimiento y riesgo de regresiones.
+- La model card no se ha completado en la información disponible (el texto de configuración se corta en la sección de DGX Spark); faltan detalles de configuración para ARM.
+- La arquitectura híbrida Mamba2 más atención puede requerir backends específicos (`flashinfer`, `b12x`, `--use-replayssm`), lo que limita el soporte en otros motores de inferencia como llama.cpp u Ollama (no se mencionan en la información disponible).
+
+## Enlaces
+
+- [Hugging Face: willyb23/Cascade-3-30B-A3B-NVFP4-MXFP8](https://huggingface.co/willyb23/Cascade-3-30B-A3B-NVFP4-MXFP8)
+- [Modelo base: nvidia/Nemotron-Labs-Cascade-3-30B-A3B](https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B)
+- [Receta Docker de vLLM para Blackwell (Mistral 5 Nano 95B)](https://huggingface.co/willyb23/Mistral-5-Nano-95B)
+- Repositorio de receta ARM para DGX Spark: referencia en el texto a un "Mistral 5 Flash recipe" de willyb23, URL no disponible en la información proporcionada.
+- Papers y blogs adicionales: no disponibles en la información proporcionada.

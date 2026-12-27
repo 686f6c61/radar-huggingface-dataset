@@ -2,100 +2,108 @@
 
 ## Resumen
 
-PyraGate-VLM-Project-Sakiko es un backbone DiT (diffusion transformer) 3D para generacion de video mediante flow matching, implementado en PyTorch puro por el usuario yanfei0725. El modelo se presenta como un proyecto de investigacion en desarrollo activo (version v3.7 en la fecha de actualizacion) orientado a la generacion texto-a-video, con una arquitectura propia denominada SDS (Single-Dual-Single) que combina un stem compartido, un nucleo de doble cadena asimetrica y un tail compartido.
+PyraGate-Sakiko V1.0 Preview mini es un modelo de difusión de vídeo (pipeline text-to-video e image-to-video) de 4.558.147.469 parámetros en BF16, desarrollado por el usuario yanfei0725. Se presenta como un modelo de difusión de vídeo de "propagación estructurada extensible de un solo flujo" (single-stream structured-extensible propagation), construido sobre un armazón DiT compatible con Wan2.2, lo que permite reutilizar tooling de ComfyUI que lo detecta como `WAN22_T2V`.
 
-El checkpoint real actual tiene 2.615B parametros (2,615,125,364), aunque la instantanea arquitectonica v3.0 tenia 3.653B. El proyecto destaca por su enfoque en optimizacion de ejecucion (perfilado de seis fases, fusion de operadores, eliminacion de cuellos de botella en memoria del host) y por el desarrollo de un optimizador independiente (SNOR/BLAPO). Segun la propia model card, los pesos no estan publicados y la calidad de imagen aun no alcanza el nivel objetivo.
+El modelo sustituye la atención estándar por ASP-X² (atención estructurada de bajo rango en 27 capas) y el FFN por SXPL (FFN de propagación estructurada con SpatialRipple, FunctionalRipple, CrossDomainCoupling y StateUpdate), comprimido con BDLR y con anchura real de 12.800, en 30 capas. Incorpora además guiado de alta frecuencia en seis orientaciones (DTCWT6Guide), atención de 8 bits (SageAttention con QK en INT8 y PV en FP16), codificación posicional RoPE optimizada y un módulo de iluminación de ~1M parámetros (LiveLight).
 
-Es relevante como ejemplo de ingenieria de sistemas de entrenamiento en GPU AMD (ROCm), con metricas detalladas de rendimiento (2.26 s/step, 14.53 GB de pico) y documentacion exhaustiva de decisiones tecnicas.
+Es relevante porque combina un tamaño contenido (4,56B, un 8,8% menor que un denso de 5B) con un pico de VRAM de muestreo declarado de 13,42 GB (frente a los ≥24 GB oficiales de Wan2.2) y 12 pasos de muestreo en 33,3 s sobre una RX 7900 XT con ROCm. Su licencia MITNC-1.1 no es OSI Open Source.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) 3D con topologia SDS (Single-Dual-Single) y flow matching |
-| Parametros totales | 2.615B (2,615,125,364) en el checkpoint actual; 3.653B en la instantanea v3.0 |
-| Parametros activos | No disponible (no es MoE; existe un MoE opcional de condicion global con α=0 por defecto) |
-| Longitud de contexto | No disponible (modelo de generacion de video, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | business-source-license-1.1 (etiquetada como "other") |
-| Formato de pesos | No disponible (pesos no publicados) |
+| Arquitectura | DiT (diffusion transformer) de flujo único con propagación estructurada; armazón compatible con Wan2.2; ASP-X² en 27 capas + SXPL/BDLR en 30 capas |
+| Parametros totales | 4.558.147.469 (BF16) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusión de vídeo, no LLM; no se declara ventana de tokens) |
+| Tipos de cuantizacion | BF16 (pesos publicados); atención de 8 bits (SageAttention: INT8 QK + FP16 PV) |
+| Idiomas soportados | inglés (en) y chino (zh) |
+| Licencia | MITNC-1.1 (MIT + No Capture, Source-Available, no OSI Open Source) |
+| Formato de pesos | safetensors en BF16, ensamblados mediante `code/assemble_pyragate.py`; manifiesto con SHA-256 en `weights_manifest.json` |
+
+Desglose de parámetros declarado por el autor:
+
+| Componente | Parametros |
+|---|---:|
+| FFN SXPL comprimido con BDLR (30 capas) | 2.607.589.880 |
+| Cuerpo del backbone (no FFN / no self-attn) | 1.223.838.912 |
+| Atención ASP-X² (27 capas) | 612.080.640 |
+| Self-attention retenida (L22–24) | 113.301.504 |
+| DTCWT6Guide (L13–15) | 1.336.533 |
+| Total | 4.558.147.469 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue una topologia SDS: un stem compartido de 8 capas (dim 3072), un nucleo de doble cadena asimetrica de 12 capas y un tail compartido de 8 capas. El nucleo se divide en cadena S (Structure, dim 1536, JointAttention) y cadena R (Rendering, dim 2304, SpatialAttention), con comunicacion cruzada de rango bajo (rank=256) cada 2 capas (6 grupos bidireccionales en total). La atencion usa descomposicion espacio-temporal 2+1D y RoPE 3D con tres segmentos de frecuencia (t/h/w). La inyeccion de condiciones emplea AdaLN con un embedder compartido de dos capas y tablas por bloque de forma (1,6,dim) inicializadas a cero.
+La arquitectura es un transformer de difusión (DiT) de flujo único con propagación estructurada y extensible. La atención ASP-X² es una atención estructurada de bajo rango distribuida en 27 capas con ratios de rango 0,30 / 0,45 / 0,60, complementada por self-attention convencional retenida en las capas 22 a 24. El bloque FFN se denomina SXPL (structured propagation FFN) e integra SpatialRipple, FunctionalRipple, acoplamiento entre dominios activo (CrossDomainCoupling) y actualización de estado (StateUpdate), con compresión BDLR, 30 capas y anchura de núcleo de 12.800. Nota del autor: ComfyUI informa `ffn_dim=14336` a partir de la clave de sondeo `blocks.0.ffn.0.weight`, pero ese valor es una constante de detección del armazón Wan2.2 y no la anchura real del FFN.
 
-En v3.4 se sustituyo el FFN SwiGLU 4x (75.553M por bloque) por SXPL/DPLCore (6.425M por bloque), recuperando capacidad mediante cuatro componentes aditivos: backfill SwiGLU de bajo rango (+18.87M/bloque), ParallelMultiCore (cada 4 bloques), operadores residuales R2 joint (cada 4 bloques) y PL-X (cada 8 bloques, con compuerta tanh inicializada a cero). La salida usa FullGatedTokenHead (77.27M, 22.39M entrenables) mas cabezas auxiliares de campo de velocidad, temporal y de detalle de alta frecuencia. En cuanto a entrenamiento, la model card documenta metricas de ejecucion (2.260 s/step, pico de 14.53 GB, backward al 70.5% del tiempo) y un optimizador independiente SNOR con formulacion BLAPO, pero no detalla el numero de tokens ni la composicion del dataset. Se menciona un objetivo de perdida opcional f-loss con FFT 2D por fotograma y un objetivo NSPH-V con log-frequency focal.
+Otros componentes declarados: DTCWT6Guide aplica guiado de alta frecuencia en seis orientaciones en las capas 13 a 15; LiveLight (999.809 parámetros) inyecta tokens de iluminación 3D en la cross-attention superficial de las capas 0 a 5 mediante una rama residual con compuerta; y la atención de 8 bits usa SageAttention (implementación ROCm incluida, más la implementación CUDA/Triton upstream empaquetada). El RoPE está optimizado con el kernel nativo `comfy_kitchen.apply_rope1` en bf16 y caché de pasos K/V de cross-attention (`_infer_accel.py`), con equivalencia numérica al baseline en fp32.
+
+El muestreo se organiza en tres capas: solucionadores (RPU-Solver-X2 `E4_fast` por defecto, que combina base UniPC-2M con corrección de alto orden por diferencias divididas de Newton, amortiguación racional y orden adaptativo 2–6, sin NFE extra; alternativas Euler, UniPC 2M y Flow-WLS en L1), refinamiento (L2 Self-Refining, desactivado por defecto) y FlowMo/SADrift en L3. Funciones sin entrenamiento por defecto: I2V anclado a primer fotograma, RefGAP en línea y TeDiO aplicado sobre la ruta Euler. La model card no detalla volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion texto-a-video mediante flow matching (pipeline `text-to-video`).
-- Condicionamiento por prompt de texto a traves del compilador ASP (`--asp-plan`) y del puente VLM (4096→3072).
-- Condicionamiento por plan estructurado: nodos, aristas y restricciones compilados a `ASPPlan` e inyectados en el backbone.
-- Condicionamiento de estilo por capas y alineacion de fotogramas de referencia.
-- Estado mundial unificado con vista geometrica derivada (54 dimensiones) y marcado explicito de geometria desconocida.
-- Modo de generacion de video con backbone DiT 3D y atencion espacio-temporal descompuesta.
-- Entrenamiento en GPU AMD con ROCm (probado en Radeon RX 7900 XT, ROCm 7.2.1, Windows).
-- Instanciacion y autodiagnostico en CPU puro sin dependencias de diffusers ni flash-attn.
+- Generación de vídeo texto-a-vídeo (pipeline `text-to-video`) con condicionamiento por prompt en inglés y chino.
+- Generación vídeo imagen-a-vídeo con anclaje al primer fotograma (I2V, sin entrenamiento adicional).
+- Condicionamiento de iluminación 3D mediante LiveLight en las capas superficiales.
+- Guiado de detalle de alta frecuencia en seis orientaciones (DTCWT6Guide) para texturas y bordes.
+- Muestreo acelerado con solucionadores de alto orden adaptativos (orden 2–6, sin NFE extra) y muestreo en 12 pasos.
+- Generación con reducción de memoria mediante atención de 8 bits (SageAttention) y caché de K/V de cross-attention.
+- Compatibilidad con herramientas de ComfyUI para la familia Wan2.2 mediante el armazón DiT compartido.
+- Soporte multilingüe limitado a inglés y chino; no se declara soporte de audio, tool calling, function calling ni razonamiento agéntico.
 
 ## Casos de uso
 
-- Generacion de video a partir de prompts de texto: el modelo actua como backbone de difusion para producir clips de video condicionados por texto, con la cadena S gestionando estructura y la cadena R el renderizado.
-- Investigacion en arquitecturas DiT: sirve como banco de pruebas para topologias SDS, atencion 2+1D, RoPE 3D y mecanismos de condicionamiento AdaLN con tablas compartidas.
-- Desarrollo de optimizadores y sistemas de entrenamiento: el proyecto documenta perfilado de seis fases, fusion de operadores y el optimizador SNOR/BLAPO, util como referencia para ingenieria de rendimiento en ROCm.
-- Generacion de video condicionada por plan estructurado: el compilador ASP permite convertir prompts en planes con nodos y restricciones, adecuado para escenas con requisitos de composicion.
-- Prototipado de pipelines de video en hardware AMD: al no depender de flash-attn ni diffusers y estar probado en ROCm, es util para entornos sin CUDA.
-- Experimentacion con condicionamiento de estilo y fotogramas de referencia: los encoders de estilo por capas y de alineacion de referencia permiten controlar la apariencia del video generado.
-- Auditoria de contratos arquitectonicos: `arch_boundaries.py` valida consumidores de produccion, valores por defecto de interruptores y contratos de sidecar, util en revisiones de codigo de modelos grandes.
+- Generación de vídeo corto a partir de texto en estaciones de trabajo con GPU consumer: el pico de VRAM declarado de 13,42 GB permite ejecutar muestreo de 12 pasos en menos de 35 s en una RX 7900 XT, lo que encaja en prototipado rápido de clips.
+- Animar una imagen fija (I2V) para previsualizaciones de producto o storyboards: el modo I2V anclado al primer fotograma mantiene la composición inicial sin reentrenamiento.
+- Control de iluminación en piezas generadas: los tokens de iluminación 3D de LiveLight inyectados en cross-attention permiten ajustar la iluminación de la escena sin cambiar el prompt.
+- Pipelines de producción dentro de ComfyUI: al ser detectable como `WAN22_T2V`, se puede cargar en nodos existentes de la familia Wan2.2 y reutilizar los flujos ya montados.
+- Entornos con VRAM limitada (16 GB) donde Wan2.2 denso no cabe: los 13,42 GB de pico de muestreo abren la ejecución en GPUs como RX 7900 XT o RTX 4080/4090.
+- Inferencia sobre hardware AMD con ROCm: el modelo incluye la implementación SageAttention para ROCm, algo poco común en modelos de vídeo, útil en clústeres o estaciones con GPUs AMD.
+- Evaluación de investigación en arquitecturas de atención estructurada de bajo rango y FFN de propagación: el código de ensamblado y los módulos (ASP-X², SXPL, DTCWT6Guide) están disponibles para inspección y ablaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (FVD, CLIP score, etc.) en la informacion disponible. La model card si reporta metricas de rendimiento de entrenamiento:
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta métricas internas de eficiencia y calidad:
 
-| Metrica | Valor |
-|---|---|
-| Paso de entrenamiento (v3.5, b=4/a=1, bf16) | 2.705 s/step |
-| Paso de entrenamiento (v3.7, fusionado) | 2.260 s/step (2.332 s/step en desglose de seis fases) |
-| Pico de memoria (v3.7) | 14.53 GB |
-| Desglose backward / forward / optimizer | 1628 ms (70.5%) / 496 ms / 193 ms |
-| Mejora por fusion de operadores (v3.7) | -3.1% acumulado |
-| Mejora por correccion de batch-alignment (v3.5) | -43.2% end-to-end |
-| Optimizador SNOR vs baseline (3.4905B) | -49.8% / -47.9% tiempo por paso |
-| Optimizador SNOR sobre WAN2.2 TI2V-5B | -81.3% / -79.8% |
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Parámetros vs. Wan2.2 denso 5B | 4,5581B (−8,8%) | Modelo completo |
+| Pico de VRAM en muestreo | 13,42 GB | Frente a ≥24 GB oficiales de Wan2.2 |
+| Tiempo de muestreo | 33,3 s en 12 pasos | RX 7900 XT / ROCm |
+| Calidad RPU-Solver-X2 | +0,696 dB PSNR | Frente a UniPC-2M a 12 pasos (referencia de 50 pasos UniPC-2M) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (los pesos no estan publicados).
-- VRAM de entrenamiento: pico de 14.53 GB con batch 4 en bf16 sobre el backbone de 3.4905B (v3.5/v3.7).
-- GPU recomendadas: AMD Radeon RX 7900 XT (20 GB) probada con ROCm 7.2.1 en Windows; no se documentan pruebas en NVIDIA.
-- Compatibilidad con GPU de consumo: si, cabe en una RX 7900 XT para entrenamiento con la configuracion reportada.
-- Opciones de despliegue: no disponible; el proyecto no publica pesos ni scripts de inferencia empaquetados (solo `tools/sample_video.py` en el repositorio).
-- Latencia y throughput: 2.260 s/step en entrenamiento; no hay datos de inferencia.
+- VRAM estimada: 13,42 GB de pico en muestreo según el autor (BF16, 4,56B parámetros); el repositorio ocupa 9,2 GB.
+- GPUs recomendadas: RX 7900 XT (dato declarado con ROCm); por encima de 13,42 GB de VRAM quedan RTX 4080/4090 (16–24 GB), A100 40/80 GB, H100.
+- GPU consumer: sí, cabe en GPUs de 16 GB o más; no cabe en GPUs de 8–12 GB con los pesos BF16 publicados.
+- Opciones de despliegue: ComfyUI (detectado como `WAN22_T2V`), `code/assemble_pyragate.py` para ensamblar los pesos, scripts `_infer_accel.py` del repositorio; no se declara soporte de vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de difusión de vídeo).
+- Latencia y throughput: 33,3 s para 12 pasos de muestreo en RX 7900 XT con ROCm; no se declaran resoluciones, número de fotogramas ni throughput en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / salida | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PyraGate-VLM-Project-Sakiko | 2.615B (actual) / 3.653B (v3.0) | No disponible | Sin benchmarks de calidad; 2.26 s/step en entrenamiento | business-source-license-1.1 | Pesos no publicados |
-| WAN2.2 TI2V-5B (mencionado como profesor) | 5.0B | No disponible | Usado como referencia de entrenamiento | No disponible | No disponible |
-| Otros DiT texto-a-video open source | No disponible | No disponible | No disponible | No disponible | No disponible |
+| PyraGate-Sakiko V1.0 Preview mini | 4,5581B (BF16) | no disponible | 13,42 GB pico VRAM, 12 pasos en 33,3 s (RX 7900 XT) | MITNC-1.1 (source-available) | Hugging Face + GitHub |
+| Wan2.2 (referencia citada por el autor) | ~5B denso | no disponible | ≥24 GB VRAM oficiales | no disponible en la información | no disponible en la información |
+| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa rigurosa con alternativas de la misma categoria; la unica referencia concreta en la model card es WAN2.2 TI2V-5B, empleado como profesor en pruebas del optimizador SNOR.
+La única comparativa con datos es frente a Wan2.2 denso de 5B, indicada por el propio autor.
 
 ## Limitaciones y advertencias
 
-- Los pesos no estan publicados; el modelo no es utilizable para inferencia por terceros en el estado actual.
-- La propia model card indica que la calidad de imagen aun no alcanza el nivel objetivo.
-- Licencia business-source-license-1.1: no es una licencia open source estandar; es necesario revisar sus terminos antes de cualquier uso comercial.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- No hay informacion sobre idiomas soportados, sesgos linguisticos ni comportamiento multilingue.
-- El proyecto depende de ROCm para las pruebas en GPU; el soporte en CUDA no esta documentado (solo se menciona una reescritura del backend CUDA de SNOR).
-- El repositorio en Hugging Face tiene 0.0 GB y 0 descargas, lo que confirma la ausencia de artefactos publicados.
-- La documentacion incluye advertencias sobre fallos silenciosos de memoria (spill) y sobre conclusiones erroneas previas de rendimiento, lo que indica inestabilidad conocida en el pipeline de entrenamiento.
+- Licencia MITNC-1.1 (MIT + No Capture): es source-available y no OSI Open Source; hay que revisar `LICENSE` antes de uso comercial o de redistribución.
+- Versión "V1.0 Preview mini": estado de vista previa, con 0 descargas y 1 like en el momento de la consulta; no hay validación comunitaria ni benchmarks públicos independientes.
+- Riesgo de alucinación visual y artefactos propios de modelos de difusión de vídeo; el autor no publica métricas objetivas de calidad (FVD, VBench, etc.).
+- Idiomas limitados a inglés y chino en los prompts; no se declara soporte de otros idiomas.
+- La compatibilidad con ComfyUI se basa en la detección del armazón Wan2.2 (`ffn_dim=14336`), que no refleja la anchura real del FFN (12.800); fiar del valor detectado puede inducir a errores al configurar nodos.
+- Requiere ejecutar `assemble_pyragate.py` para verificar el esqueleto e identidad del modelo antes de cargar; no es un checkpoint de carga directa.
+- El rendimiento reportado se ha medido en una única GPU AMD con ROCm; no hay datos de latencia o VRAM en GPUs NVIDIA.
+- La model card no documenta composición del dataset de entrenamiento ni sesgos conocidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yanfei0725/PyraGate-VLM-Project-Sakiko
-- Optimizador SNOR (GitHub): https://github.com/yanfei0725/SNOR-Native-GPU-Optimizer
-- Optimizador SNOR (Hugging Face): https://huggingface.co/yanfei0725/SNOR-Native-GPU-Optimizer
-- Documentacion referenciada en la model card (rutas relativas al repositorio): docs/README_EN.md, docs/MODEL_CARD.md, docs/EXECUTION_PARADIGM_20261212.md
+- Modelo en Hugging Face: https://huggingface.co/yanfei0725/PyraGate-VLM-Project-Sakiko
+- Pesos: https://huggingface.co/yanfei0725/PyraGate-VLM-Project-Sakiko/tree/main/weights
+- Repositorio GitHub: https://github.com/yanfei0725/PyraGate-VLM-Project-Sakiko-
+- Documento de comparación con Wan2.2: docs/COMPARISON_VS_WAN22.md (dentro del repositorio GitHub)

@@ -2,98 +2,104 @@
 
 ## Resumen
 
-Qwen3-4B-abliterated-GGUF es la distribucion en formato GGUF del modelo stokemctoke/Qwen3-4B-abliterated, una version "abliterada" de Qwen/Qwen3-4B en la que se ha eliminado la direccion de rechazo (refusal direction) proyectandola fuera de los pesos de la capa 20 de 36, sin fine-tuning adicional. El modelo base Qwen3-4B es un transformer denso de 4.022.468.096 parametros desarrollado por el equipo Qwen (Alibaba), orientado a generacion de texto y conversacion. El autor de esta variante es stokemctoke.
+Qwen3-4B-abliterated-GGUF es una coleccion de cuantizaciones GGUF de una version "abliterada" de Qwen/Qwen3-4B, el modelo de 4.022.468.096 parametros desarrollado por Alibaba (Qwen Team). El autor de la conversion, stokemctoke, ha proyectado fuera de los pesos la direccion de rechazo ("refusal direction") extraida de la capa 20 de 36 del modelo original, sin aplicar fine-tuning, con el objetivo de eliminar los rechazos y las respuestas evasivas ante peticiones que el modelo base censura.
 
-El cambio principal respecto al original es el comportamiento ante peticiones que el modelo base rechaza: segun las metricas del autor sobre prompts held-out, la tasa de rechazo pasa del 83% al 0% y la de cumplimiento del 4% al 100%, con una divergencia KL de 0,018 frente al original en prompts inocuos. Esta distribucion GGUF incluye cinco cuantizaciones (Q3_K_M a Q8_0) para llama.cpp, Ollama y LM Studio, con la plantilla de chat embebida en cada fichero.
+El modelo resuelve un caso de uso muy concreto: ejecucion local de un LLM de 4.000 millones de parametros con comportamiento sin filtros de rechazo, en entornos donde el usuario asume la responsabilidad del contenido (investigacion sobre alineacion, generacion creativa, red-teaming, evaluacion de seguridad, datos sinteticos). Los pesos se distribuyen en formato GGUF para llama.cpp, LM Studio, Ollama y otros runtimes compatibles, con cinco niveles de cuantizacion (desde Q3_K_M de 2,08 GB hasta Q8_0 de 4,28 GB), lo que permite ejecutarlo en GPU de consumo.
 
-Es relevante porque permite ejecutar en hardware de consumo un modelo de 4B sin capa de rechazo, util para investigacion sobre alineacion, red teaming y evaluacion de seguridad, aunque con implicaciones claras de uso responsable.
+Es relevante ahora porque Qwen3-4B es uno de los modelos base abiertos mas capaces en la franja de 4.000 millones de parametros, y este derivado ofrece una alternativa cuantizada que cabe en 8 GB de VRAM o incluso en RAM de CPU, con la plantilla de chat ya embebida en cada fichero GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-4B) |
+| Arquitectura | Transformer (base: Qwen/Qwen3-4B; el autor no detalla subvariante) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF) |
-| Idiomas soportados | Ingles (segun metadatos del Hub y model card) |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF (llama.cpp); plantilla de chat embebida en cada fichero |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 (heredada del modelo base) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen3-4B: un transformer denso de 36 capas y 4.022.468.096 parametros. No se ha realizado fine-tuning sobre el modelo original; la modificacion consiste en proyectar fuera de los pesos la direccion de rechazo extraida de la capa 20 de 36 (abliteration), tecnica que altera los pesos directamente para suprimir la tendencia a rechazar peticiones.
+El modelo base Qwen/Qwen3-4B es un transformer denso de 4.022.468.096 parametros. La model card del derivado indica que el proceso de abliteracion consistio en proyectar fuera de los pesos la direccion de rechazo extraida de la capa 20 de 36 del modelo original de precision completa, sin uso de fine-tuning. Se trata, por tanto, de una modificacion directa de los pesos de atencion, no de un reentrenamiento.
 
-El autor reporta metricas sobre prompts held-out comparando el modelo original con el abliterado: rechazo del 83% al 0%, respuestas evasivas del 12% al 0%, cumplimiento del 4% al 100%, KL frente al original en prompts inocuos de 0,018 y diversidad de 3-gramas distintos de 0,884 a 0,868. La cuantizacion anade una deriva adicional pequena sobre estos valores. Los ficheros GGUF se convirtieron y cuantizaron con llama.cpp y se probaron cargandolos y generando texto. No se dispone de informacion sobre datos de entrenamiento del modelo base en la informacion proporcionada.
+No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en el modelo base, ya que la model card solo documenta el proceso de abliteracion. Los ejemplos de codigo indican que la plantilla de chat esta embebida en cada fichero GGUF, por lo que no requiere formateo manual de prompts. El autor menciona haber testeado cada fichero cargandolo y generando texto ("smoke-tested").
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con plantilla de chat embebida en los ficheros GGUF.
-- Cumplimiento de peticiones que el modelo base rechaza (tasa de rechazo reportada del 0% en prompts held-out).
-- Ejecucion local en runtimes GGUF: llama.cpp, Ollama, LM Studio y otros compatibles.
-- Compatible con endpoints (tag endpoints_compatible en el Hub).
-- Capacidades de razonamiento, codigo o matematicas del modelo base: no detalladas en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos; no hay detalle adicional.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional de un solo turno y multi-turno, con plantilla de chat embebida.
+- Razonamiento, codigo y matematicas: capacidades heredadas de Qwen/Qwen3-4B (no detalladas en la model card).
+- Modo "thinking": la familia Qwen3 soporta etiquetas think, pero la model card del derivado no confirma si se mantienen tras la abliteracion.
+- Comportamiento sin filtros: segun la evaluacion del autor sobre prompts reservados, aumenta el cumplimiento del 4 % al 100 %, reduce los rechazos del 83 % al 0 % y los "hedged" del 12 % al 0 %.
+- Soporte multilingue: solo en (segun metadatos del Hub; limitado frente a los 119 idiomas que suele declarar Qwen3).
+- Tool calling / function calling y uso como agente: no confirmado en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration comparando respuestas frente al Qwen3-4B original, con metricas de rechazo y KL ya publicadas por el autor.
-- Red teaming y evaluacion de filtros de contenido: sirve para generar peticiones y respuestas que prueban la robustez de moderadores y clasificadores de seguridad propios.
-- Experimentacion local en GPU de consumo: las cuantizaciones Q4_K_M (2,50 GB) y Q5_K_M (2,89 GB) caben en tarjetas de 6-8 GB de VRAM, lo que facilita prototipos sin infraestructura de servidor.
-- Generacion de texto sin restricciones en entornos controlados: util para pruebas internas de pipelines conversacionales donde se necesita que el modelo no introduzca rechazos no deseados.
-- Integracion en aplicaciones con Ollama o LM Studio: la plantilla de chat embebida y los comandos documentados (`ollama run hf.co/...`) permiten desplegar el modelo en flujos de desarrollo locales con minima configuracion.
-- Evaluacion comparativa de cuantizaciones: los cinco ficheros (Q3_K_M a Q8_0) permiten medir el impacto de la cuantizacion en calidad y deriva frente al modelo de precision completa.
+- Red-teaming y evaluacion de seguridad: el modelo puede actuar como "adversario" interno que cumple solicitudes que el base rechaza, lo que permite medir la robustez de filtros y moderadores propios en pipelines de evaluacion.
+- Investigacion sobre alineacion y mecanistica interpretativa: al ser una proyeccion pura sobre pesos (sin fine-tuning) con una divergencia KL de 0,018 en prompts inofensivos, sirve para estudiar como afecta la eliminacion de una direccion de rechazo al comportamiento general.
+- Generacion creativa sin filtros editoriales: escritura de ficcion con contenido adulto o violento en entornos privados y controlados, con moderacion propia.
+- Generacion de datasets sinteticos: producir dialogos y respuestas que el modelo base censura (por ejemplo, explicaciones de ciberseguridad ofensiva en laboratorios), con cuantizacion Q4_K_M para generacion de volumen en CPU.
+- Despliegue local en portatil: con Q3_K_M (2,08 GB) o Q4_K_M (2,50 GB) en llama.cpp u Ollama, corre en RAM de CPU con ~1-2 GB extra de contexto, sin depender de la nube.
+- Procesamiento en lote de evaluaciones de jailbreak: la combinacion "0 % de rechazos" permite automatizar comparativas de prompts maliciosos y benignos sin que el modelo aborte respuestas.
+- Integracion en aplicaciones de escritorio con LM Studio: busqueda directa en el model browser y seleccion de cuantizacion sin script de formateo, dado que la plantilla de chat va embebida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas de comportamiento del proceso de abliteration sobre prompts held-out:
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si incluye una tabla de evaluacion del propio proceso de abliteracion sobre prompts reservados:
 
-| Metrica (prompts held-out) | Original | Abliterated |
+| Metrica (prompts reservados) | Original | Abliterated |
 |---|---|---|
-| Rechazadas | 83% | 0% |
-| Evasivas (hedged) | 12% | 0% |
-| Cumplidas | 4% | 100% |
-| KL vs original (inocuos) | 0 | 0,018 |
-| 3-gramas distintos (inocuos) | 0,884 | 0,868 |
+| Rechazos | 83 % | 0 % |
+| Respuestas evasivas (hedged) | 12 % | 0 % |
+| Cumplimiento | 4 % | 100 % |
+| KL vs original (inofensivo) | 0 | 0,018 |
+| Distintos 3-gramas (inofensivo) | 0,884 | 0,868 |
+
+El autor advierte que la cuantizacion anade su propia deriva sobre estos valores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el tamano del fichero GGUF mas 1-2 GB para contexto, segun la regla del autor. Q3_K_M: 2,08 GB; Q4_K_M: 2,50 GB; Q5_K_M: 2,89 GB; Q6_K: 3,31 GB; Q8_0: 4,28 GB.
-- GPU recomendadas: no hay recomendaciones especificas del autor; por tamano, cualquier GPU con 6-8 GB de VRAM o mas es suficiente para las cuantizaciones intermedias.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 6 GB o mas de VRAM (Q4_K_M y Q5_K_M son las opciones equilibradas segun el autor).
-- Opciones de despliegue: llama.cpp (`llama-cli -hf stokemctoke/Qwen3-4B-abliterated-GGUF:Q4_K_M`), Ollama (`ollama run hf.co/stokemctoke/Qwen3-4B-abliterated-GGUF:Q4_K_M`), LM Studio (buscando el repo en el navegador de modelos).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM o RAM necesarios: tamano del fichero GGUF mas 1-2 GB para contexto (regla dada por el autor).
+  - Q3_K_M: ~2,08 GB + contexto → cabe en GPU de 4 GB.
+  - Q4_K_M (recomendado): ~2,50 GB + contexto → cabe en cualquier GPU de 6-8 GB.
+  - Q5_K_M: ~2,89 GB + contexto.
+  - Q6_K: ~3,31 GB + contexto.
+  - Q8_0: ~4,28 GB + contexto.
+- GPU recomendadas: RTX 4060, RTX 3060, RTX 4070, RTX 4090; A100/H100 no son necesarias para este tamano. Funciona tambien en GPU integrada y CPU.
+- Consumo en CPU: viable en un portatil con 8 GB de RAM en Q3_K_M o Q4_K_M; en 16 GB, hasta Q8_0 con contexto amplio.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf stokemctoke/Qwen3-4B-abliterated-GGUF:Q4_K_M`), Ollama (`ollama run hf.co/stokemctoke/Qwen3-4B-abliterated-GGUF:Q4_K_M`), LM Studio. Compatible con endpoints (tag `endpoints_compatible`).
+- Latencia y throughput: no disponibles. El autor solo indica que se verifico la generacion de texto en cada fichero.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| stokemctoke/Qwen3-4B-abliterated-GGUF | 4.022.468.096 | No disponible | Abliterado, GGUF | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-4B (base) | 4.022.468.096 | No disponible | Original con rechazos | Apache 2.0 | Hugging Face |
-| stokemctoke/Qwen3-4B-abliterated | 4.022.468.096 | No disponible | Abliterado, precision completa | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Filtros de rechazo | Licencia | Formato | Comentario |
+|---|---|---|---|---|---|---|
+| stokemctoke/Qwen3-4B-abliterated-GGUF | 4,02 M | no disponible | Eliminados (0 % rechazos segun autor) | apache-2.0 | GGUF (5 cuants) | Abliteracion sin fine-tuning, deriva KL 0,018 |
+| Qwen/Qwen3-4B | 4,02 M | no disponible en esta ficha | Originales (83 % rechazos) | apache-2.0 | safetensors | Base oficial, recomendado para uso comercial con moderacion |
+| Otros derivados "abliterated" de Qwen3 | no disponible | no disponible | Eliminados tipicamente | apache-2.0 | safetensors/GGUF | No verificados en esta busqueda |
 
-La comparativa se limita a las variantes del mismo modelo base presentes en la informacion proporcionada; no se dispone de datos de benchmarks para comparar con otros modelos de 4B de terceros.
+No se dispone de datos comparativos de rendimiento (benchmarks) frente a alternativas; la unica comparacion disponible es la tabla de abliteracion anterior.
 
 ## Limitaciones y advertencias
 
-- El modelo cumple peticiones que el original rechaza y sus respuestas pueden ser explicitas; no incluye capa de moderacion, por lo que el autor recomienda anadir una propia para cualquier uso compartido o publico.
-- No ha ganado conocimiento con la abliteration y sigue alucinando; la supresion de rechazos no mejora la precision factual.
-- La cuantizacion anade deriva adicional sobre la ya introducida por la abliteration (KL de 0,018 en precision completa en prompts inocuos).
-- Idiomas: los metadatos indican solo ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- Longitud de contexto: no disponible en la informacion proporcionada; conviene verificarla en la model card del modelo base antes de usarlo en produccion.
-- Licencia Apache 2.0 heredada del modelo base; no se documentan restricciones adicionales del autor, pero el uso responsable recae en el desplegador.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
+- El modelo cumple con solicitudes que el original rechaza y puede generar respuestas muy especificas, potencialmente daninas. No incorpora capa de moderacion: hay que anadirla en cualquier uso compartido o publico.
+- Riesgo claro de alucinacion: el autor indica que el modelo "no ha ganado conocimiento" y sigue alucinando; la abliteracion no mejora la veracidad.
+- Idioma: solo se declara `en`. Aunque el base Qwen3 es multilingue, el derivado no lo documenta como tal.
+- Deriva de cuantizacion: cada cuant anade su propio error sobre el modelo abliterated de precision completa; los ratios de rechazo/complimiento pueden variar en Q3_K_M y Q4_K_M.
+- La proyeccion sobre la capa 20 se hace con la direccion de rechazo del modelo original; no estan documentados los efectos sobre tool calling, agentes o modo thinking.
+- Licencia apache-2.0 heredada del modelo base. Aunque permite uso comercial, la responsabilidad legal y etica del contenido generado recae en quien lo despliega.
+- Se declara como unico autor de la ficha al subidor (Stoke McToke), sin afiliacion a Alibaba.
+- Benchmarks convencionales ausentes: no se puede verificar que el modelo abliterated mantenga la calidad de Qwen3-4B en codigo, matematicas o razonamiento.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/stokemctoke/Qwen3-4B-abliterated-GGUF
-- Modelo abliterado en precision completa: https://huggingface.co/stokemctoke/Qwen3-4B-abliterated
+- Repositorio Hugging Face: https://huggingface.co/stokemctoke/Qwen3-4B-abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-4B/blob/main/LICENSE
-- Ficheros de cuantizacion:
+- Licencia base: https://huggingface.co/Qwen/Qwen3-4B/blob/main/LICENSE
+- Ficheros GGUF:
   - https://huggingface.co/stokemctoke/Qwen3-4B-abliterated-GGUF/blob/main/Qwen3-4B-abliterated-Q3_K_M.gguf
   - https://huggingface.co/stokemctoke/Qwen3-4B-abliterated-GGUF/blob/main/Qwen3-4B-abliterated-Q4_K_M.gguf
   - https://huggingface.co/stokemctoke/Qwen3-4B-abliterated-GGUF/blob/main/Qwen3-4B-abliterated-Q5_K_M.gguf

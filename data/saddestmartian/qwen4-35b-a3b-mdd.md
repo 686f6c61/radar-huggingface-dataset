@@ -2,114 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MDD es un paquete de ejecución en runtime para GPU Blackwell (sm_120a) distribuido por el usuario saddestmartian bajo el formato `.jane` de la herramienta Phylotic. No se trata de un modelo entrenado desde cero, sino de un empaquetado optimizado del modelo base Qwen/Qwen4-35B-A3B (35.000 millones de parámetros totales, arquitectura MoE con 3.000 millones activos), derivado a su vez de Qwen4-35B-A3B-Abliterated-v3 con licencia Apache-2.0.
+Qwen4-35B-A3B-MDD es un paquete de ejecución (contenedor `.jane`) publicado por saddestmartian para el runtime Phylotic, orientado a inferencia de un solo GPU en arquitecturas Blackwell (`sm_120a`, como la RTX 5090). No es un modelo entrenado desde cero: empaqueta los pesos de un transformer derivado de Qwen/Qwen4-35B-A3B (vía la variante `Qwen4-35B-A3B-Abliterated-v3`, Apache-2.0) en precisión mixta NVFP4 + FP8, junto con embeddings PLE en DFloat11 sin pérdida.
 
-El paquete combina pesos en precisión mixta NVFP4 + FP8, una tabla de embeddings por capa (PLE) comprimida de forma sin pérdidas con DFloat11 y gestión de caché KV configurable, que va desde 512K tokens con K8V8 (por defecto) hasta un máximo de 1M de tokens mediante K4V4 con cola rodante en FP16. Incorpora además un borrador especulativo propio, el 5L DMTP B=16, con decodificación exacta (TVD=0) y un presupuesto de 24 GB de VRAM para alcanzar el contexto completo de 1M tokens en una sola GPU de consumo.
+Su relevancia está en la gestión de contexto y la velocidad de decodificación: el bundle implementa tres modos de KV cache (512K K8V8 sin pérdida por defecto, 1M K4V4 con cola rodante FP16 y 2,09M en modo DEFECT Track 2) y un borrador especulativo propio de 5 capas (`5L DMTP B=16`) con TVD=0. Según la model card, sobre una única RTX 5090 de 32 GB alcanza 1.058–1.213 tokens/s en decodificación especulativa exacta y 30,41 GiB de pico de VRAM con 2.089.689 tokens de contexto.
 
-Es relevante para desarrolladores que trabajen en despliegues de contexto largo en hardware consumer Blackwell (RTX 5090), ya que promete más de 1.000 tokens por segundo en decodificación especulativa, prefill de alrededor de 60.000 tokens por segundo a 64K y un TTFT en caché de entre 4,5 y 7,8 ms. Sin embargo, el proyecto es muy reciente (creado el 17 de diciembre de 2026, con 0 descargas y 0 likes) y sus resultados provienen únicamente de la documentación del autor, sin verificación independiente.
+El repositorio ocupa 38,2 GB y consta de tres artefactos verificados: el contenedor `.jane` (19,559 GiB), la tabla PLE DF11 (16,048 GiB) y el tokenizador (0,012 GiB). Tanto autor como repositorio tienen 0 descargas y 0 likes en el momento de redactar esta ficha, por lo que se trata de un artefacto experimental recién publicado (17 de diciembre de 2026).
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (inferido del sufijo A3B del modelo base; detalles no disponibles) |
-| Parámetros totales | 35.000 millones (según el nombre del modelo base Qwen4-35B-A3B) |
-| Parámetros activos | 3.000 millones (según el sufijo A3B del modelo base) |
-| Longitud de contexto | Hasta 1M de tokens (512K con K8V8 por defecto; 768K–1M con K4V4 + Rolling FP16 Tail) |
-| Tipos de cuantización | NVFP4 + FP8 en pesos; K8V8 y K4V4 en caché KV; FP16 en la cola rodante; DFloat11 para la tabla PLE |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Contenedor propietario `.jane` (19,559 GiB) + tabla PLE `.bin` en DFloat11 (16,048 GiB) + `tokenizer.json` |
-
-Datos de empaquetado adicionales:
-
-| Archivo | Tamaño | SHA-256 |
-|---|---|---|
-| `qwen4-35b-a3b-mdd.jane` | 19,559 GiB | `137d293e3df71a973a1bea5bd1dfbe2c7e468ce0fe7618e64a06a4fbea9a78e8` |
-| `qwen4-35b-a3b-mdd-ple-df11.bin` | 16,048 GiB | `5acfd3a44635df16d2ac34aa5c22907b07b5cfdcad5946815934360ad638f525` |
-| `tokenizer.json` | 0,012 GiB | `acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e` |
+| Arquitectura | Transformer Mixture-of-Experts (base Qwen4-35B-A3B); runtime bundle con pesos NVFP4 + FP8 y embebidos PLE en DFloat11 |
+| Parametros totales | 35B (según nombre del modelo; no se detalla desglose) |
+| Parametros activos | 3B (según nombre del modelo; no se detalla desglose) |
+| Longitud de contexto | 512K por defecto (K8V8); 1M (K4V4 + Rolling FP16 Tail); 2,09M en modo DEFECT Track 2 |
+| Tipos de cuantizacion | NVFP4 + FP8 (pesos); KV cache K8V8 y K4V4; DFloat11 en embeddings PLE |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.jane` (contenedor propio de Phylotic) + `ple-df11.bin` + `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura del base Qwen/Qwen4-35B-A3B, un transformer de tipo mixture-of-experts con 35.000 millones de parámetros totales y 3.000 millones activos por token, según indica el nombre del checkpoint. Los pesos del transformer objetivo están empaquetados en NVFP4 + FP8 a partir de Qwen4-35B-A3B-Abliterated-v3 (Apache-2.0), una variante independiente del modelo Qwen4 de Qwen que no se distribuye oficialmente en la información disponible.
+El modelo subyacente es un transformer MoE de Qwen (Qwen/Qwen4-35B-A3B), empaquetado por el autor en una variante "abliterated" v3 y comprimido a NVFP4 + FP8 para kernels Blackwell (`sm_120a`). La innovación del bundle no está en el entrenamiento sino en el runtime: un contenedor cero-repack, una tabla PLE (per-layer embeddings) en DFloat11 bit-exacta sin pérdida, y un borrador especulativo on-policy de 5 capas y 16 niveles (`5L DMTP B=16`) con distribución de salida idéntica a la del modelo objetivo (TVD=0).
 
-Sobre ese base, el autor añade componentes propios del runtime Phylotic: un contenedor `.jane` sin reprecintado (zero-repack) que agrupa pesos y configuración de ejecución; una tabla PLE (per-layer embeddings) sin pérdidas comprimida con DFloat11 de 16,048 GiB; un gestor de caché KV configurable con K8V8 por defecto (etiquetado como sin pérdidas), K4V4 para 768K–1M de contexto y una cola rodante en FP16; y un borrador especulativo on-policy de 5 capas, DMTP con tamaño de lote B=16, que produce muestras exactas (TVD=0) para decodificación especulativa. No se documenta información sobre el conjunto de datos de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; el término "Abliterated" sugiere un proceso de modificación de comportamiento sobre el modelo base, pero no se detalla.
+La gestión de contexto se apoya en tres tracks de KV: K8V8 a 512K (sin pérdida, valor por defecto para el preset de 32 GB), K4V4 más una cola rodante en FP16 hasta 1M, y el modo DEFECT Track 2 hasta 2.089.689 tokens con residencia completa en GPU. También incorpora un gate dinámico Loop-2 por token (`--loop-gate`) y continuous batching hasta `c=64`. No se detallan datos de preentrenamiento, número de tokens, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto con contexto largo: hasta 512K tokens por defecto y 1M con K4V4 + Rolling FP16 Tail.
-- Decodificación especulativa exacta mediante el borrador 5L DMTP B=16 (TVD=0), incluida la edición de código (3.228,7 tokens por segundo con SAM K=63 según el autor).
-- Recuperación de agujas (needle-in-a-haystack) a 1M de contexto: 3/3 aciertos según los resultados publicados.
-- Prefill con caché de prefijo: TTFT de 4,5–7,8 ms con el 100% de la caché caliente.
-- Ejecución en una sola GPU consumer Blackwell (sm_120a, RTX 5090) con un presupuesto de 24 GB.
-- Cuantización NVFP4 + FP8 para reducir el peso de los pesos en memoria.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
-- Modo de razonamiento (thinking): no disponible en la información proporcionada.
+- Generación de texto autoregresiva con decodificación especulativa exacta (TVD=0) mediante borrador DMTP de 5 capas.
+- Razonamiento de largo alcance y recuperación de agujas en contexto muy extenso: la model card reporta 11/11 aciertos en pruebas needle de 1K a 2,09M tokens.
+- Continuous batching hasta 64 peticiones simultáneas con decodificación en streaming.
+- Gestión de prefijos en caliente (warm prefix TTFT de 2,7–4,4 ms en dos turnos), apto para diálogo multi-turno.
+- Modo de contexto extensible hasta 2,09M tokens íntegramente en GPU (preset `--preset 2m`).
+- Gate dinámico Loop-2 para controlar el coste computacional por token.
+- Soporte de tool calling / agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo thinking explícito y modalidades vision/audio: no disponibles.
 
 ## Casos de uso
 
-- Asistentes con contexto largo en una sola RTX 5090: el paquete permite mantener hasta 512K tokens en K8V8 y 1M en K4V4 dentro de 24 GB de VRAM, lo que habilita conversaciones y análisis sobre repositorios o documentos extensos sin necesidad de clústeres ni GPUs de datacenter.
-- Edición de código a velocidad interactiva: la decodificación especulativa con el borrador 5L DMTP B=16 alcanza 3.228,7 tokens por segundo en ediciones de código (SAM K=63), una cifra adecuada para bucles de revisión de parches o generación de diffs en herramientas de desarrollo local.
-- Procesado de documentos extensos con prefill rápido: con 61.244 tokens por segundo a 64K y 47.177 tokens por segundo a 1M (21,8 s para un contexto completo), resulta utilizable para ingerir contratos, informes o bases de conocimiento en una sola pasada.
-- Extracción de información con caché de prefijo: el TTFT de 4,5–7,8 ms con caché caliente del 100% favorece patrones de consulta repetida sobre el mismo documento, como preguntas encadenadas sobre un mismo expediente.
-- Búsqueda de agujas a 1M: la prueba de recuperación (3/3 needles PASS) lo hace apto para sistemas de pregunta-respuesta sobre corpus muy grandes cuando no se dispone de bases vectoriales.
-- Evaluación de modelos con presupuesto de memoria reducido: sirve como entorno de pruebas para comparar configuraciones de cuantización de caché KV (K8V8 frente a K4V4) sobre el mismo modelo base, midiendo el impacto en calidad con el ledger de 154 elementos.
+- Análisis de repositorios y documentos largos: con 2,09M tokens de contexto gestionados por DEFECT Track 2, caben bases de código completas o expedientes extensos y el modelo puede responder preguntas sobre cualquier parte del texto (needles verificados 11/11 hasta 2,09M).
+- Agentes de programación multi-turno: el TTFT en caliente de 2,7–4,4 ms y el descodificador especulativo (1.058–1.213 t/s) mantienen la latencia baja entre pasos de agente sobre una única GPU.
+- Edición de código masiva: la card reporta 4.067 t/s con `SAM K=63` en edición de código, adecuado para tareas de refactor de ficheros completos.
+- Servicio de chat con batching: continuous batching hasta `c=64` alcanzando 3.439,1 tokens/s end-to-end y 3.572,8 en estado estacionario con 25,65 GiB de VRAM, permite atender decenas de sesiones simultáneas en una RTX 5090.
+- Recuperación documental de tipo RAG con contexto completo: en lugar de fragmentar en chunks, se pueden introducir manuales o informes de cientos de miles de tokens y consultar resultados con K8V8 por defecto sin pérdida.
+- Evaluación de técnicas de cuantización KV: las tres modes (K8V8, K4V4 y DEFECT) con resultados de calidad comparativos sirven para estudiar el impacto de la cuantización de caché (85,1 % frente a 83,8 % en un ledger de 154 ítems).
+- Prototipado de inferencia en Blackwell: el preset 2m consume 30,41 GiB pico en una sola RTX 5090, útil para desarrolladores que experimentan con `sm_120a` sin clúster multi-GPU.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes los publica el autor del paquete y corresponden a una RTX 5090 con `--loop-depth 1` y `c=1`:
+Datos publicados por el autor sobre una RTX 5090 de 32 GB con Phylotic v3:
 
-| Métrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Decodificación especulativa sin caché (media / mediana) | 1.053,4 / 1.048,6 tokens por segundo; pico de 1.439,5; 4,64 ms por token con 5L DMTP B=16 |
-| Edición de código (SAM K=63) | 3.228,7 tokens por segundo |
-| Decodificación simple (T=1) | 420,1 tokens por segundo |
-| 1M de contexto en K4V4 | 458–483 tokens por segundo; 3/3 needles PASS |
-| Prefill en frío a 64K | 61.244 tokens por segundo |
-| Prefill en frío a 256K | 56,9K tokens por segundo |
-| Prefill en frío a 512K | 53,0K tokens por segundo |
-| Prefill en frío a 1M en K4V4 | 47.177 tokens por segundo (21,8 s) |
-| TTFT con prefijo caliente | 4,5–7,8 ms de 1K a 1M (100% en caché) |
-| Calidad, ledger de 154 elementos, K8V8 | 131/154 (85,1%); 98/114 en el subconjunto |
-| Calidad, ledger de 154 elementos, K4V4 | 123/154 (79,9%); 94/114 en el subconjunto |
+| Decodificacion especulativa exacta (TVD=0) | 1.058–1.213 t/s; pico 1.464 t/s (`5L DMTP B=16`) |
+| Edicion de codigo (`SAM K=63`) | 4.067 t/s |
+| Decodificacion sin especulacion (`T=1`) | 416,6 t/s |
+| Loop-2 Gate | 410,1 t/s plano; 843,4 t/s con DMTP |
+| Contexto 512K K8V8 | 851,0 t/s media; 1.128,9 t/s maxima (4,93 ms/req) |
+| Contexto 1M K4V4 | 600,8–758,9 t/s (5,10 ms/req) |
+| Contexto 2,09M DEFECT | 651,5 t/s media; 824,1 t/s maxima (5,81 ms/req, 30,41 GiB pico) |
+| Prefill en frio | 66,1K t/s a 64K y 128K; 64,1K a 256K; 61,0K a 512K; 49,4–53,5K a 1M; 36,1K a 2,09M |
+| TTFT en caliente (2 turnos) | 2,7–4,4 ms |
+| TTFT multi-turno agentico | 46,8–58,9 ms (1K–128K); 66,1 ms (512K); 86,7–96,7 ms (1M); 156,4 ms (2,09M) |
+| Batching continuo | c=2: 733,5 E2E; c=8: 1.888,9 estables; c=64: 3.439,1 E2E / 3.572,8 estables |
+| Calidad (ledger 154 items) | 131/154 (85,1 %) con K8V8; 129/154 (83,8 %) con K4V4 + Rolling FP16 Tail |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Tampoco se han publicado comparativas frente a modelos similares en dicha información.
+No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: aproximadamente 24 GB para el contexto completo de 1M con K4V4 + Rolling FP16 Tail, según el autor; 19,559 GiB de pesos más 16,048 GiB de tabla PLE en disco (la PLE puede residir en memoria gestionada o mapeada, no se detalla).
-- GPU objetivo: Blackwell con capacidad de cómputo sm_120a y soporte NVFP4, es decir, RTX 5090 (el autor verifica resultados en 1× RTX 5090).
-- GPUs de datacenter: A100 y H100 no están indicadas en la documentación; el paquete está orientado a sm_120a, por lo que no se garantiza la ejecución en Ampere, Hopper ni en anteriores arquitecturas consumer.
-- Opciones de despliegue: únicamente la herramienta propia Phylotic (`pip install -e ".[hf]"`, `phylotic pull`, `phylotic run --preset 32gb --open-ui`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `.jane` es propietario, por lo que estos motores no son compatibles a priori.
-- Latencia y throughput: 4,64 ms por token en decodificación especulativa, 1.053,4 tokens por segundo de media, 3.228,7 tokens por segundo en edición de código y TTFT de 4,5–7,8 ms con caché caliente, todo en RTX 5090.
+- VRAM estimada: ~30,4 GiB en modo DEFECT 2,09M; ~25,65 GiB con batching a c=64; el preset por defecto (512K K8V8) está pensado para una GPU de 32 GB. Los pesos suman 19,559 GiB (`.jane`) y los embebidos PLE 16,048 GiB (DF11), pero el autor declara que caben dentro de los 32 GB en el preset indicado.
+- GPU recomendadas: RTX 5090 (32 GB) es el objetivo declarado (arquitectura Blackwell, `sm_120a`); no se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo sí, específicamente en RTX 5090; no se dan datos para GPUs con menos de 32 GB.
+- Despliegue: runtime propio Phylotic (`phylotic pull`, `phylotic run --preset 32gb|1m|2m --open-ui`); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: los de la tabla de benchmarks; TTFT en caliente de 2,7–4,4 ms y hasta 3.572,8 t/s con c=64 en estado estacionario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad / formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Despliegue | Rendimiento documentado |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MDD | 35B totales / 3B activos | Hasta 1M | Apache-2.0 | Repo HF, contenedor `.jane` propietario, runtime Phylotic | Resultados solo del autor; orientado a RTX 5090 |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible | Repo HF original | Pesos estándar; no requiere runtime propietario |
-| Qwen4-35B-A3B-Abliterated-v3 | 35B totales / 3B activos | No disponible | Apache-2.0 | Repo HF (variante de terceros) | Origen de los pesos empaquetados en este paquete |
-| Qwen4-35B-A3B-MDD-DMTP (borrador) | No disponible | No disponible | No disponible | Repo HF del mismo autor | Borrador especulativo 5L DMTP B=16 |
+| Qwen4-35B-A3B-MDD | 35B totales / 3B activos (según nombre) | 512K / 1M / 2,09M | Apache-2.0 | Phylotic (`.jane`) | 1.058–1.213 t/s especulativo; benchmark estándar no disponible |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B (según nombre) | no disponible | Apache-2.0 | ecosistema estándar (safetensors) | no disponible |
+| Qwen4-35B-A3B-Abliterated-v3 | 35B / 3B (según nombre) | no disponible | Apache-2.0 | ecosistema estándar | no disponible |
+| Qwen4-35B-A3B-MDD-DMTP | no disponible | no disponible | no disponible | Phylotic | borrador DMTP publicado aparte; no se ofrecen cifras |
+
+No se dispone de alternativas equivalentes de la categoría con datos comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Resultados sin verificación independiente: las cifras de throughput, prefill y calidad provienen únicamente de la model card del autor; el repositorio tiene 0 descargas y 0 likes y fue creado cuatro días antes de esta ficha.
-- Dependencia total de un runtime propietario: el formato `.jane` y la herramienta Phylotic son necesarios para ejecutar el modelo; no hay evidencias de exportación a GGUF, safetensors estándar ni integración con vLLM o llama.cpp.
-- Restricción de hardware: los pesos están empaquetados para sm_120a con NVFP4, por lo que no se espera compatibilidad con GPUs Ampere, Hopper o consumer anteriores.
-- Degradación de calidad con K4V4: el ledger de 154 elementos cae de 85,1% (K8V8) a 79,9% (K4V4), una diferencia de 5,2 puntos porcentuales que conviene tener en cuenta si se extiende el contexto a 1M.
-- Base modificada: los pesos proceden de una variante independiente "Abliterated", no del Qwen4 oficial; los efectos de ese proceso sobre sesgos, seguridad y capacidades multilingües no están documentados.
-- Idiomas no especificados: no se indica qué idiomas soporta el modelo ni su calidad en castellano.
-- Riesgo de alucinación: no documentado; el único indicador es la prueba de agujas a 1M (3/3 PASS), insuficiente para caracterizar el comportamiento en producción.
-- Licencia Apache-2.0: permite uso comercial con atribución, pero conviene revisar las obligaciones del modelo base Qwen4 y del derivado Abliterated que no se detallan aquí.
-- Soporte de tool calling y agentes: no confirmado, lo que limita su uso directo en pipelines de orquestación.
+- Repositorio experimental: 0 descargas y 0 likes, publicado pocos días antes de esta ficha; no hay validación independiente de los resultados reportados.
+- Requiere hardware Blackwell específico (`sm_120a`): no se documenta compatibilidad con GPUs anteriores (A100, H100, RTX 4090), lo que limita su portabilidad.
+- Dependencia del runtime propietario Phylotic: el formato `.jane` y los borradores DMTP no son estándar y no se menciona exportación a GGUF, safetensors ni integración con vLLM.
+- El modelo objetivo procede de una variante "abliterated", técnica que suele alterar la alineación y la distribución de seguridad; puede aumentar la probabilidad de respuestas no deseadas.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no cuantificado; la calidad se mide en un ledger interno de 154 ítems (85,1 % con K8V8), no en benchmarks públicos.
+- Idiomas soportados: no disponible, por lo que no se puede garantizar cobertura multilingüe.
+- La decodificación especulativa viene ligada a los artefactos DMTP del autor; la exactitud (TVD=0) se afirma de forma autoinformada.
+- Licencia Apache-2.0 en la metadata del repositorio: permite uso comercial, pero conviene verificar la cadena de licencias de los pesos base y de la variante abliterated.
+- Tamaño del repositorio (38,2 GB): el despliegue exige disco y ancho de banda considerables además de la VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/saddestmartian/Qwen4-35B-A3B-MDD
-- Repositorio Phylotic: https://github.com/saddestmartian/phylotic
-- Borrador especulativo DMTP: https://huggingface.co/saddestmartian/Qwen4-35B-A3B-MDD-DMTP
+- Modelo en Hugging Face: https://huggingface.co/saddestmartian/Qwen4-35B-A3B-MDD
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo Abliterated-v3: no disponible (referenciado en la model card sin enlace directo)
+- Borrador especulativo DMTP: https://huggingface.co/saddestmartian/Qwen4-35B-A3B-MDD-DMTP
+- Repositorio del runtime Phylotic: https://github.com/saddestmartian/phylotic

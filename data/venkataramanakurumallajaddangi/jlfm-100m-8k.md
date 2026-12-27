@@ -2,99 +2,100 @@
 
 ## Resumen
 
-JLFM-100M Base es un modelo de lenguaje de 106,61 millones de parámetros entrenado desde cero por VenkataRamanaKurumallajaddangi. Combina una arquitectura híbrida que alterna bloques de convolución causal de corto alcance con doble compuerta (ShortConv) y capas de atención con consultas agrupadas (GQA con RoPE y QK-Norm), junto con FFN de tipo SwiGLU. El modelo cubre inglés, telugu, hindi y código Python con licencia permisiva.
+JLFM-100M Base es un modelo de lenguaje de 106,61 millones de parametros desarrollado por VenkataRamanaKurumallajaddangi. Se trata de un decoder de arquitectura hibrida que combina bloques ShortConv con doble compuerta causal y atencion Grouped-Query Attention (GQA) con RoPE y QK-Norm, junto con FFN SwiGLU. El modelo se ha entrenado desde cero sobre ingles, telugu, hindi y codigo Python con licencia permisiva.
 
-La relevancia de esta ficha es doble: por un lado, explora un diseño híbrido poco común a escala de 100 millones de parámetros con soporte nativo de tres idiomas y código; por otro, su estado de entrenamiento es embrionario. El autor registra el paso 500 de 2.500 de la etapa `stage2_8k`, con tan solo 32,8 millones de tokens procesados y una mejor pérdida de validación media de 2,6314. Conviene leer el resto de la ficha teniendo presente que se trata de un checkpoint intermedio de investigación, no de un modelo listo para producción.
+El modelo resuelve el problema del modelado de lenguaje multilingue de bajo coste computacional para lenguas indias poco representadas (telugu e hindi) combinadas con ingles y codigo. Su relevancia ahora reside en que es un checkpoint base completamente abierto (licencia MIT, pesos en formato PyTorch) entrenado con un tokenizer propio de 32K, lo que permite experimentacion y fine-tuning en entornos con recursos limitados.
 
-El tamaño del repositorio es de 1,7 GB e incluye pesos, checkpoints reanudables, caché de validación y registros de métricas y muestras. La ventana de contexto declarada es de 8.192 tokens con extensión RoPE en modo YaRN.
+Con 106,61M de parametros con pesos atados y una ventana de contexto de 8.192 tokens, el modelo se posiciona en la categoria de modelos pequenos orientados a pretraining reproducible. El entrenamiento alcanzo el paso 2.500 de la etapa `stage2_8k`, con 163,8M de tokens vistos y una perdida media de validacion de 2,5933.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: bloques ShortConv con doble compuerta causal + GQA con RoPE y QK-Norm, FFN SwiGLU |
-| Parametros totales | 106,61 M (con pesos atados) |
+| Arquitectura | Decoder hibrido: ShortConv (doble compuerta causal) en capas `[0, 1, 3, 4, 6, 7, 9, 10]` y GQA en capas `[2, 5, 8, 11]` |
+| Parametros totales | 106,61M (weight-tied) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (RoPE en modo YaRN, `mscale=1.2079`) |
+| Longitud de contexto | 8.192 tokens (RoPE con `rope_mode=yarn`, `mscale=1.2079`) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Inglés (en), telugu (te), hindi (hi); código Python como dominio adicional |
+| Idiomas soportados | Ingles (en), telugu (te), hindi (hi) y codigo Python |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`: `jlfm_100m_best.pt`, `jlfm_100m_latest.pt`); no hay safetensors ni GGUF publicados |
-
-Detalles de configuración adicionales: `d_model=768`, 12 capas, 12 cabezas de atención y 3 cabezas KV; capas con GQA en los índices [2, 5, 8, 11] y ShortConv en el resto; vocabulario de 32.768 tokens con el tokenizador `VenkataRamanaKurumallajaddangi/jlfm-32k-tokenizer`.
+| Formato de pesos | PyTorch (`.pt`): `jlfm_100m_best.pt` y `jlfm_100m_latest.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder autorregresivo que alterna capas de atención y capas convolucionales. Las capas con GQA aplican RoPE y normalización QK, mientras que el resto utiliza bloques ShortConv con doble compuerta causal, un mecanismo que combina convoluciones locales con compuertas aprendidas para modelar contexto próximo sin el coste cuadrático de la atención. Las FFN emplean SwiGLU. El diseño apunta a reducir el coste de atención en secuencias largas manteniendo la capacidad de recuperación de contexto a través de las cuatro capas GQA.
+El modelo utiliza una arquitectura de decoder hibrida con `d_model=768`, `num_layers=12`, `num_heads=12`, `num_kv_heads=3` y `vocab_size=32.768`. Las capas alternan de forma no uniforme entre ShortConv (bloques convolucionales causales con doble compuerta) y Grouped-Query Attention con RoPE y QK-Norm, situandose la atencion en las capas 2, 5, 8 y 11. Los FFN emplean activacion SwiGLU. El modelo usa pesos atados entre la matriz de embedding y la cabeza de salida, lo que reduce el conteo de parametros hasta los 106,61M.
 
-El entrenamiento se realiza desde cero en DDP con dos procesos (`world size = 2`) y una semilla de flujo fija (`20261231`, `shuffle_buffer=2000`). En el paso 500 de la etapa `stage2_8k` se habían consumido 32,8 millones de tokens, con pérdidas de validación por dominio de 3,1837 en inglés, 3,1942 en telugu, 2,8680 en hindi y 1,2795 en código. Las pérdidas por cubetas de posición son 2,6516 (0-1K) y 2,6285 (1K-fin). No se informa de datos sobre volumen total del corpus, composición exacta del dataset ni uso de RLHF o DPO.
+El entrenamiento se realizo desde cero con el tokenizer propio `jlfm-32k-tokenizer` (32K de vocabulario), sobre datos de ingles, telugu, hindi y Python permisivamente licenciado. Se alcanzo el paso 2.500 de 2.500 de la etapa `stage2_8k`, con 163,8M de tokens procesados, `shuffle_buffer=2000`, semilla `20261231` y DDP de tamano de mundo 2. La mejor perdida media de validacion fue 2,5933. Las perdidas por dominio en el ultimo registro son: ingles 3,1447, telugu 3,1533, hindi 2,8297 y codigo 1,2456. Por buckets de posicion: 0-1K obtiene 2,6197 y 1K-end obtiene 2,5895. La model card no informa de etapas de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en inglés, telugu e hindi con etiquetas de idioma (`<|en|>`, `<|te|>`, `<|hi|>`) y etiqueta de código (`<|code|>`).
-- Generación y continuación de código Python, incluida la continuación de firmas de funciones y docstrings.
-- Modelado de contexto de hasta 8.192 tokens mediante RoPE en modo YaRN.
-- Capacidad multilingüe limitada a tres idiomas entrenados.
-- Soporte de tool calling o function calling: no disponible.
+- Generacion de texto en ingles, telugu e hindi mediante prefijos de idioma (`<|en|>`, `<|te|>`, `<|hi|>`).
+- Generacion de codigo Python mediante el prefijo `<|code|>`, con soporte para docstrings y estructura de funciones.
+- Modelado de lenguaje autorregresivo base, apto como punto de partida para fine-tuning.
+- Contexto largo de hasta 8.192 tokens gracias a RoPE con escalado YaRN.
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento explícito (etiquetas think), visión o audio: no disponible en la información publicada.
+- Capacidades multilingues limitadas a los tres idiomas y codigo declarados.
+- Capacidad especial: no disponible (no hay modo thinking ni vision/audio).
 
 ## Casos de uso
 
-- Investigación de arquitecturas híbridas: el repositorio incluye checkpoints reanudables (`jlfm_100m_latest.pt`) con estado de optimizador y RNG, lo que permite reproducir y continuar el entrenamiento para estudiar el compromiso entre capas ShortConv y GQA.
-- Experimentos de escalado de contexto: el modo YaRN con `mscale=1.2079` y las pérdidas por cubetas de posición permiten analizar el comportamiento degradado o no a partir de 1.000 tokens en modelos pequeños.
-- Tokenización multilingüe para lenguas indias: el tokenizador de 32.768 tokens asociado sirve como base para pipelines de preprocesado en telugu e hindi en proyectos con presupuesto computacional reducido.
-- Educación sobre modelos de lenguaje: por su tamaño reducido y su arquitectura poco convencional, es útil para enseñar cómo se entrenan modelos desde cero, incluyendo evaluación por dominio.
-- Prototipado de continuaciones de Python en entornos de bajo recursos, siempre que se asuma la baja calidad actual y se validen las salidas manualmente.
-- Línea base de ablación: puede servir como referencia interna frente a arquitecturas puramente transformer del mismo número de parámetros para medir el efecto de ShortConv.
+- Fine-tuning para asistencia en telugu: el modelo dispone de perdida de validacion especifica en telugu (3,1533) y un tokenizer de 32K entrenado para ese idioma, por lo que es un punto de partida economico para tareas de generacion o clasificacion en telugu.
+- Generacion de texto en hindi en entornos con recursos reducidos: el modelo alcanza 2,8297 de perdida en hindi, lo que permite desplegarlo en GPUs de consumo para prototipos de chatbots o resumenes.
+- Continuacion de codigo Python en herramientas de autocompletado: con `<|code|>` y perdida de 1,2456, es adecuado para experimentar con completado de funciones o docstrings en editores ligeros.
+- Experimentacion academica en arquitecturas hibridas: combina ShortConv y GQA de forma explicita, por lo que sirve para estudiar el impacto de mezclar convolucion gated con atencion agrupada en modelos de ~100M.
+- Pretraining reproducible: al publicarse checkpoint resumible (`jlfm_100m_latest.pt`) con optimizador, escalar y estado de RNG y stream, permite reproducir o continuar el entrenamiento en configuraciones multi-GPU.
+- Evaluacion de multilingue de bajos recursos: util como linea base en benchmarks que comparan cobertura de telugu e hindi frente a modelos de tamano similar entrenados solo en ingles.
+- Clasificacion o etiquetado de texto en ingles: el modelo produce representaciones utiles para tareas sencillas de transferencia con pocos datos, dado su formato base y contexto de 8K.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos son las pérdidas de validación del entrenamiento, que se recogen a continuación:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de rendimiento reportados son las perdidas de validacion por dominio:
 
-| Dominio | Pérdida de validación (paso 500) |
+| Dominio | Perdida de validacion |
 |---|---|
-| Inglés | 3,1837 |
-| Telugu | 3,1942 |
-| Hindi | 2,8680 |
-| Código | 1,2795 |
-| Media (best avg) | 2,6314 |
+| Ingles | 3,1447 |
+| Telugu | 3,1533 |
+| Hindi | 2,8297 |
+| Codigo Python | 1,2456 |
+| Media global | 2,5933 |
 
-| Cubeta de posición | Pérdida de validación |
+| Bucket de posicion | Perdida de validacion |
 |---|---|
-| 0-1K | 2,6516 |
-| 1K-fin | 2,6285 |
-
-No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con modelos de referencia.
+| 0-1K | 2,6197 |
+| 1K-end | 2,5895 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 106,61 M de parámetros; en FP32 (4 bytes por peso) ocupa aproximadamente 0,43 GB de pesos, más buffers de activación. Cabe con holgura en cualquier GPU con 4 GB o más.
-- En FP16/BF16 (2 bytes por peso) los pesos ocupan unos 0,21 GB; la cuantización a 8 y 4 bits no está documentada por el autor.
-- GPU recomendadas: al ser un modelo de investigación de tamaño reducido, funciona en RTX 3060, RTX 4060, RTX 4090 o incluso en CPU para pruebas puntuales. No requiere A100 ni H100.
-- Cabe en GPU consumer y en entornos de portátil con GPUs integradas, con la salvedad de que el contexto de 8.192 tokens incrementa el uso de memoria de activaciones.
-- Opciones de despliegue: los pesos se publican en formato PyTorch, de modo que la inferencia requiere cargar `jlfm_100m_best.pt` en Python con la definición de arquitectura del autor. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, поскольку no se han publicado pesos en GGUF ni safetensors.
-- Latencia y throughput estimados: no disponible; no hay mediciones publicadas.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,43 GB solo de pesos; en BF16/FP16: ~0,22 GB; en cuantizacion de 8 bits: ~0,11 GB (estimacion a partir de 106,61M de parametros, sin contar cache KV).
+- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090) es suficiente; tambien A100 o H100 para lotes grandes, aunque estan sobredimensionadas para un modelo de este tamano.
+- Cabe en GPU de consumo y en CPU: si, ampliamente; incluso en portatiles con 4-8 GB de RAM.
+- Opciones de despliegue: los pesos estan en formato PyTorch (`.pt`), por lo que la ruta directa es carga con PyTorch personalizado segun la `config.json` del repositorio. No se proporcionan conversiones a GGUF, ni soporte confirmado en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
+- Nota: la cache KV es pequena dado que solo 4 de 12 capas usan atencion; las demas son ShortConv, lo que reduce la huella en contextos largos.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas en la información disponible. Como referencia cualitativa de categoría, los modelos de tamaño similar más habituales (por ejemplo, series de 100-135 M parámetros de código abierto en inglés) suelen declarar licencias permisivas y contextos de 2K a 8K, pero no se dispone de datos del autor ni de resultados comparativos para una tabla fiable.
+No se han publicado comparativas directas en la informacion disponible. Como referencia estructural de modelos de ~100M con vocabulario 32K y arquitectura hibrida, se indica a continuacion la ausencia de datos comparativos verificados:
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| JLFM-100M Base | 106,61M | 8.192 | MIT | Hugging Face (`jlfm-100m-8k`) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: el entrenamiento se encuentra en el paso 500 de 2.500 de la etapa `stage2_8k`, con solo 32,8 millones de tokens vistos. Las pérdidas de validación (en torno a 2,6-3,2) indican un modelo muy lejos de la convergencia.
-- Muestras de calidad baja: en las propias muestras del autor se observan repeticiones, incoherencias y código Python con lógica incorrecta (por ejemplo, funciones duplicadas y condiciones contradictorias). No debe usarse en producción.
-- Riesgo elevado de alusiones y alucinación: al haber sido entrenado con un volumen muy reducido de tokens, la probabilidad de generar contenido factual incorrecto es alta.
-- Cobertura de idiomas limitada a inglés, telugu e hindi; no se garantiza calidad en otros idiomas, incluido el castellano.
-- Sesgos: no hay documentación sobre la composición del corpus ni evaluación de sesgos; los textos de muestra en hindi y telugu presentan contenido potencialmente inventado sobre entidades.
-- Restricciones de licencia: MIT permite uso comercial, modificación y redistribución con atribución y sin garantía; el autor no ofrece garantías de idoneidad.
-- Formato de pesos: no hay safetensors ni GGUF publicados, lo que obliga a cargar `torch.load` y a confiar en el código y la configuración del repositorio. Se recomienda cargar los checkpoints con `weights_only=True` y revisar el archivo antes de ejecutarlo.
-- La atención GQA se limita a las capas [2, 5, 8, 11]; el resto usa ShortConv, cuyo alcance efectivo de contexto puede ser menor que los 8.192 tokens declarados.
-- La etiqueta `region:us` y las fechas de creación (24 de diciembre de 2026) indican un repositorio reciente con cero descargas y cero me gusta, sin validación externa.
+- Es un modelo base de pretraining, no ajustado con instrucciones (sin SFT ni RLHF/DPO): no debe esperarse comportamiento de asistente ni seguimiento fiable de instrucciones.
+- Alucinacion: con solo 163,8M de tokens vistos, el modelo tiene un conocimiento del mundo muy limitado; las generaciones son plausibles pero con alto riesgo de contenido incorrecto.
+- Perdidas de validacion en ingles y telugu (~3,15) indican capacidad aun limitada incluso en los dominios principales; hindi (2,83) y codigo (1,25) estan mejor ajustados relativamente.
+- Limitaciones de idioma: solo ingles, telugu e hindi; no se reporta rendimiento en otras lenguas.
+- El tokenizer y la arquitectura son personalizados, lo que puede dificultar la integracion con librerias estandar que no conocen los bloques ShortConv ni el esquema de prefijos `<|en|>`, `<|te|>`, `<|hi|>`, `<|code|>`.
+- Uso comercial: permitido por la licencia MIT, pero el modelo no es apto para produccion sin fine-tuning y evaluacion propia.
+- Las muestras generadas en la model card incluyen ejemplos de codigo con errores logicos (`is_prime` recursivo e incorrecto), lo que ilustra que la generacion de codigo no es fiable sin verificacion.
+- No hay datos sobre sesgos conocidos ni sobre composicion detallada del dataset de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/VenkataRamanaKurumallajaddangi/jlfm-100m-8k
-- Tokenizador: https://huggingface.co/VenkataRamanaKurumallajaddangi/jlfm-32k-tokenizer
-- Archivos del repositorio: `jlfm_100m_best.pt`, `jlfm_100m_latest.pt`, `val_cache.pt`, `metrics.jsonl`, `samples.jsonl`, `config.json` (disponibles en la pestaña Files del repositorio)
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.
+- Hugging Face: https://huggingface.co/VenkataRamanaKurumallajaddangi/jlfm-100m-8k
+- Tokenizer: https://huggingface.co/VenkataRamanaKurumallajaddangi/jlfm-32k-tokenizer
+- Paper, blog, repositorio o demo adicionales: no disponible

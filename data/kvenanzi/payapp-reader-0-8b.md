@@ -2,97 +2,103 @@
 
 ## Resumen
 
-`payapp-reader-0.8b` es un modelo de vision-lenguaje derivado de Qwen/Qwen3.5-0.8B, ajustado por kvenanzi para una tarea muy concreta: leer la pagina resumen de una solicitud de pago de un contratista en Estados Unidos (application for payment) y devolver nueve importes en formato JSON. El modelo base tiene 852.985.920 parametros de pesos completos y el ajuste se realizo con supervision sobre 3.000 paginas generadas sinteticamente, sin utilizar ninguna pagina real en entrenamiento.
+payapp-reader-0.8b es un modelo de vision-lenguaje obtenido mediante fine-tuning supervisado de Qwen/Qwen3.5-0.8B (852.985.920 parametros en pesos completos segun los metadatos del Hub). Su tarea es concreta: leer la pagina de resumen de una solicitud de pago de un contratista (application for payment, formato estadounidense) y devolver nueve importes en JSON. Lo publica el usuario kvenanzi como experimento de investigacion, no como producto.
 
-La relevancia practica del modelo no es su tamano, sino la mejora en lectura exacta de cifras: frente al 83,1% del modelo base sin entrenar, este ajuste alcanza un 97,8% de cifras leidas exactamente sobre 77 paginas publicas reales de 44 contratistas no vistas durante el entrenamiento (con un rango del 95% de 96,6% a 98,9%). El autor advierte que parte de la ganancia proviene simplemente de forzar el formato de respuesta.
+El modelo se entreno con supervision sobre 3.000 paginas generadas sinteticamente del dataset kvenanzi/payapp-generated-pages; no se uso ninguna pagina real en el entrenamiento. En una evaluacion con 77 paginas reales y publicas de 44 contratistas, el modelo base acerto el 97,8% de las cifras (intervalo del 95%: 96,6%-98,9%) frente al 83,1% del Qwen3.5-0.8B sin entrenar (73,5%-91,1%). Segun el autor, buena parte de la mejora proviene del formato de respuesta: puntuando con generosidad el formato del modelo original, este lee alrededor del 93%.
 
-Se trata de un modelo de investigacion de un experimento pequeno, no de un producto. El autor recomienda explicitamente que una persona revise los importes extraidos antes de usarlos.
+Es relevante porque demuestra que un modelo de 0,8B puede resolver de forma fiable una tarea documental especializada, con extraccion estructurada de nueve campos y una mejora medible sobre el modelo base, manteniendo una huella de 1,7 GB en el repositorio y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de Qwen3.5-0.8B (image-text-to-text), detalles de arquitectura del base no disponibles |
-| Parametros totales | 852.985.920 (pesos completos, metadatos del Hub) |
+| Arquitectura | no disponible (el ID de arquitectura en los metadatos del Hub es qwen3_5; el pipeline declarado es image-text-to-text) |
+| Parametros totales | 852.985.920 (metadatos del Hub) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en safetensors; sin GGUF publicado) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
+| Modelo base | Qwen/Qwen3.5-0.8B |
+| Dataset de entrenamiento | kvenanzi/payapp-generated-pages (3.000 paginas generadas) |
+| Tamano del repositorio | 1,7 GB |
+| Modo de razonamiento | debe desactivarse (enable_thinking=False) segun la model card |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un modelo multimodal de entrada imagen y texto que genera texto, con unos 853 millones de parametros. Los detalles internos de la arquitectura de Qwen3.5-0.8B (tipo de atencion, capas, dimensiones) no estan disponibles en la informacion proporcionada.
+El modelo parte de Qwen/Qwen3.5-0.8B, un modelo multimodal de 852.985.920 parametros con pipeline image-text-to-text, y se ajusta por fine-tuning supervisado para una unica tarea: extraer nueve importes de la pagina de resumen de una solicitud de pago de contratista. El entrenamiento se realizo exclusivamente sobre 3.000 paginas generadas sinteticamente del dataset kvenanzi/payapp-generated-pages; la model card indica explicitamente que no se empleo ninguna pagina real.
 
-El ajuste se realizo con supervision sobre 3.000 paginas **generadas** (sinteticas) de solicitudes de pago de contratistas. No se empleo ninguna pagina real en el entrenamiento. La tarea esta definida por un prompt fijo: se desactiva el modo de pensamiento (`enable_thinking=False`), se envia la imagen de la pagina y se pide un unico objeto JSON con nueve claves concretas (`original_contract_sum`, `net_change_orders`, `contract_sum_to_date`, `total_completed_and_stored`, `total_retainage`, `total_earned_less_retainage`, `previous_certificates`, `current_payment_due`, `balance_to_finish`), con reglas especificas para importes en blanco o con guion (0.00) y para importes entre parentesis (signo menos). No se indica en la informacion disponible si se aplicaron tecnicas de RLHF, DPO u otras.
+La model card no detalla la composicion del dataset, el numero de tokens de entrenamiento ni el uso de RLHF o DPO. Si se menciona que existen ejecuciones de recompensa que parten de este modelo en el repositorio kvenanzi/payapp-reader-0.8b-rewards, lo que sugiere un experimento posterior de optimizacion por recompensa sobre la misma tarea. La inferencia requiere desactivar el modo de razonamiento (enable_thinking=False) y alimentar una imagen de la pagina saneada a 1.400 pixeles en su lado mayor, con un prompt en ingles que fija el esquema JSON de nueve claves.
 
 ## Capacidades
 
-- Lectura de la pagina resumen de una solicitud de pago de contratista estadounidense y extraccion de nueve importes exactos en JSON.
-- Capacidad multimodal de entrada imagen y texto heredada del modelo base Qwen3.5-0.8B.
-- Generacion de texto conversational segun los metadatos del modelo (pipeline `image-text-to-text`).
-- Mantenimiento del formato de salida JSON estricto ("un objeto JSON y nada mas") con las reglas indicadas en el prompt.
-- Tratamiento de casos especiales: importes en blanco o con guion como 0.00 y parentesis como negativo.
-- Modo de pensamiento desactivable mediante `enable_thinking=False` (etiquetas think del modelo base; el ajuste recomienda desactivarlo).
-- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades de audio: no disponibles o no documentadas.
+- Extraccion estructurada de nueve importes de la pagina de resumen de una solicitud de pago de contratista: original_contract_sum, net_change_orders, contract_sum_to_date, total_completed_and_stored, total_retainage, total_earned_less_retainage, previous_certificates, current_payment_due y balance_to_finish.
+- Comprension de imagen y texto (pipeline image-text-to-text) sobre documentos escaneados o renderizados.
+- Salida en JSON estricto con las claves indicadas, sin texto adicional, siguiendo las instrucciones del prompt.
+- Normalizacion de importes en blanco o con guion a 0.00 y de importes entre parentesis a valores negativos.
+- Devuelve las cifras tal y como aparecen impresas, incluso si la aritmetica no cuadra.
+- Idioma: ingles (las paginas de solicitud de pago estadounidenses y el prompt de referencia estan en ingles).
+- Modo conversacional declarado en los tags del Hub, con la salvedad de que la model card pide desactivar el razonamiento.
+- No se describe soporte de tool calling, agentes ni otras modalidades (audio, video).
 
 ## Casos de uso
 
-- Revision de cuentas financieras de obra: batch de facturas de contratistas para comparar importes, cuentas a pagar o deteccion de discrepancias contables. El modelo entrega un JSON estructurado listo para volcar a una base de datos, con la advertencia de que un revisor humano valide las cifras.
-- Automatizacion de entrada de datos en un ERP de construccion: digitalizar las paginas escaneadas o PDF convertidas a imagen, extraer los nueve importes y precargar el flujo de aprobacion de pago. Al limitarse a la pagina resumen no sustituye a la lectura del desglose de partidas, pero reduce el trabajo manual en el paso critico.
-- Control de retenciones y pagos previos: los campos `total_retainage`, `previous_certificates` y `current_payment_due` permiten generar alertas si la retencion supera el porcentaje contractual o si el pago acumulado excede el contrato.
-- Como componente dentro de un pipeline multimodal mayor: usar el JSON del modelo como paso de preextraccion y encadenar un modelo o reglas deterministicas para verificar que `contract_sum_to_date` coincide con la suma de `original_contract_sum` y `net_change_orders`. El prompt pide leer tal cual, sin corregir, de modo que las discrepancias detectadas son senal de error en el documento.
-- Investigacion sobre ajuste de modelos de vision-lenguaje muy pequenos: el modelo sirve como referencia reproducible de fine-tuning de 0,8B con datos sinteticos y evaluacion sobre paginas reales, con una mejora documentada de 83,1% a 97,8%.
-- Demostracion o prototipo local: con aproximadamente 1,7 GB de pesos en safetensors y entorno transformers, puede ejecutarse en GPUs de consumo para demostraciones de extraccion documental sin dependencia de APIs externas.
-- Procesos de auditoria documental: al ser de licencia Apache 2.0 y poder correr en local, es apto para pilotos donde los documentos no pueden salir de la red interna, siempre que se acepte la limitacion de que solo lee la pagina resumen.
+- Revision de cuentas de pago de contratistas: se envia la imagen de la pagina de resumen y se obtienen los nueve importes en JSON para alimentar un flujo de validacion, con revision humana obligatoria y control de sumas cruzadas.
+- Digitalizacion de archivos de obra publica estadounidense: procesamiento por lotes de paginas escaneadas de 44 o mas contratistas, convirtiendo el resumen en registros estructurados que se pueden cargar en una base de datos o hoja de calculo.
+- Deteccion de inconsistencias aritmeticas: como el modelo devuelve las cifras tal y como estan impresas, un script posterior puede recalar sumas y detectar paginas en las que contract_sum_to_date o current_payment_due no cuadran, para marcar expedientes a mano.
+- Prellenado de formularios de gestion de pagos: usar el JSON resultante como borrador de entrada en una herramienta interna de certificacion de pagos, dejando la confirmacion al gestor.
+- Prototipos de investigacion sobre extraccion documental: punto de partida para experimentos de recompensa (coincide con el repositorio payapp-reader-0.8b-rewards) o para comparar fine-tuning de 0,8B frente a modelos mas grandes.
+- Clasificacion y enrutado documental: comprobar con el prompt fijo si una imagen pertenece al formato esperado antes de enviarla a un proceso de mayor coste, aprovechando el tamano reducido del modelo.
+- Uso en entornos con poca memoria: al pesar 1,7 GB el repositorio, es viable desplegarlo en una unica GPU de consumo o incluso en un portatil para lectura de paginas sin datos sensibles fuera del equipo.
 
 ## Benchmarks y rendimiento
 
-Unica metrica publicada en la model card: porcentaje de cifras leidas exactamente sobre 77 paginas reales publicas de 44 contratistas no vistas en entrenamiento.
+Evaluacion sobre 77 paginas reales y publicas de 44 contratistas, ninguna vista en entrenamiento. Metricas: porcentaje de cifras leidas exactamente.
 
-| Modelo | Cifras leidas exactamente | Rango 95% |
+| Modelo | Cifras leidas exactamente | Intervalo del 95% |
 |---|---|---|
-| Qwen3.5-0.8B antes del ajuste | 83,1% | 73,5% - 91,1% |
+| Qwen3.5-0.8B antes del entrenamiento | 83,1% | 73,5% - 91,1% |
 | payapp-reader-0.8b | 97,8% | 96,6% - 98,9% |
 
-El autor indica ademas que, puntuando el formato de la respuesta original con generosidad, el modelo base lee alrededor del 93%, de modo que parte de la ganancia es de formato mas que de exactitud intrinseca. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El autor aclara que gran parte de la mejora se debe al formato de respuesta y que, puntuando con generosidad el formato del modelo original, este lee aproximadamente el 93%. No se publican otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32, unos 3,4 GB; bf16/fp16, aproximadamente 1,7-2 GB, mas el overhead de KV cache y el procesador de vision, no cuantificado en la informacion disponible).
-- Cabe sin problemas en GPU de consumo: RTX 4090, RTX 3090, RTX 4070, e incluso en GPUs de 8 GB y posiblemente menos en bf16, dado el tamano de 1,7 GB del repo. No hay requisitos oficiales publicados.
-- En CPU puede ejecutarse en bf16 con llama.cpp o similares, pero no se distribuyen pesos GGUF en el repo; habria que convertir los safetensors.
-- Opciones de despliegue: transformers (libreria indicada), con posible exportacion a vLLM o TGI; no se documenta ninguna configuracion especifica. El prompt requiere desactivar el modo de pensamiento (`enable_thinking=False`).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no se indica cuantizacion publicada; con 852.985.920 parametros, en fp16 el modelo requiere aproximadamente 1,7 GB de pesos mas la cache y el codificador de vision, en torno a 2-3 GB segun el runtime. En cuantizacion de 8 bits o 4 bits (no proporcionada por el autor) cabria por debajo de 1,5 GB.
+- GPUs recomendadas: no disponibles en la model card; por tamano, cualquier GPU consumer moderna (RTX 3060 12 GB o superior, RTX 4070, RTX 4090) es mas que suficiente, y tambien las de datacenter (A100, H100) si se integra en un servicio existente.
+- Cabe en GPU de consumo: si, por tamano de pesos, aunque la model card no publica requisitos concretos.
+- Opciones de despliegue: libreria transformers (declarada); los tags del Hub incluyen endpoints_compatible. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI, y puesto que la tarea es multimodal, llama.cpp y Ollama requeririan soporte de vision para qwen3_5, no disponible en la informacion consultada.
+- Latencia y throughput: no disponibles. Nota operativa: la pagina se reduce a 1.400 pixeles en el lado mayor antes de la inferencia, lo que acota el coste de preprocesado.
 
 ## Comparativa con modelos similares
 
-No hay modelos publicados equivalentes de extraccion estructurada de solicitudes de pago de contratistas en la informacion disponible. La comparacion natural es con su modelo base.
-
-| Modelo | Parametros | Contexto | Rendimiento en la tarea (cifras exactas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| payapp-reader-0.8b | 852.985.920 | no disponible | 97,8% | Apache 2.0 | Hugging Face (descargas: 0, likes: 0 en el momento de la consulta) |
-| Qwen/Qwen3.5-0.8B (sin ajuste) | ~0,8B | no disponible | 83,1% con un prompt equivalente | Apache 2.0 (herencia del base, no confirmado en la informacion) | Modelo publico de Qwen |
+| payapp-reader-0.8b | 852.985.920 | no disponible | 97,8% de cifras exactas en 77 paginas reales | apache-2.0 | Hugging Face (35 descargas, 0 likes) |
+| Qwen/Qwen3.5-0.8B (base sin entrenar) | 852.985.920 | no disponible | 83,1% de cifras exactas en la misma prueba | no indicada en la info disponible | Hugging Face |
+| kvenanzi/payapp-reader-0.8b-rewards | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros modelos de lectura de documentos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Otros modelos comparables: no disponibles.
+No se han identificado en la informacion proporcionada modelos comparables para la misma tarea de lectura de solicitudes de pago en formato estadounidense.
 
 ## Limitaciones y advertencias
 
-- Alcance muy reducido: lee solo los nueve importes de la pagina resumen, no la tabla de line items.
-- Evaluacion con exclusiones: las paginas con cifras tachadas se dejaron fuera del conjunto de prueba, por lo que documentos reales desordenados son mas dificiles de lo que sugiere el 97,8%.
-- Resolucion: las paginas se redujeron a 1.400 pixeles en el lado mayor; imagenes con mejor resolucion o formato no fueron evaluadas.
-- Entrenamiento totalmente sintetico: 3.000 paginas generadas y ninguna real, lo que introduce un salto de dominio frente a documentos de produccion.
-- Riesgo de alucinacion y de lectura incorrecta de cifras en documentos con tachaduras, marcas manuscritas o formatos distintos a los de EE. UU.
-- Idioma: solo ingles; no se ha evaluado en otros idiomas ni en formatos de solicitud de pago de otros paises.
-- El autor califica el modelo como de investigacion, no un producto, y recomienda la revision humana de lo leido.
-- Riesgo de sobreajuste al formato: parte de la mejora proviene de la salida JSON estricta, segun el propio autor.
-- Licencia Apache 2.0: uso comercial permitido con las obligaciones habituales de notificacion y conservacion de avisos; sin clause adicionales documentadas.
-- Metadatos de popularidad nulos (0 descargas, 0 likes) y modelo creado el 24 de diciembre de 2026: sin validacion de la comunidad.
-- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse en produccion.
+- Paginas con cifras tachadas quedaron fuera de la prueba; en montones reales de documentos la dificultad es mayor que la reportada.
+- Solo lee los nueve importes del resumen, no la tabla de partidas (line items).
+- Las paginas se reducen a 1.400 pixeles en el lado mayor; documentos con tipografia pequena o escaneos de baja calidad pueden degradar la lectura.
+- Entrenado solo con 3.000 paginas generadas; el autor indica que las paginas del dataset se regeneraron con el mismo codigo despues del entrenamiento, por lo que algunas pueden verse distintas de las que vio el modelo.
+- Es un modelo de investigacion de un experimento pequeno, no un producto: el autor advierte explicitamente de que una persona debe comprobar lo que lee.
+- Riesgo de alucinacion en cifras: el prompt pide copiar los importes tal como aparecen, pero no se documenta una evaluacion de errores en campos concretos ni de paginas fuera de dominio.
+- Limitacion de idioma: soporte declarado solo para ingles.
+- Requiere desactivar el modo de razonamiento (enable_thinking=False) y usar el prompt exacto para obtener el JSON esperado; no se documenta comportamiento con otros prompts.
+- Licencia Apache 2.0: permite uso comercial, pero la ausencia de validacion con paginas reales en entrenamiento y el aviso del autor desaconsejan usarlo en produccion sin revision humana.
+- Datos de despliegue, cuantizacion y contexto no publicados, lo que dificulta planificar integraciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kvenanzi/payapp-reader-0.8b
+- Hugging Face del modelo: https://huggingface.co/kvenanzi/payapp-reader-0.8b
+- Dataset de paginas generadas: https://huggingface.co/datasets/kvenanzi/payapp-generated-pages
+- Repositorio de ejecuciones de recompensa: https://huggingface.co/kvenanzi/payapp-reader-0.8b-rewards
+- Articulo del autor: https://withinnoise.dev/blog/posts/payapp-arithmetic-reward/
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Otros enlaces (paper, blog, repositorio, demo): no disponibles.

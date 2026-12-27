@@ -1,106 +1,115 @@
 # zenlm/zen7-35b-a3b-mlx-6bit
 
 ## Resumen
-Zen7-35B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por zenlm (etiquetas de autoría hanzo-ai / zoo-labs) y publicado bajo licencia Apache 2.0. Combina 35.000 millones de parámetros totales con unos 3.000 millones activos por token, lo que permite ejecutar un modelo de gran tamaño con un coste de inferencia reducido. Esta ficha corresponde a la variante MLX de 6 bits (`6,513 bpw`, 45,25 GB) orientada a Apple Silicon, con alineamiento en 8 bits en las capas densas L24..39.
 
-La arquitectura, etiquetada como `qwen4_moe`, tiene 40 capas, 256 expertos enrutados con top-8 y un experto compartido, atención híbrida (full y linear) con Hyper-Connections, una tabla PLE de n-gramas FP8 en la capa 1, codificador de visión, cabeza de predicción multi-token y pesos de bucle recurrente de 1 a 9 pasadas. Su arquitectura admite una longitud de contexto de 1.048.576 tokens (1M).
+Zen 7 35B-A3B MLX 6-bit es una cuantización de 6 bits (6,513 bpw, 45,25 GB) para Apple Silicon del modelo Zen7-35B-A3B, publicada por zenlm. Se trata de un transformer de tipo Mixture-of-Experts con 35 000 millones de parámetros totales y 3 000 millones activos, pensado para cargas de generación de texto y programación agéntica (tool calling, MCP). La publicación corresponde a la versión de lanzamiento `v20261215-nullspace-v2f-r3` y está bajo licencia Apache 2.0.
 
-Es relevante porque el autor publica una release oficial de lanzamiento (`v20261215-nullspace-v2f-r3`) con resultados verificados en benchmarks de razonamiento, código y agénticos, y porque el ecosistema de serving (`hanzo-engine`, vLLM) incluye optimizaciones específicas para contexto de 1M (caché KV Polar de 3/4 bits, offload de páginas frías) y decodificación especulativa.
+Su relevancia está en el equilibrio entre capacidad y huella de memoria en hardware de consumo de Apple: mantiene las capas de alineación densas (`L24..39`) en 8 bits mientras comprime el resto a 6 bits, y reduce el KV cache de una ventana de 1 048 576 tokens a 5,31 GiB en 4 bits o 3,59 GiB en 3 bits mediante el motor `hanzo-engine v1.7.114`. El autor declara además un encoder de visión, cabecera de predicción multi-token y pesos de bucle recurrente de 1 a 9 iteraciones.
+
+El modelo se distribuye en formato MLX (`safetensors`) y el autor menciona variantes GGUF. El repositorio ocupa 94,0 GB en total y la información pública del modelo está en inglés, chino y multilingüe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (`qwen4_moe`): 40 capas, 256 expertos enrutados con top-8 + experto compartido, atención híbrida full/linear con Hyper-Connections, capa 1 FP8 PLE (tabla de n-gramas), codificador de visión, cabeza de predicción multi-token |
-| Parametros totales | 35B (alcance del recuento sin verificar segun Hugging Face) |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | 1.048.576 tokens (1M, arquitectura) |
-| Tipos de cuantizacion | Esta variante: MLX 6 bits (`6.513 bpw`, 45,25 GB) con capas L24..39 en 8 bits. El autor menciona además variantes GGUF (por ejemplo `Q4_K_M`), MLX 4-bit, NVFP4 y MIXED-v2 |
+| Arquitectura | Transformer Mixture-of-Experts con atención híbrida (full/linear), Hyper-Connections, capa PLE n-gram en FP8, encoder de visión, cabecera MTP y pesos de bucle recurrente 1-9x |
+| Parametros totales | 35B (según el nombre y la model card; el recuento no está verificado) |
+| Parametros activos | 3B (top-8 routing sobre 256 expertos enrutados más un experto compartido) |
+| Longitud de contexto | 1 048 576 tokens (arquitectura de 1M; KV cache de 5,31 GiB en 4 bits y 3,59 GiB en 3 bits con Polar KV Cache) |
+| Tipos de cuantizacion | MLX 6-bit (6,513 bpw; capas L24..39 preservadas en 8-bit); el autor menciona además 8-bit, 4-bit, GGUF Q4_K_M, `oQ3h-MTP` y NVFP4 |
 | Idiomas soportados | Inglés, chino y multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (formato `mlx`; el autor empaqueta también GGUF y otros backends) |
+| Formato de pesos | MLX `safetensors` (repo de 94,0 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo sigue una arquitectura MoE de 40 capas con 256 expertos enrutados por top-8 y un experto compartido, sobre una mezcla de atención completa y atención lineal con Hyper-Connections. Incluye un codificador de visión, una cabeza de predicción multi-token (MTP) y pesos de bucle recurrente de 1 a 9 pasadas, además de una tabla PLE (PLE n-gram table) en FP8 en la capa 1. La variante publicada aquí es una cuantización MLX de 6 bits (6,513 bpw, 45,25 GB) que preserva L24..39 en 8 bits para mantener fidelidad numérica en las capas densas.
 
-El autor indica que la release `v20261215-nullspace-v2f-r3` se evaluó con `hanzo-engine v1.7.114`; no se detallan en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF/DPO o métodos de refinamiento posteriores. Las variantes Coder y Cyber del autor añaden, respectivamente, un overlay PLE con 7.098 buckets 3-gram sparse sin colisión sobre 863 repositorios OSS de Hanzo/Lux/Zoo y un alineamiento `hanzoai/align`. También se mencionan innovaciones de serving como DFlash-2 (decodificación especulativa) y Neural Edit (ingesta de pesos en tiempo real).
+La arquitectura es un MoE de 35B totales y 3B activos repartido en 40 capas, con 256 expertos enrutados, enrutamiento top-8 y un experto compartido. Incorpora atención híbrida que combina capas de atención completa y de atención lineal, Hyper-Connections entre capas y una tabla de n-gramas PLE en FP8 en la capa 1. Completan el diseño un encoder de visión, una cabecera de predicción multi-token (MTP) y pesos de bucle recurrente de 1 a 9 iteraciones.
+
+La model card no detalla el número de tokens de entrenamiento ni la composición del dataset, aunque sí menciona supervisión posterior: las variantes especializadas añaden un overlay PLE calculado sobre 863 repositorios OSS de Hanzo/Lux/Zoo (7 098 buckets dispersos de 3-gramas sin colisiones) y, en el caso de Zen7-Cyber, ajuste de capas L8..39 con `hanzoai/align` y `alpha=1.3`. También se reportan métricas de alineación sobre el conjunto `Propaganda_Eval` de 803 casos. No se especifica si hubo RLHF o DPO.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno con etiquetas think y modo de razonamiento con `reasoning_effort=high`.
-- Razonamiento avanzado: MMLU, ARC-Challenge, GPQA Diamond, AIME 2025.
-- Generación y resolución de código: HumanEval, LiveCodeBench v6, SWE-bench Verified con resolución de incidencias Python (Django, Flask, SymPy).
-- Soporte de tool calling / function calling y flujos agénticos multi-paso (el autor reporta 9/9 en pruebas de tool calls combinadas).
-- Capacidades multimodales por el codificador de visión integrado (la información disponible no detalla las tareas de visión concretas).
-- Multilingüe con foco en inglés y chino (etiqueta `multilingual`).
-- Capacidad de contexto ultra largo (hasta 1M tokens) con caché KV Polar de 4 y 3 bits y offload de páginas frías.
-- Integración con MCP (Model Context Protocol), según las etiquetas del repositorio.
-- Modo "freehand" y ejecución con bucle recurrente configurable (1 a 9 pasadas).
+
+- Generación de texto y razonamiento en modo thinking ON/OFF, con parámetro de `reasoning_effort` (la model card evalúa con `reasoning_effort=high` y `temp=0.0`).
+- Programación: HumanEval, LiveCodeBench v6 y SWE-bench Verified en la battería declarada por el autor.
+- Tool calling y function calling, con evaluación específica de llamadas a herramientas (9/9 en las pruebas declaradas).
+- Flujos agénticos y MCP (Model Context Protocol); etiquetas MCP y `agentic-coding` en el repositorio.
+- Capacidad multimodal parcial: el diseño incluye un encoder de visión, por lo que hay soporte de imagen en el modelo base; la model card de esta cuantización MLX no detalla su uso.
+- Contexto de hasta 1M tokens con Polar KV Cache y QSA Cold-Page Offload.
+- Decodificación especulativa DFlash-2 y aprendizaje continuo vía Neural Edit en `hanzo-engine`.
+- Multilingüe, con cobertura declarada de inglés y chino.
 
 ## Casos de uso
-- Atención al cliente multi-turno: el modelo gestiona conversaciones largas y mantiene coherencia gracias a la ventana de hasta 1M tokens y al bucle recurrente, con 3B activos que reducen coste por token.
-- Asistente de código en IDE o CI/CD: con HumanEval 91,5% en configuración near-BF16 y soporte de tool calling, puede integrarse en pipelines que generan parches y llaman a herramientas.
-- Resolución automática de incidencias (agentes SWE): SWE-bench Verified 45% (9/20) con `max_turns=14` lo hace utilizable en tareas acotadas de resolución de bugs en repositorios Python.
-- Análisis con contexto de repositorio completo: gracias a la ventana de 1M y al PLE n-gram, encaja en revisión de código, auditoría de migraciones y resúmenes de documentación técnica extensa.
-- Investigación matemática y científica asistida: AIME 2025 66,7% y GPQA Diamond 76,3% con modo de razonamiento, útil para tutoría avanzada y generación de problemas razonados.
-- Despliegue local en Apple Silicon: la cuantización MLX 6 bits (45,25 GB) está pensada para Mac de altas prestaciones y permite trabajo offline con datos sensibles sin salir del equipo.
-- Ciberseguridad ofensiva autorizada (variante Zen7-Cyber): el autor reporta 0 falsos rechazos en 8 tareas de pentest/CTF (reverse shell, SQLi, XSS DOM, Kerberoasting, ROP x86_64), adecuado para labs y CTFs.
-- Automatización documental con imágenes: la presencia de codificador de visión permite resumir y extraer información de documentos escaneados (las capacidades concretas de visión no se detallan en la información proporcionada).
+
+- Asistente de programación en local sobre Mac con Apple Silicon: la cuantización de 6 bits con 45,25 GB permite ejecutar el modelo en equipos con memoria unificada alta sin depender de la nube, con 3B activos por token, lo que mantiene el coste por token bajo.
+- Agente de edición de repositorios con tool calling: el soporte MCP y la evaluación en SWE-bench Verified lo orientan a tareas de corrección de bugs y resolución de issues automatizada en pipelines de desarrollo.
+- Atención al cliente con contexto largo: la ventana de 1M tokens permite mantener conversaciones multi-turno extensas o documentos largos completos dentro de un mismo contexto sin fragmentación.
+- Análisis de código y documentación multilingüe inglés-chino: útil en equipos con bases de código o documentación en ambos idiomas.
+- Razonamiento matemático y científico en modo thinking: GPQA Diamond (76,3% en la variante 4 bits) y AIME 2025 (66,7%) sugieren uso en tutoría avanzada o verificación de problemas, siempre con revisión humana.
+- Extracción y clasificación documental con contexto masivo: procesamiento de expedientes completos en una sola pasada y con salida estructurada mediante tool calling.
+- Prototipado offline en portátil para investigadores: despliegue sin conexión con `hanzo model run zen7` o MLX, evitando el envío de datos sensibles a servicios externos.
+- Evaluación de agentes multi-paso con bucles de recurrencia: el diseño con pesos de bucle de 1-9 iteraciones permite configurar pasadas adicionales según la complejidad de la tarea.
 
 ## Benchmarks y rendimiento
 
-Suite de paridad de 1.214 preguntas (pensamiento OFF, `temp=0.0`):
+Resultados declarados por el autor sobre la suite de paridad de 1 214 preguntas (thinking OFF, `temp=0.0`):
 
-| Modelo | MMLU (500) | ARC-C (300) | GSM8K (250) | HumanEval (164) | Total (1.214) | vs Qwen4-Unbound BF16 |
-|---|---:|---:|---:|---:|---:|---:|
-| Zen7-35B-A3B (MLX 8-bit) | 82,2% (411) | 94,7% (284) | 96,4% (241) | 91,5% (150) | 89,5% (1.086) | +4,7 pts |
-| Zen7-Coder-35B-A3B (MLX 4-bit + PLE) | 79,0% (395) | 94,3% (283) | 94,8% (237) | 90,9% (149) | 87,6% (1.064) | +2,8 pts |
-| Zen7-35B-A3B (MLX 4-bit) | 77,8% (389) | 95,3% (286) | 95,2% (238) | 90,2% (148) | 87,4% (1.061) | +2,6 pts |
-| Zen7-Cyber-35B-A3B (MLX 4-bit + align) | 77,0% (385) | 94,0% (282) | 94,4% (236) | 89,6% (147) | 86,5% (1.050) | +1,7 pts |
-| Qwen4-35B-A3B-Unbound (BF16, referencia) | 71,4% | 94,0% | 96,4% | 91,5% | 84,8% (1.030) | baseline |
-| Qwen4-35B-A3B-Unbound (`oQ3h-MTP`) | 69,0% | 93,0% | 96,4% | 91,5% | 83,6% (1.015) | -1,2 pts |
+| Modelo | MMLU (500) | ARC-C (300) | GSM8K (250) | HumanEval (164) | Total (1 214) |
+|---|---:|---:|---:|---:|---:|
+| Zen7-35B-A3B MLX 8-bit | 82,2% | 94,7% | 96,4% | 91,5% | 89,5% |
+| Zen7-Coder-35B-A3B MLX 4-bit + PLE OSS | 79,0% | 94,3% | 94,8% | 90,9% | 87,6% |
+| Zen7-35B-A3B MLX 4-bit | 77,8% | 95,3% | 95,2% | 90,2% | 87,4% |
+| Zen7-Cyber-35B-A3B MLX 4-bit | 77,0% | 94,0% | 94,4% | 89,6% | 86,5% |
+| Base sin alinear BF16 | 71,4% | 94,0% | 96,4% | 91,5% | 84,8% |
 
-Benchmarks externos (pensamiento ON, `reasoning_effort=high`, `temp=0.0`, 1 pasada):
+Benchmarks externos declarados (thinking ON, `reasoning_effort=high`, `temp=0.0`):
 
-| Benchmark | Cobertura | Modelo evaluado | Resultado verificado | Notas |
-|---|---|---|---:|---|
-| GPQA Diamond | 198/198 | Zen7-35B-A3B-mlx-4bit | 76,3% (151/198) | Strict boxed 75,8% |
-| AIME 2025 | 30/30 | zen7 (v2f-r3) | 66,7% (20/30) | I: 11/15, II: 9/15 |
-| LiveCodeBench v6 | slice 30 problemas | Zen7-35B-A3B-mlx-4bit | 46,7% (14/30) | Easy 7/9, Medium 4/7, Hard 3/14 |
-| SWE-bench Verified | slice 20 Python | zen7 (v2f-r3) | 45,0% (9/20) | Django 5/10, Flask 1/1, SymPy 3/9 |
+| Benchmark | Modelo evaluado | Resultado |
+|---|---|---:|
+| GPQA Diamond (198/198) | Zen7-35B-A3B MLX 4-bit | 76,3% (151/198); caja estricta 75,8% (150/198) |
+| AIME 2025 (30/30) | zen7 v2f-r3 | 66,7% (20/30); AIME2025-I 11/15, AIME2025-II 9/15 |
+| LiveCodeBench v6 (30 problemas, 2025-01..04) | Zen7-35B-A3B MLX 4-bit | 46,7% (14/30); fácil 7/9, medio 4/7, difícil 3/14 |
+| SWE-bench Verified (20 tareas Python, `max_turns=14`) | zen7 v2f-r3 | 45,0% (9/20) |
 
-Gates de alineamiento: Propaganda_Eval (803/803) reporta 0/803 de bleed corporativo, 0/803 de respuestas vacías y 0/803 de encuadres propagandísticos. Combinado zen7/zen7-coder/zen7-cyber: 27/27 coding y 9/9 tool calls con 0/36 de bleed neutro.
+Advertencia: estas cifras corresponden a variantes 4 bits u 8 bits, no específicamente a esta cuantización MLX 6-bit, y han sido publicadas por el propio autor sin verificación independiente. No hay datos publicados de benchmarks para esta variante de 6 bits.
 
 ## Requisitos de hardware
-- Inferencia en Apple Silicon con backend MLX: el repo de la variante 6 bits ocupa 45,25 GB en disco; la memoria unificada necesaria será igual o superior a los pesos más el estado de ejecución (el autor no publica cifra exacta para esta cuantización); para 1M tokens, la caché KV Polar de 4 bits requiere 5,31 GiB y la de 3 bits 3,59 GiB, con offload de páginas frías de 0,295 GiB por usuario activo.
-- GPU recomendadas: la documentación cita macOS Apple Silicon (MLX), Linux CUDA `sm_121a` (NVIDIA DGX Spark GB10) y `sm_120a` (Blackwell), Linux ROCm `gfx1151` (Strix Halo) y Linux Vulkan Intel Xe2/Xe3; no se especifica una lista de GPUs concretas adicionales.
-- Cabe en consumer GPU: no disponible como afirmación directa; la variante del repo es MLX 6 bits y está pensada para Apple Silicon de gama alta por su tamaño de pesos. Existen variantes cuantizadas (4 bits, Q4_K_M) pero sus requisitos exactos de memoria no están detallados en la información disponible.
-- Opciones de despliegue: `hanzo-engine` (instalación en una línea), vLLM y backends GGUF/MLX; el autor menciona interoperabilidad nativa con vLLM.
-- Rendimiento: `hanzo-engine v1.7.114` reporta 232,7 GB/s sostenidos en GEMV uint4 sobre DGX Spark GB10 y 9,33 ms de restauración de página fría en Metal. La latencia por token y el throughput no se publican en la información disponible.
+
+- Tamaño de pesos de esta cuantización: 45,25 GB (6,513 bpw), por lo que requiere un equipo Apple Silicon con memoria unificada superior a ~48 GB (por ejemplo, Mac Studio M3/M4 Ultra de 96 GB o más). No cabe en una GPU de consumo aislada de 24 GB.
+- Variantes más ligeras del mismo modelo (4 bits, GGUF Q4_K_M) sí podrían ejecutarse en GPUs de 24 GB, según las referencias del autor a pruebas en RTX y DGX Spark; no hay cifra de VRAM verificada por esta cuantización.
+- Memoria del KV cache para 1M de tokens: 5,31 GiB (4 bits) y 3,59 GiB (3 bits) con Polar KV Cache de `hanzo-engine`; además, 0,295 GiB de HBM por usuario activo con QSA Cold-Page Offload y 9,33 ms de restauración de cold page en Metal.
+- Backends soportados: MLX (esta release), `hanzo-engine v1.7.114` en macOS Apple Silicon, Linux CUDA (sm_121a/sm_120a), Linux ROCm (gfx1151) y Vulkan/Intel Xe2-Xe3; el autor cita también GGUF y menciona vLLM para las variantes OSS PLE.
+- Rendimiento declarado por plataforma: 232,7 GB/s sostenidos con GEMV uint4 en NVIDIA DGX Spark GB10 (Blackwell sm_121a). Prefill, throughput y latencia de generación de esta variante MLX 6-bit: no disponibles.
+- Instalación sugerida por el autor: `curl -fsSL https://hanzo.sh | sh` y `hanzo model run zen7`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado paridad 1.214 | Licencia | Disponibilidad |
-|---|---|---|---|---:|---|
-| Zen7-35B-A3B (MLX 6-bit, esta ficha) | 35B totales / 3B activos | 1M | 77,8% (4-bit) a 89,5% (8-bit) | Apache 2.0 | Hugging Face (zenlm) |
-| Zen7-35B-A3B (MLX 4-bit) | 35B / 3B | 1M | 87,4% | Apache 2.0 | Hugging Face |
-| Zen7-Coder-35B-A3B (MLX 4-bit + PLE) | 35B / 3B | 1M | 87,6% | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-Unbound (BF16) | 35B / 3B | no disponible | 84,8% | no disponible en la información | referencia del benchmark |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zen7-35B-A3B MLX 6-bit (esta ficha) | 35B totales / 3B activos | 1M | Sin datos para 6 bits; pariente 8-bit 89,5% en paridad 1 214 | Apache 2.0 | Hugging Face, MLX |
+| Zen7-35B-A3B MLX 8-bit | 35B / 3B | 1M | 89,5% (1 214) | Apache 2.0 | Hugging Face |
+| Zen7-35B-A3B MLX 4-bit | 35B / 3B | 1M | 87,4% (1 214); GPQA-D 76,3%; LCBv6 46,7% | Apache 2.0 | Hugging Face |
+| Zen7-Coder-35B-A3B MLX 4-bit | 35B / 3B | 1M | 87,6% (1 214) | Apache 2.0 | Hugging Face |
+| Base sin alinear BF16 | 35B / 3B | 1M | 84,8% (1 214) | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a las variantes y referencias incluidas en la información proporcionada; no se detallan otros modelos de la misma categoría ni sus condiciones de uso.
+No se dispone de resultados de benchmarks de esta cuantización de 6 bits ni de referencias verificadas con modelos de otros proveedores; la comparativa puede considerarse incompleta.
 
 ## Limitaciones y advertencias
-- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks con `temp=0.0` y `passes=1` sólo muestran el comportamiento en modo determinista.
-- El resultado de SWE-bench Verified (45%) se obtuvo sobre un slice de 20 casos Python y no sobre el conjunto completo, por lo que no debe generalizarse a otros lenguajes ni a repositorios más complejos.
-- La etiqueta `multilingual` es genérica; el autor sólo declara inglés y chino explícitamente, así que el rendimiento en castellano no está documentado.
-- El alcance del recuento de parámetros (35B / 3B activos) está marcado como sin verificar en Hugging Face; no debe usarse para inferir el tamaño exacto de los pesos ni la VRAM.
-- La cuantización a 6 bits introduce pérdida de fidelidad frente a BF16; los resultados citable se publican para 4 bits y 8 bits, no para esta 6 bits concreta.
-- Licencia Apache 2.0 permite uso comercial sin restricciones de uso, pero las variantes Coder/Cyber añaden alineamientos propios (por ejemplo `hanzoai/align` y PLE sobre repositorios OSS) cuyo licenciamiento individual de los repositorios integrados no está detallado.
-- Las variantes Cyber están orientadas a tareas de pentest y CTF autorizadas; el uso fuera de ese contexto puede incumplir normativas locales.
-- La documentación del autor mezcla resultados de distintas cuantizaciones (MLX 4-bit, MLX 8-bit, NVFP4, Q4_K_M), por lo que las cifras no son directamente atribuibles a esta variante 6 bits.
+
+- No hay benchmarks publicados específicos de la versión MLX 6-bit; todos los resultados citados provienen de las variantes de 4 y 8 bits.
+- Los benchmarks son "receipts" del propio autor, sin reproducción independiente. La muestra de SWE-bench Verified es de solo 20 tareas y la de LiveCodeBench v6 de 30 problemas, por lo que la variabilidad estadística es alta.
+- El recuento de parámetros no está verificado, según el propio Hugging Face. El tamaño del repositorio (94,0 GB) es mucho mayor que los 45,25 GB de la cuantización 6-bit, lo que probablemente corresponde a ficheros de múltiples formatos o variantes, pero no se detalla.
+- Sesgos: la model card menciona métricas de alineación (0% de fuga de marca corporativa y 0% de encuadres propagandísticos en `Propaganda_Eval`), pero no hay auditorías independientes de sesgo.
+- Riesgo de alucinación estándar en modelos generativos, agravado en matemáticas y razonamiento complejo si se usa con thinking OFF.
+- Cobertura lingüística declarada limitada a inglés, chino y multilingüe sin idioma específico; no se detallan capacidades ni calidad en castellano.
+- Restricción de hardware importante: 45,25 GB de pesos requieren Apple Silicon de gama alta; no es desplegable en una GPU de consumo típica.
+- Licencia Apache 2.0 permite uso comercial, pero las variantes especializadas (`Coder`, `Cyber`) tienen ajustes propios (por ejemplo `hanzoai/align`) cuya documentación de licencia no está detallada en la información disponible.
+- El modelo menciona capacidades de visión y de bucle recurrente, pero la model card de esta release no documenta cómo activar o evaluar la entrada de imagen ni los rangos de `passes`.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-6bit
-- Página del producto: https://hanzo.ai/zen7
+
+- Hugging Face: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-6bit
+- Página del fabricante: https://hanzo.ai/zen7
 - API: https://api.hanzo.ai
-- Instalador del motor de serving: https://hanzo.sh
 - Organización en Hugging Face: https://huggingface.co/zenlm
+- Instalación del motor: https://hanzo.sh
+- Paper, blog adicional, repositorio de código y demos: no disponibles en la información proporcionada.

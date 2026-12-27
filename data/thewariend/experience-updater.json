@@ -5,10 +5,10 @@
   "author": "thewariend",
   "url": "https://huggingface.co/thewariend/Experience-Updater",
   "created_at": "2026-12-14T05:58:35.000Z",
-  "updated_at": "2026-12-16T05:00:30.000Z",
+  "updated_at": "2026-12-25T05:22:30.000Z",
   "license": null,
   "license_family": "unknown",
-  "pipeline_tag": null,
+  "pipeline_tag": "other",
   "library": null,
   "languages": [],
   "tags": [
@@ -16,6 +16,7 @@
     "continual-learning",
     "meta-learning",
     "weight-editing",
+    "other",
     "arxiv:2612.23287",
     "region:us"
   ],
@@ -38,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "IMPACT Technology Recruiting - LinkedIn",
-      "url": "https://fr.linkedin.com/company/impact-technology-recruiting",
-      "snippet": "With our extensive investment in recruiting technology, our experience building deep professional networks and our strategy of hiring …Read more"
-    }
-  ]
+  "sources": []
 }

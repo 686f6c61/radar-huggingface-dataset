@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Oumia.c es un modelo de generacion de texto en formato GGUF derivado de Qwen2.5-3B-Instruct, publicado por el usuario x2jy en Hugging Face. La model card lo presenta como una familia de variantes pensadas para despliegue en movil y CPU, resultado de un proceso de destilacion con datos generados por modelos fuertes, ajuste LoRA en CPU, fusion de adaptadores y cuantizacion posterior. El repositorio agrupa multiples artefactos: modelos de 3B para codigo y razonamiento, variantes multimodales basadas en Qwen2.5-VL y Moondream2, y configuraciones de agente local.
+Oumia.c (también referido en la model card como Oumia-codemax2-3B) es un modelo de lenguaje ligero orientado a la generación de código y al despliegue en dispositivos móviles, desarrollado por el autor x2jy dentro de la serie Oumia. Parte del modelo base Qwen/Qwen2.5-Coder-3B-Instruct-GGUF y aplica sobre él una destilación desde Qwen2.5-Coder-14B-Instruct mediante GKD (Generalized Knowledge Distillation), seguida de una capa de personalización denominada "sistema de plantillas Oumia".
 
-La relevancia reside en que empaqueta un asistente de codigo y razonamiento de bajo peso (ficheros GGUF de 1,7 GiB en Q3_K_M) cargable con llama.cpp sin modificaciones, y anade variantes con vision. El modelo base ofrece arquitectura Transformer con 3.000 millones de parametros y ventana de contexto de 32.768 tokens, aunque la model card no documenta estos datos explicitamente y recomienda contextos de 2048 tokens en las pruebas con vision.
-
-El repositorio tiene 5.123 descargas y 20,6 GB de tamano total, con licencia Apache 2.0.
+Su relevancia actual radica en dos factores: por un lado, ofrece una distribución en formato GGUF cargable directamente con llama.cpp y ejecutable en CPU sin GPU (la model card reporta unos 30 t/s en un CPU de 5 núcleos con AVX-512); por otro, introduce un mecanismo poco habitual de "comportamiento parametrizado", con 19 parámetros `chat_template_kwargs` y 27 variables de entorno `OM_*` que permiten modificar el comportamiento del modelo en tiempo de inferencia sin reentrenamiento. La licencia empleada, MITNC-1.1, es una variante source-available con cláusula de exclusión no asimétrica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen2.5-3B-Instruct); variantes multimodales basadas en Qwen2.5-VL-3B, Moondream2 y Qwen3VL-2B |
-| Parametros totales | 3B en las variantes principales (segun nombre del modelo base); 2B y 4B en algunas variantes derivadas |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card para el modelo de texto; las pruebas con vision usan -c 2048 y --image-max-tokens 512 |
-| Tipos de cuantizacion | Q3_K_M (variantes de texto de 3B), Q4_K_M (variantes de 2B/3B/4B y vision), proyecciones mmproj en BF16 y F16 |
-| Idiomas soportados | no disponible en la informacion proporcionada (la model card esta en chino, pero no se declaran idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-3B-Instruct), con plantilla de chat personalizada |
+| Parametros totales | 3B (según denominación de la model card y del modelo base; no se especifica desglose) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el ejemplo de la model card usa `-c 2048`) |
+| Tipos de cuantizacion | Q4_0 (cuerpo principal), Q4_K (attention), Q5_K (embedding), Q6_K (output); el repositorio contiene además otros archivos GGUF (tamaño total 24,4 GB) |
+| Idiomas soportados | Chino (zh) e inglés (en) según etiquetas de la model card |
+| Licencia | MITNC-1.1 (MIT + No Capture License); source-available, no certificada OSI |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La variante base hereda la arquitectura Transformer de Qwen2.5-3B-Instruct. Segun la model card, el pipeline de entrenamiento parte de datos generados por modelos fuertes, seguido de un ajuste LoRA de rango 8 sobre las proyecciones de atencion (attn_q, attn_k, attn_v, attn_o) con loss solo en turnos del asistente, ejecutado en CPU. Posteriormente se fusiona el adaptador con la base y se cuantiza desde el maestro F16.
+El modelo es un transformer decoder-only de 3B de parámetros construido sobre Qwen2.5-Coder-3B-Instruct. El autor no documenta detalles internos de la arquitectura (número de capas, dimensiones, mecanismos de atención), por lo que deben tomarse como no disponibles en esta información. El proceso de entrenamiento combina dos fases: una destilación con GKD desde Qwen2.5-Coder-14B-Instruct hacia un checkpoint de 3B con licencia Apache-2.0 (la model card reporta una mejora de HumanEval del 81,1 % al 83,5 % en ese paso), y una segunda fase de "inyección de plantilla Oumia" que añade el comportamiento parametrizado y el flujo de razonamiento en cinco pasos.
 
-La model card indica que la variante de codigo se ajusto con 66 ejemplos de alta calidad de codigo y razonamiento, con salidas estructuradas como "idea → complejidad → codigo". Tambien se modifica el chat_template para inyectar una personalidad por defecto ("You are Oumia, a concise and helpful AI assistant. Be direct.") y, en la variante `oumia-pro-thinking`, un proceso de cinco pasos fijado en el bloque system: analizar la entrada, precisar la peticion, fijar el objetivo, pensar la solucion y ejecutar. La cuantizacion pasa de Q4_K_M a Q3_K_M con una mejora reportada del 37% en velocidad y una reduccion del 18% en tamano.
-
-La variante Oumia-codemax2-3B anade seis parametros de comportamiento en el chat_template (`oum_persona`, `oum_thinking`, `oum_style`, `oum_code`, `oum_agent`, `oum_format`) que se pueden sobrescribir en ejecucion mediante `chat_template_kwargs`, sin reentrenamiento.
+La innovación técnica más destacable no está en la arquitectura sino en la capa de control en inferencia: la plantilla de chat codifica un flujo fijo de cinco pasos (analizar entrada, aclarar requisito, fijar objetivo, plantear solución y ejecutar), un bloqueo del system prompt de máxima prioridad que rechaza instrucciones de *prompt injection* con un mensaje explícito, y un conjunto de presets y parámetros que modifican el estilo, el modo de código y el uso de marcas Markdown. La cuantización emplea una configuración mixta no estándar (Q4_0 en el cuerpo, Q4_K en atención, Q5_K en embeddings, Q6_K en la capa de salida) que el autor justifica por su rendimiento en descompresión lineal sin depender de ajustes del runtime. No se mencionan RLHF ni DPO en la documentación proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Generacion de codigo con una estructura de salida fija: idea, complejidad y codigo.
-- Razonamiento guiado mediante un flujo de cinco pasos fijado en el system prompt.
-- Variante multimodal Oumia-Vision con dos backends (Qwen2.5-VL-3B y Moondream2) para descripcion de imagenes y OCR.
-- Variante Oumia-Omni-2B/3B con vision nativa y capacidades de conversacion, escritura, calculo y razonamiento.
-- Variante Oumia-CodeMax como cerebro de un agente local que combina un modelo de codigo con un modelo de vision.
-- Parametrizacion de comportamiento en Oumia-codemax2-3B sin reentrenamiento.
-- Compatible con llama.cpp y endpoints compatibles con API de chat.
-- No se documenta soporte explicito de tool calling ni function calling en la informacion proporcionada.
+- Generación de código en múltiples lenguajes (el ejemplo principal de la model card es una implementación en C++ de un caché LRU).
+- Flujo de razonamiento estructurado en cinco pasos empaquetado en la plantilla de chat.
+- Comportamiento parametrizado en tiempo de inferencia: 19 `chat_template_kwargs`, 27 variables de entorno `OM_*` y 5 presets.
+- Bloqueo de system prompt con rechazo explícito de intentos de sobrescritura.
+- Modo de salida en texto plano (desactivando Markdown y LaTeX de forma predeterminada) para frontends que no renderizan símbolos.
+- Integración con llama.cpp (`llama-cli`, `llama-server` con API HTTP compatible con endpoints de chat completions).
+- Soporte de conversación multi-turno.
+- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Asistente de programacion en movil: los ficheros Q3_K_M de 1,7 GiB caben en telefonos con 8 GB de RAM y ofrecen entre 4 y 5 tokens por segundo en un Snapdragon 4 Gen 1, adecuado para consultas puntuales de codigo sin conexion.
-- Generacion de codigo asistida en portatiles sin GPU: llama.cpp en CPU con AVX-512 rinde 12,5 tokens por segundo en el 3B y 8,6 en el 4B, suficiente para autocompletado y explicaciones de codigo.
-- Revision guiada de codigo con estructura fija: el modelo produce automaticamente un plan de cinco pasos seguido de la implementacion, util para pipelines de documentacion o revision que esperan ese formato.
-- OCR y descripcion de imagenes en local con Oumia-Vision sobre Qwen2.5-VL-3B: permite extraer texto de capturas o fotografias sin enviar datos a la nube; en maquinas con 8 GB conviene limitar el contexto a 2048 y los tokens de imagen a 512.
-- Agente local con vision y codigo: el script `codemax-agent.sh` combina el cerebro CodeMax con la vision de Oumia-VL para resolver tareas que requieren leer una imagen y producir codigo, por ejemplo a partir de un diagrama o una captura.
-- Prototipado de asistentes con parametros de comportamiento ajustables: con Oumia-codemax2-3B se puede cambiar la persona, el estilo (brief, concise, detailed) o desactivar el razonamiento de cinco pasos mediante chat_template_kwargs, sin reentrenar.
+- Asistente de código en aplicaciones móviles sin GPU: el modelo está diseñado para ejecutarse en CPU con llama.cpp (~30 t/s en 5 núcleos AVX-512), lo que permite integrarlo en apps Android/iOS como asistente de refactorización o generación de *snippets* sin depender de la nube.
+- Autocompletado y generación de código en el IDE en entornos locales o *edge*: su formato GGUF y bajo peso (~1,7 GiB cuantizado) permiten cargarlo en portátiles o estaciones sin GPU dedicada.
+- Servicios de chat con API HTTP en infraestructura CPU-only: `llama-server` expone un endpoint compatible con OpenAI, conveniente para prototipos y entornos de validación donde no hay GPUs disponibles.
+- Generación de código en pipelines de documentación o ejemplos: el modo de texto plano (sin Markdown ni LaTeX) resulta útil para insertar directamente código en archivos de texto o plantillas sin post-procesado.
+- Evaluación de la personalización de comportamiento por parámetros: el sistema de presets y `chat_template_kwargs` permite A/B testear estilos de respuesta y modo código en producción sin reentrenar.
+- Agente conversacional con *policy* fija en teléfono o dispositivo: el bloqueo del system prompt impide que un usuario malicioso altere las reglas del asistente (por ejemplo, en un asistente de ayuda técnica corporativo).
+- Educación y tutoría básica de programación: el flujo de cinco pasos es útil para explicar problemas paso a paso a estudiantes, siempre que las tareas no requieran razonamiento prolongado ni contexto extenso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible de MMLU, HumanEval, GSM8K ni similares.
+| Metrica | Valor | Observaciones |
+|---|---|---|
+| HumanEval (según model card) | 81,1 % → 83,5 % | Mejora atribuida al proceso de destilación GKD 14B→3B |
+| Test automático de 8 problemas Python | 8/8 (base: 7/8) | Prueba interna del autor, no es un benchmark estándar |
+| Perplejidad (PPL) | 2,5685 | FP16 de referencia: 2,5519 |
+| Velocidad de generación | 29,7 t/s (mediana en conversación); 25,91 t/s en llama-bench tg128 | CPU 5 núcleos AVX-512, t=4, fa=off |
+| Procesamiento de prompt | 156,28 t/s (pp512) | Mismo entorno |
+| Tamaño del archivo cuantizado principal | ~1,7 GiB | No corresponde al repositorio completo (24,4 GB) |
 
-Si se reportan mediciones internas de velocidad:
-
-| Medicion | Valor |
-|---|---|
-| Generacion en CPU AVX-512, 5 hilos, 3B Q3_K_M | ~20 t/s |
-| Oumia-codemax-3B en CPU AVX-512 | 12,5 t/s |
-| Oumia-codemax-4B en CPU AVX-512 | 8,6 t/s |
-| Oumia-codemax-3B en Snapdragon 4 Gen 1 | 4-5 t/s |
-| Oumia-codemax-4B en Snapdragon 4 Gen 1 | 2-3 t/s |
-| Oumia-Omni en CPU AVX-512 | 24,97 t/s |
-| Oumia-Omni en movil | 7-10 t/s |
+No se han publicado resultados de benchmarks estándar adicionales (MMLU, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia de texto de 3B en Q3_K_M: aproximadamente 1,7 GiB de peso; con contexto de 2048-4096 tokens cabe en 4-6 GB de RAM total.
-- Variantes de 4B en Q4_K_M: 2,9 GB de peso; recomendable 8 GB de RAM.
-- Variantes con vision: 1,8 GB de peso (Omni-3B Q4_K_M) mas 1,3 GB de proyector mmproj BF16; la model card advierte que con 8 GB de memoria hay que reducir el contexto y limitar los tokens de imagen (recomienda -c 2048 y --image-max-tokens 512) para evitar OOM.
-- Cabe en GPUs de consumo, aunque el proyecto esta orientado a CPU y movil; no se publican requisitos de VRAM especificos para A100, H100 ni RTX 4090.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-mtmd-cli con patch del repositorio para vision), Ollama y servidores compatibles con la API de chat.
-- Rendimiento estimado: 20 t/s en CPU AVX-512 con 5 hilos para el 3B; 4-10 t/s en moviles segun el modelo.
+- El checkpoint cuantizado principal ocupa ~1,7 GiB, lo que implica unos ~2 GB de RAM o VRAM para inferencia en CPU o GPU.
+- La model card reporta inferencia puramente en CPU con 4 hilos y 5 núcleos AVX-512, a ~30 t/s de generación y ~156 t/s de procesamiento de prompt.
+- No se requiere GPU; es apto para CPUs modernas de sobremesa, portátiles o dispositivos móviles con AVX-512 o equivalentes ARM.
+- GPU recomendadas: no documentadas. El modelo podría ejecutarse en GPUs de consumo (RTX 3060, 4060, 4090) mediante `llama.cpp` en modo CUDA, pero no hay datos reportados.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), y cualquier runtime compatible con GGUF.
+- No hay datos de latencia/throughput en GPU disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Oumia.c (3B) | 3B | no disponible en la model card (base Qwen2.5-3B-Instruct) | apache-2.0 | Variantes GGUF optimizadas para movil con flujo de cinco pasos |
-| Qwen2.5-3B-Instruct | 3B | 32.768 tokens (documentado por el fabricante del base) | Apache 2.0 | Modelo base de referencia, sin las modificaciones de Oumia |
-| Qwen2.5-Coder-3B-Instruct | 3B | 32.768 tokens (documentado por el fabricante) | Apache 2.0 | Alternativa especifica de codigo |
-| Llama 3.2 3B Instruct | 3B | 128.000 tokens | Llama 3.2 Community License | Licencia mas restrictiva que Apache 2.0 |
+| Oumia-codemax2-3B (este) | 3B | No disponible | MITNC-1.1 (source-available) | Destilado desde Qwen2.5-Coder-14B, plantilla con comportamiento parametrizado, orientado a móvil CPU |
+| Qwen2.5-Coder-3B-Instruct | 3B | 32K (según documentación del modelo base) | Apache-2.0 | Modelo base; sin personalización de plantilla; licencia permisiva comercial |
+| Qwen2.5-Coder-7B-Instruct | 7B | 128K | Apache-2.0 | Alternativa más grande de la misma familia, mayor calidad de código a mayor coste de recursos |
+| Llama 3.2 3B Instruct | 3B | 128K | Llama 3.2 Community License | Alternativa generalista con contexto largo y permisos comerciales bajo condiciones |
+
+La comparación se ofrece como referencia orientativa: la model card no aporta benchmarks cruzados con estos modelos.
 
 ## Limitaciones y advertencias
 
-- Los resultados derivan de un ajuste con solo 66 ejemplos en la variante de codigo; el riesgo de sobreajuste y de generalizar mal a dominios de codigo no cubritos es elevado.
-- No se publican benchmarks ni evaluaciones estandar, por lo que no hay evidencia cuantitativa de calidad frente al modelo base.
-- Los idiomas soportados no se declaran; la model card esta en chino y no se documenta cobertura multilingue.
-- La longitud de contexto efectiva no esta documentada; las pruebas con vision usan 2048 tokens.
-- Riesgo de alucinacion presente al ser un derivado de un modelo de 3B con ajuste ligero.
-- La variante Oumia-Vision requiere una bifurcacion de llama.cpp (llama-mtmd-cli modificado) con un parche externo, lo que anade mantenimiento.
-- La licencia Apache 2.0 permite uso comercial sin restricciones, pero conviene verificar la licencia del modelo base y de los modelos multimodales (Qwen2.5-VL-3B, Moondream2, Qwen3VL-2B) que se empaquetan.
-- La model card menciona variantes derivadas de Qwen3.5-4B y Qwen3VL-2B cuyo origen y disponibilidad no estan verificados en la informacion proporcionada.
-- El recuento de parametros no esta verificado; la model card indica que no se debe inferir tamano de pesos o VRAM a partir de esa cifra.
+- El tamaño de 3B limita el razonamiento de cadena larga y las tareas complejas; el propio autor lo señala como limitación.
+- La longitud de contexto no está documentada de forma explícita; los ejemplos de uso trabajan con 2048 tokens.
+- El bloqueo del system prompt es una decisión de diseño: impide la personalización normal del rol del asistente. Para casos que requieran system prompt libre, el autor recomienda usar otros presets del ecosistema Oumia (Base/Code), no este modelo.
+- La licencia MITNC-1.1 no es open source según la definición de la OSI: prohíbe el uso a entidades que apliquen "restricciones asimétricas" a la investigación sobre IA o que tengan "puertas VIP" no recíprocas, y se reservan los derechos TDM; las obras derivadas deben heredar la licencia.
+- Los idiomas declarados son chino e inglés; aunque el modelo usa una plantilla en chino para su flujo de razonamiento, no hay evaluación publicada de calidad en castellano.
+- Riesgo de alucinación y sesgos inherentes a un modelo derivado de Qwen2.5-Coder y a su proceso de destilación, no cuantificados en la documentación.
+- Los benchmarks publicados son limitados: un test interno de 8 problemas en Python no es una evaluación estadísticamente representativa.
+- El rendimiento en GPU y en otros runtimes (vLLM, TGI, Ollama) no está validado oficialmente; la ejecución documentada es llama.cpp en CPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/x2jy/Oumia.c
-- Codigo fuente y plan de RAG: https://github.com/xjywetyv/Oumia.c
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Hugging Face: https://huggingface.co/x2jy/Oumia.c
+- Mirror: https://hf-mirror.com/x2jy/Oumia.c
+- Repositorio GitHub (código, pesos y pipeline): https://github.com/xjywetyv/Oumia.c
+- Documentación de parámetros: https://github.com/xjywetyv/Oumia.c/blob/feat/rag-knowledge/codemax2/codemax2-params.md
+- Licencia MITNC-1.1: https://raw.githubusercontent.com/xjywetyv/Oumia.c/feat/rag-knowledge/LICENSE
+- Definición oficial MITNC: https://github.com/the-shop/mitnc
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF

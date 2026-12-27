@@ -49,6 +49,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": null,
+      "metric": "WER (beam-5)",
+      "value": 76.1
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": null,
+      "metric": "CER (beam-5)",
+      "value": 34.69
+    }
+  ],
   "sources": []
 }

@@ -2,116 +2,113 @@
 
 ## Resumen
 
-Qwen2.5-3B-Instruct-DEEPX es una adaptación cuantizada a 8 bits del modelo instructivo Qwen2.5-3B-Instruct, publicada por Xylolabs para ejecutarse sobre la NPU de borde DEEPX DX-M1 mediante el runtime abierto `dx-open-runtime` (librería `dxrt`). El repositorio no contiene pesos en safetensors ni GGUF, sino 134 grafos DXNN que permanecen residentes en 2,90 GiB de DRAM de la NPU; el host se encarga de las incrustaciones (embeddings), las normalizaciones, la atención, el muestreo y, en las capas 1 a 7, de las 8 entradas `down` más grandes de cada token.
+Qwen2.5-3B-Instruct-DEEPX es una compilación de grafos DXNN de 8 bits de Qwen2.5-3B-Instruct, el modelo instructivo de 3.000 millones de parámetros de Qwen (Alibaba Cloud), adaptada por Xylolabs para ejecutarse parcialmente sobre la NPU DEEPX DX-M1 mediante el runtime dx-open-runtime. No es un modelo entrenado desde cero, sino una cuantización y empaquetado específico para hardware de borde con acelerador NPU.
 
-El modelo base es el Qwen2.5-3B-Instruct de 3,09B parámetros (2,77B sin incrustaciones), con 36 capas, GQA (16 cabezas Q, 2 KV) y una ventana de contexto nativa de 32.768 tokens. La relevancia de esta ficha radica en que demuestra una ruta de despliegue de un LLM de 3B en hardware de borde con NPU de bajo consumo, con una tasa de generación de 11,5 tok/s y una fidelidad de salida respecto a FP32 de 98,0% top-1 en WikiText-2.
+La relevancia técnica radica en su enfoque híbrido: los 134 grafos DXNN permanecen residentes en 2,90 GiB de DRAM de la NPU, mientras que la CPU anfitriona calcula los embeddings, las normalizaciones, la atención, el muestreo y, en las capas 1 a 7, las 8 entradas `down` más grandes de cada token. Con este reparto se obtiene una decodificación de 11,5 tok/s (87,0 ms/token) sobre una DX-M1 M.2, muy superior a lo que sería viable en CPU pura para un modelo de 3B.
 
-Es un proyecto comunitario independiente, no afiliado ni patrocinado por DEEPX Co., Ltd., y hereda la licencia Qwen Research del modelo base, lo que limita el uso comercial.
+El repositorio, actualizado el 24 de diciembre de 2026 con una corrección que redujo la divergencia KL en WikiText-2 de 0,0337 a 0,0017, ocupa 5,4 GB (2,3 GB corresponden al paquete del anfitrión). Hereda la licencia Qwen Research License y no está afiliado ni respaldado por DEEPX Co., Ltd.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con RoPE, SwiGLU, RMSNorm, sesgo QKV en atención y embeddings atados; empaquetado como 134 grafos DXNN de 8 bits |
-| Parametros totales | 3,09B (2,77B sin incrustaciones) |
+| Arquitectura | Transformer causal con RoPE, SwiGLU, RMSNorm, bias QKV y embeddings atados; 36 capas, GQA con 16 cabezas Q y 2 KV |
+| Parametros totales | 3,09B (2,77B sin embeddings) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens en el modelo base; tabla RoPE del despliegue cubre 4.096 posiciones |
-| Tipos de cuantizacion | 8 bits (grafos DXNN); cuantización provista por el exportador `tensix-bfp-gptq` de Xylolabs |
-| Idiomas soportados | No disponible en la ficha del modelo; el modelo base declara más de 29 idiomas (chino, inglés, francés, español, portugués, alemán, italiano, ruso, japonés, coreano, vietnamita, tailandés, árabe, entre otros) |
-| Licencia | Qwen Research License (`other` / `qwen-research`) |
-| Formato de pesos | Grafos DXNN (`graphs/`) más paquete de host (`pack/`); sin safetensors ni GGUF |
-
-Datos adicionales del despliegue: 36 capas, 16 cabezas de atención para Q y 2 para KV (GQA), memoria de NPU 2,90 GiB para los 134 grafos con 1,9 s de carga, descarga total de 5,4 GB (de ellos 2,3 GB para el host en `pack/`) y tamaño del repositorio en Hugging Face de 9,1 GB.
+| Longitud de contexto | 32.768 tokens en el modelo base; la tabla RoPE del pack cubre 4.096 posiciones; generación hasta 8.192 tokens |
+| Tipos de cuantizacion | 8 bits (grafos DXNN); el paquete del anfitrion conserva componentes en precision nativa salvo norma/atencion segun reparto híbrido |
+| Idiomas soportados | Segun el modelo base: mas de 29 (chino, ingles, frances, espanol, portugues, aleman, italiano, ruso, japones, coreano, vietnamita, tailandes, arabe, etc.); el autor no publica lista propia |
+| Licencia | Qwen Research License (licencia "other" en el repo) |
+| Formato de pesos | DXNN (grafos compilados para DX-M1) + pack del anfitrion (tokenizer.json, pesos de host) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen2.5-3B-Instruct es un transformer causal denso con atención de consulta agrupada (GQA), RoPE, SwiGLU y RMSNorm, con embeddings atados. Se entrenó en dos fases, preentrenamiento y postentrenamiento, según la documentación de Qwen; la ficha no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO, por lo que esos datos quedan como no disponibles. La model card sí atribuye las mejoras de la serie Qwen2.5 en código y matemáticas a modelos expertos especializados en esos dominios, y destaca mejoras en seguimiento de instrucciones, generación de textos largos (más de 8K tokens), comprensión de datos estructurados y generación de JSON.
+El modelo base es Qwen2.5-3B-Instruct, un transformer causal denso de 3,09B parámetros (2,77B excluyendo embeddings) con 36 capas, RoPE, SwiGLU, RMSNorm, atención con sesgo en proyecciones QKV, GQA (16 cabezas Q, 2 cabezas KV) y embeddings atados. Se entrenó en dos fases (pre-entrenamiento y post-entrenamiento) con modelos expertos especializados en código y matemáticas, tal como describe la documentación de Qwen2.5.
 
-La innovación específica de esta publicación es el empaquetado para NPU: los pesos se exportan a grafos DXNN de 8 bits con el proyecto `tensix-bfp-gptq`, y el reparto de cómputo es híbrido. La NPU ejecuta las proyecciones lineales empaquetadas y el host ejecuta las incrustaciones, las normalizaciones, la atención completa (con la tabla RoPE) y el muestreo. En las capas 1 a 7 el host también procesa las 8 entradas `down` más grandes de cada token, lo que sugiere que esa porción del grafo se descarga a CPU por limitaciones de memoria o de forma de tensor. El prompt se lee token a token, de modo que las peticiones con prompts largos tardan más en arrancar: con 128 tokens de entrada el primer token tarda 10,1 s.
+Sobre esa base, Xylolabs aplica cuantización de 8 bits y compilación a DXNN (formato del compilador de DEEPX) para la NPU DX-M1. El reparto de cómputo es híbrido: la NPU ejecuta los 134 grafos compilados, mientras que la CPU calcula los embeddings, las normativas (norms), la atención completa, el muestreo y, en las capas 1 a 7, las 8 entradas `down` de mayor magnitud por token. En las capas 8 en adelante, el cálculo `down` queda íntegramente en la NPU. El autor no publica detalles adicionales de datos de entrenamiento ni del proceso de cuantización (calibración, algoritmos concretos).
 
 ## Capacidades
 
-- Generación de texto instructiva en el modelo base, con mejoras declaradas en seguimiento de instrucciones y generación de textos largos (más de 8K tokens).
-- Razonamiento, matemáticas y generación de código reforzados respecto a Qwen2 mediante modelos expertos especializados.
-- Generación de salidas estructuradas, en particular JSON, y comprensión de datos tabulares.
-- Resistencia a la diversidad de system prompts, orientada a role-play y a chatbots con condiciones persistentes.
-- Multilingüismo declarado en el modelo base: más de 29 idiomas, incluidos español, inglés, chino, francés, portugués, alemán, italiano, ruso, japonés, coreano, vietnamita, tailandés y árabe.
-- Capacidad de conversación multi-turno mediante plantilla de chat (tokenizador en `pack/tokenizer.json`).
-- Tool calling y function calling nativos: el modelo base Qwen2.5-Instruct los soporta; la ficha de este despliegue no documenta una capa de tool calling específica.
-- Modo de razonamiento extendido y visión: no disponibles en este modelo (la variante 3B es solo texto).
-- Inferencia exclusivamente en hardware DEEPX DX-M1 mediante `dx_open_llm`; no hay ruta de ejecución alternativa documentada.
+- Generación de texto en más de 29 idiomas (según el modelo base: inglés, chino, español, francés, alemán, japonés, coreano, árabe, etc.).
+- Razonamiento y matemáticas con mejoras significativas respecto a Qwen2.
+- Generación de código y soporte para instrucciones de programación.
+- Comprensión de datos estructurados (tablas) y generación de salidas JSON.
+- Seguimiento de instrucciones y generación de textos largos (más de 8K tokens).
+- Multiturno con plantilla de chat tipo ChatML (`<|im_start|>system ... <|im_end|>`).
+- Capacidad multilingüe y resistencia a variaciones de system prompts.
+- No dispone de capacidades multimodales (no visión ni audio) en este paquete.
+- Ejecución parcial en NPU DX-M1 (grafos DXNN residentes en DRAM de NPU) con soporte de runtime dx-open-runtime v0.7.2.
 
 ## Casos de uso
 
-- Asistentes locales en dispositivos de borde: el modelo reside entero en 2,90 GiB de DRAM de una NPU DX-M1, lo que permite ejecutar un LLM instructivo en un equipo de bajo consumo sin GPU ni conexión a la nube, con 11,5 tok/s de generación.
-- Chatbots de atención interna o asistencia en puesto de trabajo offline: el reparto híbrido CPU-NPU y la ventana de 4.096 posiciones utilizables hacen viable mantener conversaciones con contexto de varias páginas en una estación industrial o sanitaria aislada de red.
-- Clasificación y extracción de información estructurada en texto: el modelo base genera JSON de forma fiable y comprende tablas, por lo que se puede usar para transformar informes o formularios en registros estructurados dentro de un pipeline local.
-- Resumen y generación de textos largos en aplicaciones de documentación: el modelo base soporta más de 8K tokens de salida y 32.768 de contexto, aunque en este despliegue la tabla RoPE cubre 4.096 posiciones, así que el caso realista es resumir documentos de varias páginas respetando ese límite.
-- Evaluación de hardware y prototipado de inferencia en NPU: el repositorio sirve de referencia para medir el impacto de la cuantización a 8 bits frente a FP32 (KI de 0,0017 y top-1 de 98,0% en WikiText-2), útil para ingenieros que comparan plataformas de borde.
-- Procesado de datos sensibles con requisito de residencia: al ejecutarse en local sobre una PCIe 3.0 x4 sin salida a red, encaja en escenarios de cumplimiento normativo (datos personales, registros clínicos) donde no se puede enviar el texto a un servicio en la nube.
-- Generación de código en entornos aislados: el base Qwen2.5-3B-Instruct tiene buenas prestaciones en código frente a modelos de su tamaño y puede integrarse en un editor o linter local para autocompletado en estaciones sin internet.
+- Asistencia conversacional en dispositivos de borde: el modelo se ejecuta sobre una NPU DX-M1 M.2 en un mini-PC (Ryzen 5 9600X en los benchmarks del autor), gestionando conversaciones multiturno con contexto de hasta 4.096 posiciones según la tabla RoPE del pack; útil cuando no hay GPU ni nube disponible.
+- Generación de respuestas en asistentes de vehículo o kiosko: el modelo responde en menos de 100 ms por token decodificado (11,5 tok/s), lo que permite interfaces conversacionales locales sin depender de la red.
+- Procesamiento de documentos con salida estructurada: el modelo genera JSON y comprende tablas, adecuado para extraer campos de formularios o facturas en un pipeline local con CPU + NPU.
+- Soporte de código en entornos air-gapped: al ser un modelo local de 3B con capacidad de programación, se puede usar en IDE sin enviar código a servicios externos, siempre que el hardware tenga una DX-M1 disponible.
+- Clasificación y resumen de textos multilingües en producción: con 29 idiomas y ventana de 4.096 posiciones en el pack compilado, se puede resumir o categorizar correos y tickets en Español, inglés o francés dentro de un entorno local.
+- Prototipado de agentes de borde: aunque el autor no detalla soporte nativo de tool calling en este paquete específico, el modelo base Qwen2.5-Instruct lo soporta; el uso en agentes está condicionado a que el runtime dx-open-runtime exponga dicha función (no documentado en la información disponible).
 
 ## Benchmarks y rendimiento
 
-Los datos publicados se refieren al despliegue en NPU (DX-M1 M.2 con PCIe 3.0 x4, firmware 2.8.1, Ryzen 5 9600X, `dxm1-open 3.2.3`, `dx_open_llm` v0.5.0), con prompt de 128 tokens de WikiText-2 y 128 tokens greedy, mediana de 6 ejecuciones iniciadas a 70 °C o menos. La comparación es contra PyTorch FP32 del mismo modelo base, no contra otros modelos.
+Datos publicados por el autor (DX-M1 M.2, Ryzen 5 9600X):
 
 | Metrica | Valor |
-|---|---:|
-| Decodificación | 11,5 tok/s (87,0 ms/token) |
-| Primer token con prompt de 128 tokens | 10,1 s |
-| WikiText-2 KL / top-1 (4.088 filas) | 0,0017 / 98,0% |
-| Chat KL / top-1 (444 filas) | 0,0111 / 94,8% |
-| Respuestas correctas (33 ítems, inglés/coreano) | 27/33 (FP32: 27/33, sin pérdidas) |
-| Memoria de NPU | 2,90 GiB (134 grafos, 1,9 s de carga) |
-| Descarga | 5,4 GB, de los cuales 2,3 GB son del host (`pack/`) |
+|---|---|
+| Decodificacion | 11,5 tok/s (87,0 ms/tok) |
+| Primer token (prompt de 128 tokens) | 10,1 s |
+| WikiText-2 KL / top-1 (4.088 filas) | 0,0017 / 98,0 % |
+| Chat KL / top-1 (444 filas) | 0,0111 / 94,8 % |
+| Answer check (33 items, EN/KO) | 27/33 (FP32: 27/33, sin perdidas) |
+| Memoria NPU | 2,90 GiB (134 grafos, 1,9 s de carga) |
+| Descarga | 5,4 GB, de los cuales 2,3 GB para el host (`pack/`) |
 
-No hay resultados publicados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar de calidad en la información disponible; los números anteriores miden fidelidad de cuantización y velocidad, no capacidad del modelo.
+Nota del autor: el changelog del 24-12-2026 indica que los archivos fueron sustituidos; WikiText-2 KL bajó de 0,0337 a 0,0017 y la decodificación pasó de 81,78 a 87,01 ms por token, con un primer token más lento. Se recomienda descargar de nuevo en una carpeta vacía si la copia local es anterior.
+
+No se publican benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU obligatoria: DEEPX DX-M1 (versión M.2 con PCIe 3.0 x4 en el entorno de referencia). Consume 2,90 GiB de DRAM de la NPU para los 134 grafos.
-- Software: Linux, driver `dxm1-open` y `dx-open-runtime` en la etiqueta `v0.5.0`, compilado con Cargo (`runtime/Cargo.toml`, binario `dx_open_llm`). El tokenizador requiere `pip install 'tokenizers<1'`.
-- No cabe en GPU de consumo: no hay pesos en safetensors ni GGUF y no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI. La única ruta es dxrt con `dx_open_llm`.
-- CPU host: el entorno de referencia usa un Ryzen 5 9600X; el host ejecuta atención, normalizaciones, incrustaciones, muestreo y parte de las capas 1 a 7, por lo que es sensible al rendimiento monohilo.
-- VRAM estimada para GPU: no disponible (el modelo no está pensado para ejecutarse en GPU; el modelo base de 3,09B en BF16 ocuparía aproximadamente 6,2 GB, pero esa ruta no está soportada en este repositorio).
-- Latencia y rendimiento conocidos: 11,5 tok/s de decodificación (87,0 ms por token), 10,1 s hasta el primer token con prompt de 128 tokens y carga de los 134 grafos en 1,9 s. Al leerse el prompt token a token, la latencia inicial crece linealmente con la longitud de la entrada.
-- Almacenamiento: descarga de 5,4 GB (repositorio de 9,1 GB en Hugging Face); `pack/` y `graphs/` deben descargarse en la misma carpeta y funcionan de forma conjunta.
+- VRAM estimada para inferencia: el paquete usa 2,90 GiB de DRAM en la NPU DX-M1 (grafos DXNN); el host ocupa 2,3 GB en disco.
+- GPU recomendadas: no aplica; el modelo está compilado exclusivamente para NPU DX-M1 (DEEPX). No se ha validado en A100, H100 ni RTX 4090.
+- Cabe en hardware de borde: la DX-M1 M.2, junto con CPU x86-64 con AVX2/FMA (Ryzen 5 9600X en los benchmarks).
+- Opciones de despliegue: dx-open-runtime v0.7.2 sobre Ubuntu 26.04 x86-64 (con dxm1-open); no compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 87,0 ms por token decodificado; primer token en 10,1 s con prompt de 128 tokens; la lectura del prompt es token a token, lo que penaliza prompts largos.
+- Requisitos adicionales: Python (uv), huggingface-hub, tokenizers < 1, cargador `hf download`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---:|---:|---|---|---|
-| Qwen2.5-3B-Instruct-DEEPX (este) | 3,09B | 4.096 en RoPE desplegada (32.768 en el base) | Qwen Research | Solo vía dxrt en DX-M1 | 11,5 tok/s, top-1 98,0% frente a FP32 en WikiText-2 |
-| Qwen/Qwen2.5-3B-Instruct (base) | 3,09B | 32.768, generación 8.192 | Qwen Research | Transformers, BF16 | Referencia de calidad; requiere GPU/CPU y no tiene empaquetado NPU documentado en esta ficha |
-| Alternativas de 3B en formato GGUF/Llama de la familia Qwen2.5 | 3,09B | 32.768 en el base | Qwen Research | llama.cpp, Ollama | No se dispone de datos de rendimiento en la información proporcionada |
-| Otras alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No hay datos en la información suministrada para construir una comparativa adicional |
+| Modelo | Parametros | Contexto | Runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen2.5-3B-Instruct (base) | 3,09B | 32.768 | transformers / vLLM / llama.cpp | Qwen Research License | Hugging Face (Qwen) |
+| Qwen2.5-3B-Instruct-DEEPX | 3,09B (8 bits DXNN) | 4.096 en pack (32.768 en base) | dx-open-runtime + NPU DX-M1 | Qwen Research License | Hugging Face (Xylolabs) |
+| Otros modelos 3B para borde (Llama-3.2-3B, Gemma 2 2B) | 2-3B | 8.192 | llama.cpp / Ollama | Llama 3.2 / Gemma license | Hugging Face |
 
-No se han publicado comparaciones frente a modelos de otros fabricantes en la información disponible.
+El autor no publica comparaciones formales de rendimiento frente a otras alternativas en NPU.
 
 ## Limitaciones y advertencias
 
-- Licencia Qwen Research: restringe el uso comercial; cualquier despliegue empresarial debe revisar el archivo LICENSE y el NOTICE antes de integrarlo en producción.
-- Atada al hardware DEEPX DX-M1: no hay ruta de ejecución en GPU ni CPU documentada, y el runtime depende de Linux, de la etiqueta `v0.5.0` de `dx-open-runtime` y del driver `dxm1-open`.
-- El reparto de cómputo deja en el host atención, normalizaciones, incrustaciones, muestreo y, en las capas 1 a 7, parte de las proyecciones `down`, por lo que el rendimiento final depende también de la CPU y no solo de la NPU.
-- Procesamiento de prompt token a token: 10,1 s para 128 tokens de entrada; los prompts largos penalizan la latencia inicial más que en decodificadores paralelos.
-- Tabla RoPE limitada a 4.096 posiciones en el despliegue, frente a los 32.768 tokens del modelo base: no se puede aprovechar la ventana de contexto larga original sin reempaquetar.
-- Sin métricas de calidad estándar (MMLU, HumanEval, GSM8K): los benchmarks publicados miden fidelidad frente a FP32 y velocidad, así que no acreditan rendimiento de tareas.
-- Riesgo de alucinación habitual en modelos de 3B: el postentrenamiento instructivo reduce pero no elimina fabricación de hechos, por lo que conviene añadir verificación externa en usos de alto riesgo.
-- Sesgos de idioma y dominio no evaluados: la ficha no reporta análisis de sesgo y el conjunto de evaluación de respuestas tiene solo 33 ítems en inglés y coreano.
-- Repositorio sin tracción pública: 0 descargas y 0 likes en el momento de la consulta, lo que implica ecosistema comunitario e incidencias poco contrastadas.
-- Nombre comercial: DEEPX y DX-M1 son marcas de DEEPX Co., Ltd.; este es un proyecto comunitario independiente, sin afiliación ni respaldo.
-- Integridad de la descarga: `pack/` y `graphs/` solo funcionan juntos; descargar de forma incompleta en una carpeta con contenido previo puede romper la inferencia.
+- Licencia Qwen Research License: restricciones para uso comercial; revisar `LICENSE` y `NOTICE` antes de desplegar en producción.
+- Dependencia exclusiva de hardware DEEPX DX-M1; no ejecuta en GPU ni CPU sin NPU.
+- El prompt se lee token a token: los prompts largos tardan en empezar (10,1 s para 128 tokens); no apto para aplicaciones de baja latencia con prompts extensos.
+- La tabla RoPE del pack cubre 4.096 posiciones, muy por debajo de las 32.768 del modelo base; no se recomienda superar 4.096 tokens.
+- Riesgo de alucinación inherente a modelos de 3B; verificado en el answer check (27/33 aciertos en 33 ítems EN/KO).
+- El reedición del 24-12-2026 indica que las copias antiguas pueden tener una divergencia KL con el modelo base de 0,0337, mucho peor que la actual (0,0017).
+- `pack/` y `graphs/` solo funcionan juntos; descargar el repositorio completo a una carpeta vacía.
+- El cálculo de las 8 entradas `down` más grandes en capas 1 a 7 depende del host, lo que puede introducir variabilidad entre configuraciones de CPU.
+- No es un proyecto oficial de DEEPX; es una comunidad independiente (Xylolabs) y no está respaldado por DEEPX Co., Ltd.
+- No hay documentación sobre soporte de tool calling o function calling en el runtime dx-open-runtime; las capacidades del modelo base no se traducen automáticamente en este paquete.
+- Idioma y sesgos: el modelo base tiene sesgos conocidos de Qwen2.5 (predominantemente entrenado en inglés y chino); no se recomienda su uso en dominios sensibles sin evaluación adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-3B-Instruct-DEEPX
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct (revisión `aa8e72537993`)
-- Runtime abierto dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Driver dxm1-open: https://github.com/XylolabsInc/dx-open-driver
-- Proyecto tensix-bfp-gptq (exportación a NPU): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-3B-Instruct-DEEPX
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Repositorio tensix-bfp-gptq (herramientas): https://github.com/XylolabsInc/tensix-bfp-gptq
 - Blog de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- Repositorio de Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Documentación de Qwen: https://qwen.readthedocs.io/en/latest/
-- Paper de Qwen2 (referenciado en los tags del repo): https://arxiv.org/abs/2407.10671
-- Benchmarks detallados del despliegue: archivo BENCHMARKS.md en el repositorio de Hugging Face
-- Licencia y aviso: archivos LICENSE y NOTICE en el repositorio de Hugging Face
+- GitHub Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Documentación Qwen: https://qwen.readthedocs.io/en/latest/
+- Paper Qwen2.5 (arXiv:2407.10671): https://arxiv.org/abs/2407.10671
+- Archivo de benchmarks del repo: https://huggingface.co/Xylolabs/Qwen2.5-3B-Instruct-DEEPX/blob/main/BENCHMARKS.md
+- Archivo de licencia: https://huggingface.co/Xylolabs/Qwen2.5-3B-Instruct-DEEPX/blob/main/LICENSE
+- NOTICE: https://huggingface.co/Xylolabs/Qwen2.5-3B-Instruct-DEEPX/blob/main/NOTICE

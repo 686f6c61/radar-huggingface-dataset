@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Carbonite-X es un modelo de lenguaje multimodal de 1.729.504.000 parámetros (aproximadamente 1,7 B) desarrollado por snowyautumn que combina un backbone de texto LiquidAI LFM3-1.7B-Base con una torre de ADN denominada Carbon-500M (HuggingFaceBio/Carbon-500M) fusionada durante el forward pass. El modelo procesa de forma conjunta texto y secuencias de ADN, resolviendo tareas de genómica como la clasificación de efectos de variantes, la anotación funcional o la continuación de genomas. El tokenizador extiende el vocabulario BPE base con 343 tokens de ADN (256 4-mers, colas y marcadores `<dna>`/`</dna>`), de modo que la tokenización de texto plano permanece inalterada.
+Carbonite-X es un modelo de lenguaje multimodal DNA+texto de aproximadamente 2,25 mil millones de parametros totales que combina un backbone LiquidAI LFM3-1.7B-Base con una torre de ADN Carbon-500M (HuggingFaceBio/Carbon-500M) fusionada en un unico archivo de pesos. Lo desarrolla el usuario de Hugging Face snowyautumn y se publico el 24 de diciembre de 2026 bajo los tags de genomics, biology, dna y multimodal, con pipeline de text-generation y feature-extraction.
 
-La relevancia del modelo radica en su mecanismo de fusión: las características de la torre de ADN se calculan dentro del propio forward pass a partir de los tramos marcados con `<dna>`, se agrupan (pooled final-layer states), se proyectan mediante una compuerta y se inyectan como soft tokens al final del tramo y al final del prompt. Esto permite usar el modelo con las mismas entradas de chat y ADN que cualquier otro modelo de chat genómico. Los pesos se distribuyen en formato safetensors con un tamaño de repositorio de 4,5 GB y la arquitectura emplea custom code (código LFM3 incluido en el repositorio).
+El modelo resuelve la integracion nativa de secuencias de ADN en un LLM conversacional: el tokenizador BPE base se amplia con 343 tokens de ADN (256 4-mers, tails y marcadores `<dna>`/`</dna>`) y las caracteristicas de la torre Carbon-500M se calculan dentro del propio forward pass, proyectadas mediante un gating y inyectadas como soft tokens al final de cada span de ADN y al final del prompt. Esto permite alimentar entradas de chat que contengan secuencias genomicas sin cambiar el tokenizado del texto plano.
 
-## Especificaciones técnicas
+Es relevante ahora porque propone una alternativa abierta (Apache-2.0 en las partes propias, con umbral comercial heredado de LFM) a modelos DNA+texto cerrados o de mayor escala como Carbon-X, con resultados medidos y reproducidos en benchmarks publicos de genomica (GenomeQA, BioReason, NextBase) y de seguimiento de instrucciones (IFEval).
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone LFM3 (LiquidAI LFM3-1.7B-Base) con torre de ADN Carbon-500M fusionada mediante soft tokens; código personalizado LFM3 |
-| Parámetros totales | 1.729.504.000 (metadatos del Hub); añade la torre Carbon-500M (no se indica el total combinado) |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Compuesta: LFM Open License v1.0 (backbone) + Apache 2.0 (torre de ADN); las aportaciones propias del autor, bajo Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 4,5 GB) |
+| Arquitectura | Transformer causal (backbone LFM3-1.7B-Base) + torre de ADN Carbon-500M fusionada en el mismo modulo y archivo de pesos |
+| Parametros totales | 2.249.801.473 (metadatos del Hub; ~2,25B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (los benchmarks usan prefijos de hasta 4096 bp) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, con bfloat16 en el ejemplo de uso) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 en las aportaciones propias; backbone bajo LFM Open License v1.0 (umbral comercial de 10M USD de ingresos anuales); torre DNA bajo Apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`); tamano del repo 4,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI LFM3-1.7B-Base y le añade una torre de ADN Carbon-500M. El tokenizador incorpora 343 tokens de ADN (256 4-mers, colas y marcadores `<dna>`/`</dna>`) sobre el vocabulario BPE base, con inicialización composicional de embeddings. Durante el forward pass, las características de la torre se calculan a partir de los tramos marcados con `<dna>` en la entrada: se agregan los estados finales de capa, se aplica una proyección con compuerta y se inyectan como soft tokens al final del tramo y al final del prompt. La torre Carbon-500M permanece congelada y se entrena de extremo a extremo la proyección de fusión junto con la adaptación del backbone mediante LoRA de rango 64.
+Carbonite-X parte de LiquidAI LFM3-1.7B-Base como backbone y le anade una torre de ADN Carbon-500M (procedente de HuggingFaceBio/Carbon-500M). El tokenizador se extiende con 343 tokens de ADN: 256 4-mers, tails y los marcadores `<dna>` y `</dna>`. Durante el forward pass, las caracteristicas de la torre se calculan a partir de los spans delimitados por los marcadores `<dna>`, se agregan (pooled final-layer states), se proyectan con un gating y se inyectan como soft tokens al final del span y al final del prompt, sin modificar el tokenizado del texto plano.
 
-El proceso de entrenamiento se resume en: extensión del tokenizador con inicialización composicional de embeddings, continuación de preentrenamiento y SFT sobre texto y ADN (efecto de variantes, clasificación estilo GenomeQA, continuación de genoma, operaciones de copia exacta y replay general), todo con la fusión de soft tokens entrenada de extremo a extremo. El conjunto de datos de ajuste fino se descontaminó frente a los conjuntos de evaluación de benchmarks. No se detalla el número total de tokens empleados ni la composición exacta del dataset, ni si hubo RLHF o DPO.
+El entrenamiento consta de tres fases: extension del tokenizador de ADN con inicializacion composicional de embeddings, preentrenamiento continuado y SFT DNA/texto (efecto de variantes, clasificacion estilo GenomeQA, continuacion de genomas, operaciones de copia exacta y replay general). La fusion de las caracteristicas de la torre como soft tokens se entrena de extremo a extremo con LoRA r64 sobre el backbone, manteniendo congelada la torre Carbon-500M. Los datos de fine-tuning se descontaminaron frente a los conjuntos de benchmark publicos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con respuestas conversacionales multi-turno.
-- Procesamiento y razonamiento sobre secuencias de ADN en el mismo prompt que el texto, mediante los marcadores `<dna>` y `</dna>`.
-- Clasificación de efectos de variantes genómicas (SNV y no-SNV), con explicación del razonamiento.
-- Anotación funcional genómica estilo GenomeQA (enhancers, sitios de splicing, histonas, TFBS, motivos, eucariotas).
-- Continuación de secuencias de genoma (predicción de bases siguientes a un prefijo de ADN).
-- Operaciones de copia exacta y demás tareas de manipulación de texto y ADN incluidas en el SFT.
-- Razonamiento aritmético básico y tareas de instrucción generales heredadas del backbone.
-- No se documentan capacidades de tool calling, function calling, uso de agentes, visión ni audio en la información disponible.
+- Generacion de texto conversacional con soporte de chat template (`apply_chat_template`).
+- Comprension de secuencias de ADN introducidas en el prompt mediante marcadores `<dna>`/`</dna>` y tokens de 4-mers.
+- Clasificacion genomica estilo GenomeQA: enhancer, splice, histone, TFBS, motif y eucariota.
+- Prediccion del efecto de variantes (SNV y no-SNV) en formato de dos secuencias tipo tarjeta BioReason.
+- Continuacion de genoma base a base (tarea NextBase).
+- Operaciones de copia exacta sobre secuencias.
+- Seguimiento de instrucciones generico, evaluado con IFEval (nivel de prompt, laxo y estricto).
+- Extraccion de caracteristicas (`feature-extraction` en los tags) y soporte multimodal DNA+texto.
+- Requiere `trust_remote_code=True` y codigo personalizado (`custom_code`).
 
 ## Casos de uso
 
-- Clasificación de variantes genómicas en investigación biomédica: el modelo recibe una secuencia de referencia y una secuencia variante marcadas con `<dna>` y devuelve si la variante es probablemente benigna o patogénica, con razonamiento. Es adecuado porque está entrenado específicamente en este formato y obtiene un balanced accuracy de 59,73 en BioReason Coding y 44,74 en BioReason Non-SNV.
-- Anotación de elementos reguladores: a partir de GenomeQA, el modelo puede etiquetar regiones como enhancers, sitios de splicing, sitios de unión de factores de transcripción (TFBS), motivos o secuencias de histonas, útil para priorizar candidatos en pipelines de anotación genómica.
-- Continuación y validación de secuencias de genoma: dado un prefijo de 1000 pb, el modelo predice la base siguiente con un 31,44 % de acierto por base en el protocolo local emparejado, lo que permite explorar protocolos de generación y benchmarking de modelos genómicos.
-- Asistente conversacional de genómica: el modelo acepta diálogo multi-turno con texto y tramos de ADN, por lo que sirve para explicar resultados experimentales o ayudar a interpretar secuencias a investigadores no especialistas en modelos, siempre que no se exijan instrucciones muy complejas.
-- Experimentación y reproducción de benchmarks: el repositorio incluye resultados oficiales reproducibles (GenomeQA, BioReason, NextBase, IFEval) y un wrapper de servicio, lo que permite usarlo como línea base en estudios comparativos de modelos ADN+texto.
-- Pruebas de fusión multimodal texto-ADN: por su arquitectura con soft tokens inyectados desde una torre congelada y LoRA r64 en el backbone, es un ejemplo práctico de cómo integrar un codificador de dominio congelado en un LLM pequeño, útil para ingeniería de modelos.
-- Análisis de variantes no-SNV en investigación: aunque el formato de dos secuencias de la model card es su eje más débil, con prompts de secuencia única (estilo finedna) el comportamiento mejora, lo que permite casos de estudio de variantes estructurales con el formato adecuado.
+- Anotacion de elementos regulatorios: el modelo puede clasificar regiones de ADN en categorias como enhancer, TFBS o splice a partir de un prompt con la secuencia entre marcadores `<dna>`, usando el protocolo de GenomeQA (subtask enhancer 39.4 o motif 44.0 de rendimiento medido).
+- Priorizacion de variantes geneticas: en pipelines de analisis de SNP y variantes no-SNV se puede interrogar al modelo con pares de secuencias (referencia y alternativa) para obtener una clasificacion sensible/especifica, encajando en herramientas tipo BioReason (59.73 bal-acc en Coding y sensibilidad 0.493 / especificidad 0.702).
+- Generacion de secuencias de ADN complementarias o continuaciones de 1 kb: util en tareas de diseno de sondas o continuacion de fragmentos genomicos, donde NextBase en prefijos de 1000 bp alcanza 31,44% por base (equiparado a Carbon-X en el mismo protocolo local).
+- Asistente conversacional para bioinformaticos: con chat template y contexto de texto libre, se puede mantener conversaciones multi-turno explicando secuencias o resultados de analisis, con IFEval laxo de 39,19% (54,56% de precision por instruccion).
+- Investigacion de fusion multimodal DNA+texto: el diseno de soft tokens via projections y gating sirve como base para experimentos academicos de integracion de torres genomicas en LLMs, al estar disponible el codigo y la arquitectura de entrenamiento (LoRA r64 con torre congelada).
+- Evaluacion comparativa reproducible: dado que los datos de decontaminacion y las configuraciones de benchmark se publican, sirve para replicar y auditar metodologias de evaluacion genomica en entornos con presupuesto limitado (modelo de ~2,25B, repo de 4,5 GB).
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor sobre los conjuntos públicos completos en formato oficial (ejecución única, decodificación muestreada en tareas generativas):
-
-| Benchmark | Carbonite-X | Carbon-X (publicado) |
+| Benchmark | Carbonite-X | Carbon-X (referencia publicada) |
 |---|---|---|
 | GenomeQA macro (2.600 items) | 34,77 | 63,6 |
-| BioReason Coding (n=1.233, prompt de la model card) | 59,73 bal-acc (sens 0,493 / spec 0,702) | 74,9 |
-| BioReason Non-SNV (n=873, prompt de la model card) | 44,74 bal-acc (sens 0,392 / spec 0,503) | 85,1 |
-| NextBase approx-600 (prefijo 4096 pb, muestreo) | 28,09 % por base | — |
-| NextBase protocolo local emparejado (200 secuencias, 1000 pb, greedy) | 31,44 % por base | 31,37 % (medido) |
-| IFEval loose prompt-level (541) | 39,19 % (instruction-acc 54,56 %) | 79,3 (publicado) |
-| IFEval strict prompt-level | 34,57 % (instruction-acc 50,48 %) | — |
+| BioReason Coding (n=1.233, prompt de tarjeta) | 59,73 bal-acc (sens. 0,493 / espec. 0,702) | 74,9 |
+| BioReason Non-SNV (n=873, prompt de tarjeta) | 44,74 bal-acc (sens. 0,392 / espec. 0,503) | 85,1 |
+| NextBase aprox-600 (prefijo 4096 bp, muestreo) | 28,09% por base | — |
+| NextBase protocolo local emparejado (200 seqs, prefijo 1000 bp, greedy) | 31,44% por base | 31,37% (medido) |
+| IFEval loose, nivel de prompt (541) | 39,19% (instruction-acc 54,56%) | 79,3 |
+| IFEval strict, nivel de prompt | 34,57% (instruction-acc 50,48%) | — |
 
-Media aritmética de GenomeQA, BioReason Coding, BioReason Non-SNV y NextBase approx-600 para Carbonite-X: 41,83. Carbon-X publica 65,75 de media en sus cuatro métricas publicadas, pero su componente NextBase usa elementos oficiales restringidos con otro protocolo; en el protocolo local emparejado las puntuaciones están prácticamente empatadas (31,44 % frente a 31,37 %).
-
-GenomeQA por subtarea (v2): enhancer 39,4; splice 23,4; histone 28,2; TFBS 26,4; motif 44,0; eukaryote 47,2. FrontierVEP no se evaluó por estar restringido.
+Desglose GenomeQA por subtareas (v2): enhancer 39,4; splice 23,4; histone 28,2; TFBS 26,4; motif 44,0; eucariota 47,2. Media aritmetica de GenomeQA, BioReason-Coding, BioReason-Non-SNV y NextBase-aprox para Carbonite-X: 41,83, frente a la media publicada de Carbon-X de 65,75. En el protocolo local de NextBase emparejado las puntuaciones son practicamente identicas (31,44% vs 31,37%). Las cifras de Carbon-X en GenomeQA, BioReason y el resto se basan en publicacion ajena, con items oficiales gated y no directamente comparables en NextBase aprox-600 ni en FrontierVEP (no evaluado).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación; con 1,73 B de parámetros del backbone más la torre Carbon-500M, en FP16/BF16 se puede estimar un rango de unos 4-5 GB de pesos, sin confirmación oficial.
-- GPU recomendadas: no disponible; no se indican A100, H100 ni RTX 4090 concretamente.
-- Cabe en GPU de consumo: no se confirma en la información disponible; por el tamaño (repositorio de 4,5 GB), es plausible en GPUs de gran consumo como RTX 4090, pero es una inferencia no confirmada.
-- Opciones de despliegue: wrapper incluido en el repositorio (`serving.CarboniteX`) para el modelo completo con fusión de torre; carga solo del backbone con `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)` en `transformers`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, con 2,25B de parametros, en bfloat16 se suele requerir del orden de 4-5 GB de pesos mas overhead de KV cache; los datos exactos de contexto y sobrecarga no se publican.
+- GPU recomendadas: no disponible explicitamente; el ejemplo usa `.cuda()` con `torch.bfloat16` sin indicar modelo de GPU.
+- Cabe en GPU de consumo: no se confirma en la informacion, aunque por tamano de pesos y bfloat16 seria plausible en gamas altas (p. ej. RTX 4090) si la torre y el contexto encajan; sin dato oficial.
+- Opciones de despliegue: transformers (`AutoModelForCausalLM`, `AutoTokenizer`) con `trust_remote_code=True`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al usar `custom_code` los backends estandar podrian requerir adaptaciones.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GenomeQA | BioReason Coding | BioReason Non-SNV | NextBase (protocolo local) | Licencia |
-|---|---|---|---|---|---|---|---|
-| Carbonite-X | 1,73 B + torre Carbon-500M | no disponible | 34,77 | 59,73 bal-acc | 44,74 bal-acc | 31,44 % | LFM v1.0 + Apache 2.0 |
-| Carbon-X | no disponible | no disponible | 63,6 | 74,9 | 85,1 | 31,37 % | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento clave | Disponibilidad |
+|---|---|---|---|---|---|
+| Carbonite-X | ~2,25B (1,7B backbone + 500M torre) | no disponible | Apache-2.0 propio + LFM Open License v1.0 (umbral 10M USD) | Media 41,83 en 4 benchmarks; IFEval laxo 39,19%; BioReason Coding 59,73 | Hub: snowyautumn/carbonite-x |
+| Carbon-X | no disponible | no disponible | no disponible | GenomeQA 63,6; BioReason Coding 74,9; BioReason Non-SNV 85,1; IFEval 79,3 | Referenciado, no se indica enlace |
+| LFM3-1.7B-Base | 1,7B | no disponible | LFM Open License v1.0 | Backbone base sin capacidades de ADN | LiquidAI (upstream) |
+| Carbon-500M | 500M | no disponible | Apache-2.0 | Torre de ADN, sin chat text-generation | HuggingFaceBio (upstream) |
 
-No se ofrecen más modelos comparables en la información disponible.
+Carbon-X es el comparador directo publicado en la model card; las cifras de Carbon-X provienen de su publicacion y no se han replicado salvo el protocolo local de NextBase.
 
 ## Limitaciones y advertencias
 
-- El efecto de variantes no-SNV con el formato de dos secuencias de la model card es el eje más débil (44,74 de balanced accuracy); los prompts de secuencia única (estilo finedna) funcionan mejor.
-- El seguimiento de instrucciones (IFEval: 39,19 % loose, 34,57 % strict) es limitado, atribuible a la escala de 1,7 B y a la mezcla de entrenamiento muy cargada de ADN.
-- La continuación de prefijos largos (NextBase con 4096 pb, 28,09 %) es peor que con prefijos de 1000 pb (31,44 %).
-- Licencia con umbral comercial: el backbone LFM Open License v1.0 no concede uso comercial a entidades con ingresos anuales de 10 millones de dólares o más (salvo organizaciones sin ánimo de lucro cualificadas y para fines no comerciales o de investigación); este umbral se aplica al modelo combinado.
-- La torre de ADN Carbon-500M es Apache 2.0, pero el modelo combinado queda sujeto a la licencia más restrictiva del backbone.
-- El modelo requiere `trust_remote_code=True` para la carga con transformers, dado que incluye código LFM3 personalizado; el uso del modelo completo con fusión exige el wrapper `serving.CarboniteX`.
-- No se han documentado sesgos conocidos, idiomas soportados ni riesgos específicos de alucinación en la información disponible.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de crear la ficha, lo que indica ausencia de validación por la comunidad.
-- La evaluación se realizó en una única ejecución con decodificación muestreada en tareas generativas, sin intervalos de confianza reportados.
+- El efecto de variantes no-SNV en formato de dos secuencias (tipo tarjeta) es el eje mas debil: 44,74 de balanced accuracy (sensibilidad 0,392 / especificidad 0,503); con prompts de una sola secuencia (estilo finedna) se comporta mejor.
+- El seguimiento de instrucciones (IFEval 39,19% laxo, 34,57% estricto) esta por debajo de modelos comparables y refleja la escala 1,7B y la mezcla de entrenamiento sesgada hacia ADN.
+- La continuacion de prefijos largos (NextBase a 4096 bp, 28,09%) es peor que a 1000 bp (31,44% en protocolo local), por lo que secuencias de entrada muy largas degradan el resultado.
+- Riesgo de alucinacion y sesgos: no se documentan de forma especifica; el modelo es de codigo personalizado (`custom_code`) y requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor.
+- Licencia: las aportaciones propias son Apache-2.0, pero el backbone LFM3-1.7B-Base impone LFM Open License v1.0, que no permite uso comercial a entidades con ingresos anuales de 10M USD o superiores (salvo organizaciones sin animo de lucro calificadas con fines no comerciales/de investigacion). Para una explotacion comercial del modelo combinado hay que contar con ese umbral.
+- Idiomas soportados y longitud de contexto no publicados: la idoneidad multilingue queda sin garantia.
+- FrontierVEP y parte de los conjuntos oficiales estan gated y no evaluados; los resultados reportados son de una unica ejecucion con decodificacion muestreada en tareas generativas.
+- Repo nuevo (creado el 24-12-2026) con 61 descargas y 0 likes: escasa comunidad de validacion todavia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/snowyautumn/carbonite-x
-- Repositorio de la torre de ADN: https://huggingface.co/HuggingFaceBio/Carbon-500M
-- Backbone: LiquidAI LFM3-1.7B-Base (no se proporciona URL directa en la información disponible)
-- Licencia LFM v1.0: `LICENSE-LFM-v1.0.txt` incluido en el repositorio del modelo
-- Licencia Apache 2.0: `LICENSE-APACHE-2.0.txt` incluido en el repositorio del modelo
+- Backbone: LiquidAI LFM3-1.7B-Base (referenciado en la model card)
+- Torre DNA: HuggingFaceBio/Carbon-500M (referenciado en la model card)
+- LICENCIA LFM v1.0: `LICENSE-LFM-v1.0.txt` dentro del repositorio
+- LICENCIA Apache 2.0: `LICENSE-APACHE-2.0.txt` dentro del repositorio
+- No se proporcionan otros enlaces (papers, blogs, demos o repositorios adicionales) en la informacion disponible.

@@ -2,102 +2,102 @@
 
 ## Resumen
 
-CodeMind 1.5B es un modelo de autocompletado de codigo especializado en rellenar el hueco entre lo que precede y lo que sigue al cursor (fill-in-the-middle, FIM) en Python, Java, JavaScript y TypeScript. Lo desarrolla Sudhanshu Shukla dentro de su laboratorio (Sudhanshu Shukla's AI Lab) y se distribuye bajo licencia Apache-2.0. Parte del modelo base Qwen2.5-Coder-1.5B, sobre el que se aplican dos etapas de entrenamiento: un ajuste supervisado con 2.000.000 de ejemplos FIM y un posterior alineamiento con DPO sobre 402 pares de preferencia generados a partir de la ejecucion de tests unitarios.
+CodeMind 1.5B es un modelo de generación y autocompletado de código desarrollado por Sudhanshu Shukla (Sudhanshu Shukla's AI Lab) a partir del modelo base Qwen/Qwen2.5-Coder-1.5B. Su propósito es el rellenado de código entre dos fragmentos (fill-in-the-middle, FIM) en Python, Java, JavaScript y TypeScript, con un tamaño reducido que permite ejecutarlo en un portátil y mantener el código íntegramente en local, sin enviar contexto a servicios externos.
 
-El interes del modelo reside en su tamano reducido (1.777 millones de parametros reales, 1.540 millones declarados) y en que esta pensado para ejecutarse en local, de modo que el codigo del usuario no abandona su maquina. Esta ficha cubre la version FP32 (pesos en float32, unos 7,1 GB), publicada el 2 de diciembre de 2026, que conserva los pesos originales tras las dos etapas de entrenamiento.
+El modelo se ha obtenido en dos fases: un ajuste supervisado (SFT) sobre 2.000.000 de ejemplos FIM durante 31.250 pasos en Cloud TPU v6e, seguido de un ajuste con DPO (Direct Preference Optimization) sobre 402 pares de preferencia generados automáticamente mediante la ejecución de pruebas unitarias, donde la respuesta preferida es la que pasa los tests y la rechazada la que falla. La arquitectura es Qwen2ForCausalLM con 28 capas, dimensión oculta de 1.536, 12 cabezas de atención (2 cabezas de key-value) y pesos densos en float32.
 
-Arquitectonicamente es un transformer denso de tipo `Qwen2ForCausalLM` con 28 capas, atencion hibrida (ventana deslizante de 96 tokens en tres de cada cuatro capas y atencion causal completa en la cuarta) y 12 cabezas de atencion con 2 cabezas clave-valor (GQA). No incorpora modo thinking, vision ni tool calling nativo; su proposito es estrictamente la completacion de codigo.
+Es relevante porque combina un modelo pequeño (1,54B parámetros, licencia Apache-2.0) con una técnica de alineamiento basada en retroalimentación de ejecución en lugar de un modelo de recompensa aprendido o etiquetado humano, lo que resulta reproducible y barato para equipos que quieran entrenar asistentes de código locales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso `Qwen2ForCausalLM` (28 capas, hidden size 1.536, 12 cabezas de atencion, 2 cabezas KV) |
-| Parametros totales | 1.777.088.000 (dato real de safetensors); 1.540 millones declarados en la model card |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 512 tokens en entrenamiento (SFT); contexto nativo del modelo base no detallado en la informacion disponible |
-| Tipos de cuantizacion | No se publican cuantizaciones oficiales; los pesos se distribuyen en float32 y la model card sugiere bfloat16 para inferencia (unos 3,5 GB) |
-| Idiomas soportados | Ingles (documentado); lenguajes de programacion: Python, Java, JavaScript, TypeScript |
+| Arquitectura | Qwen2ForCausalLM (transformer causal con atención híbrida: ventana deslizante de 96 tokens en tres de cada cuatro capas y atención causal completa en la cuarta; 28 capas, hidden size 1.536, 12 cabezas de atención, 2 cabezas KV) |
+| Parámetros totales | 1.777.088.000 según metadatos del Hub; 1,54B según la model card (embeddings de entrada y salida atados) |
+| Parámetros activos | No aplica (modelo denso; la model card indica que los adaptadores MoE entrenados en la fase SFT no forman parte de este checkpoint) |
+| Longitud de contexto | 512 tokens durante el SFT; longitud máxima nativa de Qwen2.5-Coder-1.5B no disponible en la información proporcionada |
+| Tipos de cuantización | No se distribuyen versiones cuantizadas en el repositorio; pesos originales en float32. La model card recomienda inferencia en bfloat16 (≈3,5 GB) sin pérdida de calidad relevante |
+| Idiomas soportados | Inglés (etiqueta `en`); lenguajes de programación: Python, Java, JavaScript y TypeScript |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `safetensors` (float32, `model.safetensors`, ~7,1 GB) |
+| Formato de pesos | `model.safetensors` en float32, repositorio de ≈7,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-Coder-1.5B: transformer causal denso con 28 capas, atencion por grupos (GQA) con 12 cabezas de consulta y 2 de clave-valor, y embeddings de entrada y salida atados. La atencion es hibrida: tres de cada cuatro capas usan una ventana deslizante de 96 tokens y la cuarta emplea atencion causal completa, lo que reduce el coste computacional en secuencias largas. El entrenamiento se realizo en dos fases.
+CodeMind emplea la arquitectura Qwen2ForCausalLM heredada de Qwen2.5-Coder-1.5B, con atención híbrida que alterna ventana deslizante de 96 tokens en tres de cada cuatro capas con atención causal completa en cada cuarta capa. El vocabulario y los tokens especiales de FIM son los de Qwen2.5-Coder: `<|fim_prefix|>`, `<|fim_suffix|>` y `<|fim_middle|>`, junto con `<|fim_pad|>`, `<|file_sep|>`, `<|repo_name|>` y `<|im_end|>`. La model card indica que el tamaño real del checkpoint denso es 1,54B parámetros, aunque los metadatos del Hub reportan 1.777.088.000.
 
-La primera fase fue un ajuste supervisado sobre 2.000.000 de ejemplos FIM en los cuatro lenguajes, con contexto de 512 tokens, 31.250 pasos de 64 ejemplos y unas 4,6 horas en Cloud TPU v6e. La segunda fase aplico DPO (perdida sigmoide, beta = 0,1) sobre 402 pares de preferencia construidos sin anotacion humana: para cada problema se muestrearon 8 completaciones (temperatura 0,9, top-p 0,95) y se ejecutaron sus tests unitarios con `python`, `node`, `tsc` + `node` o `javac` + `java`; los pares enfrentan una completacion que pasa los tests contra otra que falla. Se usaron 381 pares para entrenamiento y 21 en reserva, con una sola epoca, optimizador Adafactor (lr 5e-6) y 27 minutos en una TPU v6e. Estrictamente se trata de aprendizaje por refuerzo a partir de retroalimentacion de ejecucion, no de un reward model aprendido. La fase SFT tambien entreno adaptadores dispersos (mezcla de expertos de bajo rango, top-2 de 4, en las dos ultimas capas), pero esos adaptadores no forman parte de este checkpoint, y el DPO solo actualizo los pesos densos.
+El entrenamiento se realizó en dos fases. La primera consistió en un SFT sobre 2.000.000 de ejemplos fill-in-the-middle en los cuatro lenguajes, con contexto de 512 tokens, 31.250 pasos con lotes de 64 ejemplos y una duración de aproximadamente 4,6 horas en Cloud TPU v6e; la model card menciona además que en esta fase se entrenaron adaptadores MoE (top-2 de 4, en las dos últimas capas) que no se incluyen en este checkpoint. La segunda fase aplicó DPO con función de pérdida sigmoide, β = 0,1, política de referencia congelada (el modelo SFT), optimizador Adafactor con tasa de aprendizaje 5e-6, lotes de 16 micro-lotes de un par, longitud de secuencia 768 y una época sobre 381 pares de entrenamiento y 21 de validación, durante 27 minutos en un chip Cloud TPU v6e. Los pares se construyeron muestreando 8 completions por problema (temperatura 0,9, top-p 0,95) y comparando las que pasaban las pruebas unitarias con `python`, `node`, `tsc` + `node` o `javac` + `java` frente a las que fallaban: 34 pares de Python (HumanEval+ / EvalPlus), 154 de JavaScript, 146 de TypeScript y 68 de Java (MultiPL-E HumanEval + MBPP), 402 en total.
 
 ## Capacidades
 
-- Completacion de codigo fill-in-the-middle (FIM) mediante los tokens `<|fim_prefix|>`, `<|fim_suffix|>` y `<|fim_middle|>` heredados de Qwen2.5-Coder.
-- Generacion de codigo en Python, Java, JavaScript y TypeScript.
-- Generacion de texto autoregresiva estandar al ser un modelo causal (`text-generation`).
-- Uso conversacional basico segun los tags del repositorio, aunque el entrenamiento se centra en FIM.
-- No dispone de tool calling ni function calling nativo documentado.
-- No dispone de soporte de agentes ni de razonamiento multi-paso explicito.
-- No dispone de modo thinking, vision ni audio.
-- Capacidad multilingue limitada al ingles como idioma natural; el resto de capacidades son de codigo.
+- Generación de código y autocompletado fill-in-the-middle (FIM) mediante los tokens especiales `<|fim_prefix|>`, `<|fim_suffix|>` y `<|fim_middle|>`, con el código previo y posterior al cursor como contexto.
+- Soporte de Python, Java, JavaScript y TypeScript como lenguajes principales de entrenamiento.
+- Capacidad conversacional declarada en los tags del repositorio (etiqueta `conversational`).
+- Generación en inglés como idioma natural etiquetado.
+- Razonamiento sobre funciones autocontenidas, orientado a pruebas unitarias que verifican el comportamiento del código.
+- Alineamiento hacia código que pasa pruebas unitarias gracias a la fase de DPO basada en retroalimentación de ejecución.
+
+No se declaran capacidades de visión, audio, tool calling, function calling ni modo de razonamiento con etiquetas think en la información proporcionada.
 
 ## Casos de uso
 
-- Autocompletado en el editor: el modelo rellena el cuerpo de una funcion a partir del prefijo y el sufijo del cursor usando FIM, lo que permite integrarlo en extensiones de VS Code, Neovim o JetBrains sin enviar codigo a la nube.
-- Asistencia offline en entornos con requisitos de privacidad: al ejecutarse en local (unos 3,5 GB en bfloat16), encaja en equipos de desarrollo con politicas que prohiben enviar codigo a servicios externos, como banca o sanidad.
-- Generacion de tests unitarios esbozados: dado el encabezado de una funcion y una llamada de ejemplo, el modelo puede proponer aserciones o casos de prueba, aunque deben revisarse por el riesgo de alucinacion.
-- Relleno de fragmentos en refactorizaciones: en tareas de completar ramas de un `switch` o bloques `if/else` incompletos, el FIM resulta especialmente util porque el modelo ve el contexto posterior al hueco.
-- Soporte en notebooks y scripts de ciencia de datos: completar celdas de Python con llamadas a pandas o numpy a partir de la celda anterior y la siguiente, con latencia baja en portatil.
-- Generacion de codigo en pipelines de CI/CD: como paso de sugerencia o de autocompletado en revisiones, con validacion posterior obligatoria mediante ejecucion de tests, ya que el modelo no garantiza correccion.
-- Prototipado rapido en JavaScript/TypeScript: completar funciones de utilidad en proyectos web pequenos donde no se justifica un modelo mayor.
+- Autocompletado en el editor local: integrado en un IDE o en un plugin que captura el texto previo y posterior al cursor, el modelo rellena la función o bloque intermedio. Es adecuado por su tamaño reducido y su entrenamiento específico en FIM, y permite mantener el código en la máquina del desarrollador.
+- Completado de funciones en pipelines de generación de código: el modelo puede recibir un prefijo de función y un sufijo con la llamada, y generar el cuerpo. Sirve para prototipado rápido de scripts de Python o Java en entornos aislados.
+- Asistencia para principiantes o ejercicios de programación: al haber sido entrenado con ejemplos de HumanEval+ y MultiPL-E, puede resolver funciones autocontenidas con pruebas unitarias, útil en entornos de formación con restricciones de conectividad.
+- Corrección iterativa basada en pruebas: dado un problema con pruebas unitarias y una candidate rechazada, el modelo puede proponer una alternativa; es la capacidad alineada directamente mediante DPO con retroalimentación de ejecución.
+- Completado de código con contexto largo moderado en tareas de edición: con un contexto de entrenamiento de 512 tokens, encaja en completar funciones, métodos o clases pequeñas más que ficheros completos.
+- Modelo base para investigación sobre DPO con retroalimentación de ejecución: el repositorio documenta la receta completa (datasets, hiperparámetros, curvas de pérdida y precisión de preferencia), lo que lo hace útil como línea base reproducible en experimentos de alineamiento con pruebas unitarias.
+- Despliegue en entornos con requisitos de confidencialidad: al ser Apache-2.0 y ejecutarse en portátil, puede incorporarse en equipos que no pueden enviar código a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-| Etapa | Metrica | Resultado |
+Los únicos resultados publicados en la información disponible proceden de muestras locales pequeñas y de la evaluación de preferencias, no de benchmarks completos.
+
+| Fase | Métrica | Resultado |
 |---|---|---|
-| SFT | Perplejidad de validacion en tokens del hueco (split FIM reservado) | 10,7 (perdida 2,571 → 2,370) |
+| SFT | Perplejidad de validación en tokens del span faltante (split FIM held-out) | 10,7 (loss 2,571 → 2,370) |
 | SFT | Muestra local HumanEval / HumanEval+ (10 tareas) | 4/10 · 4/10 |
 | SFT | Muestra local MBPP / MBPP+ (8 tareas) | 2/8 · 1/8 |
-| DPO | Precision de preferencia en pares reservados | 81% (17 de 21; azar = 50%) |
-| DPO | Perdida DPO en reserva | 0,693 → 0,456 |
-| DPO | Margen de recompensa en reserva | 0,82 |
+| DPO | Precisión de preferencia en pares held-out | 81% (17 de 21 pares; azar = 50%) |
+| DPO | DPO loss en held-out | 0,693 → 0,456 |
+| DPO | Margen de recompensa en held-out | 0,82 |
 
-Los resultados de generacion de codigo provienen de una muestra local de 18 tareas y no de benchmarks completos. La precision de preferencia mide como ordena el modelo una completacion correcta frente a una incorrecta, no es un pass@1, y no se ha ejecutado una comparacion pass@1 antes y despues del DPO sobre benchmarks completos.
+La model card advierte explícitamente de que la precisión de preferencia mide cómo ordena el modelo una respuesta que pasa las pruebas frente a una que falla, y no es un pass@1; no se ha ejecutado una comparación completa de pass@1 entre SFT y DPO sobre los benchmarks íntegros.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 7,1 GB en float32; unos 3,5 GB en bfloat16; en cuantizaciones de 4 bits (no oficiales) podria bajar a 1,5-2 GB, aunque no se publican pesos cuantizados.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para float32 (RTX 3070/4060 Ti o superiores); para bfloat16 basta con 4-6 GB (RTX 3060, RTX 4060, T4).
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas modernas con 6 GB o mas en bfloat16.
-- Opciones de despliegue: `transformers` con `accelerate` (`device_map="auto"`), `text-generation-inference` (etiqueta del repo), y conversion a GGUF para llama.cpp u Ollama si se genera la cuantizacion.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el modelo base de 1,5B sugiere decenas de tokens por segundo en GPU de consumo, pero no se aportan cifras medidas.
+- Inferencia en float32: aproximadamente 7,1 GB de pesos; requiere al menos 8 GB de VRAM o memoria de sistema para cargar el checkpoint completo, y holgura adicional para el contexto.
+- Inferencia en bfloat16 (recomendada por la model card): aproximadamente 3,5 GB de pesos, cómodo en GPUs de consumo de 8 GB o más (RTX 3060 Ti, RTX 3070, RTX 4060, RTX 4070, RTX 4080, RTX 4090) y en GPUs de centro de datos (A100, H100).
+- Ejecución en CPU: viable según la model card, con latencias mayores no cuantificadas.
+- Opciones de despliegue: la model card documenta `transformers` (versión 5.20.2 usada para guardar el checkpoint) con `device_map="auto"` y el paquete `accelerate`, o `model.to("cuda")`/CPU si no se usa `accelerate`. Los tags del repositorio incluyen `text-generation-inference` y `endpoints_compatible`, lo que sugiere compatibilidad con TGI y con Inference Endpoints de Hugging Face. No se menciona compatibilidad con llama.cpp u Ollama en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto de entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| CodeMind 1.5B (este) | 1,54B declarados / 1,777B reales | 512 en entrenamiento | Apache-2.0 | FIM en 4 lenguajes, ajuste DPO por ejecucion |
-| Qwen2.5-Coder-1.5B (base) | 1,54B | 32.768 tokens (nativo del base) | Apache-2.0 | Generacion y FIM general, sin DPO especifico |
-| Qwen2.5-Coder-1.5B-Instruct | 1,54B | 32.768 tokens | Apache-2.0 | Instrucciones y chat, no especializado en FIM |
-| CodeLlama-1.3B (referencia de tamano) | 1,3B | 16.384 tokens | Llama 2 custom | Generacion y FIM, sin datos de DPO por ejecucion |
+| CodeMind 1.5B FP32 | 1,54B (1.777.088.000 según metadatos) | 512 tokens (SFT) | Apache-2.0 | Hugging Face (`sudhanshu42844/codemind-1.5b-fp32`), 176 descargas |
+| Qwen/Qwen2.5-Coder-1.5B (modelo base) | 1,54B | No disponible en la información | Apache-2.0 (según la model card del hijo) | Hugging Face |
+| Otros modelos de autocompletado de código de tamaño similar | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al mismo rango de tamano; no se dispone de resultados de benchmarks completos de CodeMind que permitan una comparacion cuantitativa fiable frente a estos modelos.
+No se han proporcionado datos de benchmarks completos para ninguno de los modelos, por lo que no es posible comparar rendimiento más allá de la relación base-derivado explicitada en la model card.
 
 ## Limitaciones y advertencias
 
-- Evaluacion muy reducida: los resultados provienen de 18 tareas y 21 pares reservados, no de benchmarks completos; no deben interpretarse como pass@1.
-- Solo pesos densos: los adaptadores MoE de bajo rango entrenados en la fase SFT no estan incluidos en el checkpoint.
-- Contexto de entrenamiento corto (512 tokens): la calidad en archivos largos no esta probada y puede degradarse.
-- Enfoque a nivel de funcion: los problemas de preferencia son funciones autocontenidas; la completacion a nivel de repositorio no se ha evaluado.
-- Riesgo de codigo incorrecto, inseguro o con licencias incompatibles, como en cualquier modelo de codigo; requiere revision y ejecucion de tests antes de produccion.
-- Idioma natural limitado al ingles; no se documenta soporte de castellano.
-- Licencia Apache-2.0 permisiva para uso comercial, pero sin garantias del autor.
-- No dispone de tool calling, agentes ni modo thinking, lo que limita su uso en flujos agenticos.
-- El modelo fue creado con fecha futura (diciembre de 2026) y tiene muy pocas descargas (92) y cero likes, lo que sugiere escasa validacion por la comunidad.
+- Evaluación reducida: las métricas proceden de 18 tareas y 21 pares de validación, no de benchmarks completos; no hay pass@1 comparativo entre SFT y DPO sobre HumanEval, HumanEval+, MBPP o MultiPL-E.
+- Pesos densos únicamente: los adaptadores MoE entrenados durante el SFT (top-2 de 4, en las dos últimas capas) no se incluyen en este checkpoint y DPO solo actualizó los pesos densos, por lo que el comportamiento difiere del modelo completo de la fase SFT.
+- Contexto corto de entrenamiento: los ejemplos FIM tenían 512 tokens; la calidad en ficheros largos o en completado a nivel de repositorio no se ha probado.
+- Enfoque a funciones autocontenidas: los problemas usados en DPO son funciones autónomas; el completado a nivel de repositorio está sin validar.
+- Solo inglés: el modelo tiene etiqueta de idioma `en`; no se declara soporte multilingüe adicional.
+- Riesgo de código incorrecto o inseguro: la model card advierte de que, como cualquier modelo de código, puede producir soluciones erróneas, vulnerabilidades o código con restricciones de licencia heredadas del entrenamiento; se recomienda revisión humana y análisis estático.
+- Consideraciones de licencia: el modelo se publica bajo Apache-2.0, pero el código generado puede arrastrar obligaciones de licencia del corpus de entrenamiento; la model card menciona este riesgo sin detallar la composición del dataset original de Qwen2.5-Coder.
+- Repositorio con escasa tracción: 176 descargas y 0 likes en el momento de la consulta, sin validadación comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sudhanshu42844/codemind-1.5b-fp32
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B
-- Laboratorio del autor: https://su394611-del.github.io/codemind/
-- Dataset HumanEval+ (EvalPlus): https://huggingface.co/datasets/evalplus/humanevalplus
-- Dataset MultiPL-E: https://huggingface.co/datasets/nuprl/MultiPL-E
-- Paper de referencia FIM (arxiv:2207.14255): https://arxiv.org/abs/2207.14255
-- Paper de DPO (arxiv:2305.18290): https://arxiv.org/abs/2305.18290
+- Página del laboratorio: https://su394611-del.github.io/codemind/
+- Dataset MultiPL-E: nuprl/MultiPL-E (referenciado en los tags del repositorio)
+- Dataset HumanEval+: evalplus/humanevalplus (referenciado en los tags del repositorio)
+- Paper FIM: arXiv:2207.14255
+- Paper DPO: arXiv:2305.18290

@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "tanu-shree06/RL_Pusher_Robotic_Arm_ppo_Custom_Reward_Function",
+  "slug": "tanu-shree06-rl_pusher_robotic_arm_ppo_custom_reward_function",
+  "author": "tanu-shree06",
+  "url": "https://huggingface.co/tanu-shree06/RL_Pusher_Robotic_Arm_ppo_Custom_Reward_Function",
+  "created_at": "2026-12-27T16:10:27.000Z",
+  "updated_at": "2026-12-27T16:19:26.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "The expanding functions and uses of stablecoins",
+      "url": "https://www.ecb.europa.eu/press/financial-stability-publications/fsr/focus/2021/html/ecb.fsrbox202111_04~45293c08fc.en.html",
+      "snippet": "The current high transaction fees on certain blockchains curb the use of stablecoins as a form of payment and may push the largest …"
+    }
+  ]
+}

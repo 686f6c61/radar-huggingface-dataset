@@ -1,86 +1,79 @@
 # psychometrics-ai/seedling-124m-gpt2-training
 
 ## Resumen
+Repositorio de estado de entrenamiento (checkpoint reanudable) del modelo de lenguaje `seedling-124m-gpt2`, desarrollado por `psychometrics-ai` en el marco del proyecto Seedling de IA psicométrica. No contiene pesos listos para inferencia, sino el estado completo necesario para continuar el entrenamiento desde el paso 76.293: pesos del modelo, estado del optimizador AdamW, posición del cargador de datos y estado del generador de números aleatorios.
 
-El repositorio `psychometrics-ai/seedling-124m-gpt2-training` no contiene un modelo listo para inferencia, sino el estado intermedio de entrenamiento de `seedling-124m-gpt2`, un transformer tipo GPT-2 de 124 millones de parametros desarrollado por psychometrics-ai. Incluye los pesos finales en el paso 76.293 junto con el estado del optimizador AdamW, la posicion del data-loader y el estado del generador de numeros aleatorios, lo que permite reanudar el entrenamiento exactamente donde se detuvo.
+El modelo base es un GPT-2 de 124 millones de parámetros entrenado sobre una mezcla de los corpus FineWeb y FineWeb-Edu (Penedo et al., 2024), con un flujo de tokens objetivo de 40.000 millones. El repositorio tiene un tamaño de 2,6 GB e incluye, además del checkpoint, la traza del orden de documentos, los registros de métricas de entrenamiento, evaluaciones de validación cada 250 pasos y resúmenes de atención.
 
-El modelo se entrena sobre un flujo de tokens de 40.000 millones construido a partir de FineWeb y FineWeb-Edu (Penedo et al., 2024), ambos bajo licencia ODC-By 1.0. El proyecto forma parte de una serie de modelos Seedling orientados a investigacion en psicometria de modelos de lenguaje, y este repositorio actua como artefacto de reproducibilidad para continuar el preentrenamiento.
-
-Su relevancia radica en que expone de forma abierta y con licencia MIT todo el pipeline de entrenamiento reproducible (codigo, orden de documentos, versiones fijadas de los datasets), algo poco comun en modelos de este tamano y util para estudios de escalado, reproducibilidad y analisis psicometrico. Para usar el modelo en inferencia debe cargarse el repositorio del modelo, no este.
+Su relevancia radica en la reproducibilidad: permite reconstruir exactamente el flujo de tokens con versiones fijadas de los datasets y retomar el entrenamiento con los mismos datos, semillas y configuración, algo poco habitual en repositorios de checkpoints intermedios. La licencia es MIT. Para inferencia, el autor indica explícitamente que debe cargarse el repositorio del modelo, no este.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo GPT-2 (decoder-only) |
-| Parametros totales | 124 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decodificador (GPT-2) |
+| Parametros totales | 124 millones (tamano 124M segun el nombre y la configuracion del run) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el checkpoint es `latest.pt` en PyTorch; no se ofrecen variantes GGUF, safetensors ni cuantizadas) |
+| Idiomas soportados | No disponibles (el corpus FineWeb y FineWeb-Edu es fundamentalmente ingles) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`latest.pt`, cargado con `torch.load(..., weights_only=False)`) |
+| Formato de pesos | PyTorch (`latest.pt`), cargado con `torch.load(path, weights_only=False)` |
 
 ## Arquitectura y entrenamiento
+El modelo es un GPT-2 denso de 124M parámetros, la arquitectura de referencia que el proyecto Seedling utiliza para su módulo de aprendizaje de LLM (`part2-how-llms-learn/seedling/gpt2`). El entrenamiento usa AdamW como optimizador y un flujo de tokens fijo construido a partir de FineWeb y FineWeb-Edu (ambos bajo licencia ODC-By 1.0), con versiones de dataset fijadas mediante `manifest.json`. El script `tokenization.py --source fineweb-mix --tokens 40e9` reconstruye el flujo exacto de 40.000 millones de tokens que se utilizó durante el entrenamiento.
 
-El modelo sigue la arquitectura GPT-2 de 124 millones de parametros, un transformer decoder-only con atencion causal. El repositorio no detalla configuracion interna (numero de capas, dimensiones, cabezas de atencion ni longitud de contexto), por lo que esos datos figuran como no disponibles.
-
-El entrenamiento se realizo sobre un flujo de 40.000 millones de tokens generado a partir de FineWeb y FineWeb-Edu con versiones de dataset fijadas (pinned) para garantizar reproducibilidad. El estado guardado corresponde al paso 76.293 e incluye pesos del modelo, estado del optimizador AdamW, posicion del data-loader y estado RNG. El repositorio tambien incluye `data_order/doc_order.tsv.gz` (orden exacto en que cada documento se escribio al flujo de tokens, compartido por todos los modelos Seedling) y `data_order/manifest.json` con las versiones y recuentos de tokens de FineWeb y FineWeb-Edu. No se menciona uso de RLHF, DPO ni tecnicas de alineacion adicionales.
+El checkpoint corresponde al paso 76.293 e incluye pesos, estado del optimizador, posición del data loader y estado de RNG, lo que permite una reanudación determinista. Como innovaciones de trazabilidad, el repositorio guarda `doc_order.tsv.gz` (orden de escritura de cada documento en el flujo, compartido entre todos los modelos Seedling), `metrics.jsonl` con loss, tasa de aprendizaje, norma del gradiente y throughput por paso, `evals.jsonl` con loss de validación cada 250 pasos (incluyendo loss por posición y muestras de texto), resúmenes de atención cada 250 pasos y una verificación de conversión por checkpoint. No se documenta RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva propia de un GPT-2 de 124 millones de parametros.
-- Capacidad de reanudar el entrenamiento de forma determinista gracias a los estados guardados (pesos, AdamW, data-loader, RNG).
-- Reproduccion exacta del flujo de tokens mediante `tokenization.py --source fineweb-mix --tokens 40e9`.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- Capacidades multilingues: no disponibles (los datasets FineWeb y FineWeb-Edu son mayoritariamente en ingles, pero la model card no lo declara).
+- Generación de texto autorregresiva con un GPT-2 de 124M parámetros (inglés predominante).
+- Reanudación determinista del entrenamiento desde el paso 76.293 con `training.py --size 124M --resume`.
+- Reproducción exacta del flujo de tokens de entrenamiento mediante versiones fijadas de FineWeb y FineWeb-Edu.
+- Monitorización de entrenamiento: métricas por paso (loss, LR, grad norm, throughput) y evaluaciones de validación cada 250 pasos con loss por posición.
+- Análisis de interpretabilidad ligero mediante resúmenes de atención guardados cada 250 pasos.
+- Verificación de conversión de cada checkpoint.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
 
 ## Casos de uso
-
-- Investigacion en psicometria de modelos de lenguaje: el proyecto Seedling esta orientado a medir propiedades psicometricas de LLM; este checkpoint permite analizar el estado del modelo en el paso 76.293 y comparar con otros modelos de la serie.
-- Reproducibilidad de experimentos de escalado: al fijar versiones de FineWeb y FineWeb-Edu y guardar el orden de documentos, se puede reconstruir exactamente el flujo de tokens de 40.000 millones para replicar resultados.
-- Continuacion de preentrenamiento: cargando `latest.pt` en `runs/124M/` y ejecutando `python training.py --size 124M --resume` se retoma el entrenamiento sin perder el estado del optimizador ni la posicion del data-loader.
-- Estudio de dinamica de optimizacion: el estado de AdamW y el estado RNG permiten analizar trayectorias de entrenamiento, efectos de la tasa de aprendizaje o del orden de datos.
-- Docencia y formacion: un GPT-2 de 124 millones con pipeline completamente abierto es adecuado para explicar el ciclo completo de preentrenamiento (tokenizacion, streaming de datos, checkpointing).
-- Base para experimentos de ajuste fino: los pesos del modelo pueden servir como punto de partida para tareas downstream de bajo coste computacional, aunque para inferencia debe cargarse el repositorio `seedling-124m-gpt2`.
+- Investigación sobre aprendizaje de LLM: el repositorio permite reproducir y estudiar la curva de entrenamiento de un GPT-2 de 124M con datos y orden de documentos fijados, útil para experimentos de escalado o de eficiencia de datos.
+- Reproducción de experimentos psicométricos: el orden compartido de documentos (`doc_order.tsv.gz`) entre todos los modelos Seedling permite comparar modelos entrenados con exactamente el mismo flujo de tokens.
+- Estudio de la dinámica del optimizador: `metrics.jsonl` y `latest.pt` con el estado de AdamW permiten analizar la norma del gradiente, la tasa de aprendizaje y la evolución de la pérdida, o retomar el entrenamiento con modificaciones controladas.
+- Análisis de la atención durante el entrenamiento: los resúmenes de atención cada 250 pasos permiten estudiar la evolución de patrones de atención sin reejecutar el entrenamiento.
+- Formación y docencia: el proyecto Seedling está orientado a la enseñanza; este repositorio sirve como ejemplo reproducible de un checkpoint completo con su configuración, semillas y calendario de checkpoints (`run.json`).
+- Evaluación de calidad de datos: `evals.jsonl` incluye loss por posición y muestras de texto, útil para diagnosticar degradación por posición o comportamientos de generación en distintos puntos del entrenamiento.
+- Desarrollo de pipelines de reanudación: como plantilla para implementar reanudación determinista (pesos, optimizador, data loader y RNG) en otros entrenamientos con PyTorch.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo incluye métricas de entrenamiento (loss, learning rate, gradient norm, throughput) y pérdida de validación cada 250 pasos, sin comparaciones con MMLU, HumanEval, GSM8K u otros benchmarks.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la model card; por tamano (124 millones de parametros en precision completa, unos 500 MB de pesos) cabria en GPUs consumer, pero el repositorio es un estado de entrenamiento, no un checkpoint de inferencia.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: previsiblemente si por tamano, aunque no se documenta.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el flujo indicado es PyTorch con el codigo del repositorio `mistr3ated/ai-psychometrics` (carpeta `part2-how-llms-learn/seedling/gpt2`).
-- Latencia y throughput: no disponibles.
-- Tamano del repositorio: 2,6 GB (incluye pesos, estado de AdamW y datos de orden de documentos).
+- Inferencia: no es un repositorio de inferencia; para usar el modelo debe cargarse el repositorio `psychometrics-ai/seedling-124m-gpt2`. En un GPT-2 de 124M en FP32 se estiman unos 0,5 GB de pesos, más el estado del optimizador si se va a reanudar entrenamiento (aproximadamente 2,5–3 GB en FP32, coherente con los 2,6 GB del repositorio).
+- Entrenamiento/reanudación: AdamW en FP32 sobre 124M parámetros requiere aproximadamente 2,5 GB solo en estado de modelo y optimizador; cabe en cualquier GPU consumer con 8 GB o más (RTX 3060 Ti, RTX 4060, RTX 4090) y en GPU de datacenter (A100, H100) para entrenamiento paralelo o con mayor batch.
+- Carga del checkpoint: debe usarse `torch.load(path, weights_only=False)`, por lo que se requiere PyTorch y memoria suficiente para deserializar el archivo.
+- Despliegue: no se documentan opciones tipo vLLM, llama.cpp, Ollama o TGI; el flujo está basado en scripts de PyTorch del repositorio `mistr3ated/ai-psychometrics`.
+- Latencia y throughput: no disponibles de forma concreta; `metrics.jsonl` registra throughput por paso, pero no se publican cifras en la información proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| seedling-124m-gpt2 (training state) | 124 M | no disponible | MIT | Hugging Face (estado de entrenamiento) |
-| GPT-2 124M (OpenAI) | 124 M | 1.024 tokens | MIT | Hugging Face |
-| seedling-124m-gpt2 (modelo) | 124 M | no disponible | MIT | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| seedling-124m-gpt2-training (este repositorio) | 124M | No disponible | MIT | Checkpoint de entrenamiento en Hugging Face | Incluye estado de optimizador, data loader y RNG para reanudar |
+| seedling-124m-gpt2 (modelo base) | 124M | No disponible | MIT (segun el repositorio de entrenamiento) | Repositorio de modelo en Hugging Face | Es el repositorio que debe cargarse para inferencia |
+| GPT-2 124M original (OpenAI) | 124M | 1.024 tokens | MIT | Ampliamente disponible en Hugging Face | Arquitectura equivalente; sin trazabilidad de flujo de tokens ni checkpoint de entrenamiento reanudable documentado |
+| Otros modelos de ~124M | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
-
-- Este repositorio no es un modelo de inferencia: contiene el estado de entrenamiento; para generar texto debe cargarse `psychometrics-ai/seedling-124m-gpt2`.
-- El archivo `latest.pt` requiere `torch.load(path, weights_only=False)`, lo que implica ejecutar codigo pickle arbitrario; debe cargarse solo desde fuentes de confianza.
-- No hay datos publicados de benchmarks, contexto, idiomas ni cuantizaciones, lo que impide evaluar su calidad real.
-- Al ser un modelo de 124 millones de parametros entrenado sobre datos web en ingles (FineWeb/FineWeb-Edu), es previsible un riesgo alto de alucinacion y sesgos heredados del corpus, aunque no se documenta explicitamente.
-- La licencia MIT permite uso comercial sin restricciones, pero los datasets de origen (FineWeb y FineWeb-Edu) estan bajo ODC-By 1.0 y exigen atribucion.
-- No se documentan mecanismos de alineacion (RLHF/DPO), por lo que no es adecuado para despliegues en produccion orientados a usuario final.
+- Este repositorio no sirve para inferencia directa: contiene un estado de entrenamiento (`latest.pt`), no un modelo listo para generar. El autor indica que debe cargarse el repositorio del modelo.
+- El tamaño de 124M parámetros implica una capacidad muy limitada de razonamiento, conocimiento factual y generación de código; no es apto para tareas que requieran precisión factual o instrucciones complejas.
+- El corpus FineWeb y FineWeb-Edu es fundamentalmente en inglés; no hay datos sobre rendimiento multilingüe.
+- No se documenta la longitud de contexto usada en entrenamiento (la arquitectura GPT-2 estándar es de 1.024 tokens, pero este dato no aparece en la información proporcionada).
+- Riesgo de alucinación inherente a un modelo de este tamaño y a datos web sin filtrar por calidad uniforme, aunque FineWeb-Edu está orientado a contenido educativo.
+- `torch.load(path, weights_only=False)` implica deserialización de un archivo pickle: debe cargarse solo desde fuentes de confianza.
+- No hay información sobre sesgos específicos del modelo ni sobre evaluaciones de seguridad.
+- La licencia MIT permite uso comercial, pero el modelo base es de muy baja capacidad para aplicaciones en producción.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-training
-- Modelo asociado: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2
-- Codigo de entrenamiento: https://github.com/mistr3ated/ai-psychometrics/tree/main/part2-how-llms-learn/seedling/gpt2
+- Repositorio de entrenamiento: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-training
+- Modelo base: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2
+- Código del proyecto (GPT-2 Seedling): https://github.com/mistr3ated/ai-psychometrics/tree/main/part2-how-llms-learn/seedling/gpt2
 - Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Paper FineWeb (arXiv:2406.17557): https://doi.org/10.48550/arXiv.2406.17557

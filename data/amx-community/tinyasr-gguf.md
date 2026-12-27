@@ -2,97 +2,107 @@
 
 ## Resumen
 
-TinyASR-GGUF es la conversión a formato GGUF del modelo de reconocimiento automático del habla TinyASR (variante en-ru-uk) de TelegramMessenger, publicada por la comunidad amx-community para su uso con la librería audio.cpp. El modelo resuelve transcripción offline de audio a texto con puntuación en inglés, ruso y ucraniano, con un tamaño muy reducido (63,6 millones de parámetros, 42,7 MB en cuantización Q4_0) que permite ejecutarlo íntegramente en CPU.
+TinyASR-GGUF es la conversión a formato GGUF para el motor audio.cpp de los 12 paquetes Zipformer2 que componen el modelo de reconocimiento automático de voz TinyASR, publicado originalmente por TelegramMessenger. El modelo base resuelve transcripción offline de audio con puntuación automática en 23 idiomas, con un tamaño de aproximadamente 63 millones de parámetros por paquete (el repositorio en el Hub reporta 72.769.469 parámetros totales de pesos), lo que permite ejecutarlo en CPU y en GPU de gama doméstica con huellas de memoria de entre 38 y 55 MB en cuantización Q4_0.
 
-La relevancia de esta conversión radica en que habilita un pipeline de ASR local, sin dependencias de servicios en la nube, sobre hardware modesto. El modelo base emplea una arquitectura zipformer con cabeza transducer, un diseño típico de reconocedores eficientes, y los archivos GGUF incluyen además los pesos de Silero VAD para detección de actividad vocal.
+La relevancia de esta conversión radica en que expone el modelo a un stack de inferencia ligero y portable (audio.cpp), con soporte para backends CPU, CUDA, Vulkan y Metal, integrando además los pesos de Silero VAD publicados junto a TinyASR para detección de actividad de voz. Los paquetes cubren idiomas como inglés, ruso y ucraniano (el paquete por defecto), además de árabe, persa, jemer, hindi, maratí, urdu, indonesio, malayo, polaco, checo, eslovaco, turco, azerí, uzbeko, chino y un paquete multilingüe con español, italiano y portugués.
 
-Conviene señalar que se trata de un trabajo en curso: el soporte en audio.cpp es un pull request en borrador (número 1886) que aún no está en ninguna release, y los archivos pueden reemplazarse si la especificación del modelo cambia durante la revisión. Solo se ha probado en CPU.
+La conversión es no oficial, realizada por amx-community el 26 de diciembre de 2026 sobre la revisión `7a22af6` del repositorio original, y mantiene la licencia GPL-3.0 del proyecto TinyASR.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Zipformer con cabeza transducer (reconocedor ASR) |
-| Parametros totales | 63.564.959 (63,6 M) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de audio offline; no se especifica ventana de contexto de texto) |
-| Tipos de cuantizacion | Q4_0, Q8_0, F16, F32 |
-| Idiomas soportados | en, ru, uk |
-| Licencia | GPL-3.0 (los pesos de Silero VAD incluidos son MIT) |
-| Formato de pesos | GGUF (librería audio.cpp); el checkpoint original es float32 y el modelo publicado usa un contenedor .tzf.gz |
+| Arquitectura | Zipformer2 (transducer ASR), más Silero VAD embebido |
+| Parámetros totales | 72.769.469 (repositorio); ~63M por paquete según la model card |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de reconocimiento de voz por segmentos de audio) |
+| Tipos de cuantización | Q4_0 (por defecto), Q8_0, F16 y F32 en el paquete en-ru-uk; Q4_0 en el resto |
+| Idiomas soportados | 23 en total repartidos en 12 paquetes: ar, az, cs, de, en, es, fa, fr, hi, id, it, km, mr, ms, pl, pt, ru, sk, tr, uk, ur, uz, zh |
+| Licencia | GPL-3.0 (los pesos Silero VAD embebidos son MIT) |
+| Formato de pesos | GGUF (audio.cpp) |
+| Librería | audio.cpp |
+| Pipeline | automatic-speech-recognition |
+| Modelo base | TelegramMessenger/TinyASR (revisión 7a22af6) |
+| Tamaño del repositorio | 3.0 GB |
+| Descargas | 4386 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura zipformer con cabeza de tipo transducer, una familia de reconocedores de voz diseñada para reducir el coste computacional frente a transformers estándar mediante downsamples progresivos en la secuencia de entrada. La variante convertida corresponde al modelo en-ru-uk de TinyASR, entrenado por TelegramMessenger para reconocimiento de voz offline con puntuación.
+El modelo sigue una arquitectura de transducer con encoder Zipformer2, típica de los sistemas de reconocimiento automático de voz end-to-end. Cada uno de los 12 paquetes agrupa entre uno y cuatro idiomas y se ha entrenado y publicado de forma independiente, lo que da una huella de parámetros de aproximadamente 63 millones por paquete. La salida incluye puntuación automática, sin necesidad de un modelo de puntuación externo.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF, DPO o algún tipo de ajuste posterior. La conversión realizada por amx-community es puramente de contenedor y tipo de almacenamiento de los tensores: no modifica el entrenamiento. Los archivos GGUF incluyen adicionalmente los pesos de Silero VAD publicados con TinyASR, y el proceso de conversión es reproducible con el script `tools/gguf/tinyasr_convert.py` del repositorio de audio.cpp (rama pr/tinyasr). Los archivos incorporan metadatos con la licencia, la revisión del código fuente (7a22af6) y los hashes de origen.
+No se dispone de información detallada en la fuente sobre volumen de tokens de entrenamiento, composición del dataset, ni sobre si se aplicó RLHF o DPO; esos datos no están en la información proporcionada. La conversión realizada por amx-community se limita al contenedor GGUF y al tipo de almacenamiento de los tensores (empaquetado de los valores 4-bit publicados, con Q8_0 o F16 para los tensores que no encajan en los bloques de ggml), sin reentrenamiento ni cambios en los pesos. Los 26 paquetes restantes del repositorio original emplean una arquitectura de encoder distinta (Zapformer) y no están cubiertos por esta conversión.
 
 ## Capacidades
 
-- Reconocimiento automático del habla offline en inglés, ruso y ucraniano, con salida de texto puntuado.
-- Detección de actividad vocal mediante Silero VAD, cuyos pesos van embebidos en cada archivo GGUF.
-- Ejecución en CPU sin GPU, con backend `optimized_v1` disponible en x86-64 con GCC o Clang para mayor velocidad.
-- Soporte de decodificación con haz (los resultados de precisión publicados usan 4 beams).
-- No soporta tool calling, agentes, visión ni razonamiento multi-paso: es un modelo especializado exclusivamente en ASR.
-- El idioma debe indicarse explícitamente en cada inferencia (`en`, `ru` o `uk`); no hay detección automática de idioma documentada.
+- Transcripción de voz offline (ASR) con puntuación automática en 23 idiomas.
+- Reconocimiento de actividad de voz integrado mediante los pesos de Silero VAD embebidos en cada archivo GGUF.
+- Soporte de variantes regionales y de escritura: `ar-EG`, `hi-Deva`, `mr-Deva`, `uz-Latn`, `uz-Cyrl`, `zh-Hans` y `zh-Hant`.
+- Ejecución multiplataforma vía audio.cpp en backends CPU, CUDA, Vulkan y Metal.
+- Selección de idioma obligatoria: el modelo no detecta el idioma automáticamente; hay que indicar uno de los códigos soportados por el paquete cargado.
+- Backend optimizado `optimized_v1` en x86-64 con GCC o Clang, que según la model card mejora la velocidad con mínima variación de WER.
+- No dispone de tool calling, capacidades de agente, visión ni modo de razonamiento; es un modelo puramente de reconocimiento de voz.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en local: el modelo procesa audio en CPU con un consumo de memoria inferior a 100 MB en Q4_0, lo que permite integrarlo en aplicaciones de escritorio o servidores sin GPU para transcribir grabaciones en inglés, ruso o ucraniano con puntuación automática.
-- Subtitulado offline de contenido en ruso y ucraniano: al no requerir conexión a servicios externos, encaja en flujos donde el audio no puede salir del entorno local por requisitos de privacidad o cumplimiento.
-- Preprocesado de audio para pipelines de datos: combinado con el VAD incluido, puede segmentar y transcribir grandes volúmenes de grabaciones antes de pasarlas a modelos de lenguaje o sistemas de búsqueda.
-- Aplicaciones de accesibilidad en dispositivos modestos: con 42,7 MB en Q4_0 cabe en equipos de gama baja y permite dictado o transcripción en tiempo casi real en CPU multinúcleo.
-- Integración en herramientas de línea de comandos: el binario `audiocpp_cli` permite invocar la transcripción desde scripts y automatizaciones sin infraestructura adicional.
-- Evaluación comparativa de cuantizaciones: al ofrecer Q4_0, Q8_0, F16 y F32 del mismo modelo, sirve para medir el impacto de la cuantización en WER y latencia en un entorno controlado.
+- Transcripción de reuniones y notas de voz en local: el modelo procesa audio en CPU con 42,7 MB de huella (Q4_0 del paquete en-ru-uk), ideal para aplicaciones de escritorio donde no se quiere enviar audio a la nube.
+- Subtitulado y generación de actas multilingües para organizaciones con plantillas en ruso, ucraniano y otros idiomas cubiertos, aprovechando la puntuación automática para reducir postprocesado.
+- Procesamiento de audios largos en entornos con poca memoria: el pipeline de VAD embebido permite segmentar y procesar flujos sin mantener todo el audio cargado.
+- Aplicaciones móviles o dispositivos empotrados con Metal o Vulkan: el tamaño de los GGUF Q4_0 (aproximadamente 38-55 MB) permite integrar ASR en entornos sin GPU dedicada.
+- Pipelines de archivado y búsqueda sobre grabaciones históricas: conversión masiva de audio a texto en batch en servidores CPU con el backend `optimized_v1` y múltiples hilos.
+- Reconocimiento en entornos sin conectividad o con requisitos de privacidad estrictos (sanidad, legal, administración), donde los datos de audio no pueden salir del perímetro.
+- Sistemas de transcripción para centros de atención con idiomas cubiertos como español, italiano y portugués mediante el paquete `en-es-it-pt`.
+- Detección y transcripción en tiempo real de llamadas o mensajes de voz en aplicaciones chat, usando el VAD Silero integrado para activar el modelo solo cuando hay voz.
 
 ## Benchmarks y rendimiento
 
-Resultados de WER (en porcentaje) sobre los conjuntos de test de FLEURS, con 4 beams y normalización de texto de Whisper (con `ё` contado como `е`):
+Resultados publicados en la model card sobre los conjuntos de test de FLEURS, WER en porcentaje, 4 beams, normalización de texto de Whisper con `ё` contado como `е`:
 
-| Modelo | en (647 clips) | ru (775 clips) | uk (750 clips) |
-|---|---:|---:|---:|
-| TinyASR recognizer publicado | 7,54 | 5,89 | 6,64 |
-| audio.cpp, `q4_0` | 7,42 | 5,95 | 6,65 |
+| Idioma | Reconocedor TinyASR publicado | audio.cpp, Q4_0 |
+|---|---:|---:|
+| en (647 clips) | 7,54 | 7,46 |
+| ru (775 clips) | 5,89 | 5,97 |
+| uk (750 clips) | 6,64 | 6,69 |
 
-Los intervalos de confianza del 95 % de la diferencia incluyen el cero en los tres idiomas, es decir, no hay diferencia estadísticamente significativa entre la versión publicada y la conversión Q4_0. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que el modelo es exclusivamente de ASR.
+La model card indica que los intervalos de confianza al 95 % de la diferencia incluyen cero en los tres idiomas, y que en los otros 20 idiomas tampoco se observaron diferencias significativas sobre entre 120 y 1015 clips cada uno. La tabla completa está en la documentación del repositorio de audio.cpp.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU. En CPU, el consumo de memoria viene determinado por el archivo: 42,7 MB (Q4_0), 71,8 MB (Q8_0), 129,8 MB (F16) y 254,4 MB (F32), más el audio y los buffers de inferencia.
-- GPU recomendadas: no aplica; el autor solo ha probado en CPU y solicita resultados de CUDA, Vulkan y Metal en el pull request.
-- Cabe en cualquier equipo consumer: incluso en Raspberry Pi y portátiles antiguos, al operar en CPU con menos de 100 MB en Q4_0.
-- Opciones de despliegue: audio.cpp (rama `pr/tinyasr`), compilando con `-DAUDIOCPP_MODEL_SET=custom -DAUDIOCPP_MODELS=tinyasr` y usando el binario `audiocpp_cli`. No hay soporte documentado en llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no se publican cifras concretas. El autor indica que Q8_0 es el archivo más rápido en un Xeon con AMX y backend `optimized_v1`, y que `optimized_v1` en x86-64 con GCC o Clang es más rápido que el backend por defecto con cambios mínimos de WER.
+- VRAM estimada: prácticamente nula en CPU; en GPU, menos de 200 MB en Q4_0 y alrededor de 300 MB en F16 (según tamaño de archivo de 38,9-55 MB en Q4_0 y 129,8 MB en F16 para el paquete en-ru-uk).
+- GPU recomendadas: cualquiera compatible con CUDA, Vulkan o Metal; no requiere GPU de gama alta. Funciona en CPU sin GPU.
+- Cabe en cualquier GPU de consumo, incluidas integradas, y en Raspberry Pi o equipos ARM con 512 MB de RAM libre.
+- Opciones de despliegue: exclusivamente audio.cpp, compilando desde `main` (el soporte tinyasr está en la rama principal desde el 2026-12-26 en el PR #1886 y no en la release v0.9.9). Los backends disponibles son CPU, CUDA, Vulkan y Metal.
+- Latencia y throughput: no se han publicado valores concretos; la model card indica que la variante Q8_0 es la más rápida en Xeon con AMX y `optimized_v1`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Contexto / formato | Notas |
+| Modelo | Parámetros | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| TinyASR-GGUF (este) | 63,6 M | en, ru, uk | GPL-3.0 | GGUF, audio.cpp | WER 7,42 / 5,95 / 6,65 en FLEURS (Q4_0); 42,7 MB en Q4_0 |
-| TinyASR original (TelegramMessenger) | 63,6 M | en, ru, uk | GPL-3.0-or-later | float32, contenedor .tzf.gz | WER 7,54 / 5,89 / 6,64; referencia del modelo convertido |
-| Whisper de OpenAI (tamaños comparables) | 39 M (tiny) a 244 M (base) | multilingüe (incluye en, ru, uk) | MIT | safetensors, GGUF vía terceros | No se dispone de cifras de WER comparables en la información proporcionada |
-| Vosk / Kaldi (modelos pequeños) | no disponible | multilingüe | Apache 2.0 / MIT según modelo | formatos propios | No se dispone de cifras en la información proporcionada |
+| TinyASR-GGUF (este) | ~72,8M totales, ~63M por paquete | 23 | GPL-3.0 | GGUF (audio.cpp) | ASR offline con puntuación y VAD embebido |
+| Whisper (small/base) | 39M-244M | 99 | MIT | múltiples (GGUF, safetensors, ONNX) | Más idiomas, ecosistema amplio, detección de idioma automática |
+| Parakeet / conformer ASR | 110M-600M | variable (típicamente en) | variable | safetensors, ONNX | Muy optimizados para inglés, menor cobertura multilingüe |
+| Moonshine | 27M-61M | en | MIT | ONNX, GGUF (llama.cpp variantes) | Enfoque en transcripción corta, sin multilingüe amplio |
 
-La comparativa con Whisper y Vosk se incluye como referencia de categoría (ASR offline de pequeño tamaño); no se han encontrado en la información proporcionada datos de WER que permitan una comparación numérica directa.
+La comparación cuantitativa de WER con estos modelos no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: el uso comercial es posible, pero impone obligaciones de copyleft sobre obras derivadas; los pesos de Silero VAD incluidos son MIT. Conviene revisar el impacto de la GPL-3.0 antes de integrarlo en productos propietarios.
-- El soporte en audio.cpp es un pull request en borrador (número 1886) sin release: la API, el formato de archivo y los nombres pueden cambiar, y los archivos podrían reemplazarse si la especificación del modelo se modifica durante la revisión.
-- Solo se ha probado en CPU; no hay validación publicada de comportamiento en CUDA, Vulkan ni Metal.
-- El idioma debe indicarse manualmente en cada inferencia; no hay detección automática de idioma.
-- Cobertura lingüística limitada a inglés, ruso y ucraniano; no se ha documentado rendimiento en otros idiomas.
-- Es un modelo de ASR puro: no genera texto libre, no razona y no admite tool calling, agentes ni visión.
-- Los WER publicados proceden de FLEURS con texto normalizado (con `ё` contado como `е`); los resultados en audio de dominio real, con ruido o acentos, pueden diferir.
-- Conversión no oficial: no está realizada ni respaldada por los autores de TinyASR.
-- Riesgo de errores en transcripción con puntuación automática, especialmente en nombres propios, cifras y términos técnicos; no hay datos publicados sobre este tipo de errores.
+- Licencia GPL-3.0: cualquier producto derivado o distribución debe cumplir con las obligaciones copyleft de GPL-3.0, lo que puede ser incompatible con productos propietarios.
+- El idioma debe indicarse explícitamente; el modelo no autodetecta idioma y rechaza códigos fuera del paquete cargado.
+- El soporte de audio.cpp para tinyasr está en la rama `main` y no en la release v0.9.9; es necesario compilar desde fuente para usar los GGUF.
+- Los archivos se reemplazaron el 2026-12-26 con una nueva especificación de modelo; la opción `tinyasr.pipeline` pasa a llamarse `tinyasr.pipeline_overlap`, y los archivos descargados antes rechazan el nombre nuevo sin esa opción.
+- Limitación conocida con timestamps en chino: una frase entera puede quedar agrupada en una sola entrada.
+- Es una conversión no oficial: no está respaldada por los autores de TinyASR (TelegramMessenger).
+- Riesgo de alucinación en segmentos con ruido o música, habitual en modelos ASR pequeños.
+- Los 26 paquetes del repositorio original basados en Zapformer no están soportados por esta conversión.
+- Los pesos Silero VAD embebidos tienen licencia MIT separada; hay que respetar ambas licencias.
+- No hay datos publicados de latencia, throughput ni sesgos específicos por idioma en la documentación disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/amx-community/TinyASR-GGUF
-- Modelo base TinyASR: https://huggingface.co/TelegramMessenger/TinyASR
-- Revisión del modelo base usada en la conversión: https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d
-- Librería audio.cpp: https://github.com/0xShug0/audio.cpp
-- Pull request de soporte TinyASR en audio.cpp: https://github.com/0xShug0/audio.cpp/pull/1886
-- Rama de conversión de amx-community: https://github.com/amx-community/audio.cpp/tree/pr/tinyasr
-- Script de conversión: https://github.com/amx-community/audio.cpp/blob/pr/tinyasr/tools/gguf/tinyasr_convert.py
+- Hugging Face: https://huggingface.co/amx-community/TinyASR-GGUF
+- Modelo base: https://huggingface.co/TelegramMessenger/TinyASR
+- Revisión de origen: https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d
+- Repositorio audio.cpp: https://github.com/0xShug0/audio.cpp
+- PR de soporte tinyasr: https://github.com/0xShug0/audio.cpp/pull/1886
+- Documentación del modelo en audio.cpp: https://github.com/0xShug0/audio.cpp/blob/main/docs/models/tinyasr.md
+- Script de conversión: https://github.com/0xShug0/audio.cpp/blob/main/tools/gguf/tinyasr_convert.py

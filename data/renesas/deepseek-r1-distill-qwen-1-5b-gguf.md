@@ -2,100 +2,100 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-1.5B-GGUF es un repositorio de Renesas que documenta la ejecución del modelo DeepSeek-R1-Distill-Qwen-1.5B (destilado de la familia DeepSeek-R1 sobre la base Qwen 1.5B) en la NPU NPX6 del sistema en chip Renesas R-Car X5H mediante el SDK NPX_Toolkit. No contiene pesos propios: el archivo GGUF FP16 es público y procede de `bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF`, fijado a un commit concreto con su hash SHA-256 para garantizar reproducibilidad.
+Renesas/DeepSeek-R1-Distill-Qwen-1.5B-GGUF es una cuantizacion en formato GGUF preparada por Renesas del modelo de razonamiento distilled DeepSeek-R1-Distill-Qwen-1.5B (desarrollado originalmente por DeepSeek). El repositorio esta orientado al despliegue del modelo en el NPU NPX6 del SoC automotriz Renesas R-Car X5H mediante el kit de herramientas NPX_Toolkit, una version de llama.cpp con backend de NPU que expone CLI, servidor compatible con la API de OpenAI y utilidades de benchmark.
 
-La relevancia de esta ficha radica en que aporta números de rendimiento reales y verificables sobre hardware automovilístico y de borde: 17,5 tok/s en decodificación en FP16 y 24,4 tok/s en W8A8 con una única instancia NPX6 de 12 núcleos a 1066 MHz, con una divergencia KL frente a CPU F32 de 0,00056 (FP16) y 0,027 (W8A8). Además, detalla el procedimiento exacto de despliegue con llama.cpp modificado (llama-cli, llama-server con API compatible con OpenAI y llama-bench), lo que permite reproducir las mediciones.
+El modelo base es un transformer denso de 1.777 millones de parametros (aproximadamente 1,5B de parametros activos) derivado de Qwen y destilado para tareas de razonamiento. Puede generar texto general, resolver problemas de matematicas y codigo y funciona como modelo conversacional. La cuantizacion W8A8 de Renesas mantiene los pesos en enteros de 8 bits con una escala por fila (`ffn_down` en FP16) y reduce el tamano y la latencia de inferencia a costa de una pequeña perdida de calidad medible (KL divergence de 0,027 frente a F32).
 
-El modelo subyacente es un transformer de 1.500 millones de parámetros, destilado con razonamiento de tipo chain-of-thought (etiquetas think), con licencia MIT, adecuado para inferencia en entornos con restricciones de memoria y cómputo.
+Es relevante porque ofrece inferencia eficiente del modelo en hardware de automocion de bajo consumo, con un rendimiento publicado de 24,4 tokens/s de decodificacion en un NPU de 12 nucleos a 1066 MHz, y publica las huellas SHA-256, scripts de validacion y el procedimiento reproducible para generar la cuantizacion desde el archivo FP16 original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (destilado de DeepSeek-R1 sobre Qwen 1.5B) |
-| Parámetros totales | 1.500 millones |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 4096 tokens en los ejemplos de despliegue (los benchmarks incluyen caché de 2048 tokens); límite máximo no disponible |
-| Tipos de cuantización | FP16 (GGUF) y W8A8 on-the-fly con `NPX_W8A8=1` |
-| Idiomas soportados | No disponible en la información proporcionada |
+| Arquitectura | Transformer denso (modelo base Qwen estilado mediante destilacion de DeepSeek) |
+| Parametros totales | 1.777.088.000 |
+| Parametros activos | no disponible (modelo denso) |
+| Longitud de contexto | 4096 tokens en los comandos de ejemplo del SDK (no se indica el maximo del modelo base en la model card) |
+| Tipos de cuantizacion | FP16 (archivo externo de bartowski) y W8A8 (Q8_0 con row-scale, `ffn_down` en FP16) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (FP16); W8A8 se genera al cargar el modelo, no hay archivo pre-cuantizado |
+| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-R1-Distill-Qwen-1.5B, un transformer denso de 1.500 millones de parámetros obtenido por destilación de DeepSeek-R1 sobre Qwen 1.5B, con entrenamiento orientado a razonamiento que emplea etiquetas think en la salida. Los detalles exactos de composición del dataset, número de tokens de entrenamiento y si hubo RLHF/DPO no están disponibles en la información proporcionada.
+El modelo base `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` es un transformer denso de 1.777 millones de parametros. No se dispone en la informacion proporcionada de detalles sobre la arquitectura interna, el numero de capas, cabezas de atencion, datos de entrenamiento, composicion del dataset ni si hubo fases de RLHF o DPO. Se trata de un modelo de destilacion de la familia DeepSeek-R1 sobre una base Qwen, por lo que hereda las capacidades de razonamiento y conversacion del modelo original de DeepSeek. El modelo base mantiene la licencia MIT.
 
-Este repositorio no aporta un entrenamiento nuevo, sino una integración y validación de ejecución en el backend NPU de llama.cpp para el R-Car X5H: el SDK cuantiza el archivo FP16 al vuelo a W8A8 cuando se activa `NPX_W8A8=1`, y las mediciones publicadas cuantifican tanto la velocidad (decode y prefill) como la degradación de precisión mediante divergencia KL frente a CPU en F32 sobre 6 ventanas de 256 tokens.
+Renesas no entrena el modelo: su aportacion es una cuantizacion W8A8 reproducible construida a partir del GGUF FP16 publicado por bartowski con `llama-quantize --q8-0-row-scale --tensor-type ffn_down=f16`, junto con los scripts de despliegue en el NPU NPX6 del R-Car X5H. La cuantizacion usa enteros de 8 bits con una escala por fila y mantiene `ffn_down` en FP16, lo que reduce el tamano y las operaciones en la NPU con una degradacion medible en calidad. El kit `NPX_Toolkit` esta construido sobre llama.cpp y ofrece `llama-cli`, `llama-server` (API compatible con OpenAI), `llama-bench` y `llama-perplexity`.
 
 ## Capacidades
 
-- Generación de texto autoregresiva y razonamiento con cadena de pensamiento (etiquetas think) heredadas de DeepSeek-R1.
-- Capacidad de razonamiento matemático y de código (el original DeepSeek-R1 es conocido por tareas de matemáticas y programación; no hay evaluación publicada aquí en este repositorio).
-- Inferencia con contexto de hasta 4096 tokens en las configuraciones de ejemplo, con soporte de `-fa on` (flash attention) en el backend.
-- Despliegue como servidor con API compatible con OpenAI (`llama-server`), lo que faculta integración directa con clientes existentes.
-- Soporte de tool calling, agentes y multilingüismo: no disponible explícitamente en la información proporcionada.
-- Modo de pensamiento: el modelo base produce trazas de razonamiento mediante etiquetas think.
+- Generacion de texto conversacional multi-turno (etiqueta `conversational` en el Hub).
+- Razonamiento y resolucion de problemas matematicos derivados de la destilacion de DeepSeek-R1; la model card no detalla el modo de antiguas etiquetas think, por lo que esta capacidad no se documenta como explicitamente configurable.
+- Generacion de codigo (capacidad habitual de la familia Qwen, no verificada de forma especifica en la model card).
+- Ejecucion local en hardware automotriz con NPU: `llama-server` compatible con la API de OpenAI.
+- Soporte de inferencia por lotes con contexto cacheado (medido con 2048 tokens en cache).
+- No se documentan capacidades de vision, audio, tool calling ni uso de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- **Asistente embarcado en automoción con NPU dedicada**: el modelo se ejecuta en la NPU NPX6 del R-Car X5H sin cargar la CPU, con 17,5 tok/s en FP16 o 24,4 tok/s en W8A8, adecuado para asistentes de voz embarcados con respuestas de baja latencia.
-- **Razonamiento en el borde con memoria restringida**: 1.500 millones de parámetros en FP16 y cuantización W8A8 al cargar permiten ejecutar inferencia en un entorno con 18432 MB reservados en NPU (`NPX_MEMORY_MB=18432`), apto para plataformas automovilísticas con presupuesto de memoria acotado.
-- **Servicio de chat interno con API OpenAI-compatible**: `llama-server` del NPX_Toolkit expone una API compatible con OpenAI, de modo que aplicaciones existentes pueden apuntar al endpoint local sin cambios de cliente.
-- **Generación de borradores técnicos y resúmenes en texto**: con prefill de 1318 tok/s (512 tokens) en FP16, el modelo procesa rápidamente documentos de entrada medianos antes de generar respuestas, útil en procesamiento de tickets o informes.
-- **Benchmark reproducible de modelos en hardware Renesas**: la model card incluye comandos exactos de `llama-bench` y `llama-perplexity` con hashes y revisiones, lo que permite validar regresiones entre versiones del SDK o del modelo.
-- **Razonamiento de múltiples pasos en tareas de puzzles y planificación simple**: las trazas con etiquetas think (heredadas de DeepSeek-R1) son apropiadas para tareas de razonamiento sobre contextos cortos en entornos offline.
+- Atencion al cliente a bordo de vehiculos: el modelo puede ejecutarse en el NPU del R-Car X5H para gestionar conversaciones multi-turno con una ventana de contexto de 4096 tokens configurada en los ejemplos, sin enviar datos a la nube.
+- Asistente de copiloto con razonamiento matemático: resuelve problemas de calculo y logica usando la herencia de DeepSeek-R1, con una latencia de 18,2 tokens/s en modo W8A8 con 2048 tokens en cache.
+- Generacion de codigo en entornos de desarrollo con NPU: el servidor `llama-server` de NPX_Toolkit expone una API compatible con OpenAI y permite integraciones de autocompletado y revision en entornos con restriccion de red.
+- Inferencia en produccion con presupuesto de potencia bajo: el NPU de 12 nucleos a 1066 MHz ofrece 24,4 tokens/s en W8A8 con 1 batch, adecuado para despliegues embebidos donde una GPU no es viable.
+- Prototipado de aplicaciones de razonamiento sobre hardware ARM/Renesas: el SDK se ejecuta sobre xOS v4.32 y permite validar el modelo en placa antes de integrarlo en el firmware final.
+- Sistemas de QA documental con contexto medio: con prefill de 1178-1318 tokens/s para prompts de 512 tokens, es viable procesar manuales o documentacion tecnica de longitud corta-media en el vehiculo.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye SHA-256 de ambos archivos y scripts `llama-perplexity` para que otros equipos reproduzcan las mediciones de KL divergence y calidad.
 
 ## Benchmarks y rendimiento
 
-| SDK | Precisión | Decode (tok/s) | Prefill 512 tokens (tok/s) | KL div. vs CPU F32 | Mismo token top |
+Rendimiento del modelo en placa Renesas R-Car X5H (1 instancia NPX6, 12 nucleos, 1066 MHz, batch 1), segun la model card:
+
+| SDK | Precision | Decode (tok/s) | Prefill 512 tokens (tok/s) | KL divergence vs CPU F32 | Mismo top token |
 |---|---|---:|---:|---:|---:|
-| NPX_Toolkit 1.0-rc5 | FP16 | 17,5 | 1318 | 0,00056 | 99,5% |
-| NPX_Toolkit 1.0-rc5 | W8A8 | 24,4 | 1178 | 0,027 | 92,7% |
+| NPX_Toolkit 1.0-rc5 | FP16 | 17,5 | 1318 | 0,00056 | 99,5 % |
+| NPX_Toolkit 1.0-rc5 | W8A8 | 24,4 | 1178 | 0,027 | 92,7 % |
+| NPX_Toolkit 1.0-rc5 (2048 tokens en cache) | FP16 | 14,0 | 877 | no disponible | no disponible |
+| NPX_Toolkit 1.0-rc5 (2048 tokens en cache) | W8A8 | 18,2 | 830 | no disponible | no disponible |
 
-Condiciones adicionales con 2048 tokens ya en caché:
-
-| SDK | Precisión | Prefill (tok/s) | Decode (tok/s) |
-|---|---|---:|---:|
-| NPX_Toolkit 1.0-rc5 | FP16 | 877 | 14,0 |
-| NPX_Toolkit 1.0-rc5 | W8A8 | 830 | 18,2 |
-
-Mediciones con `llama-bench` pp512 y tg64, sobre una instancia NPX6 de 12 núcleos a 1066 MHz y batch 1. La evaluación de precisión emplea `llama-perplexity --kl-divergence` frente a CPU en F32 sobre 6 ventanas de 256 tokens. No hay benchmarks de precisión (MMLU, HumanEval, GSM8K) publicados en la información disponible.
+Benchmarks de calidad estandar (MMLU, HumanEval, GSM8K) no disponibles en la informacion proporcionada. Las cifras de `llama-perplexity --kl-divergence` se midieron contra CPU F32 sobre 6 lotes de 256 tokens. La cuantizacion W8A8 genera un archivo verificado con perplejidad dentro de un 2 % o inferior respecto a la ejecucion W8A8 generada al vuelo.
 
 ## Requisitos de hardware
 
-- **Hardware de referencia**: Renesas R-Car X5H con una instancia NPX6 NPU (12 núcleos, 1066 MHz), xOS v4.32.
-- **Memoria reservada en el ejemplo**: `NPX_MEMORY_MB=18432` (18 GB) en los comandos documentados para FP16 y W8A8.
-- **VRAM/GPU consumer**: no disponible. El despliegue documentado apunta a NPU embarcada, no a GPU de escritorio; el archivo GGUF FP16 sí puede ejecutarse en llama.cpp estándar en CPU o GPU, pero no hay cifras publicadas en esta ficha.
-- **Opciones de despliegue**: NPX_Toolkit (llama.cpp con backend NPU), que incluye `llama-cli`, `llama-server` (API compatible con OpenAI) y `llama-bench`. El SDK se obtiene en el portal seguro de Renesas (myRenesas) en el paquete `npx-llm-b001-1.0-rc5.tgz` con SHA-256 `f098788c5e6cfa8076497356e06d0c4ed2c8cf7bcec59f427416ca1a096d7d3c`.
-- **Rendimiento**: ver tabla de benchmarks (17,5 / 24,4 tok/s en decode; 1318 / 1178 tok/s en prefill de 512 tokens).
-- **Requisito de sistema**: el driver de la NPU debe cargarse antes de la ejecución y `--list-devices` debe listar NPX.
+- VRAM/tamano recomendado: 18 432 MB de memoria NPU configurados en los scripts (`NPX_MEMORY_MB=18432`); el repositorio ocupa 2,3 GB.
+- GPU/NPU recomendados: NPX6 NPU del Renesas R-Car X5H (12 nucleos, 1066 MHz). No se documentan pruebas en GPU.
+- GPU de consumo: el modelo de 1,5B cabe en tarjetas consumer con llama.cpp, pero no se han publicado mediciones del repositorio en GPU.
+- Opciones de despliegue: NPX_Toolkit (llama.cpp con backend NPU), con `llama-cli`, `llama-server` y `llama-bench`; el archivo GGUF tambien es compatible con herramientas estandar de llama.cpp fuera del SDK, aunque la model card no publica mediciones para otros backends.
+- Requiere xOS v4.32 procesador y el driver de NPU cargado para que `--list-devices` detecte el dispositivo.
+- Latencia y throughput medidos: 24,4 tokens/s de decodificacion y 1178 tokens/s de prefill en W8A8; 17,5 y 1318 tokens/s en FP16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-R1-Distill-Qwen-1.5B (origen) | 1,5B | no disponible en esta ficha | Base del destilado; sin cifras aquí | MIT | Hugging Face, público |
-| DeepSeek-R1-Distill-Qwen-1.5B-GGUF (bartowski) | 1,5B | no disponible en esta ficha | Mismos pesos que el archivo medido | MIT | Hugging Face, público |
-| Renesas/DeepSeek-R1-Distill-Qwen-1.5B-GGUF (esta ficha) | 1,5B | hasta 4096 en ejemplos | 17,5 tok/s FP16 y 24,4 tok/s W8A8 en NPX6 | MIT | Hugging Face (repositorio de documentación); SDK tras login |
+Dentro del propio repositorio se comparan las dos precisiones disponibles:
 
-No se dispone de datos de benchmarks (MMLU, HumanEval, GSM8K) para comparar la precisión entre estos modelos en la información proporcionada.
+| Modelo | Precision | Parametros | Contexto | Decode (tok/s) | Prefill 512 (tok/s) | Licencia |
+|---|---|---:|---|---:|---:|---|
+| DeepSeek-R1-Distill-Qwen-1.5B (FP16) | FP16 | 1,777 M | 4096 en ejemplos | 17,5 | 1318 | MIT |
+| DeepSeek-R1-Distill-Qwen-1.5B-GGUF (W8A8) | W8A8 Q8_0 row-scale | 1,777 M | 4096 en ejemplos | 24,4 | 1178 | MIT |
+
+Comparativa con otros modelos de la misma categoria (por ejemplo, Qwen2.5-1.5B o Llama-3.2-1B): no disponible en la informacion proporcionada. El repositorio remite a la Renesas AI Dashboard para comparar metricas entre modelos, pero no incluye los valores.
 
 ## Limitaciones y advertencias
 
-- **Sin pesos propios**: el repositorio no contiene archivos de pesos; la ejecución depende de descargar el GGUF FP16 de `bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF` en el commit `9cc28b17e86fa2415fcb070f8ee5ec27c965aa61` y verificar el SHA-256 `c96782c9c74110d23da375c0194dd0e5d05a10b8dd475d87972b97022b5ac9d4`.
-- **Dependencia del SDK y del portal seguro**: el NPX_Toolkit se descarga tras login en myRenesas; no es un paquete público directo, lo que complica la reproducibilidad externa.
-- **Precisión en W8A8**: la cuantización reduce la coincidencia del token top al 92,7% y eleva la divergencia KL a 0,027; evaluar impacto en tareas sensibles antes de usarla en producción.
-- **Contexto efectivo**: las cifras decaen con caché de 2048 tokens (decode 14,0 tok/s en FP16); contextos largos penalizan el rendimiento.
-- **Hardware específico**: los números solo están verificados en el R-Car X5H con xOS v4.32; no hay datos para GPU o CPU.
-- **Idiomas y sesgos**: no hay información sobre idiomas soportados ni evaluación de sesgos; no asumir cobertura multilingüe.
-- **Alucinación**: como modelo de 1,5B destilado con razonamiento, la precisión en dominios técnicos puede degradarse; requerirá validación en aplicaciones críticas.
-- **Licencia**: MIT permite uso comercial y modificación, con obligación de conservar aviso de copyright y licencia.
+- El modelo es un distillation de 1,5B: puede alucinar en tareas de razonamiento largo y en codigo complejo; su rendimiento cualitativo es inferior al de modelos mayores de la misma familia.
+- La cuantizacion W8A8 degrada el modelo: KL divergence de 0,027 frente a F32 y 92,7 % de coincidencia en el top token, lo que puede afectar a tareas sensibles a la precision.
+- No se documentan los idiomas soportados ni el tamano maximo de contexto del modelo base; los ejemplos usan 4096 tokens y no hay evidencia de soporte multilingue verificado.
+- El SDK NPX_Toolkit 1.0-rc5 es una version candidata y debe descargarse desde el portal seguro de Renesas con login myRenesas; el SDK no es estandar en otros backends.
+- El hardware objetivo (R-Car X5H, NPU NPX6, xOS v4.32) limita la portabilidad; los numeros publicados no son extrapolables a GPU o CPU sin medirlos.
+- La licencia MIT del upstream permite uso comercial, pero conviene revisar los terminos de `LICENSE-Qwen2.5` incluido en el repositorio por sus restricciones adicionales de la base Qwen.
+- Requiere verificar SHA-256 de los archivos descargados; la model card recomienda usar las revisiones exactas del Hub.
 
 ## Enlaces
 
-- Hugging Face (esta ficha): https://huggingface.co/Renesas/DeepSeek-R1-Distill-Qwen-1.5B-GGUF
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+- Repositorio: https://huggingface.co/Renesas/DeepSeek-R1-Distill-Qwen-1.5B-GGUF
+- Modelo base (DeepSeek): https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
 - GGUF FP16 de referencia (bartowski): https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/blob/9cc28b17e86fa2415fcb070f8ee5ec27c965aa61/DeepSeek-R1-Distill-Qwen-1.5B-f16.gguf
-- Portal seguro de Renesas (Gen5 R-Car X5x SW AI): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
+- Documentacion de NPX_Toolkit: https://renesas-npx-toolkit.static.hf.space/getting-started.html
+- Portal seguro Renesas (SDK): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
 - Renesas AI Dashboard: https://huggingface.co/spaces/Renesas/AI-Dashboard
+- NPX_Toolkit Space: https://huggingface.co/spaces/Renesas/NPX_Toolkit
 - Licencia MIT: https://opensource.org/license/mit

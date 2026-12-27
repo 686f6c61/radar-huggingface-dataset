@@ -2,118 +2,116 @@
 
 ## Resumen
 
-PRISM Neural GI & Super-Resolution es un conjunto de pesos neuronales en FP16 (serie PRSN v3/v4/v5) y un enhancer INT8 para NPU Hexagon V79 (EnhNet v2) desarrollados por mycode002 dentro del proyecto Project ChromaOS. Su proposito es alimentar la extension `VK_CHROMA_prism` del driver Vulkan `ChromaVK`, orientado a GPUs Qualcomm Adreno 830 en Linux nativo ARM64, para realizar reconstruccion de iluminacion global (global illumination) y superresolucion temporal sobre renders path-traced de baja tasa de muestras.
+PRISM Neural GI es un conjunto de pesos de inferencia para renderizado neuronal publicado por el usuario mycode002 dentro de Project ChromaOS. El paquete contiene modelos residuales de iluminación global (global illumination) en precisión FP16 —familias PRSN v3, v4 y v5— y un módulo enhancer INT8 para la NPU Hexagon V79. No es un modelo de lenguaje: es un modelo de gráficos pensado para integrarse en el driver Vulkan `VK_CHROMA_prism` de Mesa-ChromaOS sobre Qualcomm Adreno 830 con ARM64 Linux.
 
-El modelo resuelve un problema concreto: el path tracing de 1 SPP en tablets con GPU integrada es demasiado ruidoso y costoso. En lugar de denoising clasico, PRISM predice residuales aditivos de GI y denoising aprendidos frente a referencias de 64 SPP y 6 rebotes, y luego reescala la imagen hasta resoluciones de hasta 3200x2136 manteniendo tasas de 37 a 158 FPS segun escena y configuracion.
+Su relevancia reside en que aplica superresolución espacial y reconstrucción de iluminación global en tiempo real sobre hardware móvil (una tablet Xiaomi Pad 8 Pro), con modelos de tan solo 401 052 parámetros (0,77 MB en FP16) que superan a un profesor de 1,18 M de parámetros en las escenas vistas. La arquitectura es una red convolucional ligera (denominada PRSN, con variantes de 15, 16 y 27 capas) entrenada en PyTorch mediante destilación de un profesor de trazado de caminos a 64 SPP y de un profesor FSR 4.1.2.
 
-Es relevante ahora porque demuestra inferencia neuronal de baja latencia (post-proceso de 4,3 a 9,8 ms) en hardware movil ARM64 via Vulkan, publicada bajo GPL-3.0-or-later, sin firmware propietario ni blobs de Android. La version recomendada para produccion, `prism_dlss5_multi_400k_fp16.bin`, tiene 401 052 parametros (0,77 MB).
+El repositorio ocupa 0,1 GB e incluye pesos en binario y `.pt`, además de una cabecera C con los pesos INT8 del enhancer de NPU. La licencia es GPL-3.0-or-later y no se redistribuye ningún binario propietario de AMD ni tablas de shaders de FSR 4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional tipo U-Net (clase `PrismDLSS5UNet`), con cabezal de residuales GI; variantes PRSN v5 (15 capas), v4 (16 capas) y v3 (27 capas). Enhancer NPU EnhNet v2 INT8 para Hexagon V79 HVX |
-| Parametros totales | 401 052 (PRSN v5), 1 181 404 (PRSN v4), 10 491 228 (PRSN v3), 24 116 (EnhNet v2) |
+| Arquitectura | Red neuronal convolucional residual PRSN (variantes v3 de 27 capas, v4 de 16 capas y v5 de 15 capas) para reconstruccion de iluminacion global y superresolucion espacial |
+| Parametros totales | 401 052 (PRSN v5) / 1 181 404 (PRSN v4) / 10 491 228 (PRSN v3) / 24 116 (EnhNet v2 INT8) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera sobre tensores de imagen) |
-| Tipos de cuantizacion | FP16 (pesos PRSN), INT8 (EnhNet v2 para NPU); paridad verificada bf16 vs fp16 (26,318 vs 26,316 dB) |
-| Idiomas soportados | No disponible (modelo de vision/render, sin capacidades linguisticas) |
+| Longitud de contexto | No disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | FP16 (pesos principales), BF16 (paridad verificada), INT8 (EnhNet v2 para NPU Hexagon) |
+| Idiomas soportados | No disponible (no es un modelo linguistico) |
 | Licencia | GPL-3.0-or-later |
-| Formato de pesos | Binario propietario `PRSN` (cabecera little-endian + blob float16), `.pt` de PyTorch y cabecera C `prism_npu_weights.h` para INT8 |
+| Formato de pesos | Binario propio (`.bin`), PyTorch (`.pt`) y cabecera C (`.h`) para INT8 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red convolucional tipo U-Net de 15, 16 o 27 capas segun la variante (v5, v4, v3). Cada capa esta descrita en la cabecera del formato PRSN como `(out_c, in_c, k, stride, w_off_f16, b_off_f16)`, es decir, convoluciones con kernel y stride explicitos y tensores de peso/sesgo en float16 con alineacion de 4 medias. La entrada es una imagen de baja resolucion (por ejemplo 320x480) y la salida es un delta de GI que se aplica sobre el frame antes de la superresolucion temporal y el tonemapping. El componente EnhNet v2 (24 116 parametros, INT8) es una red auxiliar que se ejecuta de forma asincrona en el DSP Hexagon V79 (HVX 128B, 4 threads) con `ENHV2_RES_SCALE=0.26484335f`.
+Los pesos principales pertenecen a la familia PRSN (PRISM Residual Network), una red convolucional residual de 15 a 27 capas segun la version. Las variantes v5 (15 capas) tienen 401 052 parametros y 0,77 MB en FP16; las v4 (16 capas) alcanzan 1 181 404 parametros y 2,25 MB; y la v3 (27 capas) llega a 10 491 228 parametros y 20,01 MB. El modulo EnhNet v2 es una red INT8 de 24 116 parametros (100 KB) disenada para ejecutarse en la NPU Hexagon V79 con HVX de 128 bytes y 4 hilos.
 
-El entrenamiento se hizo frente a referencias path-traced de 64 SPP y 6 rebotes generadas con `chromart-bench` sobre cuatro escenas sinteticas (Solaris, CyberNeon, Crimson, Jade) y un total de 56 vistas GT. La variante v5 de 401 052 parametros se obtuvo por destilacion de la v4 de 1 181 404 parametros, que actua como teacher; la v3 de 10 491 228 parametros es el teacher de maxima capacidad (27 capas, 64 SPP). No se documenta uso de RLHF ni DPO, por tratarse de un modelo de vision y no de lenguaje. La innovacion tecnica reside en la integracion en el pipeline Vulkan: inferencia intercalada cada 2 frames (`PRISM_NN_INTERVAL=2`), frame generation 2x (`FG=2x`) y ejecucion hibrida GPU/NPU con el driver ChromaVK.
+El entrenamiento se realizo desde cero en PyTorch mediante destilacion. El modelo `PRISM K1 Flash` (PRSN v5) se entreno con un esquema de doble profesor: un trazado de caminos a 64 SPP como referencia de iluminacion global y FSR 4.1.2 como profesor de superresolucion espacial, sobre cuatro escenas (Solaris, CyberNeon, Crimson y Jade). El modelo `PRISM K1 Flash SR` es un estudiante puro de superresolucion espacial destilado unicamente de FSR 4.1.2. La evaluacion se hace contra GT de trazado de caminos a 64 SPP con 6 rebotes y denoising joint-bilateral. No se redistribuye ningun DLL propietario de AMD ni tablas de shaders o pesos extraidos de FSR 4; solo los pesos estudiantes PRSN v5 entrenados en PyTorch.
 
 ## Capacidades
 
-- Prediccion de residuales de iluminacion global (GI) y denoising sobre imagenes path-traced de 1 SPP.
-- Superresolucion temporal con factores de reescalado desde 864x576 hasta 1920x1280 (2,22x) y hasta 3200x2136 (3,01x) sobre panel completo.
-- Generalizacion multi-escena: la variante Multi-400K cubre cuatro escenas de entrenamiento y mantiene 20,07 dB en una quinta escena no vista.
-- Ejecucion hibrida GPU (Adreno 830) y NPU (Hexagon V79 HVX INT8) mediante el driver `VK_CHROMA_prism`.
-- Compatibilidad de precision: inferencia en FP16 y paridad medida con BF16.
-- Modo de generacion de frames intermedia (`FG=2x`) para doblar la tasa efectiva de FPS.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, math, tool calling, agentes ni multilingues.
+- Reconstruccion de iluminacion global (global illumination) en tiempo real mediante pesos residuales FP16.
+- Superresolucion espacial destilada de FSR 4.1.2 (modelo `PRISM K1 Flash SR`).
+- Integracion en el driver Vulkan `VK_CHROMA_prism` de Mesa-ChromaOS sobre Adreno 830 y ARM64 Linux.
+- Ejecucion en NPU Hexagon V79 mediante el enhancer INT8 EnhNet v2 (comando `cmd=4`, `ENHV2_RES_SCALE=0.26484335f`).
+- Soporte de precision FP16 y paridad verificada con BF16 (diferencia de 0,001 dB).
+- Funcionamiento asincrono en la NPU para el enhancer y en GPU para los pesos PRSN.
+- No dispone de capacidades de texto, codigo, razonamiento, tool calling, agentes, vision generica, audio ni multilingue.
 
 ## Casos de uso
 
-- Renderizado en tiempo real en tablets ARM64: integration del binario `prism_dlss5_multi_400k_fp16.bin` via `PRISM_SR_MODEL` en `chromart-bench` o en cualquier aplicacion que use el driver ChromaVK; permite 58-79 FPS reales (116-158 FPS efectivos con FG 2x) partiendo de 1 SPP.
-- Aplicaciones de visualizacion arquitectonica: subir de 1064x712 a 3200x2136 (3,01x) con 37,86 FPS reales y post-proceso de 9,75 ms, adecuado para visores interactivos en pantalla completa.
-- Investigacion en reconstruccion neuronal de GI: usar la variante teacher `prism_dlss5_10m_pt64_fp16.bin` (10,5 M parametros) como referencia para destilacion o para experimentos de comparacion con denoisers clasicos como el joint-bilateral.
-- Benchmarking de inferencia movil: ejecutar `chromart-bench --prism 1280p --prism-nn` para medir latencias y throughput en Adreno 830 bajo distintos `PRISM_NN_RES` (320x208 vs 480x320) y `INT` (1 vs 2).
-- Evaluacion de superresolucion temporal: comparar las salidas neuronales frente a Hybrid TSR en las escenas disponibles (diferencias documentadas de 15,31 dB a 26,73 dB segun escena).
-- Integracion en pipelines de emulacion o traduccion de capas: al exponerse como `VK_CHROMA_prism` en Vulkan, el modelo puede consumirse desde cualquier motor grafico que implemente dicha extension en Linux ARM64.
-- Prototipado de denoising para entornos sinteticos propios: reentrenar la arquitectura U-Net partiendo de los pesos destilados y de las definiciones de cabecera PRSN para escenas fuera de las cuatro originales.
+- Renderizado en tiempo real en tablets Android/ARM64: los pesos PRSN v5 de 0,77 MB permiten reconstruir iluminacion global a 58-79 FPS reales (116-158 FPS efectivos) en una Xiaomi Pad 8 Pro con Adreno 830, lo que hace viable el trazado de caminos aproximado en movilidad.
+- Integracion en drivers Vulkan personalizados: el paquete esta pensado para el driver `VK_CHROMA_prism` de Mesa-ChromaOS, de modo que un desarrollador de drivers puede enlazar los pesos en el pipeline de post-proceso sin dependencias propietarias.
+- Superresolucion espacial en juegos y demos: el modelo `PRISM K1 Flash SR` alcanza 32,19-32,87 dB frente al profesor FSR 4.1.2 en escenas vistas y 39,49 dB en la escena no vista Nordic, por lo que sirve como estudiante de bajo coste para reescalado 864x576 a 1920x1280.
+- Investigacion en destilacion de modelos de graficos: el profesor PRSN v3 de 10,49 M de parametros (27 capas, 20,01 MB) permite reproducir experimentos de destilacion hacia estudiantes de 401 K y comparar regimenes de capacidad.
+- Aceleracion en NPU para movil: el enhancer EnhNet v2 INT8 (100 KB) se ejecuta de forma asincrona en la NPU Hexagon V79 con HVX y libera a la GPU del post-proceso, util en dispositivos de gama alta con Snapdragon.
+- Evaluacion de generalizacion de modelos de renderizado: los informes incluidos (`eval_report_fsr4.json`, `eval_report_multiscene.json`) permiten reproducir la medicion PSNR/SSIM contra GT a 64 SPP en escenas vistas y no vistas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion multi-escena en Adreno 830 con ChromaVK 27.0.1, `864x576 → 1920x1280`, `PRISM_NN_RES=480x320`, `INT=2`, `FG=2x`, frente a GT de 64 SPP y 6 rebotes (vista hero por escena):
+Evaluacion `v1.1-fsr4` en PC (FP16 frente a GT a 64 SPP):
 
-| Escena | Hybrid TSR | Single-scene 400K | Multi-400K (PRSN v5) | Real / Eff. FPS |
+| Escena | Base hibrida | `v1.0` multi_400k | `v1.1-fsr4` PRISM-GI | Delta vs v1.0 |
+|---|---:|---:|---:|---:|
+| Solaris | 15,38 dB | 25,23 dB (0,9489 SSIM) | 25,74 dB (0,9513 SSIM) | +0,51 dB |
+| CyberNeon | 21,22 dB | 24,63 dB (0,9313 SSIM) | 24,83 dB (0,9330 SSIM) | +0,20 dB |
+| Crimson | 21,72 dB | 28,93 dB (0,9587 SSIM) | 29,20 dB (0,9596 SSIM) | +0,27 dB |
+| Jade | 17,18 dB | 27,55 dB (0,9648 SSIM) | 27,77 dB (0,9667 SSIM) | +0,22 dB |
+| Media seen4 | 18,18 dB | 26,32 dB (0,9505 SSIM) | 26,66 dB (0,9524 SSIM) | +0,34 dB |
+| Nordic (no vista) | 15,21 dB | 19,87 dB (0,9539 SSIM) | 19,71 dB (0,9538 SSIM) | -0,16 dB |
+
+Estudiante puro de superresolucion (`PRISM-SR v1.1-fsr4`): 32,19 dB (@480) y 32,87 dB (@864) frente a FSR 4.1.2 en `seen4`; 39,49 dB frente a FSR 4.1.2 en Nordic (no vista). Frente a HR: 23,11 dB frente a Catmull-Rom 23,01 dB (+0,10 dB), y 28,11 dB frente a Catmull-Rom 28,00 dB en Nordic (+0,11 dB).
+
+Benchmarks en Adreno 830 / ChromaVK 27.0.1 (864x576 a 1920x1280, `PRISM_NN_RES=480x320`, `INT=2`, `FG=2x`, Xiaomi Pad 8 Pro):
+
+| Escena | Hybrid TSR | Old single-scene 400K | Multi-400K (PRSN v5) | FPS real / efectivo |
 |---|---:|---:|---:|---:|
 | S0 Solaris Atrium | 15,31 dB | 23,93 dB (+8,63) | 23,46 dB (+8,16) | 58,04 / 116,09 |
 | S1 Cyber Neon Hall | 20,17 dB | 14,72 dB (-5,46) | 22,38 dB (+2,21) | 70,34 / 140,67 |
 | S2 Crimson Cathedral | 21,53 dB | 17,17 dB (-4,36) | 26,73 dB (+5,20) | 61,38 / 122,77 |
 | S3 Jade Courtyard | 17,14 dB | 21,06 dB (+3,92) | 24,76 dB (+7,62) | 79,23 / 158,46 |
-| S4 Nordic Gallery (100 % no vista) | 14,95 dB | 19,91 dB (+4,96) | 20,07 dB (+5,12) | 76,52 / 153,03 |
+| S4 Nordic Gallery (no vista) | 14,95 dB | 19,91 dB (+4,96) | 20,07 dB (+5,12) | 76,52 / 153,03 |
 | Media 5 escenas | 17,82 dB | 19,36 dB | 23,48 dB (+5,66) | tonemap 4,97-5,13 ms |
 
-Evaluacion PC con 16 vistas GT reales de 64 SPP en 5 escenas (`reports/eval_report_multiscene.json`):
-
-| Conjunto | Hybrid HR | Single-scene 400K | Multi-1.18M | Multi-400K |
-|---|---:|---:|---:|---:|
-| seen4 (4 escenas de entrenamiento) | 18,18 dB | 21,32 dB | 26,48 dB | 26,32 dB (+8,14) |
-| Paridad bf16 vs fp16 (vista de control) | — | — | 26,318 dB (bf16) | 26,316 dB (fp16) |
-
-Throughput en Solaris con PRSN v5 (400K):
-
-| Configuracion | FPS real / efectivo | Post-proceso |
-|---|---:|---:|
-| 864x576 → 1920x1280, 480x320, INT=1 | 52,07 / 104,14 | no disponible |
-| 864x576 → 1920x1280, 480x320, INT=2 | 59,36 / 118,72 | 5,44 ms |
-| 864x576 → 1920x1280, 320x208, INT=2 | 63,77 / 127,54 | 4,28 ms (-0,83 dB) |
-| 1352x900 nativo 3:2, 480x320, INT=2 | 32,52 / 65,04 | 4,88 ms |
-| 1064x712 → 3200x2136 (3,01x), INT=2 | 37,86 / 75,72 | 9,75 ms |
+Evaluacion PC en 16 vistas reales a 64 SPP sobre 5 escenas: `seen4` pasa de 18,18 dB (Hybrid HR) a 21,32 dB (Old 400K) y a 26,48 dB (Multi-1.18M).
 
 ## Requisitos de hardware
 
-- Inferencia en GPU Adreno 830 (Qualcomm) bajo Linux ARM64 nativo; requisito de extension `VK_CHROMA_prism` del driver ChromaVK (rama `Project-ChromaOS/Mesa-Chromaos`).
-- Inferencia en PyTorch sobre GPU o CPU (probada en `todo caso` con tensor FP16 de entrada 1x3x320x480).
-- Memoria de pesos: 0,77 MB (v5 Multi-400K), 2,25 MB (v4 Multi-1.18M), 20,01 MB (v3 10M) y 100 KB (EnhNet v2 INT8). No se documenta la VRAM total reservada; con el rango de pesos listado es inferior a 1 MB para el modelo recomendado en produccion.
-- Encaja sin dificultad en GPU consumer y en SoC moviles, siempre que exista soporte de las extensiones Vulkan exigidas y del compilador de shaders correspondiente.
-- Despliegue: driver ChromaVK en Vulkan, libreria `modeling_prism` para cargar pesos PRSN en PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es de lenguaje.
-- Latencia y throughput documentados: tonemap 4,97-5,13 ms, post-proceso 4,28-9,75 ms; 37,86-79,23 FPS reales y 65,04-158,46 FPS efectivos segun resolucion y escena.
-- Option NPU: Hexagon V79 HVX 128B, 4 threads, ejecucion asincrona mediante `prismd` (comando `cmd=4`).
+- VRAM estimada para inferencia: los pesos FP16 de PRSN v5 ocupan 0,77 MB; los de PRSN v4, 2,25 MB; los de PRSN v3, 20,01 MB. El enhancer INT8 ocupa 100 KB.
+- GPU objetivo principal: Qualcomm Adreno 830 (integrada en Snapdragon 8 Elite, utilizada en Xiaomi Pad 8 Pro).
+- NPU: Hexagon V79 con HVX de 128 bytes y 4 hilos para EnhNet v2.
+- Cabe en GPUs de consumo con holgura: los pesos de 0,77-20 MB son triviales para cualquier GPU consumer; la evaluacion publicada se hizo en PC con FP16 y BF16.
+- Opciones de despliegue: driver Vulkan `VK_CHROMA_prism` de Mesa-ChromaOS (ruta principal), ejecucion en PyTorch para las variantes `.pt`, y cabecera C para la NPU (`prismd`).
+- Latencia y throughput: en la Xiaomi Pad 8 Pro se miden 58-79 FPS reales y 116-158 FPS efectivos por escena, con tonemap de 4,97-5,13 ms. No se publican latencias para PC ni para GPU dedicada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos de terceros en la informacion disponible. El autor solo facilita comparaciones internas frente a su propio denoiser por joint-bilateral (`Hybrid TSR`) y sus variantes anteriores.
+| Modelo | Parametros | Contexto | Rendimiento (visto) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| PRISM Neural GI v1.1-fsr4 (este) | 401 052 (v5) | No aplica | 26,66 dB seen4 (64 SPP GT) | GPL-3.0-or-later | Hugging Face mycode002/prism-neural-gi |
+| PRISM v1.0 multi_400k | 401 052 (v5) | No aplica | 26,32 dB seen4 | GPL-3.0-or-later | Hugging Face mycode002/prism-neural-gi |
+| PRISM v1.0 multi_1m | 1 181 404 (v4) | No aplica | 26,48 dB seen4 (PC held-out) | GPL-3.0-or-later | Hugging Face mycode002/prism-neural-gi |
+| FSR 4.1.2 (profesor SR) | No disponible | No aplica | Referencia de destilacion (32,87 dB @864) | Propietaria | No redistribuida en este repo |
+| Hybrid TSR (base) | No disponible | No aplica | 18,18 dB seen4 / 17,82 dB 5 escenas | No disponible | Integrado en ChromaVK |
 
-| Modelo | Parametros | Resolucion entrada → salida | Calidad media (5 escenas) | Licencia |
-|---|---:|---|---:|---|
-| PRISM Multi-400K (PRSN v5) | 401 052 | 864x576 → 1920x1280 | 23,48 dB | GPL-3.0 |
-| PRISM Multi-1.18M (PRSN v4) | 1 181 404 | 864x576 → 1920x1280 | 26,48 dB en seen4 (no hay media de 5 escenas) | GPL-3.0 |
-| PRISM Single-scene 400K | 401 052 | 864x576 → 1920x1280 | 19,36 dB | GPL-3.0 |
-| Hybrid TSR (denoiser clasico de referencia) | 0 (no neuronal) | 864x576 → 1920x1280 | 17,82 dB | GPL-3.0 |
-
-Alternativas comerciales de reconstruccion neuronal (DLSS, FSR, XeSS) no estan cubiertas en los datos proporcionados; su comparativa queda como no disponible.
+No se identifican en la informacion disponible otros modelos publicos comparables de renderizado neuronal con pesos GPL-3.0-or-later; la comparativa se limita a las variantes del propio proyecto y a la referencia FSR 4.1.2.
 
 ## Limitaciones y advertencias
 
-- La diversidad de entrenamiento se limita a 4 escenas ray-traced sinteticas (56 vistas GT reales de 64 SPP). En la escena 100 % no vista S4 Nordic Gallery, Multi-1.18M y Multi-400K alcanzaron 21,60 y 21,34 dB hacia las epocas 50-80, y bajaron a 19,04 y 19,87 dB en la epoca 200 por especializacion hacia las cuatro escenas de entrenamiento. Generalizar a juegos comerciales arbitrarios exige capturas de escenas e iluminacion mucho mas amplias.
-- Los pesos predicen residuales aditivos de GI/denoising entrenados contra path tracing de 64 SPP y 6 rebotes sobre el pipeline Hybrid 1-SPP de `chromart-bench`; renderers fuera de distribucion con curvas de tonemapping o exposicion diferentes pueden requerir fine-tuning.
-- No se incluye firmware propietario, binarios QNN ni blobs de Android en la liberacion.
-- Licencia GPL-3.0-or-later: impone obligaciones de copyleft sobre el software derivado que integre estos pesos; en produccion cerrada, esto puede ser incompatible con distribucion propietaria.
-- El modelo depende de la extension `VK_CHROMA_prism` y de driver ChromaVK; no se documenta compatibilidad con Vulkan estandar sin dicha extension.
-- No hay datos publicados sobre sesgos (no es un modelo linguistico ni de vision general), riesgo de alucinacion en sentido clasico, ni sobre idiomas; no aplica.
-- El repo tiene 0 descargas y 0 likes y fue creado el mismo dia de esta ficha (24 de diciembre de 2026): es un artefacto muy reciente sin validacion externa publicada.
-- La variante Multi-400K solo se recomienda como despliegue en vivo; para investigacion o destilacion debe usarse la teacher de 10 M de parametros o la 1.18M.
+- Entrenado sobre cuatro escenas (Solaris, CyberNeon, Crimson y Jade); la generalizacion a escenas no vistas degrada el PSNR (Nordic: 19,71 dB frente a 26,66 dB seen4 en PC, y -0,16 dB respecto a v1.0).
+- La version `v1.1-fsr4` empeora ligeramente el resultado en la escena no vista Nordic respecto a `v1.0` (-0,16 dB).
+- El modelo antiguo de una sola escena (`400K` de Solaris) cae -5,46 dB y -4,36 dB en Cyber Neon Hall y Crimson Cathedral, lo que advierte contra mezclar pesos de un solo escenario en produccion.
+- La licencia GPL-3.0-or-later impone obligaciones de copyleft para uso comercial y modificacion; no es una licencia permisiva.
+- No se redistribuye ningun DLL propietario de AMD ni tablas de shaders o pesos extraidos de FSR 4, por lo que no se puede sustituir directamente un pipeline FSR 4 propietario sin los pesos del profesor.
+- Depende de hardware concreto (Adreno 830, Hexagon V79, ARM64 Linux) y del driver `VK_CHROMA_prism`; el soporte en otras GPU o drivers no esta documentado.
+- El enhancer INT8 de NPU tiene un parametro de escala concreto (`ENHV2_RES_SCALE=0.26484335f`) y no se documentan rangos de tolerancia si se cambia la configuracion.
+- No hay informacion sobre sesgos, alucinacion ni idiomas porque no es un modelo linguistico.
+- El repositorio tiene 0 descargas y 0 likes, y no cuenta con un pipeline oficial declarado; la documentacion disponible es la model card del autor.
+- No se publican requisitos de VRAM ni latencias para PC o GPU dedicada; las cifras de rendimiento corresponden unicamente a la tablet Xiaomi Pad 8 Pro.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mycode002/prism-neural-gi
-- Repositorio Mesa-Chromaos (driver ChromaVK): https://github.com/Project-ChromaOS/Mesa-Chromaos
-- Informe de evaluacion citado en la model card: `reports/eval_report_multiscene.json` (ruta dentro del repositorio del proyecto, no se enlaza URL directa en la informacion disponible)
-- No se han encontrado papers, blogs, demos ni otros enlaces en la informacion proporcionada.
+- Repositorio Mesa-ChromaOS: https://github.com/Project-ChromaOS/Mesa-Chromaos
+- Variante K1 Flash standalone: https://huggingface.co/mycode002/prism-k1-flash
+- Informes de evaluacion citados en la model card (rutas del repositorio): `reports/eval_report_fsr4.json`, `reports/eval_report_multiscene.json`
+- No se proporcionan enlaces a papers, blogs ni demos adicionales en la informacion disponible.

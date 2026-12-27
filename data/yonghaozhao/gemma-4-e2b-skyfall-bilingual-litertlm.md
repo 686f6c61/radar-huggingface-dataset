@@ -2,128 +2,116 @@
 
 ## Resumen
 
-Gemma 4 E2B Skyfall Bilingual EN/ZH es un ajuste fino con LoRA del modelo `google/gemma-4-E2B-it` orientado a la automatizacion de agentes GUI en macOS mediante el runtime Skyfall. Lo desarrolla YonghaoZhao y se publica como un paquete LiteRT-LM (`.litertlm`) listo para ejecutarse sobre Metal GPU en macOS (por ejemplo, macOS 26 con el soporte de PR #46 del repositorio Skyfall). El modelo conserva los codificadores de vision y audio del modelo base, por lo que es compatible sin cambios con el `Engine.swift` de Skyfall (`audioBackend: "cpu"`, `visionBackend: "gpu"`).
+Gemma 4 E2B Skyfall Bilingual EN/ZH es un ajuste fino mediante LoRA del modelo multimodal `google/gemma-4-E2B-it` de Google, publicado por el usuario YonghaoZhao. El objetivo es corregir el enrutamiento de peticiones de control de interfaz grafica en macOS cuando el usuario mezcla ingles y chino (code-switching) o da instrucciones en chino sobre interfaces en ingles. El modelo base sin ajustar ya obtenia un 94,2 % en el benchmark en ingles de Skyfall, pero fallaba al decidir entre acciones como `click` o `type` en peticiones mixtas EN/ZH.
 
-El problema que aborda es el enrutado incorrecto de instrucciones mixtas ingles/chino y de instrucciones en chino sobre interfaces en ingles: el modelo base tiende a elegir `type` en lugar de `click` en casos como "打开 Invoice #2211" o "点一下 Pull requests". El ajuste se aplica unicamente al decodificador de texto (torres de vision y audio congeladas) y se entrena con las plantillas exactas de Skyfall (`Router`, `Decide`, `Verify`, `Follow-up`).
+El modelo se distribuye como un paquete LiteRT-LM (`.litertlm`) listo para ejecutarse en la GPU Metal de macOS dentro del agente de escritorio Skyfall, conservando los codificadores de vision y audio del modelo base. Incluye tambien el adaptador PEFT LoRA y los scripts reproducibles de generacion de datos, entrenamiento y exportacion. Es relevante porque demuestra un ajuste muy ligero (0,24 % de parametros entrenables) orientado a una tarea concreta de agentes GUI, con mejoras medidas en un banco de pruebas real de arboles de accesibilidad de macOS.
 
-Es relevante ahora porque demuestra que un adaptador de apenas 12 millones de parametros entrenables (0,24 % del total) puede elevar el rendimiento en casos bilingues reales del 65,0 % al 90,0 % en el conjunto de 20 casos de arboles de accesibilidad reales de macOS, sin degradar el benchmark multi-paso en ingles (49/52, 94,2 %, identico al base).
+El repositorio ocupa 3,2 GB y el bundle `.litertlm` pesa 3.115.778.048 bytes. La licencia declarada es Apache 2.0 y los idiomas soportados son ingles y chino, incluyendo texto mezclado EN/ZH.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4) con LoRA sobre decodificador de texto; codificadores de vision y audio congelados |
-| Parametros totales | No disponible de forma explicita; el paquete LiteRT-LM ocupa 3.115.778.048 bytes (dynamic_wi4b32_afp32) |
-| Parametros activos | No es MoE; no aplica |
-| Parametros entrenables | 12.079.104 (0,24 % del total), en 205 capas del decodificador de texto (`q/k/v/o/gate/up/down_proj`) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Empaquetado LiteRT-LM `dynamic_wi4b32_afp32`; adaptador LoRA PEFT exportable a otros formatos (por ejemplo, Core AI NPU, MLX) |
-| Idiomas soportados | Ingles (en) y chino (zh), incluyendo alternancia de codigo EN/ZH (chino simplificado y tradicional) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM) y adaptador PEFT LoRA en `lora_adapter/` |
-| Modelo base | `google/gemma-4-E2B-it` |
-| Pipeline | image-text-to-text |
-| Libreria | litert-lm |
-| Tamano del repositorio | 3.2 GB |
+| Arquitectura | `Gemma4ForConditionalGeneration` (multimodal: decodificador de texto con codificadores de vision y audio) con adaptador LoRA sobre el decodificador de texto |
+| Parametros totales | no disponible (el adaptador LoRA representa el 0,24 % de parametros entrenables) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Bundle LiteRT-LM `dynamic_wi4b32_afp32`; adaptador LoRA en bf16 para fusion/re-exportacion |
+| Idiomas soportados | Ingles (en), chino (zh) y code-switching EN/ZH |
+| Licencia | Apache 2.0 |
+| Formato de pesos | LiteRT-LM (`.litertlm`), safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it` en `bf16` (`Gemma4ForConditionalGeneration`), un modelo multimodal con decodificador de texto, codificador de vision y codificador de audio. Sobre el decodificador de texto se aplica un LoRA con `r=8`, `alpha=16` y `dropout=0.05` sobre 205 capas `q/k/v/o/gate/up/down_proj`, lo que supone 12.079.104 parametros entrenables (0,24 % del total). Las torres de vision y audio permanecen congeladas durante el entrenamiento.
+El modelo parte de `google/gemma-4-E2B-it` en precision bf16, una arquitectura multimodal de generacion condicional que incluye torres de vision y audio. El ajuste consiste en un LoRA unicamente sobre el decodificador de texto con rango `r=8`, `alpha=16`, tasa de aprendizaje `8e-5` y el 0,24 % de parametros entrenables; las torres de vision y audio permanecen congeladas. Los datos de entrenamiento se construyen a partir de las plantillas de prompt exactas de Skyfall (`Router`, `Decide`, `Verify`, `Follow-up`) con ejemplos en ingles, chino simplificado y tradicional, y texto mezclado EN/ZH. No se indica el numero de tokens de entrenamiento ni el uso de RLHF o DPO.
 
-El entrenamiento utiliza las plantillas exactas de prompts de Skyfall (`Router`, `Decide`, `Verify`, `Follow-up`) con datos en ingles, chino simplificado, chino tradicional y alternancia de codigo EN/ZH. El objetivo es mejorar el enrutado de acciones GUI (especialmente la distincion entre `click` y `type`) en peticiones cruzadas de idioma y complementarias. El autor publica los scripts reproducibles de generacion de datos, entrenamiento LoRA y exportacion con `litert-torch`, ademas de un informe de evaluacion previa y posterior (`eval_report.json`) con 489 prompts estratificados.
-
-En la evaluacion por logit del primer token sobre prompts apartados, la precision sube del 56,24 % al 97,96 % (en: 98,31 %, zh: 97,78 %, mixto: 97,71 %); por plantilla, `router` pasa de 48,07 % a 98,95 %, `decide` de 59,80 % a 93,14 % y `verify` de 75,49 % a 100,00 %.
+La exportacion se realiza con `litert-torch` en configuracion `dynamic_wi4b32_afp32` y con `export_vision_encoder=True` y `export_audio_encoder=True`, de modo que el bundle conserva ambos codificadores y es compatible sin modificaciones con el `Engine.swift` de Skyfall (`audioBackend: "cpu"`, `visionBackend: "gpu"`). El repositorio incluye los scripts completos de generacion de dataset, entrenamiento LoRA y exportacion, lo que permite re-exportar el adaptador a otros objetivos como Core AI NPU o MLX.
 
 ## Capacidades
 
-- Enrutado de acciones GUI en Skyfall: distinguir entre `click`, `type`, `answer` y decisiones equivalentes a partir de arboles de accesibilidad de macOS.
-- Control de pantalla multilingue: instrucciones en ingles, en chino simplificado y tradicional, y mixtas EN/ZH sobre interfaces en ingles o chino.
-- Capacidad multimodal heredada del base: entradas de imagen y audio (pipeline image-text-to-text, codificadores de vision y audio incluidos en el bundle).
-- Razonamiento multi-paso en tareas de escritorio: cadenas de acciones sobre aplicaciones como Mail, Notas, Mensajes, Calendario y Safari.
-- Comportamiento seguro con elementos ausentes: 4/4 sin clics falsos en el conjunto de evaluacion de seguridad.
-- Vision grounding como respaldo: cuando el arbol de accesibilidad esta vacio, el modelo routea correctamente hacia `click` (`p = 0.999`) y `decide: none` (`p = 0.998`), manteniendo operativo el camino de respaldo de Skyfall.
-- No se documenta soporte explicito de tool calling generico ni de modo pensamiento (thinking) en la informacion disponible.
+- Generacion de texto multimodal con soporte de imagen (pipeline `image-text-to-text`) y de audio, al conservar los codificadores del modelo base.
+- Enrutamiento de instrucciones para agentes GUI: clasificacion en acciones `Router` (por ejemplo, `click`, `type`, `answer`) y decisiones `Decide`, `Verify` y `Follow-up`.
+- Control de pantalla multilingue, con mejora especifica en peticiones en chino sobre interfaces en ingles y en peticiones mezcladas EN/ZH.
+- Extraccion de accion a partir de arboles de accesibilidad de macOS (AX tree) sin vision activada (`--no-vision`).
+- Capacidad de rechazo seguro ante elementos inexistentes (4/4 en la prueba de "missing-element safety").
+- Razonamiento multi-paso en tareas en ingles del benchmark de Skyfall (49/52 en tareas multi-paso).
+- Soporte de tool calling y de agentes de multiples pasos dentro del marco Skyfall (no se detalla un formato generico fuera de ese entorno).
+- Capacidad de pregunta-respuesta sobre pantalla en chino (3/4 enrutadas a `answer`).
 
 ## Casos de uso
 
-- Automatizacion de escritorio en macOS con instrucciones mixtas: un usuario espanol o asiatico puede pedir "abre Invoice #2211" o "点一下 Pull requests" sobre Safari o Mail y el modelo elige la accion correcta en el arbol de accesibilidad; esta fue la mejora principal respecto al base (de 3/6 a 6/6 en clics mixtos).
-- Agentes GUI para equipos bilingues: Skyfall puede desplegarse como asistente de escritorio con prompts en chino sobre interfaces en ingles (de 3/6 a 5/6 en clics chino-ingles), util para personal soportado en ambos idiomas.
-- Asistentes de accesibilidad compatibles con Metal: personas con dificultades motoras pueden dictar instrucciones en chino o en mixto y el agente ejecuta clics verificados; la latencia se apoya en el backend Metal GPU de macOS, y el paquete conserva los codificadores de vision y audio para el respaldo por screenshot.
-- Gestion de correo y calendario en entorno de escritorio: el modelo fue entrenado sobre plantillas de Skyfall y evaluado con arboles grabados de Mail, Notas, Mensajes, Calendario y Safari; casos como "帮我新建一个日程" permiten crear eventos sin cambiar de idioma.
-- Integraciones con respaldo de vision: cuando la aplicacion no expone arbol de accesibilidad, el modelo routea hacia la accion correcta y Skyfall aplica vision grounding sobre la captura, sin reentrenar el codificador visual.
-- Prototipado rapido con LoRA PEFT: el adaptador puede fusionarse y reexportarse a otros destinos (Core AI NPU, MLX) para experimentar con variantes de plataforma o plantillas de prompt, con scripts reproducibles incluidos.
-- Investiacion de eficiencia en adaptadores: 12 millones de parametros entrenables para una mejora del 25 % en el conjunto real de 20 casos; util para линии研究 sobre ajuste fino muy ligero de modelos multimodales.
+- Automatizacion de escritorio en macOS con Skyfall: el modelo se carga directamente como `.litertlm` en la GPU Metal y ejecuta acciones sobre interfaces reales (Mail, Notes, Mensajes, Calendario, Safari) a partir de instrucciones naturales. Es adecuado porque el bundle es compatible con el `Engine.swift` sin modificar y conserva los codificadores de vision y audio.
+- Agentes GUI bilingues EN/ZH: usuarios que dictan ordenes en chino a aplicaciones con interfaz en ingles obtienen enrutamiento correcto a `click` gracias a la mejora medida del 50 % al 83,3 % en las categorias correspondientes.
+- Asistencia a usuarios con teclado chino en entornos corporativos en ingles: reduce errores de enrutamiento en peticiones como "打开 Invoice [ID]" o "点一下 Pull requests", donde el modelo base fallaba.
+- Agentes con vision de respaldo: en arboles de accesibilidad vacios con captura de pantalla, el modelo enruta a `click` con probabilidad 0,999 y mantiene el camino de vision grounding de Skyfall.
+- Flujos de verificacion y seguimiento en cadenas de varios pasos: la mejora en las plantillas `Verify` (de 75,49 % a 100 %) permite comprobar el estado de la interfaz tras una accion antes de continuar.
+- Re-exportacion a otros backends: a partir del adaptador LoRA en `lora_adapter/` se puede fusionar y re-exportar a Core AI NPU o MLX para despliegues distintos del Metal GPU de macOS.
+- Desarrollo de agentes de escritorio personalizados: los scripts incluidos permiten regenerar datos con plantillas propias y repetir el ajuste LoRA con el mismo procedimiento.
 
 ## Benchmarks y rendimiento
 
-### Benchmark multi-paso oficial de Skyfall (`skyfall bench tasks`, 52 tareas, Apple M4, 24 GB RAM, macOS 26, Metal GPU)
+Benchmark multi-paso en ingles de Skyfall (`skyfall bench tasks`, 52 tareas):
 
-| Modelo | Backend | Total (52) | `dev` (21) | `test` (12) | `heldout` (10) | `fresh` (9) |
+| Modelo | Backend | Total (52) | dev (21) | test (12) | heldout (10) | fresh (9) |
 |---|---|---:|---:|---:|---:|---:|
-| `KamilPyc/gemma-4-E2B-skyfall-coreai` (referencia) | Core AI NPU (macOS 27) | 51/52 (98,1 %) | 20/21 | 12/12 | 10/10 | 9/9 |
-| `litert-community/gemma-4-E2B-it-litert-lm` (base sin ajuste) | Metal GPU (macOS 26) | 49/52 (94,2 %) | 19/21 | 11/12 | 10/10 | 9/9 |
+| KamilPyc/gemma-4-E2B-skyfall-coreai | Core AI NPU (macOS 27) | 51/52 (98,1 %) | 20/21 | 12/12 | 10/10 | 9/9 |
+| litert-community/gemma-4-E2B-it-litert-lm (base sin ajustar) | Metal GPU (macOS 26) | 49/52 (94,2 %) | 19/21 | 11/12 | 10/10 | 9/9 |
 | Este modelo | Metal GPU (macOS 26) | 49/52 (94,2 %) | 19/21 | 11/12 | 10/10 | 9/9 |
 
-Por categoria en las 52 tareas: `heldout` 10/10, `fresh` 9/9, `same-name` 7/7 (frente a 6/7 del base), `explore` 2/2, `state` 10/10, `refusal` 4/4, `scroll` 6/6, `two-apps` 6/6, `two-fields` 4/4.
+Detalle por categoria en las 52 tareas: `heldout` 10/10, `fresh` 9/9, `same-name` 7/7 (frente a 6/7 del base), `explore` 2/2, `state` 10/10, `refusal` 4/4, `scroll` 6/6, `two-apps` 6/6, `two-fields` 4/4.
 
-### Benchmark real de chino y alternancia EN/ZH (`bench/natural/trees/*.txt`, 20 casos, `skyfall act --no-vision`)
+Benchmark en arboles reales de accesibilidad de macOS (20 casos, `skyfall act --no-vision`, Apple M4, 24 GB de RAM, macOS 26, Metal GPU):
 
-| Categoria | Base sin ajuste | Este modelo | Delta |
+| Categoria | Base sin ajustar | Este modelo | Delta |
 |---|---:|---:|---:|
-| Clic EN/ZH mixto (por ejemplo, "打开 Invoice #2211") | 3/6 (50,0 %) | 6/6 (100,0 %) | +50,0 pp |
-| Clic de chino puro hacia interfaz en ingles | 3/6 (50,0 %) | 5/6 (83,3 %) | +33,3 pp |
-| Seguridad con elemento ausente (sin clics falsos) | 4/4 (100 %) | 4/4 (100 %) | 0 pp |
-| Preguntas y respuestas sobre pantalla en chino | 3/4 (75,0 %) | 3/4 (75,0 %) | 0 pp |
-| Total (20 casos reales) | 13/20 (65,0 %) | 18/20 (90,0 %) | +25,0 pp |
+| Click con texto mezclado EN/ZH | 3/6 (50,0 %) | 6/6 (100,0 %) | +50,0 % |
+| Click en chino sobre interfaz en ingles | 3/6 (50,0 %) | 5/6 (83,3 %) | +33,3 % |
+| Seguridad ante elemento inexistente | 4/4 (100 %) | 4/4 (100 %) | 0 % |
+| Pregunta-respuesta sobre pantalla en chino | 3/4 (75,0 %) | 3/4 (75,0 %) | 0 % |
+| Total (20 casos reales) | 13/20 (65,0 %) | 18/20 (90,0 %) | +25,0 % |
 
-### Evaluacion por logit sobre prompts apartados (`eval_report.json`, 489 prompts estratificados)
+Evaluacion por logit scoring en 489 prompts estratificados (`eval_report.json`): la precision del primer token pasa de 56,24 % a 97,96 % en total (en 98,31 %, zh 97,78 %, mixed 97,71 %); `router` de 48,07 % a 98,95 %, `decide` de 59,80 % a 93,14 % y `verify` de 75,49 % a 100,00 %.
 
-| Metrica | Antes | Despues |
-|---|---:|---:|
-| Precision global (primer token) | 56,24 % | 97,96 % |
-| Ingles | no disponible | 98,31 % |
-| Chino | no disponible | 97,78 % |
-| Mixto | no disponible | 97,71 % |
-| Plantilla `router` | 48,07 % | 98,95 % |
-| Plantilla `decide` | 59,80 % | 93,14 % |
-| Plantilla `verify` | 75,49 % | 100,00 % |
-
-No se publican resultados de benchmarks genericos (MMLU, GSM8K, HumanEval) en la informacion disponible; las cifras anteriores corresponden a las tareas internas de Skyfall.
+No hay resultados publicados de benchmarks generales como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Backend objetivo: Metal GPU en macOS 26 (por ejemplo, via PR #46 de Skyfall); el paquete LiteRT-LM ocupa 3.115.778.048 bytes en disco.
-- Memoria: el autor valida en Apple M4 con 24 GB de RAM; no se publican cifras de VRAM ni de memoria unificada minimas.
-- GPU recomendadas: Apple Silicon (M-series) con Metal; no se documentan requisitos para GPU NVIDIA o AMD.
-- Despliegue: runtime Skyfall con `litert-lm`; el adaptador PEFT `lora_adapter/` puede fusionarse y reexportarse mediante `litert-torch` a otros destinos como Core AI NPU o MLX.
+- VRAM o memoria unificada estimada: no se publica un dato exacto; el bundle mide 3.115.778.048 bytes (unos 2,9 GiB) y se ejecuta en un Apple M4 con 24 GB de RAM bajo macOS 26 con GPU Metal.
+- Plataforma objetivo: macOS con GPU Metal (probado en macOS 26; se menciona macOS 27 con Core AI NPU para la variante de referencia, no para este bundle).
+- GPU recomendadas: Apple Silicon con soporte Metal. No se indican requisitos para GPU discretas NVIDIA o AMD, ni despliegue en tarjetas como A100, H100 o RTX 4090.
+- Cabe en hardware de consumo: si, en equipos Apple Silicon como el M4 de 24 GB documentado; no se especifica el minimo de memoria.
+- Opciones de despliegue: Skyfall (`Engine.swift`, configuracion `config/models-macos26.lock`) y LiteRT-LM sobre Metal GPU. El adaptador LoRA permite re-exportar a Core AI NPU o MLX. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Cabe en GPU de consumo: si, en Apple Silicon de la familia M; no hay datos para GPU de consumo de otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Backend | Rendimiento multi-paso (52 tareas) | Rendimiento EN/ZH (20 casos) | Licencia |
-|---|---|---|---|---:|---:|---|
-| Este modelo (Gemma 4 E2B Skyfall Bilingual) | LoRA de 12,08 M sobre Gemma 4 E2B | no disponible | LiteRT-LM Metal GPU | 49/52 (94,2 %) | 18/20 (90,0 %) | Apache-2.0 |
-| `litert-community/gemma-4-E2B-it-litert-lm` | Gemma 4 E2B base sin ajuste | no disponible | LiteRT-LM Metal GPU | 49/52 (94,2 %) | 13/20 (65,0 %) | no disponible en la informacion |
-| `KamilPyc/gemma-4-E2B-skyfall-coreai` | Gemma 4 E2B con ajuste Skyfall | no disponible | Core AI NPU (macOS 27) | 51/52 (98,1 %) | no disponible | no disponible en la informacion |
+| Modelo | Parametros | Contexto | Backend | Benchmark Skyfall EN (52 tareas) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este modelo (Gemma 4 E2B Skyfall Bilingual EN/ZH) | no disponible (LoRA del 0,24 %) | no disponible | Metal GPU (macOS 26) | 49/52 (94,2 %) | Apache 2.0 | Hugging Face, 87 descargas |
+| KamilPyc/gemma-4-E2B-skyfall-coreai | no disponible | no disponible | Core AI NPU (macOS 27) | 51/52 (98,1 %) | no disponible | Hugging Face |
+| litert-community/gemma-4-E2B-it-litert-lm | no disponible | no disponible | Metal GPU (macOS 26) | 49/52 (94,2 %) | no disponible | Hugging Face |
+| google/gemma-4-E2B-it (base) | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+
+Las alternativas comparadas son variantes o el mismo modelo base; no se dispone de datos de modelos de otra familia con los que contrastar parametros, contexto o rendimiento general.
 
 ## Limitaciones y advertencias
 
-- Es un modelo experimental, no un lanzamiento estable: el autor lo presenta como fine-tune experimental y no hay historial de versiones ni usuarios (0 descargas, 0 likes en el momento de la ficha).
-- El ajuste esta especializado en las plantillas de Skyfall (`Router`, `Decide`, `Verify`, `Follow-up`); fuera de esas plantillas o de la tarea de control GUI, el rendimiento puede degradarse respecto al base.
-- El codificador de vision y el de audio estan congelados; el adaptador solo modifica el decodificador de texto, por lo que las capacidades visuales y de audio son las del base sin ajuste.
-- El entrenamiento se limita a ingles y chino (simplificado y tradicional) con alternancia EN/ZH; no se garantiza soporte de otros idiomas (castellano incluido) mas alla de lo que aporte el base.
-- No se publican datos sobre sesgos, tasa de alucinacion ni comportamiento de rechazo fuera del conjunto de evaluacion de Skyfall.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la licencia y los terminos de uso de `google/gemma-4-E2B-it` (modelo base), que no se detallan en la informacion disponible.
-- El despliegue documentado requiere macOS 26 con Skyfall y Metal GPU; no se documenta soporte en Linux o Windows.
-- Las cifras de rendimiento provienen de un conjunto de 52 y 20 tareas en una unica maquina (Apple M4, 24 GB); no hay evaluacion multi-semilla ni sobre otros equipos.
+- Ajuste muy especifico: el LoRA se entrena solo sobre las plantillas de prompt de Skyfall (`Router`, `Decide`, `Verify`, `Follow-up`), por lo que el beneficio fuera de ese entorno no esta demostrado.
+- El modelo mantiene el mismo rendimiento en el benchmark en ingles que el base (49/52); la mejora se concentra en peticiones en chino y mezcladas EN/ZH.
+- La categoria de pregunta-respuesta sobre pantalla en chino no mejora (3/4 en ambos).
+- Solo soporta ingles y chino; no se documenta comportamiento en otros idiomas.
+- Los resultados se midieron en un Apple M4 con 24 GB de RAM y macOS 26; no hay datos de rendimiento en otras plataformas.
+- La prediccion por logit scoring paso del 56,24 % al 97,96 %, pero no se documentan tasas de alucinacion ni sesgos en la informacion disponible.
+- Los codificadores de vision y audio no se reentrenaron; su comportamiento depende integramente del modelo base.
+- La licencia del adaptador es Apache 2.0, pero las condiciones del modelo base `google/gemma-4-E2B-it` no se detallan en la informacion disponible; conviene revisar sus terminos antes de uso comercial.
+- Uso experimental y reciente: el repositorio se creo el 24 de diciembre de 2026 y cuenta con 87 descargas y 1 like; no hay validacion en produccion documentada.
+- En los ejemplos del benchmark se anonimizaron nombres de contactos, numeros de factura y titulos de notas privadas, pero el autor advierte de la naturaleza experimental del ajuste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YonghaoZhao/gemma-4-E2B-skyfall-bilingual-litertlm
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Referencia de backend LiteRT-LM: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm
-- Referencia Core AI: https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai
+- Variante de referencia en Core AI: https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai
+- Analisis de la model card (no disponible)
 - Repositorio Skyfall: https://github.com/PycKamil/skyfall
-- PR de soporte para macOS 26: https://github.com/PycKamil/skyfall/pull/46
-- Bundle LiteRT-LM: https://huggingface.co/YonghaoZhao/gemma-4-E2B-skyfall-bilingual-litertlm/resolve/main/gemma-4-E2B-skyfall-bilingual.litertlm
+- PR de Skyfall para macOS 26: https://github.com/PycKamil/skyfall/pull/46

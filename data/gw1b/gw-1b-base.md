@@ -1,99 +1,96 @@
 # GW1B/GW-1B-Base
 
 ## Resumen
-GW-1B-Base es un modelo de lenguaje de 1.151 millones de parámetros entrenado desde inicialización aleatoria por estudiantes de posgrado de la asignatura de Machine Learning del otoño de 2026 en la Universidad George Washington, utilizando el clúster Pegasus de la universidad. Es un modelo base: continúa texto, pero no fue entrenado para seguir instrucciones ni para mantener conversaciones.
 
-Se trata de un transformer decoder-only al estilo Llama con 32 bloques, ancho de 1.792, 28 cabezas de atención que comparten 7 cabezas de clave/valor, tamaño de cabeza de 64 y ancho de MLP de 4.864. Emplea RMSNorm antes de cada subcapa, embeddings posicionales rotatorios (RoPE), MLP SwiGLU, atención con consultas agrupadas (GQA) y embeddings de entrada y salida compartidos. Su ventana de contexto es de 2.048 tokens.
+GW-1B-Base es un modelo de lenguaje de 1.151 millones de parametros entrenado desde inicializacion aleatoria por los estudiantes de posgrado de la asignatura de Machine Learning del otono de 2026 en la Universidad George Washington (GWU), sobre el cluster Pegasus de la universidad. Se trata de un modelo base: su unica tarea es continuar texto, y no ha recibido ajuste por instrucciones ni por conversacion.
 
-Su relevancia radica en ser un ejemplo reproducible de entrenamiento desde cero con código JAX/Flax público y un visualizador 3D de pesos en cada checkpoint. El modelo consumió 9.999.220.736 tokens en 9.536 pasos de 1.048.576 tokens (512 secuencias de 2.048 tokens) sobre FineWeb-Edu.
+Arquitectonicamente es un transformer decoder-only al estilo Llama, con RMSNorm, embeddings posicionales rotatorios (RoPE), MLP SwiGLU, atencion con query grouping (GQA) y embeddings de entrada y salida compartidos. Cuenta con 32 bloques, anchura de 1.792, 28 cabezas de atencion que comparten 7 cabezas clave/valor, tamano de cabeza 64 y anchura de MLP de 4.864. Su ventana de contexto es de 2.048 tokens.
+
+Es relevante por su caracter didactico y reproducible: todo el codigo de entrenamiento (JAX/Flax) y un visualizador 3D de pesos por checkpoint estan publicados, lo que permite inspeccionar la dinamica de entrenamiento de un modelo de ~1.000 millones de parametros entrenado con 9.999 millones de tokens de FineWeb-Edu. El modelo se publica bajo licencia Apache 2.0 y esta pensado para investigacion y docencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only estilo Llama (RMSNorm, RoPE, SwiGLU, GQA, embeddings atados) |
-| Parametros totales | 1.151.125.248 (1,15 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros totales | 1.151.125.248 (1.151,1 M) |
+| Parametros activos | No es MoE; no disponible (modelo denso) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16; soporte de cuantizacion no documentado) |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16; no se documentan cuantizaciones oficiales) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en bfloat16 (repositorio de 2,3 GB) |
+| Formato de pesos | safetensors, bfloat16 (clase `LlamaForCausalLM`), tamano del repo 2,4 GB |
 
 ## Arquitectura y entrenamiento
-El modelo sigue la arquitectura Llama: 32 bloques transformer decoder-only, dimensión oculta de 1.792, 28 cabezas de atención con 7 cabezas de clave/valor compartidas (GQA), tamaño de cabeza de 64 y MLP SwiGLU de anchura 4.864. Usa RMSNorm antes de cada subcapa, embeddings posicionales rotatorios y embeddings de entrada y salida atados. El tokenizador es SentencePiece BPE con 32.000 piezas, entrenado por la propia clase. El tokenizador no añade token de inicio de texto; el modelo se entrenó con documentos separados por `</s>`.
 
-El entrenamiento se realizó con JAX/Flax sobre 8 GPU NVIDIA A100 de 80 GB en el clúster Pegasus, con precisión bfloat16 en cómputo y pesos en float32 durante el entrenamiento. Consumió 9.999.220.736 tokens en 9.536 pasos de 1.048.576 tokens (512 secuencias de 2.048 tokens) sobre FineWeb-Edu. La pérdida de validación final fue de 2,3796 nats por token (perplejidad 10,80). No se menciona entrenamiento con RLHF ni DPO: es un modelo base sin ajuste por instrucciones. Los detalles del optimizador (nombre, tasa de aprendizaje, decaimiento de pesos, esquema y calentamiento) están sin completar en la model card y aparecen como campos pendientes del fichero `config.yaml`.
+El modelo sigue la arquitectura Llama: 32 bloques, anchura 1.792, 28 cabezas de atencion con 7 cabezas clave/valor compartidas (GQA), tamano de cabeza 64, MLP de anchura 4.864 con activacion SwiGLU, RMSNorm antes de cada subcapa, embeddings posicionales rotatorios y embeddings de entrada y salida atados. El tokenizador es un SentencePiece BPE de 32.000 piezas entrenado por la clase; `tokenizer.model` es el modelo original y `tokenizer.json` su conversion, y el tokenizador no anade token de inicio de texto.
+
+El entrenamiento se realizo sobre texto educativo en ingles procedente de HF `FineWeb-Edu` (ODC-By), aunque la model card deja sin concretar que parte del dataset, los criterios de seleccion y filtrado, y el numero de documentos. Se procesaron 9.999.220.736 tokens en 9.536 pasos de 1.048.576 tokens (512 secuencias de 2.048 tokens cada uno). El calculo fue en bfloat16 con pesos en float32 durante el entrenamiento. El hardware indicado es 8 GPU NVIDIA A100 de 80 GB en el cluster Pegasus, aunque el numero de GPU-horas queda sin rellenar en la model card. No hubo RLHF, DPO ni ajuste de instrucciones: es un modelo estrictamente base.
 
 ## Capacidades
-- Generación de texto por continuación (modelo base, sin ajuste por instrucciones).
-- Razonamiento y conocimiento general básico evaluado en tareas cloze sobre ARC-Easy, ARC-Challenge, PIQA, SciQ, WinoGrande y LAMBADA.
-- No tiene ajuste por instrucciones: no mantiene conversaciones ni sigue órdenes de forma fiable.
-- No dispone de vision, audio ni capacidades multimodales.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües limitadas al inglés (único idioma declarado).
-- No dispone de modo de pensamiento ni de etiquetas think.
+
+- Continuacion de texto en ingles: genera texto coherente condicionado a un prefijo.
+- Evaluacion en formato cloze (puntuacion de continuaciones, elegido como opcion multiple), con resultados publicados en ARC-Easy, ARC-Challenge, PIQA, SciQ, WinoGrande y LAMBADA.
+- Sin soporte de tool calling ni function calling documentado.
+- Sin soporte de agentes ni razonamiento multi-paso documentado.
+- Multilingue: no; solo ingles.
+- Capacidades especiales: no dispone de modo de razonamiento, vision, audio ni etiquetas think. En IFEval, con decodificacion greedy, cumplio todas las instrucciones en el 18,7 % de 541 prompts (strict accuracy).
 
 ## Casos de uso
-- Investigación y docencia en aprendizaje profundo: el modelo sirve como caso de estudio reproducible de entrenamiento desde cero, con código JAX/Flax público y visualizador de checkpoints, adecuado para asignaturas y experimentos de escalado.
-- Evaluación de leyes de escalado: la comparación entre la pérdida medida (2,3796) y la predicha por la ley de escalado ajustada (2,4051) permite validar estudios de escalado en modelos de ~1.000 millones de parámetros.
-- Generación de texto de continuación en pipelines experimentales: el modelo completa texto en inglés con decodificación por muestreo (temperature, top_p), útil para prototipos de generación libre.
-- Base para ajuste fino posterior: al ser un modelo base sin ajuste por instrucciones, es un punto de partida natural para experimentos de fine-tuning supervisado en inglés dentro de un entorno académico.
-- Estudio de artefactos de evaluación: la model card documenta sesgos en formato de opción múltiple (el modelo responde "C" en el 86% de las preguntas de MMLU con formato de letras), lo que lo hace útil para investigar cómo el formato de evaluación afecta a los resultados.
-- Análisis de solapamiento de datos de entrenamiento: el modelo permite reproducir el análisis de contaminación entre benchmarks y corpus (24,7% de las preguntas de SciQ comparten secuencias de 13 tokens con el corpus de entrenamiento), relevante para metodología de evaluación.
-- Experimentación con decodificación cloze: el modelo está pensado para evaluación en formato cloze, donde cada opción se puntúa como continuación de la pregunta, lo que permite estudiar métodos de evaluación zero-shot sin ajuste.
+
+- Investigacion en escalado: ajustar leyes de escala y validar las predicciones (una ley ajustada con runs proxy de 50 a 350 millones de parametros predice este modelo con 1,07 % de error respecto a la perdida medida).
+- Docencia en arquitecturas transformer: el modelo, el codigo JAX/Flax y el visualizador 3D de pesos permiten estudiar la evolucion de los parametros por checkpoint.
+- Generacion de texto de dominio educativo en ingles como baseline de comparacion frente a modelos ajustados por instrucciones.
+- Tareas de puntuacion de continuaciones (cloze) para comparar variantes de prompt y de tokenizacion.
+- Prototipos de I+D para pruebas de perdida y perplexity sobre corpus en dominio educativo (perplexity de 10,80 en el split de validacion de la run).
+- Base para experimentos de fine-tuning controlados (el equipo reporta una prueba de ajuste con 10.156 ejemplos de instrucciones, aunque el resultado queda truncado en la informacion disponible).
 
 ## Benchmarks y rendimiento
-Los resultados corresponden al checkpoint del paso 5.500 de los 9.536 pasos del entrenamiento (5,77 mil millones de los 10,0 mil millones de tokens), el último que evaluó el equipo. Evaluación zero-shot con lm-evaluation-harness 0.4.13 mediante el adaptador de la clase, cada opción puntuada como continuación de la pregunta (formato cloze), contexto de 2.048 tokens, pesos en float32, sobre el split completo de evaluación de cada benchmark.
+
+Evaluacion zero-shot con lm-evaluation-harness 0.4.13, formato cloze, contexto de 2.048 tokens y pesos en float32, sobre el split completo de cada benchmark. Las puntuaciones corresponden al checkpoint del paso 5.500 de 9.536 (5,77 mil millones de 10,0 mil millones de tokens de entrenamiento), el ultimo evaluado por el equipo.
 
 | Benchmark | Metrica | Preguntas | Puntuacion en paso 5.500 (%) |
 |---|---|---|---|
 | ARC-Easy | accuracy | 2.376 | 61,5 |
-| ARC-Challenge | length-normalized accuracy | 1.172 | 29,4 |
+| ARC-Challenge | accuracy normalizada por longitud | 1.172 | 29,4 |
 | PIQA | accuracy | 1.838 | 67,6 |
 | SciQ | accuracy | 1.000 | 81,9 |
 | WinoGrande | accuracy | 1.267 | 53,8 |
 | LAMBADA | accuracy | 5.153 | 36,8 |
-
-Otros datos publicados:
-- IFEval: el checkpoint cumplió todas las instrucciones de un prompt en el 18,7% de los 541 prompts (precisión estricta, decodificación greedy).
-- MMLU con opciones etiquetadas A-D y puntuando solo la letra: el modelo responde "C" en el 86% de las preguntas, por lo que las puntuaciones con letras no indican conocimiento real.
-- Solapamiento con datos de entrenamiento: un escaneo de secuencias de 13 tokens compartidas entre preguntas de benchmark y el corpus de 26,7 mil millones de tokens marcó el 24,7% de las preguntas de SciQ, el 2,0% de MMLU y menos del 1% del resto de benchmarks. La ejecución usó 10,0 mil millones de tokens del corpus, por lo que son cotas superiores, pero la puntuación de SciQ puede estar inflada.
-- Pérdida de validación final en el split reservado: 2,3796 nats por token (perplejidad 10,80).
+| IFEval | strict accuracy (greedy) | 541 | 18,7 |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en los puntos de precisión publicados: 1,15 mil millones de parámetros en bfloat16 requieren aproximadamente 2,3 GB de memoria de pesos, más overhead de activaciones y KV cache para contexto de 2.048 tokens.
-- Entrenamiento documentado en 8 GPU NVIDIA A100 de 80 GB en el clúster Pegasus.
-- GPU recomendadas para inferencia: cualquier GPU moderna con al menos 4-6 GB de VRAM en bfloat16 (RTX 3060 Ti, RTX 4060, RTX 4090, A100, H100). Cabe en GPU de consumo.
-- Opciones de despliegue: el modelo usa `LlamaForCausalLM` en safetensors, compatible con transformers, así como con formatos derivados convertibles a GGUF para llama.cpp u Ollama; el autor no documenta opciones concretas de despliegue.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: los pesos en bfloat16 ocupan aproximadamente 2,3 GB; en float32, unos 4,6 GB. Con 2.048 tokens de contexto, el cache KV es pequeno, por lo que una GPU consumer de gama media-alta (16 GB o superior) es suficiente para bfloat16.
+- GPU recomendadas: cualquier GPU con soporte bfloat16 (Ampere o posterior). El entrenamiento se realizo en 8 x NVIDIA A100 80 GB; para inferencia no se requieren A100/H100.
+- Cabe en GPU consumer: si, en tarjetas tipo RTX 3060 12 GB, RTX 4070, RTX 4090 (con margen amplio en bfloat16).
+- Opciones de despliegue: `transformers` (incluido Text Generation Inference, dado el tag `text-generation-inference` y `endpoints_compatible`); no se documentan formatos GGUF ni integracion con llama.cpp u Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GW-1B-Base | 1,15 mil millones | 2.048 tokens | LAMBADA 36,8%, ARC-Easy 61,5% (paso 5.500) | Apache 2.0 | Hugging Face |
-| LLM comparable de 1B (referencia) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| GW-1B-Base | 1.151,1 M | 2.048 | LAMBADA 36,8; ARC-Challenge 29,4; SciQ 81,9 (cloze, paso 5.500) | Apache 2.0 | Hugging Face (`GW1B/GW-1B-Base`) |
+| Otros modelos ~1B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se han publicado en la informacion disponible comparativas con otros modelos del mismo tamano o categoria.
+No se dispone en la informacion proporcionada de datos de modelos comparables para completar la tabla con valores verificados.
 
 ## Limitaciones y advertencias
-- Entrenado únicamente con texto educativo web en inglés; no soporta otros idiomas.
-- Escribe texto fluido que puede ser falso, estar desactualizado o contener sesgos.
-- No tiene ajuste por instrucciones ni ajuste de seguridad; está destinado a investigación y docencia.
-- Los prompts de opción múltiple con letras no funcionan: el modelo responde con una letra preferida ("C" en el 86% de MMLU), por lo que las puntuaciones con letras no reflejan conocimiento real.
-- Hasta una cuarta parte de las preguntas de SciQ (24,7%) solapan con el corpus de entrenamiento, por lo que la puntuación de SciQ puede estar inflada.
-- El tokenizador no añade token de inicio de texto; el modelo se entrenó con documentos separados por `</s>`. `tokenizer.model` y `tokenizer.json` difieren cuando el texto comienza con un espacio.
-- Ventana de contexto limitada a 2.048 tokens.
-- Riesgo de alucinación propio de un modelo base entrenado sobre ya datos web; sin RLHF ni filtros de seguridad.
-- Las pruebas de ajuste fino por instrucciones de la clase se interrumpen en la model card: "In the class's fine-tuning test, 10,156 instruction exam" (texto truncado), por lo que no hay datos completos sobre la capacidad de seguimiento de instrucciones tras ajuste.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un modelo base sin ajuste de seguridad, su uso en producción requiere evaluación adicional.
+
+- Sesgos y alucinacion: entrenado solo con texto web educativo en ingles; puede escribir texto fluido que sea falso, desactualizado o sesgado.
+- Sin ajuste por instrucciones ni tuning de seguridad: no es adecuado como asistente conversacional; su uso previsto es investigacion y docencia.
+- Multiple choice con letras: no funciona; el modelo responde "C" en el 86 % de las preguntas de MMLU, por lo que esas puntuaciones no informan del conocimiento del modelo.
+- Contaminacion de datos: el 24,7 % de las preguntas de SciQ comparten secuencias de 13 tokens con el corpus de entrenamiento (2,0 % en MMLU, menos del 1 % en el resto), por lo que la puntuacion de SciQ puede estar inflada.
+- Contexto limitado a 2.048 tokens y tokenizador sin token de inicio de texto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no es apto para produccion orientada a usuarios finales sin ajuste previo.
+- Modelo con pocas descargas (79) y una "me gusta" en el Hub; comunidad de soporte practicamente inexistente.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/GW1B/GW-1B-Base
-- Visualizador 3D de pesos: https://huggingface.co/spaces/gwu-gw1b/GW-1B-visualizer
-- Código JAX/Flax: https://github.com/vorhersager/gw1b-f2026
+- Visualizador 3D: https://huggingface.co/spaces/GW1B/GW-1B-visualizer
+- Codigo de entrenamiento (JAX/Flax): https://github.com/vorhersager/gw1b-f2026
 - Adaptador de lm-evaluation-harness: https://github.com/vorhersager/gw1b-f2026/blob/main/gw1b/lm_eval_adapter.py
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness

@@ -2,99 +2,91 @@
 
 ## Resumen
 
-X-Tree-ScienceWorld-RLVR-1.5B es un modelo de lenguaje de 1.543.714.304 parametros (~1.5B) desarrollado por el autor sitao, obtenido mediante ajuste fino de Qwen/Qwen2.5-1.5B-Instruct con aprendizaje por refuerzo verificable (RLVR) para actuar como agente en el entorno ScienceWorld. Forma parte del trabajo *X-Tree: Tokenizing Reusable Experience for Efficient Agent Generalization*, aceptado en ICLR 2027, que propone minar las rutinas que se repiten en trayectorias de agente y organizarlas en un arbol de habilidades reutilizables sin invocar a un LLM, usando ese arbol para guiar el entrenamiento.
+X-Tree-ScienceWorld-RLVR-1.5B es un modelo de lenguaje de 1.543.714.304 parámetros (aproximadamente 1,5B) desarrollado por el autor «sitao» como parte del artículo de ICLR 2027 *X-Tree: Tokenizing Reusable Experience for Efficient Agent Generalization*. Se trata de un ajuste fino de Qwen/Qwen2.5-1.5B-Instruct orientado a actuar como agente en el entorno ScienceWorld, un banco de pruebas de tareas científicas simuladas.
 
-El modelo resuelve el problema de generalizacion de agentes en tareas cientificas interactivas: en lugar de entrenar solo con la recompensa final del episodio, anade una bonificacion por cada habilidad del arbol X-Tree que el episodio ejecuta mientras la puntuacion de la tarea aumenta. Es relevante porque demuestra que un modelo de 1.5B, con un presupuesto de entrenamiento muy reducido (100 pasos de GRPO), puede adquirir comportamiento de agente guiado por experiencia reutilizable, y porque el metodo X-Tree no requiere llamadas a un LLM durante la mineria de habilidades.
+El modelo se entrena con SFT sobre 200 trayectorias y posteriormente con RLVR (reinforcement learning con recompensas verificables) mediante GRPO, incorporando una bonificación basada en habilidades reutilizables extraídas por X-Tree, una técnica que mina rutinas recurrentes en trayectorias de agente y las organiza en un árbol de habilidades sin llamadas a un LLM. El resultado es un agente pequeño, entrenado con 100 pasos de GRPO y 8 rollouts por tarea sobre las variantes de tarea vistas (folds G0/G1).
 
-La arquitectura subyacente es Qwen2 (transformer decoder-only), con ventana de contexto heredada de Qwen2.5-1.5B-Instruct, licencia Apache 2.0 y pesos en safetensors. El modelo esta orientado exclusivamente a texto en ingles y al dominio ScienceWorld.
+Su relevancia reside en mostrar cómo un modelo de 1,5B puede resolverse tareas de agente con razonamiento multi-paso y uso de herramientas en un entorno simulado, manteniendo la licencia Apache 2.0 y una huella de hardware muy reducida (repo de 3,1 GB). Es un modelo especializado y experimental, no un asistente generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), modelo base Qwen2.5-1.5B-Instruct |
-| Parametros totales | 1.543.714.304 (~1.5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer (Qwen2), ajuste fino sobre Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el ajuste base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero la model card no lo especifica para este modelo) |
+| Tipos de cuantizacion | No disponible (safetensors; compatible con cuantizaciones estándar tipo GGUF/AWQ, no documentadas por el autor) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 3.1 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
-| Dataset de entrenamiento | sitao/X-Tree |
-| Fecha de creacion | 2026-12-18 |
-| Ultima actualizacion | 2026-12-21 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atencion causal estandar. Sobre esa base se aplica un calentamiento SFT con 200 trayectorias y despues RLVR con GRPO: 100 pasos, 8 rollouts por tarea, sobre el harness de ScienceWorld de RLVMR y con los tipos de tarea vistos (ajuste G0/G1). La recompensa de un episodio es el resultado de la tarea mas una bonificacion por cada habilidad minada de X-Tree que el episodio ejecuta mientras su puntuacion sube; el peso de la bonificacion decrece a medida que crecen las victorias y, a esta escala, se lee como la tasa de exito del lote completo.
+La arquitectura subyacente es Qwen2 (clasificación de transformers), heredada de Qwen/Qwen2.5-1.5B-Instruct, con 1.543.714.304 parámetros de pesos completos según metadatos del Hub. No es un modelo MoE ni híbrido SSM: se trata de un transformer denso estándar de 1,5B.
 
-La innovacion tecnica principal es el propio X-Tree: se minan las rutinas recurrentes de las trayectorias del agente y se tokenizan en un arbol de habilidades reutilizables sin llamadas a un LLM, y ese arbol se usa como senal de recompensa adicional durante el RL. El prompt de evaluacion es el de ScienceWorld de RLVMR y lo construye `sciworld/eval/eval_sciworld.py`. La receta completa esta en `sciworld/scripts/run_rlvr.sh` (`SCALE=1.5b FOLD=g01`).
+El entrenamiento combina un arranque SFT sobre 200 trayectorias de ScienceWorld y una fase de RLVR mediante GRPO sobre el arnés ScienceWorld de RLVMR, en el que se optimiza la recompensa de resultado más una bonificación por las habilidades X-Tree ejecutadas en cada episodio, mayor para habilidades más profundas en el árbol. La ponderación de la bonificación decrece conforme la política gana con más frecuencia (λ0 = 0.75, w_ref = 0.4), con 100 pasos de GRPO y 8 rollouts por tarea. El pipeline completo (extracción de habilidades X-Tree, X-Tree skill bonus y evaluación) está descrito en el artículo (sección 4 y apéndice) y referenciado en la guía `sciworld/scripts/run_rlvr.sh` del repositorio de código con el ajuste `SCALE=1.5b FOLD=g01`.
 
 ## Capacidades
 
-- Generacion de texto en ingles y razonamiento de dominio cientifico dentro del entorno ScienceWorld.
-- Ejecucion de acciones de agente en un entorno interactivo de texto (ScienceWorld), hasta 30 acciones por episodio en la evaluacion.
-- Soporte de razonamiento multi-paso orientado a tareas: planificar y ejecutar secuencias de acciones para alcanzar una puntuacion de tarea.
-- Reutilizacion de habilidades aprendidas via X-Tree: el modelo ha sido entrenado para ejecutar rutinas recurrentes que hacen subir la puntuacion.
-- Formato conversacional (heredado de Qwen2.5-Instruct), compatible con text-generation-inference y endpoints compatibles.
-- No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento explicito en la informacion disponible.
-- Capacidades multilingues: solo ingles segun la model card.
+- Operación como agente en el entorno ScienceWorld mediante el formato de prompt de RLVMR, ejecutando acciones paso a paso hasta un máximo de 30 acciones por episodio.
+- Razonamiento multi-paso y planificación de secuencias de acciones (por ejemplo, manipulación de objetos, experimentos).
+- Aprendizaje/ejecución de habilidades reutilizables procedentes del árbol X-Tree (rutinas recurrentes extraídas de trayectorias previas).
+- Generación de texto conversacional en inglés con entrada tipo chat (compatible con `conversational`).
+- Integración con `transformers` y `text-generation-inference` (etiqueta `endpoints_compatible`).
+- Uso de tool calling / function calling genérico: **no disponible** de forma explícita en la model card (depende del comportamiento heredado de Qwen2.5-1.5B-Instruct y del formato del prompt de ScienceWorld).
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de agentes en entornos cientificos simulados: el modelo puede resolver tareas de ScienceWorld (experimentos, mediciones, manipulacion de objetos) en hasta 30 acciones, lo que permite usarlo como agente de referencia en benchmarks de agentes en texto.
-- Investigacion en RLVR y recompensas basadas en habilidades: sirve como punto de partida reproducible para estudiar como afecta la bonificacion X-Tree al aprendizaje de agentes, dado que la receta de entrenamiento (`run_rlvr.sh`) y los folds G0/G1 estan publicados.
-- Ablaciones de escala: al ser un modelo de 1.5B con un presupuesto de 100 pasos de GRPO, es adecuado para experimentos de bajo coste sobre generalizacion a nuevas variaciones de tareas (fold G1).
-- Destilacion o generacion de trayectorias: puede generar trayectorias etiquetadas de ScienceWorld que alimenten el minado del arbol X-Tree o el entrenamiento de modelos mayores.
-- Prototipado de agentes con presupuesto de computo reducido: cabe en una GPU de consumo, por lo que permite iterar rapidamente sobre prompts y recompensas antes de escalar a modelos mayores.
-- Integracion como modulo de agente en pipelines de evaluacion automatica: su formato conversacional y su compatibilidad con transformers y TGI facilitan conectarlo a harnesses de evaluacion existentes como el de RLVMR.
+- Investigación en agentes RLVR: como modelo de referencia para reproducir los experimentos G0/G1 de ScienceWorld y validar mejoras de recompensa o formatos de prompt en un modelo pequeño y de bajo coste.
+- Evaluación de técnicas de reutilización de habilidades: para comparar X-Tree frente a otros esquemas de extracción de rutinas, midiendo el impacto del bonus de habilidad en la tasa de éxito (score = 100).
+- Centro educativo en entornos simulados: despliegue de un agente estudiantil que resuelve tareas de ciencias (fermentación, genética, Mendel, etc.) en un entorno seguro y sin llamadas a servicios externos, gracias a su tamaño de 1,5B.
+- Automatización de pipelines de evaluación de agentes: integración del modelo en harnesses tipo RLVMR para tests de regresión de prompts y formatos, con coste reducido (un solo modelo de 3,1 GB en disco).
+- Investigación de refuerzo con recompensas verificables: base para replicar GRPO con bonificaciones personalizadas en dominios de juego o simulación, sirviendo de plantilla para transferir la receta a otros tamaños.
+- Servir de agente embebido de bajo coste en demostraciones locales (single-GPU) que no requieren Windows/cuenta externa ni API, útil en laboratorios docentes.
+- Prototipado de interfaces de agentes: servir como backend para front-ends conversacionales que requieren comportamiento orientado a tareas con un contexto acotado y un idioma (inglés) definido.
 
 ## Benchmarks y rendimiento
 
-La model card describe el protocolo de evaluacion (decodificacion greedy, maximo 30 acciones, exito = puntuacion de tarea 100, folds G0 y G1) y el comando para reproducirlo (`sciworld/eval/run_eval.sh`), pero no publica la tabla de resultados numericos en la informacion proporcionada.
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados numéricos de benchmarks detallados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card describe la metodología de evaluación (hasta 30 acciones por episodio, éxito si task score = 100) sobre los folds G0 (tipos de tarea vistos) y G1 (tipos vistos, nuevas variaciones), y proporciona un script de evaluación, pero no reporta porcentajes de éxito ni comparativas cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3.1 GB de pesos mas overhead de activaciones y cache KV; en la practica, entre 4 y 6 GB segun longitud de contexto y lote.
-- VRAM estimada con cuantizacion de 8 bits: alrededor de 1.6 GB de pesos; con 4 bits, alrededor de 0.8-1 GB, mas overhead.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM es suficiente; A100, H100 y L40S quedan sobredimensionadas para un modelo de 1.5B y solo se justifican por throughput agregado.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y similares; tambien en GPUs de 8 GB con cuantizacion o contexto corto.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; no se documentan recetas de llama.cpp, Ollama ni vLLM en la informacion disponible, aunque al ser un Qwen2 estandar son compatibles en principio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,1 GB para los pesos (1,5B × 2 bytes) más overhead de activaciones y KV cache (del orden de 1-2 GB adicionales según longitud de contexto).
+- GPU recomendadas: cualquier GPU con >= 6-8 GB de VRAM para fp16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, A10, L4, A100/H100 para mayor throughput). Cabe en GPUs de consumo.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060/4070/4090 con holgura; también en Apple Silicon por memoria unificada (vía llama.cpp/MLX si se convierte).
+- Opciones de despliegue: `transformers` (librería de referencia), `text-generation-inference` (etiqueta `endpoints_compatible`), y despliegue estándar en entornos tipo vLLM/llama.cpp/Ollama (no documentados por el autor pero habituales para Qwen2).
+- Latencia y throughput: no disponibles de forma explícita; con 1,5B y contexto corto, es esperable una latencia baja en GPUs de consumo, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| X-Tree-ScienceWorld-RLVR-1.5B | ~1.5B | no disponible | Agente ScienceWorld con RLVR + bonificacion X-Tree | Apache 2.0 | Hugging Face (sitao) |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1.5B | no disponible en esta ficha | Instruct generalista, sin RL de agente | Apache 2.0 | Hugging Face (Qwen) |
-| Agentes ScienceWorld de RLVMR | no disponible | no disponible | Agente ScienceWorld con RLVR estandar | no disponible | harness y recetas de RLVMR |
+| X-Tree-ScienceWorld-RLVR-1.5B | ~1,54B | No disponible | Agente ScienceWorld con RLVR/GRPO + X-Tree | Apache 2.0 | Hugging Face (sitao) |
+| Qwen/Qwen2.5-1.5B-Instruct | ~1,54B | 32.768 tokens (recomendado) | Asistente generalista | Apache 2.0 | Hugging Face |
+| RLVMR ScienceWorld baselines (referenciados en la card) | No disponible | No disponible | Agentes ScienceWorld comparables | No disponible | GitHub/paper |
 
-El modelo base Qwen2.5-1.5B-Instruct es el punto de comparacion natural: misma arquitectura, mismo tamano y misma licencia, pero sin el ajuste SFT de 200 trayectorias ni el RLVR con bonificacion X-Tree. Frente al harness RLVMR, la diferencia declarada es la senal de recompensa basada en habilidades reutilizables minadas sin LLM. No se dispone de cifras comparativas de rendimiento en la informacion proporcionada.
+La comparativa cuantitativa frente a los baselines de RLVMR no está publicada en la información disponible; la model card solo indica que el entrenamiento se realizó sobre el arnés de RLVMR y que la evaluación sigue su protocolo.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: entrenado y evaluado solo en ScienceWorld con los tipos de tarea vistos (folds G0/G1); el rendimiento fuera de ese entorno o en tipos de tarea no vistos no esta documentado.
-- Idioma: solo ingles; no hay soporte declarado de castellano ni de otros idiomas.
-- Riesgo de alucinacion: como todo modelo de 1.5B, puede generar acciones o razonamientos plausibles pero incorrectos dentro del entorno; la evaluacion usa un maximo de 30 acciones y exito estricto (puntuacion 100), lo que refleja la dificultad de la tarea.
-- Sesgos: no se documentan analisis de sesgos en la informacion disponible; al derivar de Qwen2.5-1.5B-Instruct hereda los sesgos del modelo base y de los datos de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo esta especializado en un entorno de investigacion y no se ha validado para produccion.
-- El peso de la bonificacion X-Tree a esta escala se lee como la tasa de exito del lote completo, lo que segun la model card es una aproximacion propia de esta escala y no necesariamente trasladable a otros tamanos.
-- No se publican resultados numericos de benchmarks en la informacion disponible, por lo que no es posible verificar mejoras frente al modelo base sin ejecutar la evaluacion.
-- No se documentan cuantizaciones oficiales ni recetas de despliegue en llama.cpp, Ollama o vLLM.
+- Especialización estrecha: el modelo está entrenado exclusivamente para ScienceWorld y el formato de prompt de RLVMR, por lo que su rendimiento fuera de ese dominio no está garantizado.
+- Idioma: solo inglés; no se ha entrenado ni evaluado en castellano u otros idiomas.
+- Longitud de contexto efectiva: la model card no la especifica; los episodios están limitados a 30 acciones, lo que sugiere un contexto operativo corto.
+- Evaluación restringida: solo se ha evaluado en folds G0/G1 (tipos de tarea vistos), sin resultados publicados en tipos de tarea no vistos (out-of-distribution).
+- Riesgo de alucinación y acciones inválidas: al ser un agente basado en un modelo de 1,5B, puede generar acciones incoherentes en el entorno, especialmente fuera de la distribución de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct también es Apache 2.0; conviene revisar las condiciones del entorno ScienceWorld y del arnés RLVMR si se usa en producción.
+- Sesgos: no se documentan análisis de sesgos; hereda los sesgos del modelo base Qwen2.5-1.5B-Instruct, no evaluados en la card.
+- Caveat de producción: la descarga (171) y likes (0) son muy bajos y el modelo es un artefacto de investigación; no hay garantías de mantenimiento ni de estabilidad de API/formato de prompt.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sitao/X-Tree-ScienceWorld-RLVR-1.5B
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Dataset X-Tree: https://huggingface.co/datasets/sitao/X-Tree
 - Paper (arXiv): https://arxiv.org/abs/2609.32993
-- Pagina del paper en Hugging Face: https://huggingface.co/papers/2609.32993
-- Codigo: https://github.com/sitaocheng/X-Tree
-- Pagina del proyecto: https://sitaocheng.github.io/xtree/
+- Página del paper en Hugging Face: https://huggingface.co/papers/2609.32993
+- Código (GitHub): https://github.com/sitaocheng/X-Tree
+- Project page: https://sitaocheng.github.io/xtree/
+- Dataset X-Tree: https://huggingface.co/datasets/sitao/X-Tree
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Script de evaluación (`sciworld/eval/run_eval.sh`) y de entrenamiento (`sciworld/scripts/run_rlvr.sh`) en el repositorio de código.

@@ -1,86 +1,79 @@
 # stfkdr/Nexa-1-Nano
 
 ## Resumen
-Nexa-1-Nano es un modelo de generacion de texto en frances desarrollado por Nexia Group (Burkina Faso), dirigido por Stephane Abdoul Kader Ouedraogo. Se trata de un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-4B (Apache 2.0), orientado a asistir a usuarios burkineses en frances con contexto cultural local: historia, lenguas nacionales, la AES (Alianza de Estados del Sahel) y la vida cotidiana.
+Nexa-1 Nano es un asistente conversacional en francés desarrollado por Nexia Group (Burkina Faso), afinado mediante LoRA sobre el modelo base Qwen/Qwen3.5-4B. Su propósito declarado es asistir a usuarios burkineses en su idioma y contexto cultural, cubriendo temas como historia, lenguas nacionales, la AES (Alianza de Estados del Sahel) y la vida cotidiana, además de redacción de correspondencia administrativa.
 
-El modelo se distribuye unicamente en formato GGUF cuantizado Q4_K_M (2,7 GB), pensado para ejecucion local y sin conexion en telefonos (PocketPal) y ordenadores (LM Studio, Jan, llama.cpp). El entrenamiento combino 486 ejemplos escritos y revisados por Nexia Group con 4.374 conversaciones generales en frances del dataset kurakurai/Luth-2-Post-Training-SFT.
+El modelo se publica en dos formatos cuantizados de aproximadamente 2,7 GB cada uno: GGUF con cuantización Q4_K_M, orientado a móviles (PocketPal) y escritorio (LM Studio, Jan, llama.cpp), y LiteRT-LM en int4, destinado a Android con Google AI Edge Gallery. Está diseñado para funcionar completamente sin conexión una vez descargado.
 
-Su relevancia radica en ser un ejemplo de ajuste fino regional de bajo coste sobre un modelo de 4B parametros, con licencia permisiva Apache 2.0 y despliegue en hardware de consumo. No obstante, el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no se publican resultados de benchmarks.
+Su relevancia actual radica en la existencia de un modelo pequeño (4B parámetros según la model card) especializado en un dominio y una comunidad lingüística concreta, con licencia Apache 2.0 heredada del modelo base y un proceso de evaluación propio documentado por el autor (1.180 preguntas y un test de invención).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-4B, ajuste LoRA) |
-| Parametros totales | 4 mil millones (segun model card: "4 milliards de parametres") |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado, 2,7 GB) |
-| Idiomas soportados | frances (fr) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-4B, ajustado con LoRA); detalles internos no disponibles |
+| Parametros totales | 4 mil millones (según model card); recuento sin verificar |
+| Parametros activos | No aplica (no se indica arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF) e int4 con GPTQ (LiteRT-LM); cálculos en fp32 en LiteRT-LM |
+| Idiomas soportados | Francés (principal); lenguas nacionales y otros idiomas con menor fiabilidad según el autor |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF y LiteRT-LM (.litertlm) |
 
 ## Arquitectura y entrenamiento
-Nexa-1-Nano es un ajuste fino por LoRA en bf16 sobre Qwen/Qwen3.5-4B, realizado en 2 pasadas. No se detalla la arquitectura interna del modelo base ni la configuracion exacta del adaptador LoRA (rango, alpha, modulos objetivo), por lo que esos datos quedan como no disponibles.
+El modelo parte de Qwen/Qwen3.5-4B y se ajusta mediante LoRA en bf16 durante dos pasadas. El conjunto de entrenamiento combina 733 ejemplos escritos y revisados por Nexia Group (sobre Burkina Faso, identidad del asistente, mentalidad y conversación) con 4.333 conversaciones generales en francés procedentes del dataset kurakurai/Luth-2-Post-Training-SFT (CC BY 4.0). Se emplea el gabinete de conversación de Luth-2.
 
-Los datos de entrenamiento suman 4.860 ejemplos: 486 escritos y revisados manualmente por Nexia Group (centrados en Burkina Faso, la identidad de Nexa y la mentalidad local) y 4.374 conversaciones generales en frances procedentes de kurakurai/Luth-2-Post-Training-SFT (CC BY 4.0). Se emplea el gabinete de conversacion (chat template) de Luth-2 (Apache 2.0). No se menciona el uso de RLHF ni DPO. La evaluacion interna se realizo con un banco de 210 respuestas no vistas durante el entrenamiento y una sonda de 77 preguntas nuevas.
+La variante LiteRT-LM se obtiene comprimiendo los pesos a int4 con GPTQ, calibrando sobre los datos de entrenamiento, manteniendo cálculos en fp32 y convirtiendo al formato LiteRT-LM. El autor indica que la pérdida de calidad respecto al modelo sin comprimir es equivalente en ambas variantes.
 
 ## Capacidades
-- Generacion de texto en frances, con respuestas concisas y formateo de planes, listas y pasos.
-- Conocimiento contextual sobre Burkina Faso: historia, lenguas, la AES y vida cotidiana, con enfoque local.
-- Redaccion de correspondencia administrativa burkinesa con formulas de tratamiento ("Camarade Ministre"...).
-- Acompanamiento motivacional: animar a usuarios con pasos concretos y sin promesas falsas.
-- Gestion de incertidumbre: el autor indica que tiende a decir "no lo se" antes que inventar.
-- Conversacion multiturno segun el pipeline text-generation (chat template de Luth-2).
-- No soporta vision, audio ni otras modalidades: solo texto.
-- Soporte de tool calling / function calling: no disponible (no se menciona).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona).
-- Capacidades multilingues: limitadas al frances; el autor advierte que las lenguas nacionales y otros idiomas son menos fiables.
+- Generación de texto en francés con estilo conversacional cercano (tuteo natural, respuestas breves o detalladas según petición).
+- Formato de planes, listas y secuencias de pasos.
+- Conversación multi-turno con memoria del contexto reciente.
+- Conocimiento contextualizado sobre Burkina Faso: historia, lenguas, AES y vida cotidiana.
+- Redacción de correspondencia administrativa burkinesa con fórmulas de tratamiento locales.
+- Mensajes de apoyo y motivación con pasos concretos.
+- Funcionamiento offline sin conexión a internet.
+- Uso en móvil (PocketPal, Google AI Edge Gallery) y escritorio (LM Studio, Jan, llama.cpp).
 
 ## Casos de uso
-- Redaccion de cartas administrativas burkinesas: el modelo conoce las formulas de tratamiento local y puede generar borradores de correspondencia oficial en frances; es adecuado por su ajuste especifico en este dominio.
-- Asistencia ciudadana offline en zonas con conectividad limitada: al ejecutarse en GGUF Q4_K_M en un telefono con PocketPal, permite consultas informativas sin internet.
-- Apoyo educativo y orientacion sobre historia y cultura de Burkina Faso: el contenido especializado de los 486 ejemplos de Nexia Group cubre identidad nacional, lenguas y la AES.
-- Acompanamiento y coaching basico: genera respuestas motivacionales con pasos concretos, util como asistente conversacional de bajo coste.
-- Generacion de texto general en frances en aplicaciones de escritorio: integrable en LM Studio, Jan o llama.cpp para tareas de redaccion, listas y resumenes.
-- Despliegue en entornos con presupuesto de hardware minimo: al cuantizar a Q4_K_M en 2,7 GB, es viable en portatiles y moviles sin GPU dedicada.
-- Prototipado de asistentes en frances con licencia permisiva: Apache 2.0 facilita su integracion en productos comerciales sin obligaciones de copyleft.
+- Atención y orientación administrativa: redacción de solicitudes y cartas oficiales con fórmulas burkinesas, útil para ciudadanos que necesitan plantillas correctas sin conexión.
+- Asistente educativo offline en zonas con conectividad limitada: al ejecutarse en móvil con GGUF o LiteRT-LM permite consultar dudas en francés sin red.
+- Apoyo conversacional y motivacional: acompañamiento de usuarios que dudan de sí mismos con pasos concretos, adecuado por su estilo de conversación ajustado.
+- Consultas sobre contexto local (historia, lenguas, AES) para estudiantes y curiosos, con la advertencia de verificar datos sensibles.
+- Integración en aplicaciones Android mediante LiteRT-LM y Google AI Edge Gallery para asistentes embebidos en GPU o CPU móvil.
+- Prototipado en escritorio con llama.cpp, LM Studio o Jan para desarrolladores que quieran evaluar un modelo francófono pequeño con especialización regional.
+- Entrenamiento de base evaluable: al estar bajo Apache 2.0 y derivar de Qwen3.5-4B, sirve como punto de partida para otros ajustes LoRA en dominios locales.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona una evaluacion interna propia (banco de 210 respuestas y sonda de 77 preguntas nuevas) que sirve para validar cada version antes de publicarla, pero no ofrece metricas numericas comparables.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona una evaluación interna de 1.180 preguntas (1.721 respuestas, incluyendo conversaciones) y un test de invención, pero no se aportan cifras comparativas.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el archivo Q4_K_M de 2,7 GB requiere aproximadamente 3-4 GB de memoria disponible para el modelo, mas la cache KV (dependiente del contexto, no disponible).
-- GPU recomendadas: no disponible; el modelo esta orientado a CPU/movil mas que a GPU dedicada.
-- Compatible con GPU de consumo: si, cabe en cualquier GPU consumer reciente (por ejemplo RTX 3060 12 GB o superior) y en telefonos de gama media-alta con 4-8 GB de RAM.
-- Opciones de despliegue: llama.cpp, LM Studio, Jan, PocketPal (movil), compatible con endpoints (tag endpoints_compatible).
-- Latencia y throughput estimados: no disponible. El autor recomienda temperatura 0,7 y dejar el prompt de sistema vacio.
+- VRAM estimada: no disponible con precisión; los archivos publicados pesan 2,7 GB (Q4_K_M y int4).
+- GPU recomendadas: no disponibles en la información. El formato LiteRT-LM está orientado a Android (GPU o CPU); GGUF es compatible con llama.cpp y equivalentes.
+- Cabida en GPU de consumo: no especificada por el autor.
+- Opciones de despliegue: PocketPal, Google AI Edge Gallery (Android), LM Studio, Jan y llama.cpp.
+- Latencia y throughput: no disponibles.
+- Temperatura recomendada por el autor: 0,7. Prompt de sistema vacío para mejores resultados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nexa-1-Nano | 4B | no disponible | sin benchmarks publicos | Apache 2.0 | sola GGUF Q4_K_M en Hugging Face |
-| Qwen3.5-4B (base) | 4B | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face (cita del autor) |
-| Luth-2 (dataset/gabinete) | no aplica | no aplica | no aplica | Apache 2.0 / CC BY 4.0 | Hugging Face (cita del autor) |
-
-La comparativa con otros modelos del mismo tamano o tarea no puede completarse con datos verificados: la informacion disponible solo permite constatar el modelo base y el dataset de origen. Los resultados comparativos quedan como no disponibles.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Nexa-1 Nano (Qwen3.5-4B + LoRA) | 4B (según model card) | No disponible | Apache 2.0 | Especializado en francés y Burkina Faso |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Apache 2.0 | Modelo base sin especialización regional |
+| Luth-2-Post-Training-SFT (dataset) | No aplica | No aplica | CC BY 4.0 | Fuente de 4.333 conversaciones en francés |
+| Otros modelos francófonos pequeños | No disponible | No disponible | No disponible | No se dispone de comparativa directa en la información |
 
 ## Limitaciones y advertencias
-- Tamano pequeno (4B): el autor advierte de errores en nombres, fechas y cifras, y de posibles detalles inventados. Verificar informacion sensible.
-- Conocimiento potencialmente desactualizado: el modelo no tiene acceso a internet.
-- No sustituye a profesionales sanitarios, juridicos ni servicios de emergencia.
-- Mejor rendimiento en frances; las lenguas nacionales y otros idiomas son menos fiables segun el propio autor.
-- Solo texto: no procesa imagenes ni audio.
-- Sesgo de dominio: el ajuste esta muy orientado a Burkina Faso y a la identidad de Nexa, lo que puede sesgar respuestas en contextos ajenos.
-- Riesgo de alucinacion persistente, aunque el autor afirma que el modelo tiende a admitir cuando no sabe.
-- Licencia Apache 2.0: permisiva, sin restricciones de uso comercial, pero hereda las condiciones del modelo base Qwen3.5-4B.
-- Sin benchmarks publicos ni metricas comparativas, lo que dificulta evaluar su calidad frente a alternativas.
-- Repositorio sin traccion aparente (0 descargas, 0 likes) y creado/actualizado en diciembre de 2026; senal de proyecto muy reciente.
-- Contexto maximo no documentado: conviene limitar prompts largos hasta conocerlo.
-- El autor recomienda no usar prompt de sistema, ya que el modelo incorpora sus propias instrucciones; puede haber comportamiento impredecible si se sobreescribe.
+- Riesgo de alucinación: el autor advierte que puede inventar nombres, lugares, fechas, cifras o tradiciones locales poco conocidas.
+- Información potencialmente desactualizada; no tiene acceso a internet.
+- No sustituye a profesionales sanitarios, jurídicos ni servicios de emergencia.
+- Rendimiento inferior en lenguas nacionales y otros idiomas distintos del francés.
+- Solo texto; no procesa imágenes.
+- Licencia Apache 2.0 permite uso comercial, pero las advertencias sobre verificación de información sensible deben tenerse en cuenta en producción.
+- El recuento de parámetros está sin verificar y no debe inferirse tamaño de pesos ni VRAM a partir de datos de la plataforma.
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/stfkdr/Nexa-1-Nano
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset Luth-2-Post-Training-SFT: https://huggingface.co/datasets/kurakurai/Luth-2-Post-Training-SFT
+- Hugging Face: https://huggingface.co/stfkdr/Nexa-1-Nano
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset: https://huggingface.co/datasets/kurakurai/Luth-2-Post-Training-SFT

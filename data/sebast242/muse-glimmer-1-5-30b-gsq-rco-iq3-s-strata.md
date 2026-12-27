@@ -1,108 +1,89 @@
 # sebast242/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3-S-STRATA
 
 ## Resumen
+Muse-Glimmer 1.5 30B GSQ-RCO IQ3_S es un paquete de despliegue local para Windows del modelo Muse-Glimmer 1.5 30B de Meta, en su cuantizacion IQ3_S (3,24 bpw) publicada por ISTA-DASLab. El repositorio de sebast242 no contiene pesos: distribuye el instalador y la configuracion del servidor local que descarga los GGUF originales y los ejecuta bajo el runtime Strata 0.2.42 con CUDA 13.
 
-Muse-Glimmer 1.5 30B GSQ-RCO IQ3_S (ShaetherLm Kit for Strata on Windows) es la ficha de despliegue que publica el usuario sebast242 para ejecutar en Windows el modelo Meta Muse-Glimmer 1.5 30B en su cuantizacion GSQ-RCO IQ3_S, originalmente publicada por ISTA-DASLab. Es un modelo denso de 30.000 millones de parametros orientado a razonamiento, generacion de codigo y conversaciones largas, empaquetado como GGUF de 13,44 GB (3,24 bits por peso) que cabe en una GPU de 16 GB de VRAM.
+El modelo base es un transformer denso de 30.000 millones de parametros orientado a razonamiento, programacion y conversaciones largas, con una ventana de contexto inicial de 32.768 tokens. La cuantizacion IQ3_S reduce los pesos a 13,44 GB, lo que permite inferencia en GPU NVIDIA de consumo con 16 GB de VRAM y 32 GB de RAM, un requisito habitual en estaciones de trabajo locales.
 
-El repositorio no contiene pesos: solo aporta el instalador, la configuracion del servidor local y la documentacion para conectar el cliente ShaetherLm a un endpoint compatible con la API de OpenAI en `http://127.0.0.1:8197/v1`. El runtime empleado es Strata 0.2.41 con CUDA 13, con un kit v1.0 de solo texto y modo de razonamiento DFlash-2 Auto.
-
-Su relevancia es practica: permite ejecutar un modelo de 30B con cuantizacion agresiva en un entorno Windows de consumo (16 GB de VRAM y 32 GB de RAM) manteniendo, segun las mediciones publicadas por ISTA-DASLab, un 98,8 % de la calidad relativa del modelo en BF16.
+Es relevante ahora porque demuestra que un modelo de 30B con resultados de razonamiento alto (AIME25 de 99,38 segun la evaluacion upstream de ISTA-DASLab) puede ejecutarse en Windows domestico sobre una sola GPU, a costa de una cuantizacion agresiva de 3,24 bits por peso que conserva el 98,8 % del rendimiento medio frente a BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Dense 30B) |
-| Parametros totales | 30.000 millones (30B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (contexto inicial del kit) |
-| Tipos de cuantizacion | GGUF IQ3_S (3,24 bpw) bajo esquema GSQ-RCO |
+| Arquitectura | Transformer denso, 30B |
+| Parametros totales | 30.000 millones (dato del nombre del modelo; cifra exacta no disponible) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens iniciales |
+| Tipos de cuantizacion | IQ3_S (3,24 bpw) via GSQ-RCO |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en el repositorio; el modelo original y la cuantizacion upstream se declaran Apache 2.0; Strata es MIT |
-| Formato de pesos | GGUF (pesos descargados desde ISTA-DASLab, no alojados en este repositorio) |
-
-Datos adicionales del kit: peso de los ficheros 13,44 GB; runtime Strata 0.2.41, Control / Glimmer 0.1.93, CUDA 13; kit v1.0, solo texto, DFlash-2 Auto; hardware recomendado 16 GB de VRAM NVIDIA, 32 GB de RAM y 25 GB de SSD libre; identificador de modelo en el endpoint `glimmer-gsq-rco-iq3_s`.
+| Licencia | Apache 2.0 (modelo original y cuantizacion); Strata: MIT |
+| Formato de pesos | GGUF |
+| Peso de la cuantizacion | 13,44 GB |
+| Runtime | Strata 0.2.42, Control / Glimmer 0.1.94, CUDA 13 |
+| Entorno soportado | Windows (kit v1.0, solo texto, DFlash-2 Auto) |
 
 ## Arquitectura y entrenamiento
+La informacion disponible indica que el modelo base es un transformer denso de 30B, sin mezcla de expertos, con una ventana de contexto inicial de 32.768 tokens. No se detallan el numero de capas, la dimension oculta, las cabezas de atencion ni si emplea atencion lineal o alguna variante de atencion eficiente.
 
-La informacion disponible solo indica que se trata de un modelo denso de 30B, en contraposicion a una arquitectura MoE. No se detallan en la documentacion del repositorio el tipo de atencion, el numero de capas, las dimensiones ocultas ni si emplea atencion lineal o decodificacion especulativa.
-
-Tampoco se publican en esta ficha el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o aprendizaje por refuerzo. El unico dato de proceso disponible es que las evaluaciones citadas corresponden a un modo de razonamiento de esfuerzo XHigh ("XHigh reasoning"), lo que implica un ajuste orientado a razonamiento extendido con etiquetas think.
-
-La innovacion tecnica destacable desde el punto de vista de despliegue es la cuantizacion GSQ-RCO en formato GGUF con esquema IQ3_S a 3,24 bits por peso, que reduce un modelo de 30B a 13,44 GB y permite inferencia local en GPU de consumo con una perdida media de calidad del 1,2 % frente a BF16 segun las mediciones upstream.
+Tampoco se publican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF, DPO u otro ajuste por retroalimentacion. La cuantizacion IQ3_S procede de ISTA-DASLab dentro de su familia GSQ-RCO y fija la precision en 3,24 bits por peso; la evaluacion upstream citada se realizo en modo XHigh reasoning, lo que sugiere que el modelo soporta un modo de razonamiento configurable, aunque no se describe su funcionamiento interno.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento complejo con modo de razonamiento extendido (XHigh reasoning, etiquetas think).
-- Generacion y resolucion de codigo, respaldada por los resultados de LiveCodeBench v6 publicados.
-- Razonamiento matematico de competicion (evaluado en AIME25).
-- Razonamiento cientifico de nivel avanzado (evaluado en GPQA-Diamond).
-- Conversaciones largas: el kit configura un contexto inicial de 32.768 tokens, apto para sesiones multi-turno extensas.
-- Modo DFlash-2 Auto para gestionar automaticamente el nivel de razonamiento.
-- Exposicion como servidor local compatible con API de OpenAI (`/v1`), lo que habilita clientes y agentes externos.
-- Capacidades de vision, audio y tool calling: no disponible en la informacion publicada en esta ficha.
-- Soporte multilingue: no disponible.
+- Generacion de texto en modo solo texto (el kit se etiqueta como Text-only).
+- Razonamiento de alto nivel: resultados upstream de 99,38 en AIME25 y 88,72 en GPQA-Diamond con razonamiento XHigh.
+- Programacion: resultado upstream de 90,29 en LiveCodeBench v6.
+- Conversaciones largas gracias a la ventana inicial de 32.768 tokens.
+- Modo de razonamiento configurable (XHigh en las mediciones upstream); no disponible el detalle de los niveles.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
-
-- Razonamiento matematico asistido: el modelo obtiene 99,38 en AIME25 en modo XHigh, por lo que es adecuado para resolver problemas de competicion y verificar demostraciones paso a paso de forma local, sin depender de API externa.
-- Generacion de codigo en desarrollo local: con 90,29 en LiveCodeBench v6, sirve para completar funciones, refactorizar y depurar en un flujo de trabajo sobre Windows, exponiendo el servidor en `http://127.0.0.1:8197/v1` para integrarlo en editores compatibles con la API de OpenAI.
-- Analisis cientifico y tecnico: el 88,72 en GPQA-Diamond permite usar el modelo como apoyo en preguntas de fisica, quimica y biologia de nivel posgrado en un portatil o estacion de trabajo con GPU de 16 GB.
-- Conversaciones largas de analisis documental: el contexto de 32.768 tokens permite mantener hilos extensos con multiples documentos y conservar coherencia entre turnos sin recortar historial.
-- Agentes locales orquestados desde ShaetherLm: el kit integra el modelo en un espacio de trabajo con herramientas, voz y memoria; el endpoint compatible con OpenAI permite que un agente lance subtareas sincronas contra el modelo local.
-- Prototipado offline y privacidad de datos: al ejecutarse integramente en local (pesos GGUF de 13,44 GB, CUDA 13), es adecuado para entornos con requisitos de confidencialidad donde no se admite enviar prompts a servicios en la nube.
-- Evaluacion comparativa de cuantizaciones: el kit descarga los GGUF originales de ISTA-DASLab y permite medir la degradacion a 3,24 bpw frente al modelo BF16 en un mismo equipo.
+- Asistente de programacion local en Windows: el modelo puede ejecutarse sobre una RTX con 16 GB de VRAM y responder consultas de codigo con 90,29 en LiveCodeBench v6, sin enviar codigo a servicios externos.
+- Razonamiento matematico y cientifico offline: sus resultados en AIME25 y GPQA-Diamond lo hacen util para resolver problemas de competicion y preguntas cientificas en entornos sin conexion.
+- Analisis de documentos largos: los 32.768 tokens de contexto permiten procesar informes, manuales o expedientes de varias decenas de paginas en una sola pasada.
+- Generacion asistida de codigo en pipelines locales: el servidor expone una API compatible con el endpoint `/v1` en `http://127.0.0.1:8197`, explotable desde scripts o IDEs con cliente compatible con la API de OpenAI.
+- Chat interno para equipos con restricciones de datos: al ejecutarse 100 % en local, es adecuado para organizaciones que no pueden enviar informacion a la nube.
+- Prototipado de agentes de razonamiento: el modo XHigh permite evaluar cadenas de razonamiento largas en un portatil o estacion con GPU consumer antes de escalar a hardware mayor.
+- Banco de pruebas de cuantizacion: sirve para comparar el efecto de IQ3_S (98,8 % del rendimiento BF16) frente a cuantizaciones de mayor precision en el mismo equipo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por ISTA-DASLab en el repositorio de la cuantizacion GSQ-RCO GGUF (razonamiento XHigh). Son mediciones upstream de calidad, no de velocidad local.
+| Benchmark | Resultado | Nota |
+|---|---:|---|
+| AIME25 | 99,38 | Evaluacion upstream ISTA-DASLab, XHigh reasoning |
+| GPQA-Diamond | 88,72 | Evaluacion upstream ISTA-DASLab, XHigh reasoning |
+| LiveCodeBench v6 | 90,29 | Evaluacion upstream ISTA-DASLab, XHigh reasoning |
+| Media relativa frente a BF16 | 98,8 % | Sobre los benchmarks anteriores |
 
-| Benchmark | Resultado |
-|---|---:|
-| AIME25 | 99,38 |
-| GPQA-Diamond | 88,72 |
-| LiveCodeBench v6 | 90,29 |
-| Media relativa frente a BF16 | 98,8 % |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni medidas locales de latencia o throughput en la informacion disponible.
+Los datos proceden de la evaluacion publicada por ISTA-DASLab sobre la cuantizacion GSQ-RCO GGUF y no constituyen una medicion de velocidad local.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: entre 14 y 16 GB con la cuantizacion IQ3_S (3,24 bpw, 13,44 GB de pesos) mas el margen para la cache KV con contexto de 32.768 tokens.
-- Requisitos recomendados por el autor: 16 GB de VRAM NVIDIA, 32 GB de RAM de sistema y 25 GB de SSD libre.
-- GPU recomendadas: cualquier NVIDIA con 16 GB de VRAM o mas soportada por CUDA 13 (clase RTX 4080/4090/5080, A4000/A5000, A100 o H100, estas ultimas con holgura sobrada). GPUs de 12 GB o menos no son suficientes para el contexto configurado por defecto.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas; con menos VRAM habria que reducir el contexto o descargar capas a CPU, con impacto fuerte en latencia.
-- Opciones de despliegue: Strata 0.2.41 como runtime principal del kit (Glimmer 0.1.93); inferencia posibles con cualquier runtime que cargue GGUF IQ3_S, como llama.cpp u Ollama, y servidores compatibles con la API de OpenAI como cliente.
-- Latencia y throughput estimados: no disponible.
+- VRAM recomendada: 16 GB en GPU NVIDIA; los pesos IQ3_S ocupan 13,44 GB, por lo que el margen restante cubre la cache KV de 32.768 tokens y el overhead del runtime.
+- RAM del sistema: 32 GB recomendados; 25 GB de espacio libre en SSD para el kit y los pesos.
+- GPU compatibles: el kit apunta a CUDA 13, de modo que se espera soporte en RTX 4080/4090 (16-24 GB) y tarjetas de datacenter como A100 o H100; no se especifica una lista cerrada de modelos.
+- GPU consumer: si cabe en tarjetas de 16 GB o mas (por ejemplo RTX 4080, 4090 o equivalentes). En GPU de 12 GB o menos no cabria en VRAM y requeriria offload, no documentado.
+- Despliegue: runtime Strata 0.2.42 con Control / Glimmer 0.1.94 sobre Windows; el servidor escucha en `http://127.0.0.1:8197/v1` con el ID de modelo `glimmer-gsq-rco-iq3_s`. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI para este kit concreto.
+- Latencia y throughput: no disponibles; la model card advierte explicitamente de que los benchmarks publicados no son una medicion de velocidad local.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Muse-Glimmer 1.5 30B GSQ-RCO IQ3_S (kit Windows) | 30B denso | 32.768 tokens en el kit | GGUF IQ3_S, 13,44 GB | no disponible en el repositorio; upstream Apache 2.0 | Hugging Face + kit en GitHub |
-| Muse-Glimmer 1.5 30B GSQ-RCO GGUF (ISTA-DASLab) | 30B denso | no disponible | GGUF GSQ-RCO | Apache 2.0 | Hugging Face |
-| Meta Muse-Glimmer 1.5 30B (original) | 30B denso | no disponible | pesos originales (BF16) | Apache 2.0 | Hugging Face |
-
-El repositorio de sebast242 es una capa de integracion para Windows sobre el GGUF de ISTA-DASLab, con anadido de instalador y servidor local; no un modelo distinto. Los datos de contexto y rendimiento del modelo original en BF16 no se detallan en la informacion disponible, salvo la referencia de que la cuantizacion IQ3_S conserva el 98,8 % de su calidad.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas concretas de la misma categoria: no se conocen parametros exactos, resultados de terceros ni disponibilidad de otros modelos de 30B en este momento. La comparacion queda, por tanto, como no disponible.
 
 ## Limitaciones y advertencias
-
-- Este repositorio no contiene pesos: solo el kit de instalacion y documentacion. Cualquier uso requiere descargar los GGUF originales desde ISTA-DASLab.
-- La cuantizacion IQ3_S a 3,24 bpw introduce degradacion mensurable: se declara una media del 98,8 % respecto a BF16, es decir, algo mas de un 1 % de perdida, que puede notarse en tareas de codigo y matematicas de mayor dificultad.
-- La licencia del propio repositorio figura como no disponible; el autor remite a las condiciones upstream (Apache 2.0 para el modelo y la cuantizacion, MIT para Strata) y recomienda consultar sus avisos de uso. Verificar esas condiciones antes de un uso comercial.
-- Se trata de una integracion independiente, no oficial de Meta ni de ISTA-DASLab, sin soporte ni garantia de esos proyectos.
-- No se publican datos sobre sesgos, idiomas soportados ni comportamiento en lenguas distintas del ingles; el uso en castellano no esta verificado.
-- Riesgo de alucinacion inherente a un modelo generativo de 30B; el modo de razonamiento XHigh aumenta el coste de tokens por respuesta sin eliminar ese riesgo.
-- Requisito minimo de 16 GB de VRAM para el contexto de 32.768 tokens configurado; en hardware inferior hay que reducir contexto o descargar capas, con degradacion de rendimiento.
-- La ficha que se comenta no documenta tool calling, vision ni audio; si se necesitan, hay que verificar la documentacion del modelo original.
-- El proyecto tiene 0 descargas y 0 likes en el momento de redactar la ficha, por lo que no existe evidencia de comunidad ni de pruebas independientes del kit.
+- El repositorio de sebast242 es un kit de integracion independiente para Windows, no un producto oficial de Meta ni de ISTA-DASLab, y no contiene pesos: hay que descargarlos del repositorio de ISTA-DASLab.
+- La cuantizacion IQ3_S (3,24 bpw) es agresiva; la propia evaluacion upstream reconoce una perdida media del 1,2 % frente a BF16, que puede ser mayor en tareas fuera de los benchmarks medidos.
+- Riesgo de alucinacion no cuantificado; no se han publicado tasas de error ni evaluaciones de seguridad.
+- Idiomas soportados y cobertura multilingue no disponibles.
+- No se documenta soporte de tool calling, agentes, vision ni audio, lo que limita su uso en flujos que dependan de esas capacidades.
+- Licencia: Apache 2.0 para el modelo original y la cuantizacion, MIT para Strata; deben consultarse las politicas de uso upstream antes de un despliegue comercial. La licencia del propio repositorio del kit no consta en la informacion disponible.
+- Contexto limitado a 32.768 tokens; no se documenta extension de contexto.
+- Requiere Windows y CUDA 13; no hay instrucciones para Linux ni macOS.
+- El proyecto tiene 0 descargas y 1 like, por lo que no existe comunidad que haya validado la instalacion en produccion.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/sebast242/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3-S-STRATA
-- Kit para Windows en GitHub: https://github.com/sebast242-creator/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S-Strata-for-Windows
-- Espacio ShaetherLm: https://huggingface.co/spaces/sebast242/ShaetherLm
-- Modelo original Meta Muse-Glimmer 1.5 30B: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Repositorio en Hugging Face: https://huggingface.co/sebast242/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3-S-STRATA
+- Kit para Windows (GitHub): https://github.com/sebast242-creator/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S-Strata-for-Windows
+- Descarga de ShaetherLm 1.7.0: https://github.com/sebast242-creator/ShaetherLm/releases/tag/1.7.0
+- Space de ShaetherLm: https://huggingface.co/spaces/sebast242/ShaetherLm
+- Modelo original de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Cuantizacion GSQ-RCO GGUF de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
 - Runtime Strata: https://github.com/Niko1221/Strata
-- Repositorio GitHub de ShaetherLm: https://github.com/sebast242-creator/ShaetherLm

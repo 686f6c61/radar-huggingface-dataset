@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "Willy719/espot-goodreads-qwen2.5-3b-lora",
+  "slug": "willy719-espot-goodreads-qwen2-5-3b-lora",
+  "author": "Willy719",
+  "url": "https://huggingface.co/Willy719/espot-goodreads-qwen2.5-3b-lora",
+  "created_at": "2026-12-25T17:01:56.000Z",
+  "updated_at": "2026-12-25T17:02:28.000Z",
+  "license": "qwen-research",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "distributional-alignment",
+    "energy-score",
+    "grpo",
+    "goodreads",
+    "base_model:Qwen/Qwen2.5-3B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-3B-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1478345600,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "We should add our Goodreads lists to LinkedIn - reading is faster ...",
+      "url": "https://www.linkedin.com/posts/jennygarms_we-should-add-our-goodreads-lists-to-linkedin-activity-7266808096734212096-kysA",
+      "snippet": "We should add our Goodreads lists to LinkedIn - reading is faster, cheaper, and more efficient than courses, yet less celebrated and …Read more"
+    },
+    {
+      "title": "Linkedin Shelf - Goodreads",
+      "url": "https://www.goodreads.com/genres/linkedin",
+      "snippet": "Linkedin genre: new releases and popular books, including Crush It on LinkedIn: Build Your Brand, Get Hired & Expand Your …Read more"
+    }
+  ]
+}

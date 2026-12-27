@@ -2,112 +2,112 @@
 
 ## Resumen
 
-GLM-5.4-MLX-4bit es una cuantización en 4 bits del modelo GLM-5.4-BF16 de Z.ai (zai-org), publicada por Xylolabs para su uso con la librería MLX de Apple a través de mlx-vlm. Se trata de un modelo multimodal de tipo imagen-texto-a-texto que acepta texto e imágenes y está orientado a razonamiento y generación de código, con etiquetas think para el modo de pensamiento y un parámetro `reasoning_effort` para regular su profundidad.
+GLM-5.4-MLX-4bit es una cuantizacion en 4 bits para el framework MLX del modelo GLM-5.4 de Z.ai (zai-org), pensada para ejecutarse en Mac con Apple Silicon a traves de mlx-vlm. El modelo base es un transformer con arquitectura Loop Transformer (capas repetidas iterativamente) y mezcla de expertos (MoE), con capacidades multimodales de texto e imagen y modo de razonamiento.
 
-El modelo original es el primer modelo insignia de Z.ai construido sobre la arquitectura Loop Transformer, con 754 mil millones de parámetros totales en los que 28 de sus 78 capas se ejecutan dos veces por token. La versión cuantizada ocupa 422,2 GB en disco y mantiene la licencia GLM-5.4 del modelo base. Es relevante ahora porque permite ejecutar en local, sobre hardware Apple con MLX o mediante mlx-vlm con backend CUDA, un modelo de escala frontera que de otro modo requeriría infraestructura mucho mayor.
+Este repositorio, publicado por Xylolabs el 24 de diciembre de 2026, empaqueta los pesos cuantizados del modelo BF16 original (zai-org/GLM-5.4-BF16) en safetensors, con un tamano de 422,2 GB. El autor reporta una divergencia KL entre el 58 % y el 69 % inferior frente a otra cuantizacion MLX 4-bit de la comunidad (nativ-community/GLM-5.4-4bit) sobre cuatro textos de evaluacion, y un top-1 de coincidencia del 96,3 % frente al modelo BF16.
 
-La ficha se centra en los datos disponibles en la información proporcionada; aquellos campos que el autor no documenta se marcan como no disponibles.
+Su relevancia radica en que permite ejecutar localmente en hardware Apple un modelo de la categoria de GLM-5.4, que Z.ai describe como comparable a modelos de 2T-3T de parametros, sin depender de la API en la nube. La cuantizacion tiene un coste de fidelidad medido y documentado (KL de 0,0222-0,0460 segun el conjunto), lo que facilita decidir si es aceptable para una tarea concreta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Loop Transformer (transformer con capas repetidas; etiquetado como MoE en los tags) |
-| Parámetros totales | 754 mil millones (según la model card del autor) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer con arquitectura Loop y mezcla de expertos (MoE), multimodal (texto e imagen) |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y no debe inferirse) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4-bit (MLX) |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | other — licencia GLM-5.4 |
-| Formato de pesos | safetensors (MLX) |
-| Librería | mlx / mlx-vlm 0.8.6 |
-| Tamaño del repositorio | 422,2 GB |
-| Modelo base | zai-org/GLM-5.4-BF16 (revisión `a546af7b52`) |
+| Tipos de cuantizacion | 4 bits (MLX); el repo es una unica cuantizacion |
+| Idiomas soportados | Ingles y chino (etiquetados en la model card y en los metadatos) |
+| Licencia | GLM-5.4 License (categoria "other"); el codigo modelo `glm_loop.py` procede de nativ-community/GLM-5.4-4bit y tiene licencia MIT |
+| Formato de pesos | safetensors (MLX), tamano del repo 422,2 GB |
+| Modelo base | zai-org/GLM-5.4-BF16 (relacion: cuantizado) |
+| Libreria | mlx (mlx-vlm) |
 | Pipeline | image-text-to-text |
-| Capa MTP | excluida en esta cuantización |
+| Descargas / likes | 334 descargas, 0 likes (a 26 de diciembre de 2026) |
 
 ## Arquitectura y entrenamiento
 
-GLM-5.4 se presenta como el primer modelo insignia de Z.ai basado en la arquitectura Loop Transformer, en la que 28 de las 78 capas del modelo se ejecutan dos veces por token. El modelo tiene 754 mil millones de parámetros y es multimodal: procesa texto e imágenes. La cuantización de Xylolabs se ha generado a partir de los pesos BF16 del modelo base y elimina la capa MTP (multi-token prediction) del original. El código de modelo `glm_loop.py` incluido en el repositorio procede de nativ-community/GLM-5.4-4bit y está bajo licencia MIT, mientras que los pesos mantienen la licencia GLM-5.4.
+El modelo base GLM-5.4 emplea la Loop Transformer, una arquitectura en la que las capas se ejecutan de forma iterativa o repetida, y mezcla de expertos (MoE), segun las etiquetas y la model card del autor (tags `looped-model` y `moe`). Z.ai la presenta como su primera arquitectura Loop Transformer insignia, orientada a "Generalized Coding", donde el codigo actua como base para resolver tareas mas amplias. El modelo procesa entrada de texto e imagen (pipeline `image-text-to-text`) y dispone de modo de razonamiento, con soporte para etiquetas think, y de un parametro ajustable `reasoning_effort` (por ejemplo, `low`) para reducir la longitud del razonamiento.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card original menciona el término "Generalized Coding" como marco de desarrollo del modelo y remite al informe técnico (arXiv:2602.15763) para más detalles. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+Los detalles de entrenamiento -numero de tokens, composicion del dataset, fases de RLHF/DPO, y cualquier innovacion como decodificacion especulativa- no estan disponibles en la informacion proporcionada. Si consta un informe tecnico de GLM-5 (arXiv:2602.15763) y el blog de GLM-5.4, que son las referencias para consultarlo. La cuantizacion de Xylolabs se limita a convertir el modelo BF16 en pesos de 4 bits para MLX, por lo que no anade entrenamiento nuevo; en su model card se documenta que la capa MTP (Multi-Token Prediction) se omite del repositorio. El codigo de ejecucion (`glm_loop.py`) proviene de otra cuantizacion de la comunidad y se distribuye bajo licencia MIT, con un fichero NOTICE que aclara la procedencia.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento con modo de pensamiento (etiquetas think) activado por defecto en el nivel de esfuerzo más alto; se puede reducir con `"reasoning_effort": "low"`.
-- Generación de código, enmarcada por el autor dentro del concepto "Generalized Coding".
-- Capacidades multimodales: entrada de texto e imágenes (pipeline image-text-to-text).
-- Soporte multilingüe limitado a inglés y chino según los metadatos de idioma.
-- Ejecución mediante servidor compatible con API OpenAI en `http://localhost:8080/v1` a través de mlx-vlm.
-- Soporte de agentes: la model card incluye instrucciones pensadas para que un agente de código cargue el modelo automáticamente.
-
-No se documenta en la información disponible soporte explícito de tool calling o function calling, ni capacidades de audio.
+- Generacion de texto, razonamiento y codigo, con enfasis en "Generalized Coding" (codigo aplicado a tareas generales).
+- Procesamiento multimodal: entrada conjunta de texto e imagen (image-text-to-text).
+- Modo de razonamiento activable y regulable mediante `reasoning_effort`; la model card documenta el comportamiento con y sin etiquetas think.
+- Capacidades conversacionales multi-turno.
+- Multilingue limitado a ingles y chino.
+- Servidor local compatible con OpenAI a traves de `mlx_vlm.server`, apto para integracion con agentes de codigo.
+- Capacidad de ser invocado desde un agente de codificacion mediante un prompt que apunta a la model card.
+- No consta: tool calling, function calling, busqueda web, audio, o soporte de agentes multi-paso de forma explicita en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de código en local: el modelo puede generar y revisar código en un entorno MLX sobre Apple Silicon o con backend CUDA, aprovechando su orientación a "Generalized Coding" y su modo de razonamiento para tareas de programación complejas.
-- Análisis de imágenes con texto: al aceptar entradas imagen-texto, sirve para describir imágenes, responder preguntas sobre capturas o documentos escaneados y generar texto a partir de contenido visual.
-- Razonamiento de varios pasos con control de esfuerzo: el parámetro `reasoning_effort` permite ajustar la profundidad del pensamiento, útil para pipelines donde se quiere equilibrar latencia y precisión (por ejemplo, `low` para consultas simples y el nivel por defecto para problemas complejos).
-- Conversaciones multi-turno en inglés y chino: adecuado para aplicaciones de atención al cliente o asistentes bilingües en esos dos idiomas, siempre que el contexto requerido no supere el límite (no documentado) del modelo.
-- Evaluación e investigación de arquitecturas Loop Transformer: el código `glm_loop.py` y la cuantización permiten estudiar el comportamiento de capas repetidas en un modelo de 754B en hardware más modesto que el necesario para BF16.
-- Despliegue de agentes locales: la model card incluye un prompt listo para que un agente de código arranque el servidor mlx-vlm, lo que facilita integrar el modelo en flujos de trabajo automatizados de desarrollo.
-- Prototipado de servicios compatibles con OpenAI: el servidor expone `/v1`, por lo que se puede conectar a clientes existentes sin cambiar la interfaz.
+- Asistente de codigo local en un Mac de gama alta: con 422,2 GB de pesos residentes en memoria unificada, el modelo puede atender peticiones de generacion y revision de codigo sin salida a la nube, algo relevante para entornos con restricciones de confidencialidad. Encaja en equipos Apple con 512 GB o mas de memoria unificada.
+- Generacion de codigo con razonamiento controlado: el parametro `reasoning_effort` permite reducir el presupuesto de razonamiento en tareas sencillas y aumentarlo en tareas complejas, lo que ayuda a equilibrar latencia y calidad en un pipeline de generacion.
+- Analisis de imagenes con texto, como extraccion de datos de capturas, diagramas o documentacion escaneada: el pipeline `image-text-to-text` permite pasar imagenes junto a una instruccion en lenguaje natural y obtener una respuesta textual estructurada.
+- Atencion en chino e ingles: para equipos que trabajan con contenido en chino e ingles, el modelo cubre ambos idiomas sin necesidad de un modelo adicional.
+- Integracion con agentes de programacion: el servidor `mlx_vlm.server` expone un endpoint local que los agentes pueden usar como backend, tal como plantea la propia tarjeta mediante el prompt de "Quickstart with agents".
+- Evaluacion comparativa de cuantizaciones: el repositorio publica KL divergencia frente al modelo BF16 (0,0222 en respuestas A, 0,0460 en WikiText-2, 0,0387 en held-out), lo que permite a un equipo medir el coste de fidelidad de la cuantizacion 4-bit antes de decidir su uso en produccion.
+- Reproduccion de experimentos de investigacion: para investigadores que quieran probar la arquitectura Loop Transformer en local sin acceso a la API, esta es una de las pocas vias disponibles de ejecucion local de GLM-5.4 documentadas.
 
 ## Benchmarks y rendimiento
 
-La model card de la cuantización publica métricas de fidelidad respecto al modelo BF16 (divergencia KL, menor es mejor) y coincidencia top-1:
+La model card no publica resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K). Si publica una comparativa de fidelidad de cuantizacion frente al modelo BF16 base, que se reproduce a continuacion:
 
-| Cuantización | Tamaño | KL replies A | KL replies B | KL WikiText-2 | KL held-out | Top-1 |
+| Cuantizacion | Tamano | KL, respuestas A | KL, respuestas B | KL, WikiText-2 | KL, held-out | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|
 | Xylolabs MLX 4-bit | 422,2 GB | 0,0222 | 0,0214 | 0,0460 | 0,0387 | 96,3 % |
+| nativ-community MLX 4-bit | 422,4 GB | 0,0706 | 0,0607 | 0,1205 | 0,0920 | 93,1 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+La divergencia KL es menor cuanto mas baja, y el top-1 mide la frecuencia con la que ambos modelos eligen el mismo token en las respuestas A. La tarjeta afirma que la cuantizacion de Xylolabs tiene entre un 58 % y un 69 % menos de divergencia KL que la de nativ-community en los cuatro textos, y un 39 % menos sin modo de razonamiento. Los textos y la metodologia se detallan en el fichero BENCHMARKS.md del repositorio. No hay datos de rendimiento comparativos frente a modelos de la misma categoria en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: los pesos ocupan 422,2 GB; el contexto se suma por encima.
-- GPU recomendadas: el autor ha probado el modelo en mlx-vlm 0.8.6 con MLX CUDA 0.33.0 sobre una NVIDIA H200, con los pesos en memoria principal porque no caben en la tarjeta.
-- Apple Silicon: no se ha probado en Mac según el autor; en un Mac de 512 GB mlx-vlm puede avisar de que el modelo está cerca del tamaño recomendado. MLX sugiere elevar el límite de macOS, por ejemplo con `sudo sysctl iogpu.wired_limit_mb=460000` (no probado por el autor).
-- Consumer GPU: no cabe en ninguna GPU de consumo actual por el tamaño de los pesos.
-- Opciones de despliegue: mlx-vlm 0.8.6 con `--trust-remote-code` (necesario para ejecutar `glm_loop.py`); el modelo base GLM-5.4 soporta además SGLang, vLLM, TokenSpeed y Transformers, aunque esta cuantización concreta está pensada para MLX.
-- Latencia y throughput: no disponibles.
+- Memoria: la model card indica 422,2 GB mas contexto. En un Mac de 512 GB hay que elevar el limite de memoria cableada, por ejemplo con `sudo sysctl iogpu.wired_limit_mb=460000`.
+- GPU: no se especifican GPU compatibles; el repositorio esta orientado a MLX, es decir, Apple Silicon.
+- En GPU de consumo: no consta compatibilidad; 422,2 GB de pesos no caben en ninguna GPU de consumo actual, y tampoco en A100 (80 GB) o H100 (80 GB) sin tecnicas de descarga a memoria del sistema.
+- Despliegue: `mlx-vlm 0.8.6` con `mlx 0.33.0`, mediante `python -m mlx_vlm.server --model Xylolabs/GLM-5.4-MLX-4bit --trust-remote-code --port 8080`. Es obligatorio `--trust-remote-code` para cargar `glm_loop.py`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Limitacion practica del modelo base: Z.ai documenta que GLM-5.4 se sirve con SGLang, vLLM, TokenSpeed y Transformers, pero esta cuantizacion concreta es solo para MLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs GLM-5.4-MLX-4bit | 754B (4-bit, 422,2 GB) | no disponible | GLM-5.4 (other) | safetensors MLX | Hugging Face |
-| zai-org/GLM-5.4-BF16 | 754B (BF16) | no disponible | GLM-5.4 (other) | safetensors | Hugging Face |
-| nativ-community/GLM-5.4-4bit | 754B (4-bit) | no disponible | GLM-5.4 (other) | no disponible | Hugging Face |
-| Otros modelos de ~750B | no disponible | no disponible | no disponible | no disponible | no disponible |
+La unica alternativa documentada con datos comparables es otra cuantizacion MLX 4-bit del mismo modelo base:
 
-La información disponible no incluye resultados comparativos de rendimiento frente a modelos de la misma categoría; la única referencia cuantitativa es la divergencia KL frente al modelo BF16 de origen.
+| Modelo | Parametros | Contexto | Fidelidad KL (respres A) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/GLM-5.4-MLX-4bit | no disponible (422,2 GB en 4 bits) | no disponible | 0,0222 | GLM-5.4 + MIT para `glm_loop.py` | Hugging Face, MLX |
+| nativ-community/GLM-5.4-4bit | no disponible (422,4 GB en 4 bits) | no disponible | 0,0706 | no disponible | Hugging Face, MLX |
+| zai-org/GLM-5.4-BF16 (referencia BF16) | no disponible | no disponible | 0 (referencia) | GLM-5.4 | Hugging Face, SGLang, vLLM, TokenSpeed, Transformers |
+
+No se han encontrado en la informacion disponible modelos de la misma categoria (Loop Transformer MoE multimodal de este tamano) para comparar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés y chino están declarados; el resto de idiomas, incluido el castellano, no están soportados oficialmente.
-- La capa MTP del modelo original se ha eliminado en esta cuantización, lo que puede afectar al rendimiento en decodificación frente al BF16.
-- La cuantización introduce una divergencia medible frente al BF16 (KL entre 0,0214 y 0,0460 según el conjunto), que puede acumularse en generaciones largas.
-- Licencia GLM-5.4 (categoría "other"): es necesario revisar el archivo LICENSE antes de cualquier uso comercial; no se detallan aquí las restricciones concretas.
-- El código `glm_loop.py` requiere `--trust-remote-code` en mlx-vlm, lo que implica ejecutar código del repositorio; conviene auditar dicho archivo.
-- No se ha probado en Mac por el autor; el único entorno verificado es MLX CUDA 0.33.0 con NVIDIA H200 y pesos en memoria principal.
-- Riesgo de alucinación inherente a modelos de este tipo: no se han publicado evaluaciones de fiabilidad en la información disponible.
-- Sesgos conocidos: no disponibles.
-- Longitud de contexto no documentada: no se puede planificar el uso en escenarios de contexto largo sin consultar la documentación del modelo base.
+- Sesgos conocidos: no documentados en la informacion disponible; el modelo base solo declara soporte para ingles y chino, por lo que el comportamiento en otros idiomas no esta garantizado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de alucinacion; en una cuantizacion 4-bit el error acumulado es medible (KL de hasta 0,0460 en WikiText-2 y top-1 del 96,3 %), lo que implica discrepancias token a token frente al modelo BF16.
+- Licencia: GLM-5.4 License (categoria "other") con condiciones que no se detallan en la informacion disponible; conviene revisar el fichero LICENSE antes de cualquier uso comercial. El codigo `glm_loop.py` tiene licencia MIT, pero los pesos mantienen la licencia del modelo original.
+- Requisito de hardware muy alto: 422,2 GB de memoria mas contexto, lo que restringe su uso a equipos Apple Silicon con al menos 512 GB de memoria unificada. No es ejecutable en GPU de consumo.
+- `--trust-remote-code` obligatorio: la ejecucion implica cargar codigo Python de terceros (el `glm_loop.py` de la comunidad), lo que supone un riesgo de seguridad que debe evaluarse.
+- Capa MTP omitida: el repositorio no incluye la capa de Multi-Token Prediction, por lo que no se puede usar decodificacion especulativa basada en MTP con esta cuantizacion.
+- Contexto y parametros no disponibles: no se han publicado en la informacion proporcionada los parametros totales, activos ni la longitud de contexto, datos necesarios para planificar memoria y latencia en produccion.
+- Procedencia comunitaria: la cuantizacion la publica Xylolabs, no Z.ai; no existe una validacion oficial del fabricante del modelo base sobre esta version de 4 bits.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/GLM-5.4-MLX-4bit
-- Modelo base: https://huggingface.co/zai-org/GLM-5.4-BF16
-- Repositorio de código `glm_loop.py`: https://huggingface.co/nativ-community/GLM-5.4-4bit
-- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- Documentación MLX para modelos grandes: https://github.com/ml-explore/mlx-lm#large-models
-- Blog de GLM-5.4: https://z.ai/blog/glm-5.4
-- Informe técnico (arXiv): https://arxiv.org/abs/2602.15763
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/GLM-5.4-MLX-4bit
+- Modelo base BF16: https://huggingface.co/zai-org/GLM-5.4-BF16
+- Cuantizacion de la comunidad comparada: https://huggingface.co/nativ-community/GLM-5.4-4bit
+- Informe tecnico GLM-5: https://arxiv.org/abs/2602.15763
+- Blog GLM-5.4 de Z.ai: https://z.ai/blog/glm-5.4
 - API de Z.ai: https://docs.z.ai/guides/llm/GLM-5.4
-- SGLang (cookbook): https://cookbook.sglang.io/autoregressive/GLM/GLM-5.4
-- vLLM (recetas): https://recipes.vllm.ai/zai-org/GLM-5.4
-- TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#glm-5-4
-- Documentación de Transformers para GLM-5.4: https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm_loop.md
-- Discord de la comunidad GLM: https://discord.gg/QR7SARHRxK
+- LoRA/servidor mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Documentacion de MLX para modelos grandes: https://github.com/ml-explore/mlx-lm#large-models
+- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- SGLang: https://github.com/sgl-project/sglang y cookbook https://cookbook.sglang.io/autoregressive/GLM/GLM-5.4
+- vLLM: https://github.com/vllm-project/vllm y recetas https://recipes.vllm.ai/zai-org/GLM-5.4
+- TokenSpeed: https://github.com/lightseekorg/tokenspeed y recetas https://lightseek.org/tokenspeed/recipes/models#glm-5-4
+- Transformers (documentacion glm_loop): https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm_loop.md
+- Repositorio GLM-5 de Z.ai: https://github.com/zai-org/GLM-5

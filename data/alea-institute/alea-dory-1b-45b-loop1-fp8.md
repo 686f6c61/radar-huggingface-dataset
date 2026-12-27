@@ -2,86 +2,92 @@
 
 ## Resumen
 
-ALEA Dory 1.16B (checkpoint `alea-dory-1b-45b-loop1-fp8`) es una research preview de un modelo de lenguaje recurrente publicado por Alea Institute. El modelo combina una arquitectura de bloques compartidos con un unico pase ("one pass through the shared middle blocks") sobre un tokenizador propio denominado SW64K, entrenado con un curriculum de 45.000 millones de posiciones. Los pesos completos ocupan 1.158.184.960 parametros y el repositorio pesa 4,6 GB en formato safetensors.
+Alea Dory 1.16B es un modelo de lenguaje recurrente en fase de vista previa de investigación, publicado por alea-institute. Su rasgo diferencial es que reutiliza sus bloques intermedios compartidos en un único bucle: el checkpoint se denomina "1b-45b-loop1" y describe un modelo de unos 1.158 millones de parámetros entrenado sobre un currículo de 45B posiciones, con una sola pasada por los bloques centrales compartidos. La ficha se distribuye en FP8 (proyecciones por bloques en FP8) y con arquitectura "Dory" soportada por Transformers mediante carga estándar y `trust_remote_code=False`.
 
-El checkpoint corresponde al paso 17.298, tras 9.050.277.192 posiciones de entrada procesadas, y es la continuacion "one-loop" de un checkpoint anterior de la misma familia (`alea-dory-1b-phase0-one-loop-replay`). El punto de interes tecnico es que se trata de un modelo recurrente de 1,16B parametros con proyecciones de bloque cuantizadas en FP8, lo que reduce el coste de memoria frente a la ventana de 45B posiciones del curriculum completo. La mezcla de datos incluye material fundacional, texto natural y ejemplos de tareas, con enmascaramiento de respuestas (response masking) en los casos especificados.
+El modelo está entrenado con el tokenizador SW64K y una mezcla de datos que incluye material fundacional, texto natural y ejemplos de tareas, con enmascarado de respuesta en los casos especificados. El checkpoint publicado corresponde al paso 044000, tras 23.034.616.725 posiciones de entrada, y parte del checkpoint de continuación de una pasada enlazado desde el propio autor. Su relevancia actual es, sobre todo, metodológica: documenta una variante recurrente de bajo parámetro y contexto de entrenamiento largo (45B posiciones) orientada a generación de texto conversacional.
 
-Es relevante ahora por ser un ejemplo temprano y publico de modelo recurrente con pesos FP8 cargable con Transformers estandar (`trust_remote_code=False`), lo que facilita reproducir y auditar la receta de entrenamiento. No obstante, se trata de un checkpoint de investigacion sin licencia declarada ni evaluaciones publicadas, por lo que su uso en produccion no esta recomendado sin validacion propia.
+Se trata de un lanzamiento de investigación con muy baja tracción (323 descargas y 1 me gusta), sin licencia ni idiomas declarados en los metadatos del Hub y sin resultados de benchmarks publicados en la información disponible. El tamaño del repositorio (129,7 GB) es muy superior al esperado para 1.158 millones de parámetros, lo que sugiere que contiene múltiples artefactos o precisiones además de los pesos FP8.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer recurrente con bloques intermedios compartidos (un solo pase); tag `dory`; proyecciones de bloque en FP8 |
-| Parametros totales | 1.158.184.960 (1,16B) |
-| Parametros activos | No aplica (no es MoE); los bloques intermedios se comparten entre pasos |
-| Longitud de contexto | No disponible (el entrenamiento cubre 45.000 millones de posiciones de curriculum; no se especifica la ventana de inferencia) |
-| Tipos de cuantizacion | FP8 en proyecciones de bloque (preentrenamiento en precision mixta); no se listan formatos GGUF o int4/int8 |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (cargable con Transformers estandar, `trust_remote_code=False`) |
-
-Datos adicionales del Hub: tokenizador SW64K, pipeline `text-generation`, tags `conversational`, `endpoints_compatible` y `region:us`. Checkpoint en el paso 17.298 tras 9.050.277.192 posiciones de entrada.
+| Arquitectura | Transformer recurrente "Dory" con bloques intermedios compartidos y un solo bucle (loop1); proyecciones por bloques en FP8 |
+| Parametros totales | 1.158.184.960 (según metadatos de pesos completos del Hub); la model card indica "1.16B" |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (la model card menciona un currículo de entrenamiento de 45B posiciones, no una ventana de contexto de inferencia) |
+| Tipos de cuantizacion | FP8 (proyecciones por bloques en FP8, según la model card); no se detallan otras cuantizaciones |
+| Idiomas soportados | no disponible (sin idiomas declarados en los metadatos) |
+| Licencia | no disponible (no aparece en metadatos ni en la model card) |
+| Formato de pesos | safetensors (librería transformers) |
+| Tokenizador | SW64K |
+| Checkpoint | paso 044000, 23.034.616.725 posiciones de entrada |
+| Biblioteca de carga | Transformers con soporte Dory estándar, `trust_remote_code=False` |
+| Tamaño del repositorio | 129,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer recurrente de la familia Dory: los bloques intermedios se comparten y se recorren en un unico pase ("one pass through the shared middle blocks"), en lugar de apilar capas independientes. El checkpoint parte de la continuacion one-loop del modelo `alea-dory-1b-phase0-one-loop-replay` y llega al paso 17.298. Las proyecciones de bloque se convierten a FP8 a partir de ese paso; los pasos posteriores se entrenan en precision mixta, y los pesos guardados cargan directamente con Transformers estandar.
+La arquitectura es un transformer recurrente de la familia "Dory": los bloques intermedios se comparten y se recorren en una única pasada (loop1). El modelo parte del checkpoint de continuación de una pasada del experimento "opening replay" del autor. La model card indica que el paso 17298 precede al cambio a proyecciones por bloques en FP8 y que los pasos posteriores usan precisión mixta durante el entrenamiento. Los pesos guardados cargan con Transformers ordinario usando el soporte Dory estándar, sin código remoto.
 
-El entrenamiento sigue un curriculum de 45.000 millones de posiciones con el tokenizador SW64K. La mezcla de datos incluye material fundacional, texto natural y ejemplos de tareas, con response masking en los casos especificados. El repositorio incluye un fichero `training_progress.json` con el manifiesto de datos y los hiperparametros de entrenamiento. No se documenta en la model card el uso de RLHF, DPO u otras tecnicas de alineacion, ni el numero exacto de tokens de cada componente del dataset.
+El entrenamiento emplea el tokenizador SW64K y un currículo de 45B posiciones. La mezcla de datos incluye material fundacional, texto natural y ejemplos de tareas, con enmascarado de respuesta donde se especifica. El checkpoint publicado es el paso 044000, acumulando 23.034.616.725 posiciones de entrada. Los detalles del manifiesto de datos y de la configuración de entrenamiento se remiten al archivo `training_progress.json` incluido en el repositorio. No se documenta en la información disponible el uso de RLHF, DPO ni otras etapas de alineación posteriores.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo conversacional (tag `conversational` en el Hub).
-- Aprendizaje con ejemplos de tareas y response masking, orientado a seguir instrucciones sencillas.
-- Compatibilidad con el pipeline `text-generation` de Transformers y con endpoints compatibles (`endpoints_compatible`).
-- Carga con `trust_remote_code=False`, sin codigo remoto personalizado.
-- No se documentan capacidades de razonamiento extendido, codigo, matematicas, vision, audio, tool calling ni agentes multi-paso.
-- No se documentan capacidades multilingues ni lista de idiomas soportados.
+- Generación de texto en modo conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Investigación de arquitecturas recurrentes: permite estudiar el efecto de compartir bloques intermedios con un solo bucle.
+- Formato de pesos FP8 por bloques para proyecciones, con carga estándar en Transformers.
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- Capacidad multilingüe, visión, audio, tool calling, function calling y modo "thinking": no disponible en la información proporcionada.
+- Etiquetas think: la model card no las menciona.
 
 ## Casos de uso
 
-- Investigacion sobre modelos recurrentes: usar el checkpoint para reproducir y comparar el comportamiento de bloques compartidos frente a transformers apilados de tamano similar, cargandolo con Transformers estandar y sin codigo remoto.
-- Estudio de cuantizacion FP8 en inferencia: evaluar la degradacion de calidad al convertir las proyecciones de bloque a FP8 y medir el ahorro de memoria frente a pesos en BF16.
-- Experimentos academicos de curriculum de entrenamiento: el fichero `training_progress.json` y el hito de 9.050.277.192 posiciones permiten analizar el efecto del curriculum de 45B posiciones y del response masking.
-- Base para fine-tuning ligero en tareas concretas: al ser un modelo de 1,16B y 4,6 GB, cabe en una GPU consumer y sirve de punto de partida para LoRA sobre dominios especificos (clasificacion, extraccion de entidades, resumen).
-- Evaluacion de tokenizadores no estandar: permite medir la eficiencia de compresion del tokenizador SW64K frente a tokenizadores BPE convencionales sobre corpus propios.
-- Demostraciones internas de generacion de texto: prototipos en local con llama.cpp o Transformers para pruebas de concepto, siempre que se valide antes la licencia y la calidad.
+- Investigación en arquitecturas recurrentes: el modelo sirve como punto de partida reproducible para estudiar si compartir bloques intermedios en un solo bucle mantiene calidad frente a transformers de tamaño comparable. Se cargaría con Transformers y el soporte Dory, usando `trust_remote_code=False`.
+- Experimentos de bajo presupuesto de parámetros: con 1,16B parámetros totales es viable entrenar variantes o continuar el ajuste fino con recursos limitados, siempre que se respete la licencia (no disponible) antes de reutilizarlo.
+- Evaluación de tokenizadores de vocabulario amplio: el tokenizador SW64K ofrece un punto de comparación para medir impacto en eficiencia y compresión de texto frente a vocabularios más pequeños.
+- Prototipos de generación conversacional en investigación: el pipeline `text-generation` con etiqueta `conversational` permite integrarlo en demos de diálogo para validar coherencia de un modelo entrenado con currículo largo.
+- Estudio de currículos de 45B posiciones: el checkpoint del paso 044000 con 23.034.616.725 posiciones de entrada se puede analizar frente a pasos anteriores para trazar la evolución del aprendizaje durante el currículo.
+- Análisis de cuantización FP8 por bloques: las proyecciones en FP8 permiten comparar degradación frente a precisión mixta y medir si la calidad se mantiene en el paso 17298 y posteriores.
+- Uso residual en entornos de endpoints compatibles: la etiqueta `endpoints_compatible` habilita desplegarlo detrás de una API compatible para pruebas internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos FP8 ocupan aproximadamente 1,16 GB en disco; en memoria, con overhead de activaciones y cache KV, se estima un rango de 2 a 4 GB en FP8. El repositorio completo pesa 4,6 GB.
-- GPU recomendadas: cualquier GPU con soporte FP8 (H100, L40S, A100 con kernels compatibles). En GPU consumer, las series RTX 40 y superiores soportan FP8 a traves de librerias de inferencia; en RTX 30 o anteriores habria que usar los pesos en BF16/FP16.
-- Cabe en GPU consumer: si, un modelo de 1,16B con pesos extraidos del repo de 4,6 GB es apto para RTX 4090, RTX 4080 y tarjetas con 8 GB o mas, siempre que se cargue el checkpoint completo.
-- Opciones de despliegue: Transformers (via indicada en la model card), endpoints compatibles de Hugging Face; vLLM, TGI, llama.cpp u Ollama no estan documentados para esta arquitectura recurrente y requeriran conversion o soporte especifico del tag `dory`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 1.158 millones de parámetros en FP16 se situaría aproximadamente en torno a 2,3 GB de pesos, y en FP8 alrededor de 1,2 GB (cálculo indicativo a partir del número de parámetros, no publicado por el autor).
+- GPU recomendadas: no disponibles en la información proporcionada.
+- ¿Cabe en GPU de consumo?: por tamaño de parámetros sería compatible con GPUs de consumo, aunque no hay especificación oficial del autor.
+- Formato de pesos: safetensors, cargable con Transformers y `trust_remote_code=False`.
+- Opciones de despliegue: Transformers estándar. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible.
+- Repositorio: 129,7 GB, por lo que conviene prever espacio en disco y descarga selectiva de artefactos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ALEA Dory 1.16B (este) | 1,16B | No disponible | No disponible | Hub HF, research preview |
-| ALEA Dory 1.16B phase0 one-loop replay | 1,16B (estimado por la familia) | No disponible | No disponible | Hub HF |
-| Transformers de ~1B convencionales (p. ej. familias de 1B abiertas) | ~1B | Variable | Variable | Amplia |
+No hay en la información proporcionada modelos comparables identificados. A continuación se presenta una tabla orientativa con datos exclusivamente del modelo descrito y columnas de comparación marcadas como no disponibles.
 
-La comparativa con alternativas no recurrentes no es posible con datos publicados en la informacion proporcionada: no hay benchmarks ni ficha de licencia del modelo, y el autor no publica comparaciones frente a terceros. La unica referencia directa es el checkpoint previo de la misma familia, `alea-dory-1b-phase0-one-loop-replay`, del que este modelo es continuacion one-loop.
+| Modelo | Parametros totales | Contexto | Benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Alea Dory 1.16B (alea-dory-1b-45b-loop1-fp8) | 1.158.184.960 | no disponible | no publicados | no disponible | Hugging Face, 323 descargas, 1 me gusta |
+| Alternativa 1 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativa 2 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no hay permiso explicito para uso comercial; debe consultarse con el autor antes de cualquier despliegue productivo.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en MMLU, HumanEval, GSM8K ni tareas similares.
-- Checkpoint de investigacion: es una research preview en el paso 17.298, no un modelo final; su comportamiento puede cambiar en iteraciones posteriores.
-- Idiomas no disponibles: no se declara que idiomas cubre; la mezcla de datos no se detalla.
-- Arquitectura recurrente: la adopcion en stacks de inferencia (vLLM, llama.cpp, Ollama) no esta garantizada y puede requerir implementacion propia del bloque compartido.
-- Riesgo de alucinacion: al no haber documentado alineacion (RLHF/DPO), no hay control de calidad verificado de las respuestas.
-- Sesgos: no hay informacion sobre composicion del dataset ni analisis de sesgos; no se ha documentado evaluacion de seguridad.
-- Precaucion de licencia y FP8: los pesos se guardan en FP8 en proyecciones de bloque; la precision efectiva de la inferencia puede diferir de la reportada en entrenamiento.
+- Licencia no declarada: no se especifica licencia en los metadatos ni en la model card, lo que impide determinar derechos de uso comercial; conviene contactar con el autor antes de cualquier despliegue.
+- Idiomas no declarados: no hay soporte idiomático documentado.
+- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de 1,16B parámetros en fase de investigación, es esperable una fiabilidad limitada, pero no hay datos publicados.
+- Es una vista previa de investigación (step 044000 de un currículo de 45B posiciones), no un modelo final.
+- Contexto de inferencia no especificado: la mención a 45B posiciones se refiere al currículo de entrenamiento, no a la ventana de contexto.
+- Sesgos conocidos: no documentados.
+- Compatibilidad: requiere soporte Dory en Transformers; la carga debe hacerse con `trust_remote_code=False`, lo que exige una versión de Transformers que soporte la arquitectura.
+- Tamaño del repositorio elevado (129,7 GB) para 1,16B parámetros: verificar qué artefactos se descargan.
+- Sin benchmarks publicados, no es posible validar la calidad frente a transformers convencionales de tamaño comparable.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/alea-institute/alea-dory-1b-45b-loop1-fp8
-- Checkpoint previo de la familia (referenciado en la model card): https://huggingface.co/alea-institute/alea-dory-1b-phase0-one-loop-replay
-- Resultados de busqueda web no relacionados (descartados): aleaoffice.com, mathalea.fr, aleaonline.com, alea.univ-lille.fr.
+- Modelo en Hugging Face: https://huggingface.co/alea-institute/alea-dory-1b-45b-loop1-fp8
+- Checkpoint de partida citado en la model card: https://huggingface.co/alea-institute/alea-dory-1b-phase0-one-loop-replay
+- Resultados de búsqueda web: sin relaciones con el modelo. Los dominios devueltos (aleaoffice.com, mathalea.fr, aleaonline.com) pertenecen a muebles de oficina, ejercicios de matemáticas y un juego, respectivamente, y no guardan relación con alea-institute.

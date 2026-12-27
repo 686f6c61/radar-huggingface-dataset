@@ -2,107 +2,127 @@
 
 ## Resumen
 
-Ministral 3 14B Instruct 2512 es un modelo de generacion de texto de 14.000 millones de parametros desarrollado por Mistral AI, distribuido en formato GGUF y orientado a instrucciones, razonamiento y uso de herramientas. Esta ficha concreta, `Kawlyn/ministral-3-14b-q4_k_m-loom`, no contiene pesos nuevos: es un paquete de codigo `.loom` y metadatos (`model.json`) que adapta el checkpoint oficial `Ministral-3-14B-Instruct-2512-Q4_K_M.gguf` al runtime AMD Loom (`hrx-loom 0.3.0`), pensado para la GPU Radeon RX 9070 XT (`gfx1201`, 16 GB de VRAM), de arquitectura RDNA 4.
+Kawlyn/ministral-3-14b-q4_k_m-loom es un paquete fuente de inferencia personalizado para AMD Loom (versión `hrx-loom 0.3.0`) construido sobre el checkpoint GGUF cuantizado `Q4_K_M` de Mistral AI `Ministral-3-14B-Instruct-2512`. No es un modelo nuevo: empaqueta pesos, tokenizador y controladores de chat/herramientas en formato `.loom` + `model.json`, con soporte completo de la arquitectura `mistral3` (RoPE interleaved, escalado YaRN `factor=16.0` sobre `orig_ctx=16384`, `attention.temperature_scale=0.1`).
 
-El paquete resuelve un problema de despliegue muy concreto: ejecutar el modelo cuantizado Q4_K_M (8,24 GB de pesos) de forma nativa sobre una GPU AMD consumer, con soporte completo de los detalles tecnicos de Mistral 3 (RoPE intercalado con normalizacion, escalado YaRN con factor 16 y origen de contexto 16384, y el factor `attention.temperature_scale` de 0,1) sin pasar por `llama.cpp`. Incluye ademas un controlador propio de chat y herramientas (`mistral3.loom`) que implementa el formato de prompt y llamadas a funciones de Mistral.
+Está optimizado específicamente para la AMD Radeon RX 9070 XT (`gfx1201`, 16 GB VRAM, RDNA4), con un preset `chat-16gb` que fija `context_capacity: 32768`, `rows: 4`, `prefill_capacity: 1024` y `max_tokens: 4096`. Su relevancia radica en que ofrece una alternativa nativa a `llama.cpp` ROCm en hardware AMD consumer, con ganancias medidas de hasta 2,30× en carga, 1,81× en TTFT corto y ~19% en throughput de decodificación.
 
-Su relevancia es practica: el autor publica comparativas frente a `llama.cpp` ROCm `b12973` sobre la misma RX 9070 XT, con mejoras de hasta 2,3x en tiempo de carga, 1,81x en el primer token y un 19,1% mas de velocidad de decodificacion en el preset `chat-16gb` (contexto de 32768 tokens, 4 filas, prefill de 1024 y 4096 tokens maximos de salida).
+Los pesos no se duplican en el repositorio: se descargan automáticamente desde el upstream fijado por SHA-256. Los ficheros `.loom` son MIT; los pesos mantienen la licencia upstream de Mistral (Apache-2.0 según indica la model card, aunque el campo `license` del repo figura como `mit`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Mistral 3, tipo `mistral3` en el runtime Loom) |
-| Parametros totales | 14B (segun el nombre del checkpoint y el modelo base) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32768 tokens en el preset `chat-16gb` (`context_capacity: 32768`); el checkpoint declara `orig_ctx=16384` con escalado YaRN factor 16,0 |
-| Tipos de cuantizacion | Q4_K_M (unico paquete publicado: `Ministral-3-14B-Instruct-2512-Q4_K_M.gguf`, 8.239.593.024 bytes) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT para los archivos `.loom` del paquete; los pesos mantienen la licencia upstream del checkpoint de Mistral |
-| Formato de pesos | GGUF (descargados desde el repo oficial; el repo `.loom` no duplica los pesos) |
+| Arquitectura | Mistral 3 (transformer denso, con RoPE interleaved, YaRN scaling y attention temperature scale) |
+| Parametros totales | 14B (según nombre del modelo base `Ministral-3-14B-Instruct-2512`) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens en el preset `chat-16gb` (capacidad configurada); `orig_ctx=16384` con YaRN `factor=16.0` |
+| Tipos de cuantizacion | `Q4_K_M` (GGUF); el paquete no redistribuye otros formatos |
+| Idiomas soportados | No disponible en la información proporcionada |
+| Licencia | Paquete `.loom`: MIT. Pesos upstream: Apache-2.0 según la model card (campo `license` del repo: `mit`) |
+| Formato de pesos | GGUF (`Ministral-3-14B-Instruct-2512-Q4_K_M.gguf`, 8.239.593.024 bytes), empaquetado como `.loom` + `model.json` |
+| Libreria | `hrx-loom` (0.3.0) |
+| Pipeline | text-generation |
+| Modelo base | `mistralai/Ministral-3-14B-Instruct-2512-GGUF` @ `74fac473c43357d7fb2671713608183cc72496d0` |
+| Tokenizador | `mistralai/Ministral-3-14B-Instruct-2512` @ `d5c22c88d8d86ab6a1eb7a0a804720a111810dee` (`tokenizer.json`, 8.155.450 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de la familia Mistral 3, no un modelo MoE ni un hibrido SSM. Sobre el checkpoint GGUF Q4_K_M, el paquete Loom implementa los tres elementos propios de Mistral 3 que un runtime generico no cubre por defecto: RoPE con disposicion intercalada y normalizacion (`norm`), escalado de contexto YaRN con `factor=16.0` y `orig_ctx=16384`, y el termino de escalado de temperatura de atencion con `attention.temperature_scale=0.1`, aplicado como `Q *= log(floor(pos / 16384) + 1) * 0.1 + 1` para posiciones que superan el umbral de 16384 tokens. Ademas aporta un controlador de chat y herramientas spec-compliant con el formato de Mistral: etiquetas `[SYSTEM_PROMPT]`, `[INST]`, `[AVAILABLE_TOOLS]`, `[TOOL_CALLS]<nombre>[ARGS]<json>` y `[TOOL_RESULTS]`.
+El paquete no entrena un modelo propio: envuelve el checkpoint GGUF `Q4_K_M` de `Ministral-3-14B-Instruct-2512` en el formato de ejecución de `hrx-loom`. La model card declara soporte completo de la arquitectura `mistral3`, incluyendo RoPE interleaved con normalización (`norm`), escalado de contexto YaRN con `factor=16.0` y `orig_ctx=16384`, y escalado de temperatura en atención (`attention.temperature_scale=0.1`) que aplica `Q *= log(floor(pos / 16384) + 1) * 0.1 + 1` cuando la posición supera el umbral de 16.384 tokens.
 
-No hay datos de entrenamiento propios en esta ficha: no se describe el numero de tokens, la composicion del dataset ni si hubo RLHF, DPO o ajuste por refuerzo, porque el contribuyente solo publica el empaquetado. Si se documentan los orígenes fijados por hash: el repo GGUF `mistralai/Ministral-3-14B-Instruct-2512-GGUF` en el commit `74fac473c43357d7fb2671713608183cc72496d0` (pesos con SHA-256 `824e0f33...cc613`) y el tokenizer de `mistralai/Ministral-3-14B-Instruct-2512` en el commit `d5c22c88d8d86ab6a1eb7a0a804720a111810dee` (`tokenizer.json` de 8.155.450 bytes, SHA-256 `e71ef163...49fdf`).
+El paquete incluye un controlador personalizado `mistral3.loom` para chat y uso de herramientas con los tokens de formato Mistral (`[SYSTEM_PROMPT]`, `[AVAILABLE_TOOLS]`, `[INST]`, `[TOOL_CALLS]`, `[ARGS]`, `[TOOL_RESULTS]`). No se detallan en la información disponible los datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF/DPO, ya que corresponden al modelo base de Mistral AI y no se documentan en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto en espanol e ingles, con soporte multilingue del modelo base (los idiomas concretos no estan listados en la ficha).
-- Modo instructivo: el modelo responde a instrucciones siguiendo el formato de chat de Mistral implementado en `mistral3.loom`.
-- Tool calling / function calling: el controlador serializa y parsea `[TOOL_CALLS]<nombre>[ARGS]<json>` y `[TOOL_RESULTS]`; la validacion E2E del paquete incluye una llamada real a `get_weather`.
-- Conversaciones multi-turno: validado con un turno adicional (`'Teal.'`) en Lemonade Server.
-- Streaming SSE: validado con 30,5 ms de TTFT y 66,6 tokens/s.
-- Contexto largo: admision de prompt de 32.458 tokens con HTTP 200, rechazo HTTP 400 por encima del limite y recuperacion correcta (`"Paris."`).
-- Sin modo de razonamiento explicito: la ficha indica que no hace falta ningun interruptor de "thinking mode".
-- Generacion de codigo: la comparativa mide decodificacion en tareas de codigo (66,0 tokens/s en Loom).
+- Generación de texto en el marco de un modelo Instruct de Mistral AI (razonamiento, redacción, respuestas conversacionales).
+- Chat multi-turno con formato de plantilla Mistral (`[INST]`, `[SYSTEM_PROMPT]`).
+- Tool calling / function calling mediante el controlador `mistral3.loom` (validado con la llamada de ejemplo `get_weather`).
+- Soporte de contexto extendido hasta 32.768 tokens (validado: prompt de 32.458 tokens devuelve HTTP 200; por encima del límite devuelve HTTP 400).
+- Streaming SSE a través de Lemonade Server (medido 30,5 ms TTFT y 66,6 tok/s en el test end-to-end).
+- Ejecución en GPU AMD RDNA4 vía `amdgpu://` (RX 9070 XT, `gfx1201`).
+- Sin modo de razonamiento (thinking) conmutable; la model card indica explícitamente «No thinking mode toggle needed».
+- Capacidades multimodales: no disponibles en esta información.
+- Idiomas soportados específicos: no disponibles en esta información.
 
 ## Casos de uso
 
-- Asistente de codigo en local sobre estacion de trabajo AMD: sirviendo el modelo con `loom-serve` en `127.0.0.1:8080` y 8 workers, un desarrollador con RX 9070 XT obtiene 66 tokens/s de decodificacion en tareas de codigo y 3.904 tokens/s de prefill en contexto de 1k, suficiente para autocompletado y explicacion de fragmentos sin salir de la maquina.
-- Agente con llamadas a herramientas: el controlador implementa el protocolo `[TOOL_CALLS]`/`[TOOL_RESULTS]`, de modo que un orquestador puede encadenar busquedas, consultas de API y calculos en varios pasos dentro de una misma conversacion.
-- Analisis de documentos largos: con 32.768 tokens de contexto y YaRN factor 16, el modelo admite cargas de documentos tecnicos de unas 25.000 palabras, con admision verificada de prompts de 32.458 tokens.
-- Servidor de chat integrado en Lemonade: `lemonade pull Kawlyn/ministral-3-14b-q4_k_m-loom` desciende el paquete y los pesos, y el preset `chat-16gb` fija contexto, filas de batching y limite de salida sin configuracion adicional.
-- Evaluacion de inferencia AMD RDNA 4: el paquete incluye 77 pruebas de kernel sobre `gfx1201` (47/47 kernels lanzados, incluyendo `qk_rope` y `qk_rope_attn_temp`), lo que lo convierte en banco de pruebas para validar paridad de kernel frente a ROCm.
-- Prototipado de agentes en entornos sin GPU NVIDIA: los 14B en Q4_K_M caben en 16 GB de VRAM, permitiendo levantar un endpoint compatible con OpenAI (`loom-serve --listen`) en hardware consumer AMD.
+- Servicio de chat local en GPU AMD consumer: desplegar un modelo Instruct de 14B en una RX 9070 XT de 16 GB con `loom-serve`, obteniendo 66 tok/s de decodificación y ~30 ms de TTFT en streaming.
+- Asistentes con tool calling sobre datos locales: aprovechar el controlador `mistral3.loom` para integrar llamadas a funciones (`[TOOL_CALLS]<name>[ARGS]<json>`) en agentes que consultan APIs internas sin salir del entorno local.
+- Procesado de documentos largos de hasta 32k tokens: usar el preset `chat-16gb` para resumir, extraer información o responder preguntas sobre informes técnicos que no caben en ventanas de 4k–8k.
+- Evaluación y benchmarking de kernels AMD: emplear el paquete como caso de referencia validado (77/77 tests de kernel en `gfx1201`) para medir rendimiento frente a `llama.cpp` ROCm en el mismo hardware.
+- Prototipado de pipelines de generación de código: con 66 tok/s en decodificación y paridad exacta frente a `llama.cpp` en modo greedy, es adecuado para autocompletado y generación asistida en entornos de desarrollo.
+- Integración vía Lemonade Server: `lemonade pull Kawlyn/ministral-3-14b-q4_k_m-loom` permite servir el modelo por HTTP/SSE y conectarlo a clientes estándar compatibles con la API de chat.
+- Despliegue en sistemas híbridos iGPU + dGPU: selección explícita de la GPU AMD mediante `HAL_AMD_GPU_ASSIGNMENT=linux_device:226:128`, útil en portátiles y workstations con dos dispositivos render.
 
 ## Benchmarks y rendimiento
 
-Comparativa publicada por el autor frente a `llama.cpp` ROCm `b12973` sobre la misma RX 9070 XT (16 GB) con el preset `chat-16gb`:
+Rendimiento comparado frente a `llama.cpp` ROCm `b12973` en RX 9070 XT (`gfx1201-16gb`), preset `chat-16gb`:
 
-| Metrica | Loom (`chat-16gb`) | `llama.cpp` ROCm `b12973` | Diferencia |
+| Metric | Loom (`chat-16gb`) | `llama.cpp` ROCm `b12973` | Diferencia |
 |---|---:|---:|---:|
-| Tiempo de carga | 2,03 s | 4,67 s | 2,30x mas rapido (-56,5%) |
-| TTFT corto | 25,7 ms | 46,5 ms | 1,81x menor (-44,7%) |
-| Decodificacion, ensayo (tok/s) | 66,1 | 55,5 | +19,1% |
-| Decodificacion, codigo (tok/s) | 66,0 | 55,7 | +18,5% |
-| Prefill 1k (tok/s) | 3.904,5 (TTFT 260 ms) | 3.793,8 (TTFT 408 ms) | TTFT 1,57x menor |
-| 2k decodificacion / prefill | 61,4 / 3.905,3 | 53,7 / 2.778,4 | +14,3% / 1,41x |
-| Prefill 8k (tok/s) | 3.465,4 | 2.516,1 | 1,38x mas rapido |
-| 8k decodificacion / prefill | 55,6 / 3.895,7 | 49,2 / 2.260,5 | +13,0% / 1,72x |
+| Load time | 2,03 s | 4,67 s | 2,30× más rápido (−56,5%) |
+| Short TTFT | 25,7 ms | 46,5 ms | 1,81× menor (−44,7%) |
+| Essay decode (tok/s) | 66,1 | 55,5 | +19,1% |
+| Code decode (tok/s) | 66,0 | 55,7 | +18,5% |
+| 1k prefill (tok/s) | 3.904,5 (260 ms TTFT) | 3.793,8 (408 ms TTFT) | 1,57× menor TTFT |
+| 2k decode / prefill | 61,4 / 3.905,3 | 53,7 / 2.778,4 | +14,3% / 1,41× |
+| 8k prefill (tok/s) | 3.465,4 | 2.516,1 | 1,38× |
+| 8k decode / prefill | 55,6 / 3.895,7 | 49,2 / 2.260,5 | +13,0% / 1,72× |
 
-Nota del autor: `llama.cpp` antepuso el prompt de sistema Jinja por defecto de 533 tokens (cacheado entre prompts cortos), lo que infla su prefill corto en tok/s respecto al TTFT bruto.
+Nota de la model card: `llama.cpp` anteponía un system prompt Jinja por defecto de 533 tokens (cacheado entre prompts cortos), lo que infla su prefill tok/s relativo frente al TTFT bruto.
 
-Validaciones adicionales: paridad codiciosa exacta frente a `llama.cpp` ROCm en dos prompts comparando el mismo system prompt (`essay`, 608/608 caracteres; `p17k`, 17.525 tokens, 463/463 caracteres, por encima del umbral de 16.384 de `attn_temp_scale`). Pruebas de kernel en `gfx1201`: 77/77 superadas.
+Validación adicional reportada:
+
+- Tests unitarios de kernel en `gfx1201`: 77/77 aprobados (47/47 kernels lanzados cubiertos, incluidos `qk_rope` y `qk_rope_attn_temp`).
+- Admisión a contexto completo (`ctx=32768, rows=4`): prompt de 32.458 tokens → HTTP 200; por encima del límite → HTTP 400; recuperación de cordura `"Paris."`.
+- Paridad greedy con el mismo system prompt frente a `llama.cpp` ROCm `b12973`: `essay` (pt=21) exacto 608/608 caracteres; `p17k` (pt=17525, superando el umbral de 16.384 de `attn_temp_scale`) exacto 463/463 caracteres.
+- Lemonade Server E2E: chat en frío (`'Paris.'`), stream SSE (30,5 ms TTFT / 66,6 tok/s), tool call `get_weather` y multi-turno (`'Teal.'`) superados.
+
+No se han publicado resultados de benchmarks de calidad del modelo base (MMLU, HumanEval, GSM8K) en la información proporcionada.
 
 ## Requisitos de hardware
 
-- GPU objetivo: AMD Radeon RX 9070 XT (`gfx1201`, RDNA 4), 16 GB de VRAM. El paquete esta construido y validado para ese dispositivo concretamente.
-- Presupuesto de memoria configurado: `--memory_bytes=15000000000` (15 GB), con `--state_slab_bytes=4mib` y `--weight_slab_bytes=64mib`. Los pesos Q4_K_M ocupan 8.239.593.024 bytes (8,24 GB).
-- Sistemas con iGPU + dGPU AMD: es necesario fijar `HAL_AMD_GPU_ASSIGNMENT=linux_device:<mayor>:<menor>` tras comprobar que `/dev/dri/renderD*` corresponde a la RX 9070 XT; se omite si la RX 9070 XT es la unica GPU AMD.
-- No hay datos de requisitos para NVIDIA ni para otras AMD (no disponible); el paquete es especifico de `gfx1201`.
-- Opciones de despliegue documentadas: Lemonade Server (`lemonade pull`) y Loom autonomo (`pip install "hrx-loom[hf]==0.3.0"`, `loom-fetch huggingface:Kawlyn/ministral-3-14b-q4_k_m-loom:chat-16gb`, `loom-serve --listen=127.0.0.1:8080 --workers=8`). `vLLM`, `Ollama` y `TGI` no estan soportados ni mencionados.
-- Rendimiento publicado: 66,1 tok/s de decodificacion en ensayo, 66,0 tok/s en codigo, 3.904,5 tok/s de prefill a 1k y 3.465,4 tok/s a 8k; TTFT de 25,7 ms en prompts cortos y 260 ms a 1k.
-- Presets: `chat-16gb` con `context_capacity: 32768`, `rows: 4`, `prefill_capacity: 1024` y `max_tokens: 4096`.
+- VRAM estimada para inferencia: ~8,2 GB de pesos `Q4_K_M`; el preset reserva `--memory_bytes=15000000000` (~15 GB) sobre la GPU de 16 GB.
+- GPU objetivo: AMD Radeon RX 9070 XT (`gfx1201`, RDNA4, 16 GB VRAM), validada con `rows: 4`, `prefill_capacity: 1024`, `context_capacity: 32768` y `max_tokens: 4096`.
+- Compatibilidad con otras GPU: no disponible en la información proporcionada; la model card solo documenta la RX 9070 XT y menciona comparativas con multi-GPU / iGPU en el dashboard externo.
+- En consumer GPU: sí, en RX 9070 XT de 16 GB con el preset `chat-16gb`. No se documenta comportamiento en GPUs de 8 GB ni en NVIDIA.
+- Opciones de despliegue:
+  - Lemonade Server: `lemonade pull Kawlyn/ministral-3-14b-q4_k_m-loom`.
+  - Standalone Loom: `pip install "hrx-loom[hf]==0.3.0"`, seguido de `loom-fetch` y `loom-serve` con flags `--device='amdgpu://?completion_spin_ns=4294967295'`, `--memory_bytes=15000000000`, `--state_slab_bytes=4mib`, `--weight_slab_bytes=64mib`, `--workers=8`.
+  - En sistemas híbridos iGPU + dGPU: fijar `HAL_AMD_GPU_ASSIGNMENT=linux_device:226:128` tras verificar el `renderD*` correspondiente.
+- Latencia y throughput medidos: TTFT corto 25,7 ms; decodificación 66,1 tok/s (ensayo) y 66,0 tok/s (código); prefill 3.904,5 tok/s a 1k y 3.465,4 tok/s a 8k; carga 2,03 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento disponible | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ministral 3 14B Instruct 2512 (Kawlyn, Loom) | 14B densos | 32.768 en `chat-16gb` | 66,0 tok/s decodificacion y 3.904 tok/s prefill en RX 9070 XT | MIT (paquete) / upstream para pesos | HF, Lemonade, `loom-serve` |
-| Ministral 3 14B Instruct 2512 (`llama.cpp` ROCm `b12973`) | 14B densos | configurable | 55,7 tok/s decodificacion y 3.793 tok/s prefill en la misma GPU | upstream | GGUF + `llama.cpp` |
-| Ministral 3 14B Instruct 2512 (checkpoint GGUF oficial) | 14B densos | segun runtime | no disponible | upstream (Mistral) | `mistralai/...` en HF |
+| Aspecto | Este paquete (Loom Q4_K_M) | Ministral-3-14B-Instruct-2512 GGUF upstream | `llama.cpp` ROCm b12973 sobre el mismo GGUF |
+|---|---|---|---|
+| Formato | `.loom` + `model.json` (referencia al GGUF) | GGUF directo | GGUF cargado con `llama.cpp` |
+| Parámetros | 14B (base) | 14B | 14B |
+| Contexto | 32.768 (preset `chat-16gb`) | Según GGUF + configuración de sampler | Según configuración; medido hasta 8k en la tabla |
+| Throughput decodificación | 66,1 tok/s (essay) | No disponible | 55,5 tok/s (essay) |
+| TTFT corto | 25,7 ms | No disponible | 46,5 ms |
+| Licencia | MIT (paquete) + Apache-2.0 (pesos) | Apache-2.0 (model card) | Depende del GGUF |
+| Plataforma | AMD RDNA4 (`gfx1201`) | Multiplataforma (según soporte GGUF) | Multiplataforma vía llama.cpp |
+| Instalación | `lemonade pull` o `loom-fetch`/`loom-serve` | Descarga directa del GGUF | Descarga directa + binario `llama.cpp` |
 
-No se dispone de comparativas con otras familias (Llama, Qwen o Gemma) en la informacion proporcionada.
+No se dispone de comparativas frente a otros modelos de 14B (Qwen, Llama, etc.) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete esta validado exclusivamente sobre AMD Radeon RX 9070 XT (`gfx1201`, RDNA 4); su uso en otras GPUs AMD o en NVIDIA no esta documentado.
-- Los archivos `.loom` son codigo bajo MIT, pero los pesos provienen del checkpoint de Mistral y quedan sujetos a sus terminos upstream (la ficha cita Apache-2.0 en unas lineas y Mistral en otras; conviene verificar los terminos exactos del repo base antes de uso comercial).
-- No se publican datos sobre idiomas soportados, sesgos, tasas de alucinacion ni evaluaciones de seguridad; el modelo base es un instructivo de 14B y comparte los riesgos generales de la familia.
-- La cuantizacion es unica: Q4_K_M. No hay versiones Q5, Q6 ni de mayor precision en este repo, por lo que la perdida de calidad frente al modelo en BF16/FP16 no esta medida aqui.
-- La longitud de contexto de 32.768 depende del preset `chat-16gb` y del escalado YaRN declarado; el modelo declara `orig_ctx=16384`, y el escalado de temperatura de atencion solo es recomputable por el runtime `hrx-loom`, no por terceros sin reimplementarlo.
-- La comparativa con `llama.cpp` proviene del autor del paquete y no es una evaluacion independiente; ademas, el propio autor aclara que la cifra de prefill corto de `llama.cpp` esta afectada por el prompt de sistema Jinja de 533 tokens.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta: no existe validacion de terceros.
-- El instalador exige la version `hrx-loom==0.3.0` y el preset `chat-16gb`; cambios de version del runtime pueden invalidar el paquete.
-- La asignacion manual de GPU (`HAL_AMD_GPU_ASSIGNMENT`) es una fuente habitual de fallos en maquinas con iGPU AMD + dGPU.
+- Repositorio muy nuevo y con poca tracción: 29 descargas y 0 likes en el momento de la consulta; validación comunitaria limitada.
+- Los pesos no están incluidos en el repositorio; dependen de la disponibilidad y la integridad del upstream fijado por SHA-256 (`74fac473c43357d7fb2671713608183cc72496d0`). Si ese commit se modifica o desaparece, el paquete no puede resolver los pesos.
+- Licencia ambigua entre campos: el README declara MIT para los `.loom` y Apache-2.0 para los pesos, mientras el campo `license` del repo figura como `mit`. Verificar antes de uso comercial lo que aplique a los pesos upstream de Mistral.
+- Compatibilidad de hardware restringida: validado únicamente en RX 9070 XT (`gfx1201`, 16 GB). El comportamiento en otras GPU AMD, NVIDIA o CPU no está documentado.
+- Requiere `hrx-loom==0.3.0` y la sintaxis de flags `amdgpu://`; en entornos híbridos con iGPU hay que ajustar `HAL_AMD_GPU_ASSIGNMENT` para no cargar el modelo en el dispositivo equivocado.
+- Contexto efectivo limitado a 32.768 tokens en el preset; aunque el modelo base escala con YaRN, no se documenta comportamiento más allá de esa ventana.
+- Idiomas soportados no documentados; posibles sesgos y calidad fuera del inglés no verificados en esta información.
+- Riesgo de alucinación inherente a modelos generativos de 14B; la model card no reporta evaluaciones de seguridad, sesgos ni reducción de alucinaciones.
+- No se documenta modo de razonamiento (thinking) ni evaluación de calidad (MMLU, HumanEval, GSM8K) específica del paquete.
+- La paridad con `llama.cpp` se valida en modo greedy con el mismo system prompt; diferencias de muestreo o de prompt por defecto pueden alterar resultados.
 
 ## Enlaces
 
-- Repo del paquete: https://huggingface.co/Kawlyn/ministral-3-14b-q4_k_m-loom
-- Checkpoint base GGUF: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF
-- Checkpoint base (tokenizer): https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512
-- Runtime Loom: paquete Python `hrx-loom` version 0.3.0 (`pip install "hrx-loom[hf]==0.3.0"`)
-- Lemonade Server: no disponible en la informacion proporcionada
-- Paper, blog o demo oficial: no disponible en la informacion proporcionada
+- Hugging Face del paquete: https://huggingface.co/Kawlyn/ministral-3-14b-q4_k_m-loom
+- Modelo base GGUF: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF
+- Dashboard interactivo RX 9070 XT: https://kawlyn.github.io/rx9070xt-loom-models/
+- Comparativa multi-GPU / iGPU: https://kawlyn.github.io/rx9070xt-loom-models/multi-gpu.html
+- Repositorio GitHub con scripts y metodología: https://github.com/kawlyn/rx9070xt-loom-models

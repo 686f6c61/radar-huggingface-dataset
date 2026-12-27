@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "pimolabs/A.X-4.0-Light-abliterated",
+  "slug": "pimolabs-a-x-4-0-light-abliterated",
+  "author": "pimolabs",
+  "url": "https://huggingface.co/pimolabs/A.X-4.0-Light-abliterated",
+  "created_at": "2026-12-27T13:32:06.000Z",
+  "updated_at": "2026-12-27T14:24:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "abliterated",
+    "uncensored",
+    "research",
+    "refusal-direction",
+    "not-for-all-audiences",
+    "conversational",
+    "arxiv:2406.11717",
+    "base_model:skt/A.X-4.0-Light",
+    "base_model:finetune:skt/A.X-4.0-Light",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7259624960,
+  "parameters_human": "7.26B",
+  "storage_bytes": 14520520927,
+  "storage_human": "14.5 GB",
+  "context_length": null,
+  "base_model": "skt/A.X-4.0-Light",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Trouvez et réservez des vols pas chers – Google Flights",
+      "url": "https://www.google.fr/travel/",
+      "snippet": "Trouvez des vols pas chers vers n'importe quelle destination avec Google Flights. Suivez les prix pour profiter des meilleures offres …Read more"
+    }
+  ]
+}

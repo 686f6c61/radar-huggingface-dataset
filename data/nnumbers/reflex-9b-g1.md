@@ -2,80 +2,81 @@
 
 ## Resumen
 
-Reflex-9B-G1 es un adaptador LoRA de tipo PEFT publicado por el usuario nnumbers sobre el modelo base Qwen/Qwen3.5-9B. Se presenta como un checkpoint de investigación orientado a la toma de decisiones ("decision-model") para agentes y uso de herramientas (tool-use), con pipeline declarado de clasificación de texto. El repositorio ocupa aproximadamente 0,2 GB, lo que es coherente con un adaptador y no con el modelo completo.
+Reflex-9B-G1 es un adaptador LoRA publicado por nnumbers sobre el modelo base Qwen/Qwen3.5-9B, orientado a toma de decisiones, agentes y uso de herramientas (tool-use). Se distribuye como checkpoint de investigación bajo la librería PEFT y con la pipeline declarada de clasificación de texto, lo que sugiere un uso como módulo de decisión dentro de un sistema agéntico mayor en lugar de un modelo generativo generalista.
 
-El modelo es relevante como ejemplo de especialización ligera sobre una familia abierta y muy difundida como es Qwen, permitiendo capacidades de selección de acciones o herramientas sobre el backbone sin reentrenar los 9B parámetros completos. Su acceso está restringido (gated), por lo que el uso en producción o evaluación requiere aceptar previamente las condiciones de la licencia propietaria nnumbers-open-model-license.
+El repositorio ocupa 0,2 GB, coherente con pesos de adaptador LoRA y no con los pesos completos del modelo base de 9B, que el usuario debe descargar y cargar por separado desde Qwen/Qwen3.5-9B. La ficha está etiquetada en inglés, español y portugués, y se publica con una licencia propia, nnumbers-open-model-license, con acceso restringido que exige aceptar condiciones en Hugging Face.
 
-Es un artefacto con cero descargas y cero likes en el momento de la consulta, publicado y actualizado el 24 de diciembre de 2026, por lo que cualquier afirmación sobre calidad queda condicionada a la escasa documentación pública disponible.
+Su relevancia es acotada pero clara: es un ejemplo de adaptación ligera sobre un modelo de 9B para separar la capa de razonamiento y selección de acciones de la capa de generación, un patrón cada vez más habitual en pipelines de agentes. Al tratarse de un checkpoint de investigación con 0 descargas y creado el 24 de diciembre de 2026, debe considerarse experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-9B; arquitectura interna del backbone no detallada |
-| Parametros totales | No disponible (adaptador sobre un modelo base de 9B; rango y módulos del LoRA no disponibles) |
-| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-9B; tamaño exacto del adaptador no disponible |
+| Parametros totales | No disponible (pesos del adaptador); modelo base de 9B según su nombre |
+| Parametros activos | No aplica (no es MoE, según la información disponible) |
+| Longitud de contexto | No disponible (depende del modelo base Qwen3.5-9B) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en), espanol (es), portugues (pt) |
-| Licencia | nnumbers-open-model-license ("other"); acceso restringido (gated) |
-| Formato de pesos | safetensors (libreria peft) |
+| Idiomas soportados | Inglés (en), español (es), portugués (pt) |
+| Licencia | nnumbers-open-model-license (etiqueta "other", acceso restringido) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un adaptador LoRA cargado mediante la librería PEFT sobre el modelo base Qwen/Qwen3.5-9B. La metadata indica que el adaptador se orientó a reflexión y toma de decisiones ("reflex", "decision-model") para escenarios de agentes y tool-use. El tamaño del repositorio (0,2 GB) sugiere que el checkpoint contiene únicamente los tensores del adaptador y no los pesos completos del backbone.
+El modelo es un adaptador LoRA montado sobre Qwen/Qwen3.5-9B. La información disponible no detalla el rango de LoRA, los módulos objetivo, la dimensión de adaptación ni si el adaptador se aplica a todas las capas. Tampoco se especifican los datos de entrenamiento, el número de tokens, la composición del dataset ni si se emplearon técnicas de alineamiento como RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o supervisión de tipo SFT. Tampoco se documenta si se aplicaron optimizaciones como decodificación especulativa o atención lineal. Todo ello debe considerarse no disponible hasta que el autor publique una model card detallada.
+Las etiquetas del repositorio indican los dominios de especialización: "reflex", "decision-model", "agents" y "tool-use". Esto apunta a un ajuste orientado a tareas de decisión (selección de herramienta, enrutamiento de acciones, evaluación de estado) más que a generación libre de texto, en línea con la pipeline declarada de text-classification. No hay información sobre innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Clasificación de texto según el pipeline declarado en Hugging Face (`text-classification`).
-- Toma de decisiones para agentes: la metadata ("decision-model", "agents") sugiere selección de acciones o herramientas, aunque no se especifica el esquema exacto de salida.
-- Tool calling / function calling: mencionado en los tags ("tool-use"), sin detalles de formato (JSON, XML, esquemas propios).
-- Capacidades multilingües limitadas a inglés, español y portugués.
-- Modo "reflexión" implícito en el nombre (Reflex) y en los tags, sin documentación de mecanismos internos.
-- No se declaran capacidades de visión, audio ni multimodalidad.
+- Clasificación de texto y toma de decisiones: la pipeline declarada es text-classification y las etiquetas incluyen "decision-model".
+- Soporte de tool calling y selección de herramientas dentro de flujos agénticos, según las etiquetas "tool-use" y "agents".
+- Capacidad de "reflexión" declarada por la etiqueta "reflex", sin documentación sobre su implementación concreta.
+- Multilingüe limitado a inglés, español y portugués según los metadatos.
+- No se documentan capacidades de visión, audio, matemáticas avanzadas ni generación de código.
+- No hay información sobre modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Enrutado de herramientas en agentes: usar el adaptador como clasificador que selecciona, dada la consulta, qué herramienta o acción del catálogo debe ejecutarse antes de delegar en un modelo generativo mayor.
-- Asistente de soporte multilingüe (en/es/pt): clasificación de intenciones en los tres idiomas declarados para agilizar el despacho a módulos especializados.
-- Control de flujos en pipelines CI/CD: evaluación binaria o multiclase de si un cambio necesita revisión, aprobación o ejecución automática, aprovechando su perfil de modelo de decisión.
-- Expansión incremental sobre el backbone: en equipos que ya despliegan Qwen/Qwen3.5-9B, cargar el adaptador LoRA añade la función de decisión sin duplicar los 9B parámetros en disco ni en memoria.
-- Investigación sobre LoRA específicos para agentes: usar el checkpoint como baseline o punto de partida en experimentos de fine-tuning con PEFT y comparar.
-- Filtrado y triaje en producción: clasificación rápida de mensajes o tickets en inglés y español para descartar spam o priorizar casos críticos antes de llamar al modelo generativo.
+- Enrutamiento de herramientas en agentes: usar el adaptador como clasificador que decide qué herramienta invocar a partir del estado de la conversación, dejando la generación de la respuesta al modelo base o a otro componente.
+- Validación de acciones antes de ejecutarlas: aplicar el adaptador como filtro de decisión en pipelines de automatización para aprobar o rechazar llamadas a APIs según el contexto.
+- Clasificación de tickets de soporte en inglés, español y portugués: aprovechar el soporte trilingüe para categorizar solicitudes entrantes antes de asignarlas a un flujo de resolución.
+- Investigación sobre arquitecturas de agentes: emplear el checkpoint como punto de partida para estudiar la separación entre módulo de decisión y módulo de generación en modelos de 9B.
+- Evaluación comparativa de adaptadores LoRA: servir como referencia en experimentos que midan la contribución de un adaptador de decisión frente al modelo base sin ajustar.
+- Prototipos de sistemas multi-paso: integrar el adaptador en bucles de razonamiento multi-paso donde cada iteración requiera seleccionar la siguiente acción a partir del historial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible específicamente para este adaptador, ya que depende del modelo base Qwen/Qwen3.5-9B. En términos orientativos, un backbone de 9B en fp16 requiere del orden de 18 GB de VRAM para los pesos, más overhead de contexto y activaciones; cargado con LoRA el coste adicional es pequeño (inferior a 1 GB en la mayoría de configuraciones).
-- GPU recomendadas: no declaradas por el autor. En base a la escala del backbone, serían habituales A100 40/80 GB, H100, L40S o GPUs consumer de gama alta (RTX 4090 24 GB, RTX 3090 24 GB) para inferencia en fp16 o cuantizado.
-- GPU consumer: el adaptador por sí solo es pequeño; el requisito dominante es el del modelo base. En cuantización de 8 o 4 bits cabría en tarjetas de 24 GB e incluso en configuraciones de 16 GB, aunque no se ha publicado confirmación.
-- Opciones de despliegue: al ser PEFT/LoRA, el flujo habitual es cargar el backbone con `transformers` y aplicar el adaptador; despliegue con vLLM, TGI o llama.cpp requiere fusionar o convertir pesos y no está documentado.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA ocupa 0,2 GB en disco; los requisitos reales de VRAM vienen determinados por el modelo base Qwen/Qwen3.5-9B, cuyos detalles de cuantización no están disponibles.
+- Para un modelo base de 9B en precisión completa (fp16/bf16) se requiere del orden de 18-20 GB de VRAM, cifra estimada a partir del tamaño y no confirmada en la información proporcionada.
+- En cuantización de 4 bits, un modelo de 9B suele situarse en torno a 5-6 GB de VRAM, lo que permitiría ejecutarlo en GPU de consumo como RTX 3090, RTX 4080 o RTX 4090; esta estimación no está verificada para este modelo concreto.
+- No se especifican opciones de despliegue compatibles (vLLM, llama.cpp, Ollama, TGI) ni si el adaptador se puede fusionar con el modelo base para servir con esos motores.
+- No hay datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Reflex-9B-G1 (LoRA sobre Qwen/Qwen3.5-9B) | Adaptador sobre backbone de 9B | No disponible | No disponible | nnumbers-open-model-license | Gated en Hugging Face |
-| Qwen/Qwen3.5-9B (modelo base) | 9B | No disponible | No disponible | Licencia Qwen (según card) | Abierto en Hugging Face |
-| Otros adaptadores LoRA para tool-use | No disponible | No disponible | No disponible | Variable | Variable |
+| Reflex-9B-G1 | Adaptador LoRA sobre base de 9B | No disponible | Sin benchmarks | nnumbers-open-model-license (restringida) | Gated en Hugging Face |
+| Qwen/Qwen3.5-9B | 9B | No disponible en la información | No disponible | No disponible en la información | Base pública en Hugging Face |
+| Otros adaptadores de decisión sobre Qwen | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita al modelo base y a su familia; no se han identificado adaptadores LoRA equivalentes documentados en la información proporcionada. Cualquier comparación cuantitativa con alternativas quedaría fuera del alcance de este análisis.
+La única comparación directamente documentada es con su propio modelo base, Qwen/Qwen3.5-9B: Reflex-9B-G1 añade un adaptador específico de decisión y tool-use, pero no se han publicado métricas que cuantifiquen la mejora.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados; al heredar el backbone Qwen, es razonable esperar sesgos propios de su corpus de entrenamiento, aunque el autor no lo detalla.
-- Alucinación: al ser un modelo de clasificación/decisión, el riesgo se manifiesta como etiquetas erróneas o selección incorrecta de herramientas, especialmente fuera de los idiomas declarados.
-- Alcance lingüístico: solo inglés, español y portugués (en, es, pt) están etiquetados; el comportamiento en otros idiomas no está garantizado.
-- Licencia: nnumbers-open-model-license, bajo categoría "other". No es SPDX estándar; antes de uso comercial conviene revisar el texto exacto, ya que el repositorio está restringido (gated) y exige aceptación de condiciones.
-- Estado del repositorio: cero descargas y cero likes; documentación mínima. No hay evidencia pública de validación ni de benchmarks, por lo que su uso en producción debe considerarse experimental.
-- No se ha publicado información sobre el contexto máximo soportado ni sobre cuantizaciones verificadas; el uso más allá de los límites del backbone puede degradar la precisión de la clasificación.
-- Como adaptador PEFT, su comportamiento depende del backbone exacto Qwen/Qwen3.5-9B; usar otra revisión o cuantización del backbone puede alterar los resultados.
+- Checkpoint de investigación sin benchmarks publicados: no hay evidencia cuantitativa de su calidad en tareas de decisión o tool-use.
+- Repositorio con 0 descargas y creado apenas tres días antes de la fecha de esta ficha: madurez muy baja y sin comunidad que lo valide.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo, lo que puede complicar su uso en CI/CD o entornos automatizados.
+- Licencia nnumbers-open-model-license: las condiciones de uso comercial no están detalladas en la información disponible y deben revisarse antes de cualquier despliegue en producción.
+- No se puede usar de forma autónoma: requiere cargar el modelo base Qwen/Qwen3.5-9B, cuyos propios términos y requisitos de hardware aplican.
+- Cobertura lingüística limitada a inglés, español y portugués.
+- Riesgo de alucinación no evaluado; al tratarse de un módulo de decisión, los errores de clasificación pueden propagarse a acciones incorrectas en pipelines de agentes.
+- Sesgos conocidos: no documentados.
 
 ## Enlaces
 

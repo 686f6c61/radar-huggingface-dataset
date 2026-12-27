@@ -5,11 +5,11 @@
   "author": "spellbreak",
   "url": "https://huggingface.co/spellbreak/NemoChonk-Flash-422B-A24B-uncensored",
   "created_at": "2026-12-25T03:16:24.000Z",
-  "updated_at": "2026-12-25T03:54:40.000Z",
+  "updated_at": "2026-12-27T10:03:31.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "vllm",
   "languages": [
     "en",
     "fr",
@@ -62,6 +62,7 @@
     "or"
   ],
   "tags": [
+    "vllm",
     "safetensors",
     "vLLM",
     "uncensored",
@@ -121,10 +122,11 @@
     "base_model:mistralai/NemoChonk-Flash-422B-A24B-Preview",
     "base_model:finetune:mistralai/NemoChonk-Flash-422B-A24B-Preview",
     "license:other",
+    "eval-results",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 23,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

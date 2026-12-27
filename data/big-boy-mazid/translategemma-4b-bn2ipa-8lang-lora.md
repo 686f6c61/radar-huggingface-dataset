@@ -2,109 +2,97 @@
 
 ## Resumen
 
-Adaptador LoRA (r = 16) publicado por el usuario big-boy-mazid sobre el modelo base google/translategemma-4b-it, orientado a traducir bengalí a ocho lenguas de Bangladés (asamés, urdu dhakaiya, garo en sus variantes A'beng, Atong y Megam, kokborok/tripura, marma y santalí) y a emitir la salida transcrita en Alfabeto Fonético Internacional (IPA). El adaptador solo cubre la parte de modelo de lenguaje del base; no incluye los pesos del modelo base, que deben descargarse por separado aceptando su licencia.
+`big-boy-mazid/translategemma-4b-bn2ipa-8lang-lora` es un adaptador LoRA (r = 16) entrenado sobre `google/translategemma-4b-it` para traducir bengalí (bangla) al Alfabeto Fonético Internacional (IPA) en ocho lenguas de Bangladés: asamés, urdu de Dhaka (Dhakaiya), garo (dialectos A'beng, Atong y Megam), kokborok (tripura), marma y santali. Lo publica Abdullah Al Mazid Zomader (BRAC University) bajo licencia `gemma`, como parte de un estudio empírico sobre traducción automática con corpus elicitados de baja dotación.
 
-Se trata de un artefacto de investigación, no de un traductor utilizable en producción: el propio autor lo advierte. Entrenado con 14.609 pares (frases y entradas de diccionario) procedentes de ocho lenguas del Multilingual Cloud Corpus, el modelo alcanza 28,51 chrF++ y un 10,49 % de coincidencia exacta en un conjunto de test de 1.649 ítems. Su interés es metodológico: mide cuánto puede aprender un modelo de 4B con menos de 2.000 pares por lengua en un escenario de recursos muy limitados.
+El valor del artefacto es metodológico más que operativo: demuestra qué puede aprender un modelo de 4B con menos de 2.000 pares por lengua, y documenta de forma explícita su propio techo de rendimiento en el test set (chrF++ 28,51, exact match 10,49 %). El propio autor advierte que no debe usarse como traductor realizable.
 
-El repositorio ocupa 0,1 GB, no registra descargas ni likes en el momento de la consulta y se publicó el 24 de diciembre de 2026. El pipeline declarado es text-generation con librería peft.
+Técnicamente es un adaptador PEFT de 0,1 GB que requiere descargar el modelo base `google/translategemma-4b-it` (4.000 millones de parámetros, arquitectura Gemma 3 de imagen-texto, bfloat16) y aceptar su licencia en Hugging Face antes de cargarlo.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (r = 16) sobre el modelo de lenguaje de google/translategemma-4b-it (transformer multimodal; el adaptador solo modifica la torre de texto) |
-| Parametros totales | No disponible en la model card (el adaptador r = 16 es de baja dimensión; el base es de 4B) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Entrada: bengalí (bn). Salida: asamés (as), urdu dhakaiya (grt), garo Atong (trp), garo Megam (rmz), santalí (sat), urdu (ur) y variantes de garo y marma cubiertas bajo las etiquetas anteriores del corpus |
-| Licencia | gemma (heredada del modelo base) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base no se distribuye en este repositorio |
+| Arquitectura | LoRA (PEFT, r = 16) sobre transformer multimodal Gemma (`google/translategemma-4b-it`) |
+| Parámetros totales | Adaptador: no disponible en la información; modelo base: 4.000 millones (indicado en el nombre) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible en la información; el ejemplo de uso emplea bfloat16 |
+| Idiomas soportados | bn (origen), as, grt (garo: A'beng, Atong, Megam), trp (kokborok), rmz (marma), sat (santali), ur (Dhakaiya Urdu) |
+| Licencia | gemma |
+| Formato de pesos | safetensors (adaptador PEFT, sin checker de base incluido) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre google/translategemma-4b-it, un modelo multimodal de 4B (cargado en el ejemplo oficial con AutoModelForImageTextToText). La adaptación es un LoRA de rango 16; no se especifican el alpha, el dropout, los módulos objetivo ni la tasa de aprendizaje en la información disponible (el autor remite a train_config.json del repositorio). No se indica que haya habido RLHF, DPO ni ajuste por preferencias: el entrenamiento parece ser de ajuste supervisado sobre pares de texto.
+El adaptador se acopla a la capa de modelo de lenguaje del base `google/translategemma-4b-it` mediante LoRA con rango 16; los pesos base no se distribuyen en este repositorio (0,1 GB). El base es un transformer multimodal tipo Gemma que se carga con `AutoModelForImageTextToText`, aunque el ejemplo de la model card solo explota la rama de texto con prompts formateados bajo la plantilla de turnos `user`/`model`.
 
-Los datos provienen de ocho lenguas del Multilingual Cloud Corpus (Rashid, 2026, arXiv:2603.05272), con 14.609 pares de entrenamiento en total que mezclan oraciones y entradas de diccionario (palabras sueltas y frases cortas). Todos los idiomas comparten una única partición train/dev/test derivada de la frase en bengalí, lo que hace que las particiones por lengua estén alineadas pero también increase el sesgo de plantilla. El corpus se elicitó con una plantilla repetitiva: el modelo aprende bien las formas verbales emitidas en esa plantilla y mal el vocabulario nuevo.
-
-El conjunto de test consta de 1.649 ítems de las ocho lenguas. El prompt de inferencia incluye un nombre de lengua en texto natural (por ejemplo, Garo (A'beng dialect)) y la instrucción de escribir la salida en IPA; la generación del ejemplo usa num_beams=4 y max_new_tokens=256.
+El entrenamiento usa los ocho idiomas del *Multilingual Cloud Corpus* (Rashid, 2026, arXiv:2603.05272): 14.609 pares totales de frases y entradas de diccionario (palabras sueltas y sintagmas cortos), con un split único de train/dev/test compartido por todos los idiomas y particionado por la frase en bengalí. No se documentan en la información disponible detalles de RLHF, DPO ni composición extendida del corpus más allá de esa cifra. La escala de datos implica menos de 2.000 pares por lengua, lo cual condiciona fuertemente el resultado.
 
 ## Capacidades
 
-- Traducción dirigida de bengalí a una de las ocho lenguas de Bangladés seleccionadas mediante prompt en lenguaje natural.
-- Transcripción de la salida al Alfabeto Fonético Internacional (IPA).
-- Sigue instrucciones breves en formato de turno de conversación (etiquetas start_of_turn y end_of_turn heredadas del base).
-- Generación de texto autoregresiva estándar con decodificación por búsqueda de haz.
-- Capacidad multilingüe limitada al conjunto de lenguas bajas en recursos indicado; no hay evidencia de rendimiento fiable fuera de ese conjunto.
-- No se documentan tool calling, function calling, comportamiento agéntico, modo de pensamiento ni capacidades de visión activadas en el adaptador (aunque el base sea multimodal).
+- Traducción bidimensional texto → IPA: convierte texto en bengalí a transcripción fonética IPA en una de las ocho lenguas de destino, seleccionada por el nombre de la lengua en el prompt (p. ej. "Garo (A'beng dialect)").
+- Cobertura multilingüe del adaptador: asamés, urdu de Dhaka, garo en tres dialectos (A'beng, Atong, Megam), kokborok, marma y santali.
+- Manejo de dominios mixtos presentes en el corpus: frases completas y entradas léxicas (palabras sueltas y sintagmas cortos).
+- Generación autoregresiva condicionada con la plantilla de chat del base (`<start_of_turn>` / `<end_of_turn>`), con `num_beams=4` en el ejemplo oficial.
+- Decodificación directa: la salida se recupera con `tok.decode(..., skip_special_tokens=True)`, sin postprocesado adicional documentado.
+- Capacidades de la rama de imagen del base: no utilizadas ni verificadas por el adaptador.
 
 ## Casos de uso
 
-- Estudio académico de traducción de muy bajos recursos: usar el adaptador como punto de comparación en experimentos sobre cuánto rendimiento se obtiene de corpus elicitados de menos de 2.000 pares por lengua.
-- Análisis fonético comparado: obtener transcripciones IPA aproximadas de palabras bengalíes hacia el inventario de una lengua vecina para investigar correspondencias fonológicas, siempre que se valide manualmente la salida.
-- Generación de léxico dialectal piloto: producir candidatos de transcripción para entradas de vocabulario nuevo, que después un hablante nativo revisa, aprovechando el formato de pares palabra a palabra del corpus.
-- Evaluación de técnicas de adaptación eficiente: el LoRA r = 16 es un caso de referencia reproducible (con train_config.json y metrics_test.json) para probar configuraciones LoRA sobre modelos base de 4B en tareas de traducción.
-- Investigación sobre sesgo de plantilla: usarlo para medir cuánto del rendimiento en traducción se explica por memorización de formas repetidas en la plantilla frente a generalización a vocabulario nuevo.
-- Clasificación selectiva por confianza: combinar la salida con puntuaciones de la decodificación por haz para marcar cuándo el sistema debe abstenerse, dado el elevado CER (61,62) y la baja coincidencia exacta antes señalados.
+- Investigación de traducción automática de baja dotación: como referencia reproducible para estudiar el impacto de corpus elicitados con plantillas en lenguas sin apenas datos (menos de 2.000 pares por lengua). Es el uso declarado y el único que el autor respalda.
+- Evaluación de metodología de benchmarks: el adaptador permite reproducir en un modelo de 4B las cifras del test set (chrF++ 28,51, CER 61,62, exact match 10,49 %) y comparar con sistemas más grandes como Qwen2.5-14B o ByT5-large dentro del mismo protocolo.
+- Experimentos de adaptación paramétricamente eficiente: al ser un LoRA r = 16 sobre el base, sirve para estudiar la capacidad de adaptación de un transformer de 4B a un dominio fonético estrecho.
+- Pruebas de pipeline con PEFT y Transformers: el ejemplo de carga (`PeftModel.from_pretrained` sobre `AutoModelForImageTextToText`) es un caso práctico para validar despliegues de adaptadores sobre bases con licencia propia y acceso restringido.
+- Generación de transcripciones IPA de frases elicitadas: útil para producir borradores de transcripción que un especialista debe revisar, siempre dentro del dominio de las plantillas del corpus.
+- Extracción de patrones en diccionarios bengalí-lengua indígena: para las entradas de diccionario que coinciden o se parecen a las del corpus, el modelo funciona como un recuperador fonético aproximado, con la advertencia de que la mayoría de las palabras nuevas fallan.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test de 1.649 ítems, para las ocho lenguas en conjunto, según la model card:
+| Sistema (test set, 1.649 ítems, 8 lenguas) | chrF++ ↑ | CER ↓ | Exact match % ↑ |
+|---|---:|---:|---:|
+| Este adaptador (TranslateGemma-4B + LoRA) | 28,51 | 61,62 | 10,49 |
+| Respuestas aleatorias del entrenamiento (línea base) | 8,5 | no disponible | no disponible |
+| Recuperación del ejemplo de entrenamiento más similar | 22,2 | no disponible | no disponible |
+| Qwen2.5-14B con ejemplos similares en el prompt | 26,5 | no disponible | no disponible |
+| ByT5-large (mejor sistema del paper, media de 3 ejecuciones) | 36,2 | no disponible | no disponible |
 
-| Métrica | Resultado |
-|---|---|
-| chrF++ | 28,51 |
-| CER | 61,62 |
-| Exact match | 10,49 % |
-
-Referencias citadas por el autor (sistemas comparados, no valores del adaptador):
-
-| Sistema de referencia | chrF++ |
-|---|---|
-| Respuestas de entrenamiento aleatorias | 8,5 |
-| Recuperación del ejemplo de entrenamiento más similar | 22,2 |
-| Qwen2.5-14B con ejemplos similares en el prompt | 26,5 |
-| Adapter evaluado (este modelo) | 28,51 |
-| Mejor sistema del paper (ByT5-large) | 36,4 |
-
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible: el modelo solo está evaluado en la tarea de traducción bengalí a IPA.
+Desglose por lengua en `metrics_test.json` del repositorio; ajustes de entrenamiento en `train_config.json`. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: no publicada. Como referencia, un modelo base de 4B en bfloat16 ocupa aproximadamente 8 GB de pesos, más la caché KV; en cuantización de 4 bits de pesos de tipo Q4 bajaría a unos 3-4 GB, cifra estimada, no medida para este adaptador.
-- GPU recomendadas: no disponibles en la documentación; el ejemplo oficial usa device_map="auto" con dtype bfloat16, lo que apunta a GPUs con al menos 12-16 GB de VRAM para el base completo en bfloat16.
-- Cabida en GPU de consumo: probablemente en RTX 4090 (24 GB) en bfloat16 con margen para el adaptador LoRA; no hay mediciones publicadas.
-- Opciones de despliegue: PEFT + transformers con AutoModelForImageTextToText son la ruta documentada. El uso con vLLM, llama.cpp, Ollama o TGI no está documentado en la información disponible y requeriría fusionar el adaptador con el base.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador ocupa 0,1 GB; el base TranslateGemma-4B en bfloat16 necesita del orden de 8-9 GB para los pesos, más la KV cache y el margen de activaciones, lo que sitúa la inferencia cómoda en torno a 10-12 GB. No hay cifras oficiales en la información.
+- Memoria del adaptador: no disponible; con r = 16 sobre un base de 4B es separable en el cálculo.
+- GPU recomendadas: cualquier GPU con 16 GB o más (A100 40/80 GB, H100, L40S); el ejemplo oficial usa `device_map="auto"`, que reparte en VRAM disponible.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090/4080 (24/16 GB) y en GPUs de 12 GB con cuantización, aunque no se documentan cuantizaciones publicadas del adaptador.
+- Opciones de despliegue: librería PEFT + Transformers (requerida por el ejemplo), con `num_beams=4`; no se documentan exportaciones a GGUF, vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador (TranslateGemma 4B + LoRA) | Base 4B; LoRA r = 16 | No disponible | 28,51 chrF++, 10,49 % exact match | gemma | Hugging Face, uso de investigación |
-| ByT5-large (mejor sistema del paper) | Large, encoder-decoder basado en bytes | No disponible | 36,4 chrF++ | Véase términos del repositorio del proyecto | GitHub del proyecto |
-| Qwen2.5-14B con prompt few-shot | 14B | No disponible en esta ficha | 26,5 chrF++ | Qwen | Hugging Face general |
-| Recuperación de ejemplo más similar (baseline) | Sin modelo | No aplica | 22,2 chrF++ | No aplica | Implementación propia |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento (test del paper) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| TranslateGemma-4B + este LoRA | LoRA sobre base 4B | Base 4.000 M; adaptador r = 16 | no disponible | chrF++ 28,51; EM 10,49 % | gemma | Repo Hugging Face, acceso acordado en el base |
+| Qwen2.5-14B (few-shot, sin fine-tune) | LLM general | 14.000 M | no disponible | chrF++ 26,5 | no disponible en la información | Público |
+| ByT5-large (mejor del paper) | Seq2seq byte-level | del orden de 0,8B (arquitectura ByT5-large) | no disponible | chrF++ 36,2 | no disponible en la información | No disponible como adaptador para esta tarea |
 
-No hay información suficiente para comparar con otros adaptadores de TranslateGemma de comunidades similares.
+El adaptador supera en chrF++ al modelo de 14B por prompting, pero queda por debajo de ByT5-large, que es la línea de referencia del artículo.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que es un modelo de investigación y no un traductor utilizable; no se debe usar su salida como traducción.
-- Aproximadamente el 71 % de las respuestas de una sola palabra del test no aparecen en los datos de entrenamiento, y el modelo rara vez acierta en esos casos.
-- El corpus se elicitó con una única plantilla, de modo que el modelo funciona mejor en las formas verbales repetidas en esa plantilla y peor en vocabulario nuevo.
-- CER muy alto (61,62) y coincidencia exacta de solo el 10,49 %: la salida IPA no debe darse por correcta sin revisión humana.
-- Marma cubre dos variedades bajo una misma etiqueta de lengua, lo que mezcla datos y confunde la evaluación de esa lengua concreta.
-- Licencia gemma heredada del base: es obligatorio aceptar la licencia del modelo base google/translategemma-4b-it en su página de Hugging Face y cumplir sus términos de uso comercial antes de utilizarlo, incluido el adaptador.
-- No se distribuye el corpus de entrenamiento ni los pesos del modelo base en este repositorio; solo los pesos del adaptador.
-- No hay información sobre sesgos demográficos ni sobre degradación fuera del dominio de la plantilla de elicitación.
-- Riesgo de alucinación en transcripciones fonéticas: el modelo puede generar formas IPA plausibles pero incorrectas, y no se documenta ninguna métrica de calibración ni de abstención.
+- No utilizable como traductor de producción: el autor lo declara explícitamente como "modelo de investigación, no un traductor utilizable".
+- Cobertura léxica mínima: en el test set, aproximadamente el 71 % de las respuestas de una sola palabra nunca aparecen en los datos de entrenamiento y el modelo casi nunca acierta.
+- Sobreajuste a la plantilla del corpus: el modelo rinde mejor en las formas verbales repetidas de la plantilla de elicitación y peor en vocabulario nuevo.
+- Calidad global baja: exact match del 10,49 % y CER del 61,62 % sobre el conjunto de test completo.
+- Lengua marma agrupada: la etiqueta cubre dos variedades bajo un único código.
+- Restricción de licencia: hereda la licencia `gemma` del modelo base; debe aceptarse en la página de `google/translategemma-4b-it` antes de descargar y se deben respetar los términos del corpus de entrenamiento.
+- Dependencia obligatoria del modelo base: no es autocontenido y el repo no incluye pesos base.
+- Corpora no distribuido en el repositorio: la reproducción requiere obtener los datos del *Multilingual Cloud Corpus* por otra vía.
+- Riesgo de alucinación fonética: al depender de plantillas repetidas, cualquier texto fuera del dominio puede producir transcripciones IPA verosímiles pero incorregibles.
+- Válido solo para la dirección bengalí → IPA de destino; no documenta la dirección inversa.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/big-boy-mazid/translategemma-4b-bn2ipa-8lang-lora
+- Repositorio en Hugging Face: https://huggingface.co/big-boy-mazid/translategemma-4b-bn2ipa-8lang-lora
 - Modelo base: https://huggingface.co/google/translategemma-4b-it
-- Paper: https://drive.google.com/file/d/1beVxoY3p-lgoqh4tjOgeaolV_S4cKIXU/view?usp=drive_link
-- Corpus citado: https://arxiv.org/abs/2603.05272
-- Código del proyecto: https://github.com/matnos-lab-git/bangla-ipa-indigenous-mt
-- Archivos de métricas y configuración: metrics_test.json y train_config.json en el repositorio del adaptador
+- Paper (PDF): https://drive.google.com/file/d/1beVxoY3p-lgoqh4tjOgeaolV_S4cKIXU/view?usp=drive_link
+- Código: https://github.com/matnos-lab-git/bangla-ipa-indigenous-mt
+- Corpus (referencia): https://arxiv.org/abs/2603.05272

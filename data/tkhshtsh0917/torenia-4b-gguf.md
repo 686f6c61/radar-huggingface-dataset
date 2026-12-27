@@ -2,94 +2,91 @@
 
 ## Resumen
 
-torenia-4B-GGUF es la distribucion en formato GGUF de torenia-4B, un modelo de decision en japones disenado para agentes de busqueda: recibe una pregunta y la evidencia recuperada hasta el momento, y devuelve la probabilidad de que esa evidencia ya sea suficiente para responder, permitiendo al agente detener la busqueda. Lo desarrolla tkhshtsh0917 y se publica bajo licencia Apache-2.0, lo que habilita su uso comercial.
+torenia-4B-GGUF es la distribucion cuantizada en formato GGUF del modelo torenia-4B, una familia de modelos japoneses disenados como "decision model" para tareas de busqueda, recuperacion y reranking de pasajes. Lo desarrolla el usuario tkhshtsh0917 y esta pensado para puntuar, uno a uno, pares pregunta-pasaje en japones, ordenando los resultados de recuperacion segun la probabilidad de que el pasaje responda al menos parcialmente a la pregunta.
 
-El modelo se sirve mediante una build de llama.cpp que expone el endpoint de decision `/v1/systemone`, y su proposito es ahorrar rondas de busqueda en pipelines de retrieval agentico en japones. Su base es Qwen3.5-4B y sigue el diseno de tarea de SearchJev (arXiv:2610.05107), sin la calibracion de temperatura de este ultimo.
+El modelo no es un generador de texto conversacional al uso: expone una interfaz de decision propia (endpoint `/v1/systemone` sobre llama.cpp) que devuelve una puntuacion por par pregunta-pasaje. La version actual de los pesos es la v0.3.0, acompanada del codigo `torenia v0.8.1`. Ademas del ranking de relevancia, soporta una funcion en vista previa de revision de afirmaciones (asignar prioridad de comprobacion humana a claims segun su apoyo en el texto original).
 
-La relevancia actual radica en que ofrece una senal de parada calibrada y ligera (4,84 mil millones de parametros) para agentes de busqueda en un idioma con poca cobertura en este tipo de modelos, con umbrales de decision publicados y verificados sobre 660 preguntas de desarrollo.
+Los pesos completos del modelo base suman 4.841.450.496 parametros, con una ventana maxima de 2.048 tokens (prompt y esquema incluidos). Se distribuye bajo licencia Apache 2.0, unicamente en japones, y el repositorio GGUF ocupa 68,8 GB con varias cuantizaciones disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5-4B; tarea de decision binaria tipo noul) |
+| Arquitectura | no disponible (modelo base de tipo transformer; detalles de arquitectura no publicados en la informacion disponible) |
 | Parametros totales | 4.841.450.496 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens en el ejemplo de servicio (`-c 8192`) |
-| Tipos de cuantizacion | Q8_0 (recomendado) y BF16 |
+| Longitud de contexto | 2.048 tokens incluyendo prompt y esquema (limite maximo; los inputs superiores deben rechazarse, no recortarse) |
+| Tipos de cuantizacion | GGUF: Q8_0 (recomendada), Q4_K_M y BF16 citadas en la evaluacion; exportacion BF16 para Transformers |
 | Idiomas soportados | japones (ja) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) y BF16 para Transformers (repo `tkhshtsh0917/torenia-4B`) |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona en la informacion disponible la arquitectura interna del modelo, ni el numero de tokens de entrenamiento, ni si se emplearon tecnicas de RLHF o DPO. Se sabe que el modelo base es Qwen3.5-4B y que la tarea sigue el diseno de SearchJev (arXiv:2610.05107), un trabajo sobre decisiones de parada en agentes de busqueda, aunque sin la calibracion de temperatura de SearchJev.
+La informacion disponible no detalla la arquitectura interna ni el proceso de entrenamiento del modelo base: no se especifican tipo de atencion, datos de entrenamiento, numero de tokens, composicion del dataset ni si se empleo RLHF o DPO. Lo que si se documenta es la interfaz de inferencia: el modelo no se usa con los pipelines estandar de Transformers (text-generation ni sequence-classification), sino mediante una interfaz de decision propia que recibe un estado con la pregunta y una lista de evidencias numeradas, y un conjunto de "questions" con tipo (`noul`), instrucciones y criterios booleanos. La respuesta se ordena por el campo `answers.q.noul` dentro de cada pregunta.
 
-El modelo se presenta como un "decision model" que emite una puntuacion de tipo noul (probabilidad de que la evidencia ya responde a la pregunta). Los umbrales de parada se fijaron sobre 660 preguntas de desarrollo, cada una buscada en la web en vivo durante tres rondas, en el punto donde el numero medio de busquedas es 1,6 con temperatura 1 y sin recalibracion de la escala propia del modelo. El archivo Q8_0 se calculo con la aritmetica de `llama-quantize` de llama.cpp a partir de los pesos BF16 promediados. Los GGUF incorporan la plantilla de chat de saihai para el endpoint de decision, sin cambios, y la forma de introducir los metadatos de decision esta adaptada de saihai (Apache-2.0).
+En la practica, el modelo evalua si un pasaje "responde explicitamente a al menos parte de la pregunta", lo que permite que un pasaje con una respuesta parcial quede por delante de otro que no responde nada. En la evaluacion de ranking de pasajes se menciona que el modelo de referencia Q8_0 puntuo 7.663 pasajes juzgados (1.594 positivos), aunque los resultados numericos no aparecen en la informacion proporcionada. Existe tambien una revision combinada (vista previa) que usa el mismo modelo para priorizar afirmaciones segun su apoyo en una o dos citas de la misma fuente.
 
 ## Capacidades
 
-- Decision de parada en agentes de busqueda: dado un estado (pregunta y evidencia numerada desde 1), devuelve una puntuacion de suficiencia (`noul`) para decidir si seguir buscando o responder.
-- Clasificacion booleana guiada por instrucciones y criterios en japones: el endpoint acepta `instructions` y `criteria` con valores `false`/`true`.
-- Integracion con llama.cpp mediante el endpoint `/v1/systemone`.
-- Soporte de plantilla de chat de saihai para el formato de decision.
-- No se documentan capacidades de generacion de texto abierta, codigo, matematicas, vision, audio, tool calling general ni razonamiento multi-paso mas alla de la decision binaria descrita.
-- Capacidad multilingue limitada al japones segun los metadatos (`language: [ja]`).
+- Ranking de relevancia de pasajes en japones: puntua pares pregunta-pasaje y ordena los candidatos para revision humana.
+- Seleccion de evidencia para dos requisitos: el modelo puede comprobar requisitos de forma independiente antes de usar un pasaje.
+- Priorizacion de afirmaciones para revision (vista previa): ordena claims para verificacion humana; las puntuaciones bajas pueden indicar tanto evidencia ausente como contradiccion.
+- Interfaz de decision propia: endpoint `/v1/systemone` en llama.cpp (probado con el build 13368), con entrada JSON que incluye estado y preguntas con criterios.
+- Uso multi-pregunta con el mismo modelo cargado: relevancia de pasajes y orden de comprobacion de afirmaciones se manejan por separado.
+- Sin capacidades documentadas de generacion libre, codigo, matematicas, vision, audio, tool calling ni agentes en la informacion disponible.
+- Multilingue: solo japones.
 
 ## Casos de uso
 
-- Agentes de busqueda web en japones: el modelo se invoca tras cada ronda de recuperacion para decidir si la evidencia acumulada basta; con el umbral recomendado (0,0407 en Q8_0) el agente realiza de media 1,6 busquedas por pregunta, reduciendo coste y latencia frente a un bucle fijo de N rondas.
-- Sistemas RAG con control de calidad de recuperacion: antes de generar la respuesta final, se consulta a torenia-4B si los fragmentos recuperados cubren todos los requisitos de la pregunta; si la probabilidad es inferior al umbral, se dispara una nueva consulta al indice.
-- Orquestacion de pipelines de investigacion automatizada: como nodo de decision en un grafo de agente (por ejemplo, LangGraph o similar) que decide entre "responder" y "volver a buscar", con la evidencia numerada y trazable por fuente.
-- Evaluacion de cobertura documental en corpus japoneses: dado un conjunto de documentos y una pregunta, el modelo estima si la evidencia disponible es suficiente, util para auditar la calidad de un indice o de un motor de busqueda interno.
-- Moderacion de respuestas con evidencia: en flujos donde se exige que la respuesta este respaldada por fuentes, el modelo actua como filtro previo que bloquea respuestas sin soporte documental suficiente.
-- Experimentacion academica en agentes de busqueda: al seguir el diseno de SearchJev y publicar umbrales y checksums, sirve como linea base reproducible para comparar estrategias de parada en japones.
-- Servicio local en estaciones de trabajo: al distribuirse en GGUF y ejecutarse con llama.cpp, puede desplegarse en un Mac con Apple Silicon (verificado con Homebrew llama.cpp 1.2.0) para prototipos sin GPU dedicada.
+- Reranking en pipelines de busqueda y RAG en japones: tras una recuperacion inicial (BM25 o embeddings), se puntua cada pasaje candidato uno a uno con el endpoint de decision y se reordena por `answers.q.noul` antes de entregar el contexto a un generador.
+- Revision humana asistida de resultados de busqueda: el modelo prioriza los pasajes con mayor probabilidad de responder a la pregunta, reduciendo el tiempo de inspeccion manual; los candidatos de baja posicion deben revisarse igualmente.
+- Seleccion de evidencia para requisitos multiples: cuando una consulta exige dos datos (por ejemplo, dos fechas de apertura), el modelo permite comprobar ambos requisitos por separado y decidir que pasajes cubren cada uno.
+- Verificacion de afirmaciones en flujos de fact-checking: en la funcion de vista previa, se introduce una pregunta, un claim y una o dos citas de la misma fuente, y se revisan primero las puntuaciones de apoyo mas bajas.
+- Control de calidad de respuestas generadas: dado un borrador y las fuentes recuperadas, se priorizan las afirmaciones que requieren comprobacion manual antes de publicar.
+- Despliegue local con llama.cpp: al ser GGUF, se puede servir en un servidor propio sin GPU de gran tamano y con verificacion de integridad mediante SHA256SUMS y `--revision` fijada para reproducibilidad.
+- Busqueda documental interna en japones: ordenacion de resultados de un corpus propio con foco en evidencia explicita, util en bibliotecas, archivos o bases de conocimiento internas.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los unicos datos de evaluacion mencionados son los umbrales de parada y el numero medio de busquedas (1,6) obtenidos sobre 660 preguntas de desarrollo con busqueda web en vivo durante tres rondas, sin tabla comparativa de metricas tipo MMLU, HumanEval o GSM8K.
+Los unicos datos de evaluacion que aparecen en la model card son de la revision de afirmaciones (vista previa): sobre 204 afirmaciones de 135 preguntas, dos jueces de IA y un tercer adjudicador etiquetaron 48 como insuficientemente apoyadas y 3 como contradichas. Revisando las 102 puntuaciones mas bajas se encontraron 47 de esas 51 con Q8_0 frente a 45 con el modelo base; el intervalo de confianza pareado al 95 % para la diferencia de recall fue de -2,33 a +18,52 puntos porcentuales. GGUF BF16 encontro 47 y Q4_K_M 48; los tres formatos de torenia pasaron por alto una contradiccion. El autor califica estos datos como evidencia exploratoria y advierte de que las mediciones GGUF no evaluan Transformers.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 4,84 mil millones de parametros, el archivo Q8_0 ocupa del orden de 5 GB y el BF16 del orden de 10 GB (el repo completo suma 14,9 GB).
-- GPU recomendadas: no se especifican; por tamano, cabe en GPUs consumer con 8-12 GB de VRAM en Q8_0 y en GPUs de datacenter (A100, H100) sin problema, aunque no hay datos oficiales.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas con 8 GB o mas en Q8_0; el autor verifico el servicio en un Mac con Apple Silicon.
-- Opciones de despliegue: llama.cpp con `llama-server` y el endpoint `/v1/systemone`; ejemplo oficial: `llama-server -hf tkhshtsh0917/torenia-4B-GGUF:Q8_0 -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099`. Tambien disponible via `brew install llama.cpp`.
-- Latencia y throughput estimados: no disponibles.
-- Compatibilidad verificada: commits `1014775` (2026-11-22) y `3f4c934` (2026-12-16) de llama.cpp, y Homebrew llama.cpp 1.2.0 en Apple Silicon, con decisiones identicas en datos de desarrollo (puntuaciones dentro de 0,005).
+- VRAM estimada: no disponible como dato oficial. Como referencia por tamano de pesos, Q8_0 ocupa del orden de ~5 GB, Q4_K_M ~3 GB y BF16 ~10 GB para 4,84 mil millones de parametros; estas cifras son estimaciones derivadas del numero de parametros, no publicadas en la informacion.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo podria ejecutarse en GPUs consumer, pero no hay recomendaciones verificadas.
+- Cabe en GPU consumer: previsiblemente si con Q4_K_M o Q8_0 segun las estimaciones anteriores, pero no hay confirmacion del autor.
+- Opciones de despliegue: llama.cpp (build con el endpoint `/v1/systemone`, probado con el build 13368) mediante el CLI de torenia (`uv run --locked torenia serve general ...`); exportacion BF16 del repo base para Transformers, aunque la interfaz de decision no se implementa con los pipelines estandar.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Notas de descarga: el CLI de Hugging Face descarga solo el archivo de pesos recomendado y la lista de checksums; si la descarga se cuelga, reintentar con `HF_HUB_DISABLE_XET=1`. El repo ocupa 68,8 GB en total por incluir varias cuantizaciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada; la comparativa se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| torenia-4B-GGUF | 4,84 B | 8192 (ejemplo de servicio) | Decision de parada en busqueda (japones) | Apache-2.0 | GGUF en Hugging Face |
-| Qwen3.5-4B (base) | no disponible | no disponible | LLM generativo general | no disponible | Hugging Face |
-| SearchJev | no disponible | no disponible | Decision de parada en busqueda (con calibracion de temperatura) | no disponible | paper arXiv:2610.05107 |
+No disponible: la informacion proporcionada no incluye datos de modelos comparables de ranking en japones ni de modelos de la misma familia distintos del torenia-4B base.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en una unica tarea de decision binaria en japones; no debe emplearse como LLM generativo general.
-- Los umbrales publicados (0,0407 para Q8_0 y 0,0404 para BF16) se calibraron sobre 660 preguntas de desarrollo con busqueda web en vivo; el autor advierte explicitamente de que deben fijarse y comprobarse sobre la propia configuracion de busqueda.
-- La evaluacion se realizo sin recalibracion de temperatura; cambiar la temperatura o el formato de las instrucciones puede alterar las decisiones.
-- El modelo base es Qwen3.5-4B, por lo que puede heredar sesgos del mismo; no se documentan sesgos especificos.
-- Riesgo de alucinacion en la senal de suficiencia: si la evidencia recuperada es erronea o contradictoria, el modelo puede emitir puntuaciones altas o bajas incorrectas; los criterios de las instrucciones intentan mitigar contradicciones, pero no hay garantia.
-- Restriccion de idioma: solo japones; el uso en otros idiomas no esta soportado ni evaluado.
-- Requiere una build de llama.cpp con el endpoint `/v1/systemone`; versiones sin ese endpoint no pueden servir el modelo para su tarea prevista.
-- La licencia Apache-2.0 permite uso comercial, pero las dependencias (llama.cpp, plantilla de saihai) tienen sus propias condiciones que conviene revisar.
-- No se han publicado benchmarks estandar, por lo que la calidad fuera del conjunto de desarrollo es desconocida.
+- Solo japones: los metadatos indican exclusivamente el idioma `ja`; no hay datos de rendimiento en otros idiomas.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: el modelo no genera texto, sino puntuaciones; el riesgo principal es ordenar mal los pasajes. El autor advierte de que el ranking puede premiar respuestas parciales: antes de usar un pasaje hay que comprobar todos los requisitos.
+- No usar para asignar etiquetas de correccion automatica ni para detener la busqueda; revisar tambien los candidatos de baja posicion.
+- Las puntuaciones de la revision de afirmaciones no estan calibradas y tienen un significado distinto al de la relevancia de pasajes; pueden indicar tanto evidencia ausente como contradiccion, y los tres formatos de torenia pasaron por alto una contradiccion en la evaluacion exploratoria.
+- Limite estricto de 2.048 tokens incluyendo prompt y esquema; los inputs que lo superen deben rechazarse y no se debe recortar la evidencia en silencio.
+- Interfaces: no funciona con los pipelines estandar de Transformers (text-generation, sequence-classification); requiere la interfaz de decision de torenia y el endpoint `/v1/systemone` de llama.cpp.
+- Cambio de comportamiento por version: desde el 27 de diciembre de 2026, las descargas sin version fijada devuelven el modelo general v0.3.0; el modelo original de parada de busqueda debe fijarse con `--revision v0.1.0` en otro directorio. El antiguo repo `tkhshtsh0917/torenia-4B-relevance-GGUF` pasara a privado despues del 26 de enero de 2027 a las 09:00 UTC.
+- Los nombres de archivo se solapan entre versiones: fijar siempre `--revision` y verificar cada archivo contra `SHA256SUMS`.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de la licencia.
+- El ahorro de tiempo humano y la aprobacion automatica no estan verificados.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF
-- Hugging Face (modelo base): https://huggingface.co/tkhshtsh0917/torenia-4B
-- Repositorio GitHub: https://github.com/tkhshtsh0917/torenia
-- Guia de servicio: https://github.com/tkhshtsh0917/torenia/blob/main/docs/guides/serve.md
-- Paper SearchJev: https://arxiv.org/abs/2610.05107
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- saihai (plantilla de chat y metadatos): https://github.com/hotchpotch/saihai
-- Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio Hugging Face (GGUF): https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF
+- Exportacion BF16: https://huggingface.co/tkhshtsh0917/torenia-4B/tree/v0.3.0
+- Version v0.1.0 (modelo de parada de busqueda): https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/v0.1.0
+- Repositorio de codigo torenia: https://github.com/tkhshtsh0917/torenia/tree/v0.8.1
+- Guia de ranking de relevancia: https://github.com/tkhshtsh0917/torenia/blob/v0.8.1/docs/guides/relevance.md
+- Guia de seleccion de evidencia: https://github.com/tkhshtsh0917/torenia/blob/v0.8.1/docs/guides/selection.md
+- Guia de revision de afirmaciones: https://github.com/tkhshtsh0917/torenia/blob/v0.8.1/docs/guides/review.md
+- Guia de servicio y modelo de parada: https://github.com/tkhshtsh0917/torenia/blob/v0.8.1/docs/guides/serve.md

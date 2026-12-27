@@ -2,107 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-LoRA es un adaptador LoRA publicado por nokeep labs que permite reconstruir la version 1.4 BF16 de Qwen4-35B-A3B-Unbound a partir de los pesos BF16 de la version 1.3. No es un modelo entrenado desde cero, sino un delta de actualizacion en formato `q4lora` (110,17 MB) que se aplica mediante un script de fusion incluido en el repositorio. El modelo subyacente es Qwen4-35B-A3B, una variante MoE de 35.000 millones de parametros totales y 3.000 millones activos, afinada por nokeep para eliminar el rechazo excesivo ("abliterated", "uncensored") y corregir problemas de la version stock como respuestas en idioma incorrecto, llamadas a herramientas inestables y falta de espacio para responder tras el razonamiento.
+Qwen4-35B-A3B-Unbound-LoRA es un adaptador LoRA publicado por nokeep labs (usuario `nokeepai`) que permite reconstruir los pesos BF16 de Qwen4-35B-A3B-Unbound v1.4 a partir de la versión BF16 de v1.3. El modelo base es una variante "abliterated" y sin censura (uncensored) de Qwen4-35B-A3B, un modelo de lenguaje de tipo mixture-of-experts con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la nomenclatura del nombre del repositorio.
 
-La relevancia de esta publicacion es la reproducibilidad: el autor documenta y verifica hashes de los 250 tensores modificados y de los 33 shards finales, con resultados de reconstruccion reproducidos en PyTorch `2.14.0+cu132` y safetensors `0.8.0`. Publicada bajo licencia Apache 2.0, la ficha corresponde al adaptador LoRA, no al modelo completo; la tarjeta deriva a los repositorios de BF16, GGUF, FP8, NVFP4 y cuantizaciones MLX para el modelo fusionado.
+La relevancia de este repositorio es que no es un modelo completo, sino un delta de actualización de 110,17 MB en formato propietario `q4lora`: solo se aplica sobre la versión 1.3 exacta del modelo base y produce siete shards modificados (22,73 GB) con hashes verificables. La actualización 1.4 corrige principalmente la deriva de idioma en las respuestas, la estabilidad del tool calling y el comportamiento de razonamiento posterior a las etiquetas think. El repositorio ocupa 12,5 GB y se publica bajo licencia Apache 2.0, con un término adicional de atribución para uso hospedado.
 
-## Especificaciones tecnicas
+Es importante señalar que este adaptador no es un modelo desplegable por sí mismo: requiere descargar los pesos de v1.3 y ejecutar el script de reconstrucción incluido.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer MoE (base: Qwen4-35B-A3B-Unbound) |
-| Parametros totales | 35 000 millones (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3 000 millones (MoE, modelo base) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16 (objetivo de reconstruccion); el ecosistema ofrece FP8, NVFP4 y MLX de 4, 6 y 8 bits, aunque no dentro de este repositorio |
-| Idiomas soportados | no disponibles (etiqueta "multilingual" sin listado confirmado) |
-| Licencia | Apache 2.0 (con termino de atribucion de uso alojado en NOTICE) |
-| Formato de pesos | Safetensors (`adapters/14_v1_4_dpo.safetensors`, formato `q4lora`) y GGUF/FP8/NVFP4/MLX en repositorios derivados |
+| Arquitectura | Mixture-of-Experts (MoE) sobre transformer, según la nomenclatura del modelo (Qwen4-35B-A3B); detalles de la arquitectura del base no disponibles |
+| Parámetros totales | 35.000 millones (derivado del nombre del modelo base) |
+| Parámetros activos | 3.000 millones (derivado del sufijo A3B del nombre del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Adaptador en safetensors (FP32/BF16 durante la fusión); el modelo base dispone de variantes BF16, FP8, NVFP4, GGUF y MLX en 4, 6 y 8 bits |
+| Idiomas soportados | Etiqueta "multilingual"; lista explícita de idiomas no disponible |
+| Licencia | Apache 2.0 (con término de atribución adicional para uso hospedado; ver NOTICE) |
+| Formato de pesos | Adaptador LoRA en safetensors (formato `q4lora`); los pesos reconstruidos son 33 shards safetensors en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un adaptador de tipo LoRA pensado para reconstruir la version 1.4 de Qwen4-35B-A3B-Unbound a partir de los pesos BF16 de la version 1.3. El delta aplica sobre los tensores modificados del modelo base, que es un transformer MoE de 35.000 millones de parametros totales con 3.000 millones activos por token. El nombre del archivo (`14_v1_4_dpo.safetensors`) sugiere afinado con DPO para la iteracion 1.4, aunque la tarjeta no detalla el dataset ni el numero de tokens de entrenamiento.
+El modelo base es un Qwen4-35B-A3B de arquitectura mixture-of-experts, con 35.000 millones de parámetros y 3.000 millones activos por token. La variante Unbound aplica un proceso de "abliteration" para eliminar los mecanismos de rechazo del modelo original, y la versión 1.4 se obtiene mediante una actualización LoRA (adaptador 14 de la serie, archivo `14_v1_4_dpo.safetensors`) aplicada sobre los pesos BF16 de v1.3. El nombre del archivo sugiere entrenamiento con DPO, aunque la model card no detalla el pipeline completo ni la composición del dataset.
 
-La innovacion operativa esta en el formato `q4lora` y en el proceso de verificacion: el script `scripts/reconstruct_v1_4.py` aplica el delta en FP32 y redondea una sola vez a BF16, verifica el adaptador, el indice de entrada y los 33 shards, escribe siete shards modificados (22,73 GB) y enlaza simbolicamente los 26 restantes al checkpoint base. Se han reproducido los 250 hashes de tensores modificados y los 33 hashes de shard final. Un directorio de salida autocontenido con `--copy` requiere unos 114 GB.
+La innovación técnica principal es el proceso de reconstrucción reproducible: el script `reconstruct_v1_4.py` suma el delta en FP32 y redondea a BF16 una sola vez, y verifica el adaptador, el índice de entrada y los 33 shards. El autor reporta que reprodujo los hashes de los 250 tensores modificados y de los 33 shards finales con PyTorch 2.14.0+cu132 y safetensors 0.8.0. No se indica número de tokens de entrenamiento ni detalles del dataset del modelo base en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto y escritura creativa (etiquetas "creative-writing" y "text-generation").
-- Generacion de codigo (etiqueta "coding").
-- Tool calling y function calling (etiqueta "tool-calling", con mejora medida de 87,0% a 91,7% en Tool-Eval-Bench).
-- Razonamiento con espacio adicional para responder tras el bloque de razonamiento (etiquetas think).
-- Capacidad multilingue declarada por etiqueta, con correccion especifica de respuestas en idioma incorrecto frente a versiones previas.
-- Modo "uncensored"/"abliterated": responde a peticiones que un modelo con alineamiento estandar rechazaria.
-- Reconstruccion reproducible y verificable por hashes sobre el modelo base 1.3.
+- Generación de texto en modo conversacional, con etiquetas think para razonamiento explícito y espacio de respuesta posterior a ellas.
+- Soporte de tool calling y function calling, con mejoras de estabilidad reportadas en la versión 1.4 (Tool-Eval-Bench de 87,0% a 91,7% en tres ejecuciones emparejadas sobre el checkpoint BF16 de referencia).
+- Codificación y escritura creativa, según las etiquetas del repositorio (`coding`, `creative-writing`).
+- Capacidad multilingüe: la versión 1.4 reduce las respuestas en el idioma equivocado respecto a las versiones anteriores, según la model card; lista de idiomas no disponible.
+- Sin mecanismos de rechazo (abliterated/uncensored): puede responder a solicitudes dañinas, según el propio aviso de seguridad del autor.
+- Integración mediante adaptador LoRA en formato `q4lora` con script de reconstrucción reproducible.
 
 ## Casos de uso
 
-- Actualizacion controlada de despliegues existentes: si ya se sirve Qwen4-35B-A3B-Unbound v1.3 en BF16, aplicar este LoRA una sola vez (110,17 MB) permite pasar a 1.4 con hashes de integridad verificados, sin redescargar el modelo completo.
-- Auditoria de cambios de modelo: los hashes de los 250 tensores modificados y de los 33 shards permiten a un equipo de MLOps certificar exactamente que pesos se estan ejecutando en produccion.
-- Investigacion en seguridad y abliteration: permite reproducir y estudiar el impacto de eliminar el comportamiento de rechazo con resultados medidos (Tool-Eval-Bench 87,0% a 91,7%, MMLU 233 a 244 sobre 300) frente a la version stock.
-- Agentes con tool calling: la mejora sobre Tool-Eval-Bench y la estabilizacion de llamadas a herramientas lo hacen apto para pipelines de automatizacion donde un rechazo erroneo o una llamada mal formada rompe el flujo, siempre con moderacion independiente.
-- Codigo asistido en entornos internos: la combinacion de generacion de codigo y tool calling permite integrarlo en asistentes IDE o en tareas de CI/CD, con la advertencia de que el modo abliterado requiere revision humana de salidas.
-- Publicacion de cuantizaciones propias: a partir de los pesos reconstruidos (BF16) se pueden generar derivados FP8, NVFP4 o MLX para despliegue en Apple Silicon o GPUs con cuantizacion nativa, usando los repositorios ya publicados como referencia.
-- Escritura creativa sin filtros editoriales: para autores que necesitan asistencia en generacion de ficcion con contenido sensible, el modo uncensored elimina fricciones de rechazo, con la responsabilidad legal y de moderacion del operador.
+- Actualización de despliegues existentes de Qwen4 Unbound v1.3: si ya se sirve el modelo base 1.3 en BF16, aplicar el adaptador de 110 MB evita descargar de nuevo el modelo completo y los shards no modificados se enlazan al directorio original.
+- Auditoría de reproducibilidad de pesos: el kit incluye `SHA256SUMS_v1_4.txt`, `v1_4_hashes.json` y el script de reconstrucción, lo que permite verificar la integridad de cada tensor modificado en entornos regulados.
+- Investigación sobre alineación y abliteration: el delta DPO entre 1.3 y 1.4 documenta cómo cambia el comportamiento del modelo tras un ajuste de preferencias, útil para estudios comparativos de técnicas de desactivación de rechazos.
+- Pipelines de tool calling en producción: la mejora de Tool-Eval-Bench (87,0% a 91,7%) hace a la versión 1.4 más fiable en flujos de agentes con llamadas a funciones, siempre con moderación externa.
+- Generación de texto creativo sin restricciones de plantilla de rechazo, para entornos controlados como escritura de ficción o simulaciones de personajes.
+- Despliegue en múltiples plataformas gracias a los derivados publicados del modelo base (GGUF para llama.cpp, MLX para Apple Silicon, FP8/NVFP4 para GPUs modernas), eligiendo la cuantización según el presupuesto de memoria.
+- Uso mediante API gestionada: el autor ofrece el modelo v1.4 a través de su propia API facturada por token, alternativa a fusionar y hospedar los pesos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles se refieren al modelo completo reconstruido (checkpoint de referencia BF16), comparando v1.3 con v1.4:
+Datos publicados por el autor sobre el checkpoint BF16 de referencia:
 
-| Benchmark | Unbound v1.3 | Unbound v1.4 | Nota |
+| Benchmark | Versión 1.3 | Versión 1.4 | Nota |
 |---|---|---|---|
-| Tool-Eval-Bench | 87,0% | 91,7% | Promedio de tres ejecuciones emparejadas |
-| MMLU | 233/300 | 244/300 | 300 preguntas, aciertos |
+| Tool-Eval-Bench | 87,0% | 91,7% | Media de tres ejecuciones emparejadas |
+| MMLU | 233 aciertos de 300 | 244 aciertos de 300 | Aciertos sobre un subconjunto de 300 preguntas |
 
-No se han publicado resultados adicionales (HumanEval, GSM8K y similares) en la informacion disponible. El informe completo esta en el repositorio del modelo base, separando resultados BF16 de comprobaciones de runtime.
+El informe completo (`docs/BENCHMARKS.md`) separa los resultados sobre BF16 de las comprobaciones en runtime. No se han publicado otros resultados (HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en si ocupa 110,17 MB; el proceso de reconstruccion requiere disponer del modelo base 1.3 BF16 completo, del orden de decenas de GB (se mencionan aproximadamente 114 GB para una copia autocontenida con `--copy`).
-- Inferencia con el modelo fusionado en BF16: el peso completo de 35.000 millones de parametros en BF16 se sitúa alrededor de 70 GB, por encima de una GPU consumer; se necesita una GPU profesional con 80 GB (A100 80 GB, H100 SXM) o reparto multi-GPU.
-- En consumer GPU solo es viable en versiones cuantizadas: los repositorios derivados publicados por el autor (GGUF, NVFP4, MLX 4/6/8 bits) permiten intentar despliegue en GPUs de 24 GB (RTX 4090) o 16-24 GB (MLX en Apple Silicon) segun cuantizacion; no hay cifras de VRAM especificas en la informacion disponible.
-- Opciones de despliegue: llama.cpp/Ollama por la ruta GGUF, MLX para Apple Silicon, vLLM/TGI para BF16 o FP8 en servidor; la reconstruccion se hace con Python 3.11+ y PyTorch con CUDA.
-- Latencia y throughput: no disponibles en la informacion proporcionada; en un MoE con 3.000 millones de parametros activos cabe esperar un rendimiento muy superior al de un modelo denso de 35B, pero no hay mediciones publicadas en esta ficha.
-- Requisito de fusion: PyTorch `2.14.0+cu132` y safetensors `0.8.0` son las versiones con las que se reprodujeron los hashes.
+- VRAM estimada para el modelo completo en BF16: aproximadamente 70 GB de pesos más overhead de KV cache, por lo que requiere GPU de 80 GB (A100, H100) o distribución en varias GPUs. Cifra orientativa derivada de los 35.000 millones de parámetros; no consta en la model card.
+- El adaptador LoRA por sí solo ocupa 110,17 MB, pero la reconstrucción requiere disponer de los 33 shards de v1.3 (unos 70 GB en BF16) y, con la opción `--copy`, aproximadamente 114 GB de espacio en disco.
+- Despliegue en GPU de consumo: las variantes especializadas del modelo base (GGUF para llama.cpp, MLX 4/6/8 bits para Apple Silicon, FP8 y NVFP4 para GPUs compatibles) permiten inferencia en hardware consumer, aunque los requisitos exactos no están publicados. No se dispone de datos concretos para RTX 4090.
+- Opciones de despliegue: vLLM o TGI con los pesos BF16 reconstruidos; llama.cpp con la variante GGUF; MLX en macOS con las variantes MLX; NVFP4 en hardware NVIDIA reciente.
+- Latencia y throughput: no disponibles. La naturaleza MoE con 3.000 millones de parámetros activos sugiere un coste por token inferior al de un modelo denso de 35.000 millones, pero no hay mediciones publicadas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento conocido | Licencia | Disponibilidad |
+| Modelo | Parámetros totales / activos | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound v1.4 (fusionado) | 35B totales / 3B activos | no disponible | Tool-Eval-Bench 91,7%, MMLU 244/300 | Apache 2.0 | BF16, GGUF, FP8, NVFP4, MLX, Basalt, Strata |
-| Qwen4-35B-A3B-Unbound v1.3 | 35B / 3B activos | no disponible | Tool-Eval-Bench 87,0%, MMLU 233/300 | Apache 2.0 | BF16 y derivados |
-| Qwen4-35B-A3B (stock) | 35B / 3B activos | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-Unbound v1.4 LoRA | 35B / 3B (por nomenclatura) | no disponible | Tool-Eval-Bench 91,7%, MMLU 244/300 | Apache 2.0 (con atribución para uso hospedado) | Hugging Face, API del autor |
+| Qwen4-35B-A3B (original) | 35B / 3B (por nomenclatura) | no disponible | no disponible | Licencia del modelo base no disponible en esta ficha | Hugging Face |
+| Qwen4-35B-A3B-Unbound v1.3 (modelo base de reconstrucción) | 35B / 3B (por nomenclatura) | no disponible | Tool-Eval-Bench 87,0%, MMLU 233/300 | Apache 2.0 | Hugging Face |
+| Otras variantes abliterated de modelos MoE similares | no disponible | no disponible | no disponible | variable | Hugging Face |
 
-No se han identificado en la informacion proporcionada otros modelos abliterated de la misma familia y tamano para una comparativa adicional.
+No se dispone de resultados comparativos frente a modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Safety notice explicita del autor: el modelo puede responder a peticiones perjudiciales; el autor recomienda moderacion independiente y aprobacion obligatoria para efectos secundarios fuera del modelo.
-- Riesgo de alucinacion no medido en los benchmarks publicados; al tratarse de un afinado con DPO y no de un modelo con verificacion factual integrada, debe asumirse riesgo estandar.
-- Longitud de contexto e idiomas exactos no documentados en esta ficha; las etiquetas declaran multilingual y etiquetas think, pero no hay lista de idiomas ni limite de contexto confirmado.
-- Este repositorio es solo el adaptador: aplicar el delta a un Qwen4 stock produce un modelo distinto al esperado. Debe partirse de la revision exacta de 1.3 (`488cdfe13bc814abd8f1594ec67c59c814f237d3`).
-- Licencia Apache 2.0 con un termino adicional de atribucion para uso alojado recogido en `NOTICE`; conviene revisarlo antes de ofrecer el modelo como API comercial.
-- Los enlaces simbolicos de la reconstruccion por defecto apuntan al base 1.3; si se mueve o elimina el directorio base, los shards enlazados dejan de ser validos (usar `--copy` para una copia independiente).
-- Verificar siempre con `SHA256SUMS_v1_4.txt` y `scripts/v1_4_hashes.json`; no hay garantia de integridad si se descarga por partes sin comprobar.
+- El adaptador no funciona sobre el Qwen4 original: aplicar el delta directamente sobre el modelo de Qwen produce un modelo distinto, según advierte el autor. Es obligatorio partir de v1.3 BF16.
+- Requisito de versión exacta: la reconstrucción está ligada a la revisión `488cdfe13bc814abd8f1594ec67c59c814f237d3` de v1.3 y verificada con PyTorch 2.14.0+cu132 y safetensors 0.8.0; otras combinaciones pueden no coincidir bit a bit.
+- El modelo es uncensored y puede responder a solicitudes dañinas. El propio autor recomienda añadir moderación independiente y control de aprobación para acciones con efectos externos.
+- Riesgo de alucinación: no se han publicado tasas de alucinación; como en cualquier LLM de este tamaño, debe validarse la salida en aplicaciones críticas.
+- Idiomas: aunque se etiqueta como multilingüe, la lista concreta de idiomas y su calidad por idioma no están disponibles; la versión 1.4 reduce la deriva de idioma respecto a 1.3, lo que implica que en 1.3 era un problema conocido.
+- Longitud de contexto: no disponible en la información proporcionada, lo que impide planificar aplicaciones que dependan de ventanas largas.
+- Licencia Apache 2.0 con un término adicional de atribución para uso hospedado recogido en NOTICE; conviene revisarlo antes de ofrecer el modelo como servicio.
+- Procedencia mixta: el modelo base es un derivado "abliterated" de un modelo de Qwen; el cumplimiento de la licencia upstream del modelo original debería verificarse antes de uso comercial.
 
 ## Enlaces
 
-- Adaptador LoRA (este repositorio): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA
-- Modelo base y version fusionada: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Revision v1.4 del modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/tree/v1.4
-- Changelog: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/v1.4/docs/CHANGELOG.md
+- Repositorio LoRA en Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA
+- Modelo base (v1.4 completo): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Variante GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- Variante FP8: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-FP8
+- Variante NVFP4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-NVFP4
+- Variantes MLX (4, 6 y 8 bits): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit · https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-6bit · https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit
+- Variantes Basalt y Strata: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt · https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
+- Revisión v1.3 de los adaptadores previos: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA/tree/v1.3
 - Informe de benchmarks: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/v1.4/docs/BENCHMARKS.md
-- Seccion "What unbound fixes": https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound#what-unbound-fixes
-- Seccion "What's new in 1.4": https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound#whats-new-in-14
-- Releases anteriores (adaptadores 01-13): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA/tree/v1.3
-- GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
-- FP8: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-FP8
-- NVFP4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-NVFP4
-- MLX 4-bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit
-- MLX 6-bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-6bit
-- MLX 8-bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit
-- Basalt y Strata: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt · https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
-- Pagina del modelo en nokeep labs: https://nokeep.ai/labs/models/qwen4-unbound/
-- API alojada: https://nokeep.ai/qwen4-35b-private-uncensored-api?ref=hf-qwen4
+- Changelog: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/v1.4/docs/CHANGELOG.md
+- Página del modelo en nokeep labs: https://nokeep.ai/labs/models/qwen4-unbound/
+- API gestionada del autor: https://nokeep.ai/qwen4-35b-private-uncensored-api?ref=hf-qwen4
+- Perfil de nokeepai en Hugging Face: https://huggingface.co/nokeepai
+- Comunidad: https://x.com/nokeepai · https://x.com/nikshepsvn · https://x.com/mad3man0 · https://discord.gg/DPyCnbFE6b
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Archivos de verificacion en el repositorio: `adapters/SHA256SUMS_v1_4.txt`, `scripts/v1_4_hashes.json`, `scripts/reconstruct_v1_4.py`, `docs/UPGRADE.md`, `SHA256SUMS.txt`, `NOTICE`

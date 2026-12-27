@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Sico-GUI-4B-tt-model es un bundle de despliegue publicado por Xylolabs que permite ejecutar el modelo microsoft/Sico-GUI-4B sobre aceleradores Tenstorrent Blackhole (chip P150) mediante los proyectos tensix-runner y tensix-kernels, sobre la pila ttnn 0.83.0 y con un servidor HTTP compatible con la API de OpenAI. No se trata de un modelo nuevo entrenado por Xylolabs, sino de una distribucion empaquetada y cuantizada del modelo base de Microsoft, con manifiesto, scripts de instalacion y pesos en formato bfp8 alojados en un repositorio hermano (9,10 GB).
+Sico-GUI-4B-tt-model es un bundle de despliegue (no un modelo nuevo) publicado por Xylolabs que permite ejecutar `microsoft/Sico-GUI-4B` sobre hardware Tenstorrent Blackhole, concretamente sobre la tarjeta P150 de un solo chip y sobre configuraciones multi-chip P300 y P300x2. El paquete incluye scripts de instalación, un manifiesto y los pesos cuantizados en `bfp8` (formato nativo de Tenstorrent Tensix), con un tamaño de 9,10 GB, cargados desde el repositorio `Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix`.
 
-El paquete resuelve el problema de llevar un modelo de 4B parametros a hardware Tenstorrent sin tener que compilar y configurar manualmente los kernels: el usuario ejecuta `tt-model pull` y `tt-model serve` y obtiene un endpoint de generacion de texto. Su relevancia ahora es que demuestra inferencia funcional en Blackhole P150 con un solo chip, con metricas publicadas de time-to-first-token (172,4 ms con ISL 512) y generacion de 49,71 tokens por segundo, y escalado documentado a configuraciones de 2 y 4 chips (hasta 111,17 tokens por segundo).
+El objetivo es ofrecer una vía reproducible de despliegue en aceleradores Blackhole mediante `tensix-runner`, `tensix-kernels` y `tt-model-manager`, exponiendo un servidor HTTP compatible con OpenAI sobre `ttnn==0.83.0`. Es relevante porque demuestra la portabilidad real de un modelo de 4B de la familia Qwen3 (modelo base empleado por microsoft/Sico-GUI-4B) a un stack de aceleradores alternativo al ecosistema NVIDIA, con métricas de latencia y eficiencia energética publicadas.
 
-El modelo subyacente es Sico-GUI-4B, de la familia Qwen3 segun las etiquetas del repositorio, orientado a generacion de texto; el bundle limita el servicio a texto y no enruta imagenes ni audio por el endpoint HTTP. La licencia es MIT, tanto para los pesos como, en el caso de los scripts y el manifiesto, Apache-2.0.
+Los pesos del modelo siguen la licencia MIT de `microsoft/Sico-GUI-4B`, mientras que los scripts del bundle son Apache-2.0. La model card no aporta detalles de arquitectura, contexto de entrenamiento ni idiomas soportados más allá de lo heredado del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3 (heredada de microsoft/Sico-GUI-4B); detalles finos no disponibles |
-| Parametros totales | 4B (segun el nombre del modelo base) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | 4224 tokens (max_model_len del servidor HTTP) |
-| Tipos de cuantizacion | bfp8 (9,10 GB de pesos) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT (pesos); Apache-2.0 (scripts y manifiesto del bundle) |
-| Formato de pesos | Pesos bfp8 para TT-NN, cargados desde Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix (revision `1a10d9281f81`) |
+| Arquitectura | no disponible (heredada de microsoft/Sico-GUI-4B, familia Qwen3 según tags) |
+| Parametros totales | 4B (indicado en el nombre del paquete) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4224 tokens (`max_model_len = 4224` en el servidor HTTP del bundle) |
+| Tipos de cuantizacion | bfp8 |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (pesos); scripts y manifiesto del bundle: Apache-2.0 |
+| Formato de pesos | bfp8 (formato Tenstorrent Tensix), 9,10 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es microsoft/Sico-GUI-4B, de 4B parametros y familia Qwen3 segun las etiquetas del repo; no se ha publicado en la informacion disponible informacion sobre arquitectura interna, dataset de entrenamiento, numero de tokens, composicion de datos ni si hubo RLHF o DPO. El repositorio distribuido por Xylolabs no modifica el entrenamiento: lo que aporta es un bundle de ejecucion para Tenstorrent Blackhole con los repos tensix-runner y tensix-kernels (commits fijados en `install.sh`) sobre ttnn 0.83.0.
+La model card no describe la arquitectura ni el proceso de entrenamiento del modelo base. Los tags del repositorio apuntan a `qwen3`, por lo que la familia arquitectónica subyacente de `microsoft/Sico-GUI-4B` sería Qwen3, con 4B parámetros, pero no se confirman capas, atención, ni datos de entrenamiento (tokens, composición de dataset, RLHF/DPO) en la información disponible.
 
-Tecnicamente, el aporte es unificacion de pesos a bfp8 para el acelerador Tensix, un servidor HTTP compatible con OpenAI con restricciones conocidas (una sola peticion concurrente, `max_num_seqs = 1`, y 4224 tokens de longitud maxima) y un sistema de cache de kernels TT-NN en `.tt-cache` que se compila por longitud de prompt en el primer arranque. El bundle requiere Linux x86_64, un Blackhole P150, TT-KMD >= 2.11 y tt-model-manager; el instalador provisiona SFPI 7.96.0 en el entorno virtual del bundle si es necesario.
+Lo específico de este repositorio es la adaptación de inferencia: los pesos se cuantizan a `bfp8` (bloque de formato de punto flotante nativo de Tensix) y se ejecutan con kernels personalizados de `tensix-kernels` sobre `ttnn==0.83.0`. El bundle expone un servidor HTTP compatible con la API de OpenAI, gestionado por `tt-model-manager`, con compilación de kernels TT-NN por longitud de prompt en `.tt-cache` en el primer arranque.
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante un endpoint HTTP compatible con OpenAI.
-- Soporte de herramientas o tool calling: el quickstart incluye una comprobacion especifica con `tt-model check --tools`.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision y audio: no disponibles en este bundle; el autor indica explicitamente que el endpoint HTTP solo sirve texto y que las entradas de imagen y audio no se enrutan.
-- Despliegue gestionado con tt-model-manager: comandos `pull`, `serve`, `check` y `stop`.
-- Escalado de chips: perfiles documentados para 1, 2 y 4 chips Blackhole.
+- Generación de texto a través de un servidor HTTP con API compatible con OpenAI (`/v1/chat/completions`).
+- Soporte de tool calling / function calling (`tt-model check --tools`), con resultados de herramientas en el formato propio del modelo y etiquetas de herramientas conservadas en las respuestas (según el changelog del 2026-12-27).
+- Modo de razonamiento ("thinking") desactivable por request con `"chat_template_kwargs": {"enable_thinking": true}`.
+- Capacidad de agente de escritorio (GUI) heredada del modelo base `microsoft/Sico-GUI-4B`, según su nombre y origen.
+- Capacidades multimodales (imagen y audio) no enrutadas por el endpoint HTTP de este bundle: el servicio es solo texto.
+- Multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de generacion de texto on-premise sobre Blackhole P150: el bundle publica un servidor OpenAI-compatible en el puerto 20000, de modo que integraciones ya existentes basadas en la API de OpenAI pueden apuntar a `localhost:20000` sin cambios en el cliente.
-- Automatizacion con function calling: el soporte de herramientas verificado con `tt-model check --tools` permite construir agentes sencillos con flujos de llamada a herramienta en estaciones con acelerador Tenstorrent.
-- Evaluacion comparativa de inferencia en silicona Tenstorrent: las metricas publicadas (TTFT 172,4 ms, 49,71 tokens/s en p150; 111,17 tokens/s en p300x2) y el repositorio de divergencia KL permiten medir el coste de cuantizar a bfp8 frente a FP.
-- Prototipado de aplicaciones de asistencia sobre entradas cortas: con 4224 tokens de contexto y una peticion concurrente, encaja en tareas de resumen, clasificacion o generacion de respuesta breve en un nodo dedicado.
-- Reproduccion de un entorno de desarrollo de kernels: al fijar los commits de tensix-runner y tensix-kernels en `install.sh`, permite reproducir despliegues exactos y diagnosticar regresiones de kernels.
-- Investigacion de eficiencia energetica: el autor publica consumos de 60,2 W (p150), 119,1 W (p300) y 220,0 W (p300x2), con 1,169, 1,477 y 1,782 J/tok respectivamente, lo que sirve para analisis de coste por token.
-- Banco de pruebas de cuantizacion bfp8: la comparacion con el modelo base microsoft/Sico-GUI-4B en FP permite validar la perdida de precision del formato bfp8 antes de adoptarlo en produccion.
+- **Automatización de interfaces gráficas**: el modelo base (Sico-GUI-4B) está orientado a tareas de agente de escritorio; el bundle permite servirlo sobre Blackhole para prototipos de automatización de GUI en entornos de laboratorio con hardware Tenstorrent.
+- **Evaluación de la cadena de compilación TT-NN**: el bundle incluye `install.sh`, `tt-model` y compilación de kernels por longitud de prompt, útil para ingenieros que necesiten validar el rendimiento real de un modelo 4B sobre P150/P300/P300x2 antes de moverlo a producción.
+- **Inferencia con tool calling en un endpoint compatible con OpenAI**: gracias al soporte de `--tools` y al servidor OpenAI-compatible, puede integrarse como backend en clientes que ya hablan el protocolo OpenAI sin cambiar código de aplicación.
+- **Prototipos de agentes de un solo usuario**: con `max_num_seqs = 1`, es adecuado para asistentes interactivos de uso individual donde la concurrencia no es requisito, como demos o pruebas de concepto internas.
+- **Benchmark energético en plataformas Blackhole**: la model card publica medidas de W y J/tok (1,169 J/tok en P150 a 60,2 W; 1,782 J/tok en P300x2 a 220 W), lo que permite comparar el consumo de inferencia frente a alternativas GPU.
+- **Investigación sobre formatos de cuantización bfp8**: permite analizar el impacto de la cuantización bfp8 en la fidelidad del modelo (la model card enlaza a la ficha de `Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix` para divergencia KL y precisión de respuesta).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor remite al repositorio Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix para las cifras de divergencia KL y precision de comprobacion de respuestas.
+Métricas de rendimiento de inferencia publicadas en la model card (medidas en QuietBox 2 con 4x Blackhole `p300c`, 180 W TDP, `ttnn==0.83.0`, ISL=512, OSL=128, 1 usuario):
 
-Si se publican metricas de rendimiento de inferencia (QuietBox 2, 4x Blackhole p300c, 180 W TDP, ttnn 0.83.0):
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p150 | 512 | 128 | 1 | 172,4 | 2.969,2 | 49,71 | 60,2 | 1,169 | 1 chip bfp8 (d4096: 48,81) |
+| p300 | 512 | 128 | 1 | 105,1 | 4.869,6 | 76,34 | 119,1 | 1,477 | 2 chips bfp8 (d4096: 72,25) |
+| p300x2 | 512 | 128 | 1 | 102,5 | 4.996,9 | 111,17 | 220,0 | 1,782 | 4 chips bfp8 (d4096: 109,62) |
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Vatios | J/tok |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p150 (1 chip, bfp8) | 512 | 128 | 1 | 172,4 | 2.969,2 | 49,71 | 60,2 | 1,169 |
-| p300 (2 chips, bfp8) | 512 | 128 | 1 | 105,1 | 4.869,6 | 76,34 | 119,1 | 1,477 |
-| p300x2 (4 chips, bfp8) | 512 | 128 | 1 | 102,5 | 4.996,9 | 111,17 | 220,0 | 1,782 |
-
-En los tres perfiles se cita un rendimiento adicional para d4096: 48,81 tokens/s (p150), 72,25 tokens/s (p300) y 109,62 tokens/s (p300x2).
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K y similares) en la información disponible.
 
 ## Requisitos de hardware
 
-- Acelerador: 1, 2 o 4 chips Tenstorrent Blackhole (P150 o p300/p300c). No se soporta ejecucion en GPU convencional en esta informacion.
-- Memoria de pesos: repositorio de pesos bfp8 de 9,10 GB, cargado desde Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix.
-- Plataforma: Linux x86_64, TT-KMD >= 2.11, ttnn 0.83.0, SFPI 7.96.0.
-- Despliegue: tt-model-manager (`tt-model pull`, `tt-model serve`, `tt-model check`, `tt-model stop`); el servidor HTTP es compatible con OpenAI en el puerto 20000.
-- Latencia y throughput: segun la tabla de rendimiento anterior (TTFT de 172,4 ms en p150 y 102,5 ms en p300x2 con ISL 512/OSL 128; generacion de 49,71 a 111,17 tokens/s).
-- Primer arranque: compila kernels TT-NN por longitud de prompt en `.tt-cache`, por lo que la primera peticion de cada longitud tiene coste adicional.
-- No cabe en GPU de consumo con esta pila: el bundle esta atado a hardware Tenstorrent.
+- **Hardware imprescindible**: Linux x86_64, tarjeta Tenstorrent Blackhole `P150` (1 chip), además de `TT-KMD >= 2.11` y `tt-model-manager`. Los perfiles P300 (2 chips) y P300x2 (4 chips) están soportados y requieren configuraciones multi-chip.
+- **VRAM/modelo en memoria**: los pesos en `bfp8` ocupan 9,10 GB; no aplica VRAM de GPU NVIDIA porque el destino es Tensix.
+- **GPU consumer**: no aplicable en este bundle (no está pensado para RTX 4090 ni similares); el destino es hardware Blackhole.
+- **Despliegue**: `tt-model pull Xylolabs/Sico-GUI-4B-tt-model --with-weights`, `tt-model serve ... --port 20000`, `tt-model check` y `tt-model check --tools`, con `ttnn==0.83.0`. El servidor HTTP expuesto es compatible con OpenAI.
+- **Latencia y throughput**: según la tabla anterior, 49,71 tok/s de generación en 1 chip P150 y 111,17 tok/s en P300x2, con TTFT entre 102,5 y 172,4 ms a ISL=512.
+- **Primer arranque**: compila kernels TT-NN por longitud de prompt en `.tt-cache`, por lo que la latencia inicial es mayor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Xylolabs/Sico-GUI-4B-tt-model | 4B | 4224 | TTFT 172,4 ms; 49,71 tok/s en 1 chip | MIT (pesos) | Hugging Face, bundle TT |
-| microsoft/Sico-GUI-4B | 4B | No disponible | No disponible | MIT | Hugging Face |
-| Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix | 4B | No disponible | Divergencia KL y accuracy referenciadas | MIT | Hugging Face (pesos bfp8) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad / hardware |
+|---|---|---|---|---|
+| Xylolabs/Sico-GUI-4B-tt-model | 4B (bfp8, 9,10 GB) | 4224 tokens en este bundle | MIT (pesos) / Apache-2.0 (scripts) | Blackhole P150/P300/P300x2 vía `tt-model` |
+| microsoft/Sico-GUI-4B (modelo base) | 4B | no disponible | MIT | Hugging Face; ejecución en GPU/CPU estándar no detallada en la información disponible |
+| Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix | 4B en bfp8 | no disponible | MIT (pesos) | Pesos cuantizados; incluye métricas de KL y precisión de respuesta |
 
-No se dispone de datos publicados de modelos comparables en la misma categoria distinta de estas variantes.
+No se dispone en la información proporcionada de otros modelos comparables de la misma categoría (agentes GUI 4B sobre aceleradores no NVIDIA).
 
 ## Limitaciones y advertencias
 
-- Servidor de una sola peticion: `max_num_seqs = 1`, por lo que no es adecuado para carga concurrente sin encolar peticiones.
-- Longitud maxima de 4224 tokens: insuficiente para documentos largos o conversaciones extensas.
-- Solo texto: las entradas de imagen y audio no se enrutan por el endpoint HTTP, aunque el modelo base pueda ser multimodal.
-- Latencia de arranque: los kernels TT-NN se compilan por longitud de prompt en `.tt-cache`, de modo que la primera peticion de cada longitud penaliza.
-- Riesgo de alucinacion: heredado del modelo base; no se publican evaluaciones de fiabilidad en la informacion disponible.
-- Idioma y sesgos: no hay datos publicados de cobertura linguistica ni de sesgos conocidos.
-- Hardware fuertemente especifico: requiere Blackhole P150, TT-KMD >= 2.11 y Linux x86_64; sin estas condiciones no hay ejecucion.
-- Licencia: pesos MIT y scripts Apache-2.0, ambos permisivos para uso comercial; hay que revisar `LICENSE` y `NOTICE` del bundle.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Blackhole, Tensix y Wormhole son marcas de Tenstorrent.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: trazabilidad y soporte de la comunidad limitados.
+- Servidor de un solo request (`max_num_seqs = 1`): no soporta concurrencia; inadecuado para producción con múltiples usuarios.
+- Contexto limitado a 4224 tokens en este bundle (`max_model_len`), por debajo de otros despliegues habituales del modelo base.
+- Solo texto en el endpoint HTTP: no se enrutan entradas de imagen ni audio, pese a que el modelo base pueda soportarlas en otro entorno.
+- El primer arranque compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que añade latencia inicial.
+- El proyecto es una iniciativa comunitaria independiente, no afiliada ni patrocinada por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- No hay información sobre sesgos, tasas de alucinación ni idiomas soportados; conviene asumir los riesgos habituales del modelo base MIT de 4B.
+- Licencia MIT en los pesos y Apache-2.0 en los scripts del bundle permiten uso comercial, pero deben respetarse las atribuciones (LICENSE, NOTICE, LICENSE-MODEL).
+- Dependencia fuerte de versiones fijadas: `ttnn==0.83.0`, `TT-KMD >= 2.11`, SFPI 7.96.0 y commits fijados de `tensix-runner`/`tensix-kernels`, lo que puede complicar la reproducibilidad a futuro.
 
 ## Enlaces
 
-- Repositorio del bundle: https://huggingface.co/Xylolabs/Sico-GUI-4B-tt-model
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Sico-GUI-4B-tt-model
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-4B
-- Pesos Tenstorrent/Tensix: https://huggingface.co/Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Pesos cuantizados (bfp8): https://huggingface.co/Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix
+- `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
+- `tensix-bfp-gptq` (scripts de cuantización): https://github.com/XylolabsInc/tensix-bfp-gptq
+- `tt-model-manager`: https://github.com/tenstorrent/tt-model-manager

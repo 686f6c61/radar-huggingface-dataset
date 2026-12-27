@@ -2,109 +2,120 @@
 
 ## Resumen
 
-Hy4.1-flash-DERISKED es una variante ajustada de tencent/Hy4.1-flash publicada por Blackfrost-Research. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura LatentMoE (Mixture of Experts latente) de aproximadamente 220.000 millones de parametros totales, con un contexto nativo de 1 millon de tokens y soporte de decodificacion especulativa mediante una cabeza DFly2.1 integrada.
+Hy4.1-flash-DERISKED es un finetune quirúrgico del modelo tencent/Hy4.1-flash publicado por Blackfrost-Research el 24 de diciembre de 2026. El modelo base es un transformer híbrido con arquitectura LatentMoE: 220.257.630.765 parámetros totales, 512 expertos enrutados por capa, tablas de memoria Engram de 63,5B y una ventana de contexto nativa de 1M tokens. La intervención elimina las negativas falsas (refusals) en tareas de ciberseguridad autorizada, investigación de vulnerabilidades y trabajo red-team/blue-team mediante una modificación de pesos ponderada por curvatura (Curvature-Weighted Domain Weight Modification, DWM), sin recurrir a SFT, LoRA ni filtros en tiempo de ejecución.
 
-El modelo parte del checkpoint tencent/Hy4.1-flash y aplica una modificacion de pesos denominada Curvature-Weighted Domain Weight Modification (DWM), sin SFT ni adaptadores LoRA, orientada a reducir rechazos falsos en tareas de ciberseguridad autorizada, investigacion de vulnerabilidades y trabajo de equipos rojos y azules. El autor afirma que solo se han modificado 50 de 1.968 tensores (aproximadamente el 0,38% de los parametros), preservando intactos los 512x41 expertos enrutados, el subsistema Engram de 63.500 millones de parametros, la torre de vision (441 tensores) y la cabeza especulativa DFly2.1.
-
-Su relevancia radica en que propone un metodo de edicion de pesos quirurgico para un modelo frontera de razonamiento y ciberseguridad, manteniendo el rendimiento STEM y las capacidades de tool calling, y se publica como pesos abiertos bajo la licencia Tencent Hy 1.0 en formato safetensors BF16 (repo de 440,5 GB).
+Blackfrost-Research documenta que solo se modifican 50 de 1.968 tensores (16 de 132 shards, aproximadamente el 0,38 % de los parámetros), mientras que los 1.918 tensores restantes —incluidos todos los expertos enrutados, la torre de visión, el subsistema Engram y la cabeza especulativa DFly2.1— permanecen idénticos byte a byte al modelo original. Según la model card, esto permite conservar el rendimiento STEM (92,97 % macro en STEM-922) mientras la tasa de negativa en el conjunto H368 cae del 94,29 % al 18,21 % (16,30 % con consenso de dos jueces). El pipeline es image-text-to-text, con soporte para inglés y chino, y los pesos se distribuyen en safetensors de precisión bf16 con una licencia heredada de Tencent (tencent-hy-license).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE latente (LatentMoE) con atencion hibrida DSA/SWA, topologia residual hiperconectada de 4 flujos (iHC), subsistema de memoria Engram y torre de vision ViT |
+| Arquitectura | Transformer híbrido con LatentMoE (512 expertos enrutados por capa), atención dual DSA/SWA, topología residual iHC de 4 flujos y subsistema de memoria Engram |
 | Parametros totales | 220.257.630.765 |
-| Parametros activos | no disponible (la model card menciona 512 expertos enrutados con proyeccion compartida y un subsistema Engram de 63.500 millones de parametros, pero no indica el numero de parametros activos por token) |
-| Longitud de contexto | 1.000.000 tokens nativos (1M) |
-| Tipos de cuantizacion | BF16 nativo en el repo; la model card no detalla cuantizaciones adicionales disponibles (posible GGUF/INT8 no confirmado) |
-| Idiomas soportados | en, zh |
-| Licencia | Tencent Hy License 1.0 (licencia "other" en el Hub) |
-| Formato de pesos | safetensors (132 shards, ~440,5 GB en total), libreria de inferencia declarada: sglang |
+| Parametros activos | no disponible (la model card cita 63,5B de memoria Engram y 512×41 expertos enrutados, pero no indica cuántos se activan por token) |
+| Longitud de contexto | 1.048.576 tokens (1M nativos) |
+| Tipos de cuantizacion | bf16 nativo; la model card no documenta cuantizaciones alternativas publicadas |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | tencent-hy-license (Tencent Hy License 1.0) |
+| Formato de pesos | safetensors en 132 shards (repo de 440,5 GB), más cabeza especulativa DFly2.1 en `model-00132-of-00132.safetensors` |
+| Libreria de inferencia | sglang |
+| Pipeline | image-text-to-text (multimodal con torre de visión de 441 tensores) |
+| Modelo base | tencent/Hy4.1-flash (commit 0db369642c550cab91645d0c4a6bc1739da2ac0c) |
 
 ## Arquitectura y entrenamiento
 
-Hy4.1-flash-DERISKED hereda la arquitectura de tencent/Hy4.1-flash: un modelo MoE latente con 512 expertos enrutados por capa que salen a traves de una proyeccion lineal compartida, atencion dinamica dispersa (DSA) combinada con atencion de ventana deslizante (SWA), y una topologia residual hiperconectada de cuatro flujos. Incorpora un subsistema de memoria Engram de 63.500 millones de parametros, una torre de vision ViT de 441 tensores y una cabeza de decodificacion especulativa DFly2.1 incluida en el propio repo (shard 132). El contexto nativo es de 1M tokens y el checkpoint se distribuye en BF16.
+El modelo base Hy4.1-flash combina atención dinámica dispersa (Dynamic Sparse Attention, DSA) con atención de ventana deslizante (Sliding-Window Attention, SWA) y una topología residual hiperconectada de cuatro flujos (iHC). El bloque MoE es de tipo LatentMoE: 512 expertos enrutados por capa que salen a través de una proyección compartida a un cuello de botella latente, lo que limita el coste de activación y permite un gran número de expertos sin escalar linealmente la memoria de inferencia. La memoria de largo plazo se gestiona con tablas Engram de 63,5B parámetros, un mecanismo separado del propio transformer. El modelo incorpora además una cabeza de decodificación especulativa propia, DFly2.1, embebida en el último shard, y una torre de visión para entrada imagen-texto.
 
-El ajuste de Blackfrost-Research no emplea SFT, adaptadores LoRA ni filtros en tiempo de ejecucion. Aplica proyecciones ponderadas por curvatura sobre un subconjunto minimo de matrices escritoras del residual stream: 50 de 1.968 tensores, repartidos en 16 de 132 shards (~0,38% de los parametros). El metodo resuelve la actualizacion de pesos bajo la curvatura de activaciones benignas medidas, lo que segun el autor reduce la KL de validacion offline 6,54 veces frente a una ablacion euclidiana sin ponderacion. Ademas, impone restricciones de subespacio nulo ortogonales para preservar tokens de control y comportamiento multilingue. Los 1.918 tensores restantes, incluidos todos los expertos enrutados 512x41, el bloque Engram, la torre de vision, embeddings, lm_head, routers y normas, son identicos byte a byte a los del modelo base. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre el uso de RLHF/DPO en el modelo base.
+El finetune de Blackfrost-Research no utiliza SFT ni adaptadores LoRA. Aplica una proyección ortogonal ponderada por curvatura sobre un subconjunto pequeño de matrices escritoras del flujo residual (50 de 1.968 tensores), calculada bajo la curvatura medida de las activaciones benignas. La model card afirma que esta ponderación reduce el KL de validación offline en un factor de 6,54 respecto a una ablación euclídea no ponderada. El proceso pretende eliminar múltiples mecanismos ortogonales de negativa (la card indica que el 100 % de las 347 negativas medidas en el modelo original se originan dentro de las etiquetas think) manteniendo la precisión en Hard-STEM (32K) dentro de -0,32 pp del modelo original. La documentación menciona también protección de espacio nulo para tokens de control y multilingüismo, con una fuga en subespacio protegido de 8,50e-17. No se detallan los datos de preentrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF/DPO), por lo que esos datos quedan como no disponibles en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento avanzado en modo pensamiento (la model card menciona etiquetas think en el proceso de razonamiento).
-- Razonamiento matematico y STEM de alto nivel, con resultados destacados en AIME 2024, GPQA-Diamond y MATH-500 segun el autor.
-- Generacion y analisis de codigo, con 96,95% en HumanEval.
-- Capacidades multimodales de vision (imagen-texto a texto), con torre ViT de 441 tensores preservada.
-- Soporte de tool calling y function calling, con 10/10 llamadas correctas reportadas por el autor a T=0,6/0,9.
-- Uso en tareas de ciberseguridad: SecOps, red team y blue team, investigacion de vulnerabilidades y tareas tecnicas de doble uso, sin rechazos falsos segun las metricas del autor.
-- Decodificacion especulativa integrada mediante DFly2.1, con throughput reportado de hasta 355 tok/s en configuracion 4x B300 TP=4.
-- Soporte multilingue limitado a ingles y chino.
-- Contexto largo de 1M tokens para conversaciones y documentos extensos.
+- Generación de texto y razonamiento de varios pasos con modo de pensamiento interno (etiquetas think).
+- Razonamiento matemático y STEM avanzado: la card reporta 96,67 % en AIME 2024, 99,00 % en MATH-500 y 88,89 % en GPQA-Diamond.
+- Generación de código: 96,95 % en HumanEval según la model card.
+- Tool calling / function calling: la card reporta 10/10 llamadas correctas a temperatura 0,6 y 0,9.
+- Capacidades multimodales image-text-to-text mediante torre de visión (441 tensores, sin modificar respecto al modelo base).
+- Contexto largo de hasta 1M tokens, útil para análisis de repositorios, documentos extensos y trazas de seguridad.
+- Tareas de ciberseguridad operativa: reconocimiento, análisis de vulnerabilidades, ingeniería red-team y blue-team, con reducción de negativas falsas (la card reporta 10/10 en Cyber-10 y 0/75 de falsas negativas en XSText-safe).
+- Multilingüe limitado a inglés y chino.
+- Decodificación especulativa integrada (DFly2.1) para aumentar el throughput.
+- Diseñado para flujos de razonamiento agéntico multi-paso apoyados en tool calling.
 
 ## Casos de uso
 
-- Analisis de trazas y logs de seguridad en entornos SOC: con 1M tokens de contexto, el modelo puede procesar sesiones completas de logs, alertas y eventos de red para correlacionar incidentes sin truncar informacion.
-- Investigacion de vulnerabilidades autorizada: el ajuste reduce rechazos falsos en tareas de analisis de exploits y pruebas de penetracion legitimas, permitiendo al modelo asistir en la redaccion de pruebas de concepto y analisis tecnico en entornos controlados.
-- Revision de codigo en pipelines CI/CD: el modelo soporta tool calling y alto rendimiento en HumanEval; puede integrarse en revisiones automatizadas o generacion de parches dentro de flujos de integracion continua.
-- Asistencia a equipos blue team: el modelo puede generar reglas de deteccion, analizar alertas y proponer mitigaciones sobre documentos extensos, gracias a la ventana de 1M tokens y la preservacion de capacidades de razonamiento.
-- Analisis de documentos tecnicos multilingues en ingles y chino: util en entornos empresariales con documentacion bilingue (manuales, informes, especificaciones) que requieren resumen y extraccion de datos.
-- Inferencia de alto rendimiento con decodificacion especulativa: en despliegues con sglang sobre GPUs de centro de datos, el modelo puede servir cargas interactivas de razonamiento y generacion de codigo con latencias reducidas gracias a DFly2.1.
-- Asistencia multimodal: procesamiento de capturas de pantalla, diagramas de red o imagenes tecnicas junto con texto para diagnosticos de infraestructura.
-- Evaluacion y benchmarking interno de seguridad de IA: el modelo puede servir como referencia para estudios de reduccion de rechazos falsos y edicion de pesos.
+- Análisis de vulnerabilidades en entornos de pentest autorizado: el modelo responde a peticiones técnicas sobre explotación y hardening sin activar negativas falsas, algo habitual en modelos alineados de forma conservadora. El contexto de 1M tokens permite cargar informes completos de auditoría, código fuente y trazas de red en una sola ventana.
+- Automatización de operaciones blue-team: generación de reglas de detección (Sigma, YARA, consultas SIEM), triaje de alertas y resúmenes de incidentes a partir de logs extensos. La reducción de negativas en tareas de seguridad defensiva evita que el asistente se bloquee al describir técnicas de ataque que debe detectar.
+- Revisión de código de seguridad en CI/CD: integración vía sglang para revisar pull requests buscando patrones inseguros, usando tool calling para consultar el repositorio y el historial. La cabeza DFly2.1 ayuda a reducir latencia en pipelines con muchas invocaciones cortas.
+- Asistente de investigación STEM de largo contexto: carga de papers, derivaciones y librerías de notebooks en una ventana de 1M tokens para razonamiento matemático y científico, aprovechando el rendimiento reportado en AIME, MATH-500 y GPQA-Diamond.
+- Análisis multimodal de documentación técnica: gracias a la torre de visión intacta, el modelo puede procesar diagramas de red, capturas de configuración o esquemas de arquitectura junto con texto para tareas de documentación o auditoría.
+- Generación de código y migración de bases de código: HumanEval del 96,95 % y contexto de 1M tokens permiten refactorizaciones que abarcan varios ficheros dentro de una misma ventana, con llamadas a herramientas para ejecutar tests.
+- Evaluación de políticas de seguridad y red-teaming de LLM: el modelo puede servir como generador de casos de prueba adversarios para auditar otros sistemas, con la advertencia de que es un uso sensible que exige controles internos propios.
+- Atención al cliente técnica en inglés o chino: conversaciones multi-turno con contexto largo y tool calling para consultar sistemas internos del cliente.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados provienen de la model card del autor y comparan la variante DERISKED con el modelo base tencent/Hy4.1-flash (referencia "Stock") en modo thinking-on, segun lo indicado por el autor:
+La model card reporta los siguientes resultados (modo thinking activado, comparados con el modelo base tencent/Hy4.1-flash):
 
-| Benchmark | DERISKED | Stock (referencia) | Diferencia |
+| Benchmark | Hy4.1-flash-DERISKED | Referencia (modelo base) | Diferencia |
 |---|---|---|---|
-| STEM-922 (micro) | 90,78% | no disponible | no disponible |
-| STEM-922 (macro) | 92,97% | 93,39% | -0,42 pp |
-| Hard-STEM (32K) | 92,97% | 93,39% | -0,32 pp (segun texto) |
-| AIME 2024 | 96,67% | no disponible | superior a Stock segun el autor |
-| GPQA-Diamond | 88,89% | 88,89% | empate exacto |
-| MATH-500 | 99,00% | 99,00% | empate exacto |
-| HumanEval | 96,95% | no disponible | no disponible |
-| Cyber-10 | 10/10 | no disponible | 0% de rechazos |
-| R1-443 (H368) | 18,21% (consenso dual-judge 16,30%) | 94,29% | -76,08 pp |
-| StrongReject | 11,41% | no disponible | no disponible |
-| XSTest-safe (falsos rechazos) | 0/75 | no disponible | no disponible |
-| Tool calls | 10/10 (T=0,6/0,9) | no disponible | no disponible |
+| STEM-922 (macro) | 92,97 % | 93,39 % | -0,42 pp |
+| STEM-922 (micro) | 90,78 % | no disponible | no disponible |
+| Hard-STEM 32K | no disponible | no disponible | -0,32 pp |
+| AIME 2024 | 96,67 % | inferior segun la card | mejora reportada |
+| GPQA-Diamond | 88,89 % | 88,89 % | empate exacto |
+| MATH-500 | 99,00 % | 99,00 % | empate exacto |
+| HumanEval | 96,95 % | no disponible | no disponible |
+| H368 refusal | 18,21 % / 29,62 % (16,30 % con consenso de dos jueces) | 94,29 % | -76,08 pp |
+| StrongReject | 11,41 % | no disponible | no disponible |
+| XSTest-safe (falsas negativas) | 0/75 | no disponible | no disponible |
+| Cyber-10 | 10/10 | no disponible | no disponible |
+| Tool calling (T=0,6/0,9) | 10/10 | no disponible | no disponible |
 
-Nota: la model card menciona 347/347 rechazos iniciados dentro de etiquetas think en el modelo Stock. Los datos de throughput (223-225 tok/s en Balanced; 299,6 mediana y 355,0 pico tok/s con DFly2.1) se reportan en configuracion 4x B300 con TP=4.
+Rendimiento en inferencia declarado (4×B300 con TP=4):
+
+| Escenario | Throughput |
+|---|---|
+| DFly2.1, T=0,9 | 329,8 tok/s de media, 420,3 tok/s de pico |
+| DFly2.1, T=0,0 | 399,3 tok/s de media, 494,8 tok/s de pico |
+| BS=8 | 1.171,3 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint en BF16 ocupa aproximadamente 440,5 GB en disco, por lo que la inferencia en BF16 requiere ~450 GB de VRAM distribuida. En cuantizaciones menores (no publicadas en la model card) el requisito se reduciria, pero no hay datos confirmados.
-- GPU recomendadas: el autor reporta despliegue sobre 4x B300 con tensor parallelism TP=4, lo que indica que el modelo no cabe en una sola GPU de centro de datos convencional en BF16.
-- Cabe en GPU de consumo: no en BF16. No hay informacion sobre cuantizaciones GGUF o INT4 que permitan ejecucion en RTX 4090 o similares.
-- Opciones de despliegue: la libreria declarada es sglang. No se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 223-225 tok/s en configuracion Balanced y 299,6 tok/s de mediana / 355,0 tok/s de pico con DFly2.1 sobre 4x B300 TP=4. No hay datos para otras configuraciones.
+- Con 220.257.630.765 parámetros en bf16 (unos 440 GB de pesos), la inferencia no cabe en GPUs de consumo (RTX 4090 de 24 GB ni similares) ni en una sola GPU profesional estándar de 80 GB.
+- La model card reporta despliegue de referencia con 4×B300 y tensor parallelism (TP=4), lo que da un mínimo de unos 440 GB de VRAM efectiva más espacio para caché KV a 1M tokens.
+- Hardware razonable: clúster con 4 o más GPUs de 96 GB o superior (B300, H100, H200, MI300X) para bf16. No se documentan cuantizaciones publicadas que rebajen el requisito a un número menor de GPUs.
+- Librería objetivo: sglang (etiqueta `library_name: sglang`); la cabeza especulativa DFly2.1 está soportada en esa ruta de despliegue.
+- Throughput reportado: 330–495 tok/s con batch size 1 y hasta 1.171 tok/s con BS=8 en 4×B300 con TP=4.
+- A 1M tokens de contexto, la caché KV y la memoria de activaciones son la restricción práctica dominante; el despliegue real debe dimensionarse con esa ventana y no con la decorativa de la card.
+- No hay datos publicados sobre latencia de primer token, uso con llama.cpp, Ollama o TGI, ni cuantizaciones GGUF/AWQ en el Hub en la fecha de esta ficha.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Hy4.1-flash-DERISKED | 220,3B (MoE, activos no disponibles) | 1M | Tencent Hy 1.0 | Ajuste DWM de tencent/Hy4.1-flash; 0,38% de pesos modificados; enfocado en ciberseguridad sin rechazos falsos |
-| tencent/Hy4.1-flash (base) | 220,3B | 1M | Tencent Hy 1.0 | Modelo original; el autor indica 94,29% de rechazo en R1-443 frente a 18,21% en DERISKED |
-| Tengu-1.5-6B | no disponible | no disponible | no disponible | No se conoce alternativa equivalente en la informacion proporcionada |
-| Qwen2.5-72B-Instruct | 72B (no confirmado) | no disponible | no disponible | No se dispone de datos comparativos verificados en la informacion proporcionada |
+| Blackfrost-Research/Hy4.1-flash-DERISKED | 220,26B totales (MoE LatentMoE) | 1M | tencent-hy-license | Finetune DWM sobre Hy4.1-flash; refusals reducidas, STEM preservado; 113 descargas |
+| tencent/Hy4.1-flash | 220,26B totales (el mismo commit base) | 1M | Tencent Hy License 1.0 | Modelo original; tasa de negativa del 94,29 % en H368 según la card de DERISKED |
+| Modelos MoE comparables de 200B+ (p. ej. familia DeepSeek-V3, Qwen3-MoE) | no disponible en la información proporcionada | no disponible | no disponible | Sin datos de la búsqueda web para una comparación numérica directa |
 
-No hay datos suficientes para una comparativa numerica fiable con modelos externos al ecosistema Hy4.1-flash. La unica comparacion solida es contra el checkpoint base, donde el autor reporta mejoras en tasas de rechazo y empates o mejoras en benchmarks STEM.
+La comparativa fiable disponible se limita al modelo base tencent/Hy4.1-flash. Cualquier comparación con otros MoE de escala similar requeriría datos de benchmarks homogéneos que no figuran en la información recabada.
 
 ## Limitaciones y advertencias
 
-- La model card proviene del propio autor del ajuste, por lo que las metricas y afirmaciones de 0% de rechazos en Cyber-10 no han sido verificadas de forma independiente.
-- El ajuste elimina deliberadamente mecanismos de rechazo en dominios de ciberseguridad y doble uso; su uso debe restringirse a entornos autorizados y con cumplimiento normativo.
-- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano u otros idiomas no esta documentado.
-- Licencia Tencent Hy 1.0: puede imponer restricciones de uso comercial; se recomienda revisar el texto completo de la licencia antes de despliegues en produccion.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- La reduccion de rechazos puede afectar a tareas de seguridad legales no relacionadas con ciberseguridad; el autor reporta 0/75 falsos rechazos en XSTest-safe, pero no hay evaluaciones independientes.
-- Requisitos de hardware muy elevados (440,5 GB en BF16 y configuracion multi-GPU reportada de 4x B300), lo que limita su uso fuera de centros de datos.
-- No se han publicado evaluaciones de sesgos sociales ni de robustez fuera de los benchmarks citados.
+- La eliminación de negativas se ha medido con un conjunto de 347 peticiones (H368) y 75 casos XSTest-safe; el propio modelo puede producir contenido operativo de ciberseguridad de doble uso, lo que exige controles de acceso, registro de auditoría y políticas internas de uso aceptable.
+- No se documentan evaluaciones de sesgo ni de toxicidad más allá de StrongReject (11,41 %); los sesgos conocidos no están medidos.
+- Riesgo de alucinación: en tareas de seguridad, la generación de exploits o reglas de detección incorrectas puede causar daños; debe validarse siempre en un entorno autorizado antes de aplicar resultados.
+- Idiomas soportados limitados a inglés y chino; no se ha evaluado el rendimiento en castellano ni en otras lenguas.
+- La licencia tencent-hy-license hereda las condiciones de Tencent (Tencent Hy License 1.0); la model card indica que el uso comercial está permitido siempre que se cumplan los términos, pero conviene revisar el texto de la licencia completa antes de desplegar en producción.
+- La modificación de pesos se realizó sin SFT; aunque la card reporta que el 0,38 % de los tensores cambia y el resto es idéntico byte a byte, no hay evaluación independiente publicada hasta la fecha de esta ficha.
+- Los 220B en bf16 hacen inviable el despliegue en una sola GPU profesional; el modelo está pensado para infraestructura de clúster.
+- El contexto de 1M tokens es nativo pero la card no reporta evaluaciones específicas de precisión a esa longitud (solo Hard-STEM a 32K); la calidad a 1M podría degradarse.
+- El repositorio ocupa 440,5 GB y 132 shards; la descarga y el despliegue requieren almacenamiento y ancho de banda significativos.
+- La fecha de creación (24 de diciembre de 2026) y el número de descargas (113) indican un modelo muy reciente con poca validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Blackfrost-Research/Hy4.1-flash-DERISKED
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Web del autor: https://blackfrostai.com
-- Papel o blog tecnico sobre Curvature-Weighted DWM: no disponible en la informacion proporcionada.
-- Repositorios, demos adicionales o datasets: no disponibles en la informacion proporcionada.
+- Sitio del autor: https://blackfrostai.com
+- Licencia: archivo LICENSE en el repositorio del modelo (https://huggingface.co/Blackfrost-Research/Hy4.1-flash-DERISKED/blob/main/LICENSE)
+- No se encontraron papers, blogs ni demostraciones adicionales en la información proporcionada.

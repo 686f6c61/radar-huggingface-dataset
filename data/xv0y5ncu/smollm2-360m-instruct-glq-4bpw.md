@@ -2,95 +2,93 @@
 
 ## Resumen
 
-SmolLM2-360M-Instruct-GLQ-4bpw es una version cuantizada del modelo SmolLM2-360M-Instruct de Hugging Face TB, publicada por el usuario xv0y5ncu mediante la tecnica GLQ (Golay-Leech Quantization). El modelo base es un transformer decoder-only de 360 millones de parametros (173,8 millones segun los pesos safetensors de este repo) disenado para generacion de texto conversacional. Esta variante reduce el peso del modelo a 0,3 GB manteniendo, segun el autor, el 99,6 % de la calidad del modelo en bf16 en una evaluacion de cinco tareas.
+SmolLM2-360M-Instruct-GLQ-4bpw es una version cuantizada del modelo SmolLM2-360M-Instruct de Hugging Face TB, obtenida mediante GLQ (Golay-Leech Quantization), una tecnica de cuantizacion basada en redes reticulares E8 desarrollada en el repositorio cnygaard/glq. El modelo original es un transformer causal de 360 millones de parametros orientado a generacion de texto conversacional, y esta ficha publica en el Hub conserva la licencia Apache 2.0.
 
-La relevancia de esta ficha es principalmente tecnica: ilustra una tecnica de cuantizacion alternativa (basada en reticulos de Golay-Leech y transformadas de Hadamard) frente a metodos mas establecidos como GPTQ. El propio autor advierte que esta build concreta queda superada por una version posterior con trellis (3INST) que corrige un problema de padding y alcanza un ratio efectivo real de 4 bpw.
+La publicacion es relevante porque documenta un resultado de compresion extrema en un modelo pequeno: con una tasa nominal de 4 bits por peso, la evaluacion de cinco tareas de lm-eval (arc_easy, hellaswag, piqa, winogrande, lambada_openai) da una media de 0,5548 frente a 0,5572 del modelo en bf16, es decir, un 99,6 % de la calidad original, frente a un 87,2 % de GPTQ W4 con grupo de 64. La contrapartida importante es que el autor advierte de que la tasa efectiva real es de aproximadamente 6,4 bpw, no 4 bpw, porque el relleno a potencia de dos del hidden_size (960 a 1024) se almacena como bits reales.
 
-Conviene senalar que el modelo esta marcado como superseded en su propia model card y que el numero de descargas es muy bajo (41), por lo que debe tratarse como una pieza de experimentacion con cuantizacion, no como una opcion recomendada para produccion.
+El modelo se ha marcado como reemplazado por una version posterior basada en trellis (3INST) con una tasa uniforme real de 4 bpw y menor perplexidad en wikitext-2. Esta ficha sirve, por tanto, como referencia para evaluar el estado intermedio de la tecnica GLQ en modelos pequenos de menos de 400 millones de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de SmolLM2-360M-Instruct) |
-| Parametros totales | 173.798.336 (pesos safetensors del repo cuantizado); el modelo base SmolLM2-360M-Instruct declara 360M |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer causal tipo Llama (modelo base SmolLM2-360M-Instruct), pesos cuantizados con GLQ sobre red reticular E8 |
+| Parametros totales | 173.798.336 segun los metadatos de pesos del Hub (el modelo base se denomina comercialmente 360M) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GLQ 4bpw (Golay-Leech Quantization, codebook de 4 bits); tasa efectiva de almacenamiento ~6,4 bpw por padding pow2 |
+| Tipos de cuantizacion | GLQ 4 bpw nominal, con tasa efectiva de aproximadamente 6,4 bpw por el relleno a potencia de dos (hidden_size 960 a 1024) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers; tamano del repositorio 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es SmolLM2-360M-Instruct, un transformer decoder-only de la familia SmolLM2 de Hugging Face TB. Sobre el no se ha reentrenado nada en este repo: la unica transformacion es la cuantizacion post-entrenamiento con GLQ, que sustituye los pesos en coma flotante por indices en un codebook basado en el reticulado de Leech (24 dimensiones) combinado con la matriz de Golay, aplicando transformadas de Hadamard para rotar los pesos antes de cuantizar. El autor indica que esta build usa padding FHT a potencias de 2 (hidden_size 960 redondeado a 1024), lo que infla la tasa efectiva de bits a ~6,4 bpw pese a la etiqueta de 4 bpw.
+El modelo hereda la arquitectura del transformer causal de SmolLM2-360M-Instruct, un modelo de la familia Llama afinada para instrucciones y conversacion. Sobre esos pesos se aplica una cuantizacion post-entrenamiento GLQ (Golay-Leech Quantization), que codifica los pesos usando la red reticular E8 y un libro de codigos asociado, con transformada de Hadamard rapida (FHT) y relleno a potencia de dos en las dimensiones ocultas. El repositorio no documenta datos de entrenamiento propios: los datos de preentrenamiento, ajuste fino por instrucciones y posibles fases de RLHF o DPO corresponden al modelo base, y no se detallan en la informacion disponible.
 
-No se proporcionan en la informacion disponible datos sobre el dataset de entrenamiento del modelo base, numero de tokens, ni si hubo RLHF/DPO; esos detalles corresponden a la model card original de SmolLM2-360M-Instruct, no incluida aqui. La innovacion tecnica destacable es precisamente el esquema GLQ y su integracion con transformers (requiere transformers >= 5.0, torch >= 2.0 y glq >= 0.2.8) y con vLLM mediante `--quantization glq`.
+La innovacion tecnica destacable es el propio esquema GLQ. En esta version concreta el autor indica que se antepone al uso de rotaciones de Hadamard en bloque (block-diagonal RHT), lo que explica que la tasa efectiva de almacenamiento sea superior a la nominal. Las versiones posteriores con trellis (3INST) corrigen ese sobrecoste y llegan a una tasa uniforme real de 4 bpw con 0,24 GiB cargados y una perplexidad de 13,09 en wikitext-2 frente a 12,73 en bf16 (+2,7 %); la version de 6 bpw trellis ocupa 0,31 GiB con una perplexidad dentro del +0,2 % respecto a bf16.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instruct (el modelo base esta afinado para seguir instrucciones).
-- Razonamiento basico y respuesta a preguntas de conocimiento general, limitado por el tamano de 360M.
-- Generacion de codigo sencillo y tareas de transformacion de texto, sin garantias en tareas complejas.
-- Soporte de conversaciones multi-turno segun el formato de chat del modelo base.
-- Capacidades multilingues: no disponibles en la informacion proporcionada (el modelo base SmolLM2 tiene cobertura multilingue limitada, pero no se detalla aqui).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente o razonamiento multi-paso: no disponibles; el tamano del modelo lo hace poco adecuado para estas tareas.
-- Vision y audio: no soportados.
+- Generacion de texto auto-regresiva y conversacion multi-turno en modo instruct.
+- Razonamiento basico y resolucion de tareas de sentido comun y comprension lectora acotadas al tamano de 360M parametros; la evaluacion del autor cubre arc_easy, hellaswag, piqa, winogrande y lambada_openai.
+- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido con etiquetas think.
+- Capacidades multilingues: no disponibles (no se declaran idiomas en el Hub ni en la model card).
+- Compatible con endpoints de text-generation-inference y con el pipeline text-generation de transformers.
 
 ## Casos de uso
 
-- Experimentacion con tecnicas de cuantizacion: sirve para comparar GLQ frente a GPTQ W4 en un modelo pequeno, midiendo la degradacion en tareas de lm-eval antes de aplicar el metodo a modelos mayores.
-- Despliegue en entornos con memoria muy limitada: con 0,3 GB de repo y ~0,24 GiB cargados en la version trellis recomendada, cabe en dispositivos edge, Raspberry Pi o GPUs integradas para generar texto corto.
-- Prototipado rapido de pipelines de generacion de texto: permite levantar un endpoint compatible con text-generation-inference o vLLM en una maquina modesta para validar integraciones antes de pasar a un modelo mayor.
-- Clasificacion y extraccion de informacion simple: tareas de etiquetado, resumen de frases cortas o reescritura de texto donde la latencia y el coste importan mas que la precision.
-- Educacion e investigacion: ejemplo didactico de cuantizacion basada en reticulos y de como el padding afecta a la tasa efectiva de bits.
-- Generacion de texto en aplicaciones offline o embebidas: asistentes de texto muy basicos donde no hay conectividad ni GPU dedicada.
+- Despliegue en CPU o GPU de muy baja capacidad para prototipos conversacionales: el modelo ocupa unos 0,3 GB en el Hub y puede ejecutarse en portatiles modernos con CPU, lo que permite validar flujos de chat antes de migrar a un modelo mayor.
+- Generacion de texto embebida en aplicaciones de borde: con 173,8 millones de parametros segun el Hub, encaja en dispositivos con memoria muy limitada donde no cabe un modelo de 1-3B en cuantizacion de 4 bits.
+- Evaluacion comparativa de tecnicas de cuantizacion: el modelo sirve como referencia reproducible para medir el coste de calidad de GLQ frente a GPTQ W4 (99,6 % frente a 87,2 % de la media de lm-eval) y frente al original en bf16.
+- Investigacion sobre cuantizacion por redes reticulares: permite inspeccionar la integracion de GLQ con transformers (>= 5.0) y el paquete glq (>= 0.2.8) mediante el ejemplo de carga con `AutoModelForCausalLM` y `device_map="cuda"`.
+- Completado corto y generacion de texto de apoyo en herramientas de analisis de datos o etiquetado asistido, donde la calidad de un 99,6 % respecto a bf16 en tareas de comprension es suficiente y la huella de memoria es el factor critico.
+- Servicio ligero compatible con text-generation-inference para pruebas de integracion continua de pipelines de inferencia, usando `vllm serve` con el backend de cuantizacion glq para validar el ciclo completo de despliegue.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (lm-eval, 5 tareas: arc_easy, hellaswag, piqa, winogrande, lambada_openai):
+Resultados de lm-eval con cinco tareas (arc_easy, hellaswag, piqa, winogrande, lambada_openai), segun la model card:
 
-| Metodo | Media | % de bf16 |
+| Metodo | Media (avg) | % de bf16 |
 |---|---|---|
-| bf16 | 0.5572 | 100 % |
-| GLQ 4bpw (esta build) | 0.5548 | 99,6 % |
-| GPTQ W4 (g64) | 0.4855 | 87,2 % |
+| bf16 | 0,5572 | 100 % |
+| GLQ 4bpw (esta version) | 0,5548 | 99,6 % |
+| GPTQ W4 (g64) | 0,4855 | 87,2 % |
 
-El autor tambien reporta para la version trellis recomendada una perplejidad en wikitext-2 de 13,09 frente a 12,73 en bf16 (+2,7 %). No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
+El autor senala que esta comparativa se realizo con una tasa efectiva de unos 6,4 bpw, por lo que la cifra no es directamente comparable con una cuantizacion uniforme de 4 bpw. Para la version trellis de 4 bpw se cita una perplexidad de wikitext-2 de 13,09 frente a 12,73 en bf16 (+2,7 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~0,3 GB en disco para esta build; la version trellis recomendada carga 0,24 GiB. En inferencia con float16 y overhead de activaciones, el consumo es de menos de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 y tambien en GPUs integradas o CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en hardware de gama baja.
-- Opciones de despliegue: vLLM con `--quantization glq`, transformers con `glq.hf_integration` (requiere transformers >= 5.0, torch >= 2.0, glq >= 0.2.8), y text-generation-inference segun los tags del repo. No se indica soporte de llama.cpp, Ollama o GGUF.
+- VRAM estimada: el repositorio ocupa 0,3 GB; en inferencia con `device_map="cuda"` y `dtype="float16"` los pesos ocupan del orden de 0,24-0,3 GB, mas activaciones y cache KV (esta ultima no cuantificada), lo que situa el consumo total muy por debajo de 1 GB para contextos cortos.
+- GPU recomendadas: cualquier GPU NVIDIA con al menos 1 GB de VRAM; cabe holgadamente en RTX 4090, RTX 3090, A100 y H100, donde quedaria infrautilizada.
+- Consumer GPU: si, cabe en practicamente cualquier GPU de consumo moderna, e incluso en iGPU y CPU, con una tasa de ocupacion minima.
+- Opciones de despliegue: transformers >= 5.0 con `glq >= 0.2.8` y el import `glq.hf_integration`; vLLM con `--quantization glq` (el paquete se instala con `pip install 'glq[vllm]'`); compatible con endpoints de text-generation-inference segun los tags del Hub.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SmolLM2-360M-Instruct-GLQ-4bpw (este) | 173,8M en safetensors (base 360M) | no disponible | apache-2.0 | Cuantizacion GLQ, tasa efectiva ~6,4 bpw, superseded por version trellis |
-| SmolLM2-360M-Instruct (bf16) | 360M | no disponible | apache-2.0 | Modelo base sin cuantizar, referencia de calidad (0.5572 en lm-eval) |
-| SmolLM2-360M-Instruct-GLQ-trellis-3inst-4bpw | 360M (base) | no disponible | apache-2.0 | Version recomendada por el autor, 4 bpw real, 0,24 GiB, PPL 13,09 en wikitext-2 |
-| SmolLM2-360M-Instruct con GPTQ W4 (g64) | 360M (base) | no disponible | apache-2.0 | Cuantizacion alternativa, 87,2 % de la calidad bf16 segun el autor |
+| Modelo | Parametros | Contexto | Calidad declarada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SmolLM2-360M-Instruct (bf16) | 360M denominados (173,8M pesos en el Hub) | no disponible | 0,5572 en lm-eval 5-tareas | Apache 2.0 | Hub de HuggingFaceTB |
+| GLQ 4bpw (esta version) | 173,8M pesos | no disponible | 0,5548 (99,6 % de bf16) a ~6,4 bpw efectivos | Apache 2.0 | Hub, 0,3 GB, 46 descargas |
+| GLQ trellis-3inst-4bpw | no disponible | no disponible | PPL wikitext-2 13,09 (+2,7 % vs bf16), 4 bpw reales | Apache 2.0 | Hub, 0,24 GiB, recomendado por el autor |
+| GLQ trellis-3inst-6bpw | no disponible | no disponible | PPL wikitext-2 dentro del +0,2 % vs bf16 | Apache 2.0 | Hub, 0,31 GiB |
+| GPTQ W4 (g64) sobre la misma base | 173,8M pesos | no disponible | 0,4855 (87,2 % de bf16) | Apache 2.0 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como superseded por el propio autor: la build trellis-3inst-4bpw corrige el padding pow2 y ofrece una tasa real de 4 bpw con mejor relacion calidad/tamano.
-- La etiqueta "4bpw" es enganosa: la tasa efectiva de almacenamiento es ~6,4 bpw por el padding de hidden_size (960 a 1024), por lo que el ahorro real es menor del que sugiere el nombre.
-- Requiere versiones muy concretas de dependencias (transformers >= 5.0, glq >= 0.2.8), lo que puede romper integraciones existentes.
-- Riesgo de alucinacion elevado: con 360M de parametros, el modelo inventa hechos con facilidad y no es fiable para tareas de conocimiento factual.
-- Capacidad de razonamiento y codigo limitada por el tamano; no apto para tareas complejas de agentes, matematicas o generacion de codigo en produccion.
-- Idiomas soportados no documentados en esta ficha; se desconoce la calidad fuera del ingles.
-- Uso comercial permitido por licencia Apache 2.0, pero la calidad del modelo base limita su aplicacion en produccion real.
-- Numero de descargas y likes muy bajo (41 descargas, 0 likes), sin validacion independiente de la comunidad.
+- La model card marca explicitamente este build como reemplazado por `xv0y5ncu/SmolLM2-360M-Instruct-GLQ-trellis-3inst-4bpw`; para nuevas integraciones se recomienda la version trellis.
+- La tasa efectiva es de aproximadamente 6,4 bpw, no los 4 bpw del nombre, por lo que el ahorro de memoria es menor del anunciado; el propio autor senala que incluso la variante trellis de 6 bpw ocupa menos bits efectivos que este build.
+- Es una cuantizacion post-entrenamiento sin datos de recalibracion documentados; los sesgos del modelo base SmolLM2-360M-Instruct se heredan integramente.
+- Riesgo de alucinacion: no disponible en la model card; con 173,8 millones de parametros en metadatos y el nombre comercial de 360M, la fiabilidad factual es limitada por tamano.
+- No se declaran idiomas soportados ni longitud de contexto en la informacion disponible; no se puede verificar el soporte multilingue.
+- Requiere dependencias estrictas: transformers >= 5.0, torch >= 2.0 y glq >= 0.2.8; la carga no funciona con versiones anteriores de transformers sin el paquete glq.
+- Licencia Apache 2.0, que permite uso comercial y modificacion con atribucion; no hay restricciones adicionales documentadas en la ficha.
+- Con apenas 46 descargas y 0 likes, la reproducibilidad externa de la cuantizacion es baja; la evaluacion procede unicamente del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xv0y5ncu/SmolLM2-360M-Instruct-GLQ-4bpw
-- Version recomendada (trellis 3INST 4bpw): https://huggingface.co/xv0y5ncu/SmolLM2-360M-Instruct-GLQ-trellis-3inst-4bpw
-- Version trellis 6bpw: https://huggingface.co/xv0y5ncu/SmolLM2-360M-Instruct-GLQ-trellis-3inst-6bpw
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Repositorio GLQ en GitHub: https://github.com/cnygaard/glq
+- Version recomendada (trellis-3inst-4bpw): https://huggingface.co/xv0y5ncu/SmolLM2-360M-Instruct-GLQ-trellis-3inst-4bpw
+- Version trellis-3inst-6bpw: https://huggingface.co/xv0y5ncu/SmolLM2-360M-Instruct-GLQ-trellis-3inst-6bpw
+- Repositorio GLQ: https://github.com/cnygaard/glq

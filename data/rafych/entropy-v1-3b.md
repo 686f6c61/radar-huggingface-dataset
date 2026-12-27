@@ -1,78 +1,65 @@
 # Rafych/Entropy-v1-3B
 
 ## Resumen
-Entropy-v1-3B es un modelo de lenguaje publicado en Hugging Face por el usuario Rafych bajo licencia Apache 2.0. El identificador sugiere un modelo de 3.000 millones de parametros orientado a generacion de texto, si bien la model card no proporciona informacion tecnica que confirme arquitectura, tamano exacto, longitud de contexto ni datos de entrenamiento.
+Entropy-v1-3B es un modelo de generacion de texto de tipo base, desarrollado por Rafych, obtenido mediante ajuste (finetune) sobre Nanbeige4.3-3B. El modelo es un ajuste fino del modelo Nanbeige4.3-3B, con foco en generacion de texto en cuatro idiomas. El modelo se publica bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en herramientas y pipelines propios.
 
-Se trata de un repositorio recien creado (24 de diciembre de 2026) con cero descargas y cero likes en el momento de redactar esta ficha. La model card se limita a la declaracion de licencia y no incluye descripcion, especificaciones, benchmarks ni instrucciones de uso, por lo que la mayoria de los datos tecnicos deben marcarse como no disponibles.
+El modelo tiene aproximadamente 3B de parametros, segun se deduce del sufijo "3B" en el nombre y del modelo base identificado en las etiquetas. Se trata de un modelo de generacion de texto con soporte declarado para ingles (en), ruso (ru), japones (ja) y chino (zh).
 
-Su relevancia actual es limitada desde el punto de vista de evaluacion tecnica: al carecer de documentacion publicada, no es posible verificar ni su rendimiento ni su procedencia, por lo que solo resultaria util como punto de partida para exploracion propia por parte del desarrollador.
+La relevancia actual de este modelo reside en su tamano reducido (3B), que permite desplegarlo en hardware de consumo, junto con una licencia permisiva (Apache 2.0) y su disponibilidad publica en Hugging Face. No obstante, el modelo cuenta con 0 descargas y 1 like en el momento de la consulta, lo que indica que es un modelo muy reciente y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 3.000 millones (inferido del nombre, no confirmado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (derivado de Nanbeige4.3-3B) |
+| Parametros totales | ~3B (segun sufijo del nombre y modelo base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | en, ru, ja, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura en la model card disponible. El nombre del modelo sugiere un transformer denso de 3.000 millones de parametros, pero no hay confirmacion de si emplea atencion estandar, atencion lineal, MoE u otra variante, ni de si incluye componentes adicionales.
-
-Tampoco existen datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO, o cualquier innovacion tecnica. Todos estos puntos deben considerarse no disponibles.
+No se dispone de informacion detallada sobre la arquitectura en la model card proporcionada. El modelo es un ajuste fino (finetune) del modelo base Nanbeige/Nanbeige4.3-3B, segun las etiquetas `base_model:Nanbeige/Nanbeige4.3-3B` y `base_model:finetune:Nanbeige/Nanbeige4.3-3B`. No se especifican datos de entrenamiento, numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Generacion de texto: presumiblemente soportada por tratarse de un modelo de lenguaje, sin documentacion que lo detalle.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas del repositorio no esta informado.
-- Capacidades especiales (modo pensamiento, vision, audio): no disponible.
+- Generacion de texto en cuatro idiomas: ingles (en), ruso (ru), japones (ja) y chino (zh).
+- Pipeline declarado como `text-generation`, por lo que la capacidad principal es la generacion autoregresiva de texto.
+- No se documentan capacidades de razonamiento, codigo, matematicas, vision, audio, tool calling, function calling, agentes o multi-step reasoning en la informacion disponible.
+- No se documentan modos especiales como thinking mode ni etiquetas think.
 
 ## Casos de uso
-Al no existir documentacion tecnica, los casos de uso son especulativos y dependen de validaciones por parte del usuario:
-
-- Prototipado local de generacion de texto en entornos con recursos limitados: un modelo de 3.000 millones de parametros puede ejecutarse en GPU de consumo en cuantizaciones de 4 y 8 bits, siempre que los pesos esten disponibles en formatos compatibles con llama.cpp u Ollama (no confirmado).
-- Experimentacion academica sobre modelos pequenos: util como base para investigar tecnicas de ajuste fino (LoRA, QLoRA) sobre un modelo de licencia permisiva.
-- Evaluacion comparativa por la comunidad: sirve para contrastar contra otros modelos de 3B, aunque sin benchmarks publicados la comparacion inicial parte de cero.
-- Base para fine-tuning especifico de dominio: la licencia Apache 2.0 permite adaptar el modelo a tareas concretas sin restricciones de uso comercial, siempre que la arquitectura y los pesos sean utilizables.
-- Integracion en pipelines de generacion de texto offline: si el modelo demuestra calidad suficiente en pruebas propias, podria desplegarse en entornos sin conexion.
-- Generacion de texto asistida en aplicaciones de bajo coste: con una huella de memoria reducida (en torno a 2-6 GB segun cuantizacion), encajaria en escenarios de inferencia en el borde si el rendimiento lo permite.
+- Generacion de texto multilingue en aplicaciones web: el modelo admite ingles, ruso, japones y chino, lo que permite atender usuarios de esos idiomas con un unico modelo de ~3B de parametros.
+- Prototipado rapido de asistentes conversacionales: su tamano reducido permite ejecutarlo en GPU de consumo para experimentar con chatbots de texto antes de escalar a modelos mayores.
+- Clasificacion y etiquetado de texto en segundo plano: puede utilizarse para tareas de generacion controlada (resumenes, extraccion de informacion) en pipelines de procesamiento por lotes.
+- Traduccion o generacion entre los idiomas soportados: por su cobertura de en, ru, ja y zh, puede servir como base para tareas de generacion entre esos idiomas, siempre que se valide empiricamente su calidad.
+- Educacion y demostraciones: al estar bajo Apache 2.0 y con ~3B parametros, es adecuado para entornos docentes y demos en los que no se dispone de hardware de gama alta.
+- Integracion en aplicaciones con restricciones de recursos: entornos con presupuesto limitado de VRAM o CPU pueden desplegar este modelo como generador de texto ligero.
 
 ## Benchmarks y rendimiento
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: para un modelo de 3.000 millones de parametros, entre 6 y 8 GB en FP16 verosimilmente; en cuantizacion 8 bits alrededor de 3,5-4 GB; en 4 bits alrededor de 2-2,5 GB. Estimaciones orientativas ante la falta de datos del repositorio.
-- GPU recomendadas: para FP16, RTX 3080 10 GB, RTX 4070 12 GB o superiores; para cuantizaciones reducidas, RTX 3060 12 GB o incluso GPUs integradas con suficiente memoria unificada.
-- Compatibilidad con GPU de consumo: si, previsiblemente en la mayoria de GPUs con 6 GB o mas de VRAM en cuantizacion.
-- Opciones de despliegue: no disponibles de forma oficial; si los pesos se publican en formato compatible, llama.cpp, Ollama, vLLM y TGI serian candidatos habituales.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano (~3B parametros), una cuantizacion en FP16 requeriria aproximadamente 6-8 GB de VRAM, y en cuantizaciones de 4 bits podria operar en torno a 2-3 GB (estimacion orientativa no oficial).
+- GPU recomendadas: no disponibles de forma oficial; por tamano, seria compatible con GPU de gama media/alta (por ejemplo RTX 3060 en adelante) y con aceleradores de datacenter (A100, H100) sin problemas de capacidad.
+- Cabe en GPU de consumo: si, previsiblemente en GPU de consumo con >= 6 GB de VRAM en cuantizacion FP16, aunque no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: no disponibles; no se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni otros frameworks.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Entropy-v1-3B | ~3B (inferido) | no disponible | Apache 2.0 | Repositorio Hugging Face con 0 descargas |
-| Llama 3.2 3B | 3B | 128K | Llama 3.2 Community License | Ampliamente disponible en Hugging Face |
-| Qwen2.5 3B | 3B | 32K | Apache 2.0 (para la serie Qwen2.5 abierta) | Ampliamente disponible en Hugging Face |
-| Gemma 2 2B | 2,6B | 8K | Gemma Terms of Use | Ampliamente disponible en Hugging Face |
-
-Estos modelos de referencia cuentan con documentacion, benchmarks y soporte activo en herramientas de despliegue, mientras que Entropy-v1-3B no dispone de ninguno de estos elementos.
+| Entropy-v1-3B | ~3B | No disponible | Apache 2.0 | Ajuste fino de Nanbeige4.3-3B; muy reciente |
+| Nanbeige4.3-3B | ~3B | No disponible | No disponible | Modelo base del que deriva |
+| No disponible | No disponible | No disponible | No disponible | No se identifican alternativas comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-- Model card practicamente vacia: no hay descripcion de arquitectura, datos de entrenamiento, idiomas ni comportamiento esperado, lo que impide evaluar el modelo con criterios tecnicos.
-- Sin benchmarks: no hay evidencia publica de su calidad en tareas estandar.
-- Sin formatos de despliegue documentados: no se sabe si existen pesos en GGUF, safetensors o si el repositorio contiene solo archivos de configuracion.
-- Sin informacion de sesgos: al desconocerse los datos de entrenamiento, no puede estimarse el riesgo de sesgos de genero, raza u otras dimensiones.
-- Riesgo de alucinacion: desconocido; sin datos de entrenamiento ni alineacion verificables, la frecuencia de alucinaciones es impredecible.
-- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de cambios; este punto si esta documentado.
-- Uso en produccion: no recomendable sin auditoria previa (inspeccion de archivos del repositorio, pruebas de calidad en tareas de destino y verificacion de seguridad).
+- Sesgos conocidos: no disponibles; no hay evaluaciones de sesgo publicadas.
+- Riesgo de alucinacion: no se ha documentado; en modelos de ~3B parametros el riesgo suele ser relevante, pero no hay datos verificados para este modelo concreto.
+- Limitaciones de contexto o idioma: el contexto maximo no se especifica; los idiomas declarados son solo en, ru, ja y zh.
+- Restricciones de licencia: licencia Apache 2.0; permite uso comercial con atribucion y sin garantias.
+- Caveats para produccion: el modelo tiene 0 descargas y 1 like, por lo que carece de validacion comunitaria; la model card apenas incluye metadatos y no detalla arquitectura, datos de entrenamiento ni evaluaciones, por lo que no se recomienda su uso en produccion sin una evaluacion propia completa.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/Rafych/Entropy-v1-3B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B

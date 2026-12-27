@@ -2,95 +2,97 @@
 
 ## Resumen
 
-`Ivandragon03/rl_course_vizdoom_health_gathering_supreme` es un agente de aprendizaje por refuerzo profundo entrenado con el algoritmo APPO (Asynchronous Proximal Policy Optimization) sobre el entorno ViZDoom `health_gathering_supreme`. El objetivo es que el agente sobreviva en un laberinto con suelo ácido recogiendo botiquines (medikits) para mantener su salud. El entrenamiento se realizó con Sample Factory durante aproximadamente 7,1 millones de fotogramas y se ejecutó en CPU.
+`Ivandragon03/rl_course_vizdoom_health_gathering_supreme` es un agente de refuerzo profundo entrenado con el algoritmo APPO (Asynchronous Proximal Policy Optimization) mediante la librería Sample Factory. Lo desarrolla el usuario Ivandragon03 como ejercicio de la unidad 8 del Deep RL Course de Hugging Face, y no es un modelo de lenguaje generativo tipo transformer GPT: es una política para entornos visuales de ViZDoom.
 
-Es el ejercicio de la unidad 8 del Deep RL Course de Hugging Face. Se trata de un artefacto de tipo política entrenada para el pipeline `reinforcement-learning`, no de un modelo de lenguaje: no genera ni comprende texto, y su única función es seleccionar acciones (desplazamiento y disparo) a partir de observaciones de píxeles del juego. Su interés para la comunidad es didáctico: sirve como referencia reproducible de entrenamiento asíncrono con Sample Factory y como punto de partida para experimentar con ViZDoom.
+El entorno es `doom_health_gathering_supreme`: un laberinto con suelo ácido en el que el agente debe recoger kits médicos para sobrevivir. El entrenamiento se realizó durante aproximadamente 20 millones de fotogramas, ejecutado en CPU, y la política alcanza una recompensa media de 12,90 ± 4,95 sobre 30 partidas evaluadas con el sistema de puntuación real del juego.
 
-La licencia no está declarada en el repositorio y los idiomas no son aplicables. El tamaño del repositorio es de aproximadamente 0,1 GB, lo que corresponde a los pesos del agente y a los ficheros de resultados y código adjuntos.
+Su relevancia es metodológica y docente: sirve como referencia reproducible de un pipeline de RL con observaciones visuales y entornos de recompensa dispersa, y muestra el efecto del presupuesto de entrenamiento (10 frente a 20 millones de fotogramas) en la recompensa final. El repositorio ocupa 0,3 GB e incluye `results.json` y `doom.py` como artefactos de evaluación y código.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (agente de RL entrenado con APPO en Sample Factory; tipo de red no especificado en la ficha) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es modelo de lenguaje; agente de control) |
-| Tipos de cuantización | No aplica / no disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (repositorio de Sample Factory; ficheros no detallados en la ficha) |
+| Arquitectura | Politica de red neuronal convolucional entrenada con APPO mediante Sample Factory; detalles de capas no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo Mixture of Experts) |
+| Longitud de contexto | no disponible; el entorno ViZDoom procesa fotogramas de observacion del juego |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible; el modelo no es de procesamiento de lenguaje natural |
+| Licencia | no disponible |
+| Formato de pesos | no disponible en la informacion proporcionada; libreria de despliegue: sample-factory |
+
+Otros datos declarados: tamanio del repositorio de 0,3 GB, tarea `reinforcement-learning`, biblioteca `sample-factory`, actualizacion del 2026-12-24.
 
 ## Arquitectura y entrenamiento
 
-El agente se cosntruye conforme al pipeline de Sample Factory (librería `sample-factory`), que implementa entrenamiento asíncrono de refuerzo profundo para entornos como ViZDoom. El algoritmo declarado es APPO, la variante asíncrona de Proximal Policy Optimization (PPO) que combina política de actor-crítico con ejecución paralela de rollouts. El entorno es `health_gathering_supreme` de ViZDoom, un laberinto con suelo ácido en el que el agente debe recolectar botiquines para mantener la salud; la recompensa de entrenamiento incluye bonificaciones adicionales distintas del puntaje real del juego.
+El modelo es un agente de reinforcement learning visual entrenado con el algoritmo APPO (Asynchronous Proximal Policy Optimization) sobre la infraestructura de Sample Factory. APPO combina recolección asíncrona de experiencia en workers paralelos con una actualización PPO del actor-critic, lo que permite escalar el número de fotogramas procesados por segundo sin sincronización estricta entre política y recolectores. La política toma como entrada la observación visual del entorno y produce una distribución sobre el espacio de acciones del juego; el autor menciona que las evaluaciones se realizan escogiendo siempre la acción más probable (modo greedy sobre la política).
 
-El entrenamiento se llevó a cabo durante unos 7,1 millones de fotogramas y en CPU. La evaluación reportada en la model card se realizó sobre 30 partidas, calculando el puntaje verdadero del juego (sin los premios extra usados en entrenamiento) y seleccionando siempre la acción más probable de la política. La model card indica que el código plano está en `doom.py` y que los puntajes por partida están en `results.json`. No se proporcionan detalles sobre la arquitectura de red, el tamaño de la política, las características de observación (píxeles, resolución, número de entradas) ni hiperparámetros concretos.
+El entrenamiento se ejecutó durante aproximadamente 20,0 millones de fotogramas en CPU, en el entorno `doom_health_gathering_supreme`. La recompensa de entrenamiento usa recompensas auxiliares propias del entorno, mientras que la evaluación se hace con la puntuación real del juego para evitar sesgo por dichos incentivos. El autor reporta una comparación entre el checkpoint de 10 millones de fotogramas y el de 20 millones, ambos evaluados en las mismas condiciones, lo que evidencia la ganancia por presupuesto adicional de experiencia.
 
 ## Capacidades
 
-- Política de control para el entorno `doom_health_gathering_supreme` de ViZDoom: selección de acciones a partir de observaciones del juego.
-- Evitación/recolección: aprende a navegar por un laberinto con suelo dañino y localizar botiquines.
-- Evaluación determinista (acción más probable) reportada sobre 30 partidas.
-- No dispone de generación de texto, razonamiento en lenguaje natural, código, matemáticas ni visión general.
-- No tiene soporte de tool calling, function calling, agentes de software ni modos de razonamiento.
-- No tiene capacidades multilingües (no es un modelo de lenguaje).
-- No hay modo «thinking» ni capacidades de audio o visión general; la entrada es la observación del entorno ViZDoom.
+- Control de agente visual: selección de acciones a partir de observaciones del entorno ViZDoom.
+- Recolección de objetivos en entorno con recompensa dispersa y peligro ambiental (suelo ácido).
+- Ejecución de política en modo determinista (acción de máxima probabilidad) y estocástica para evaluación.
+- Enfoque agnóstico al estado latente: la política actúa directamente sobre la observación, sin memoria explícita declarada.
+- No soporta tool calling, function calling ni orquestación de agentes.
+- No dispone de capacidades multilingües, de generación de código, de visión de propósito general ni de modo de razonamiento.
+- No usa etiquetas think.
 
 ## Casos de uso
 
-- Reproducción del ejercicio de la unidad 8 del Deep RL Course: validar el pipeline de Sample Factory y comprobar que el agente alcanza la recompensa media reportada (~10,71) en `health_gathering_supreme`.
-- Punto de partida para experimentación en RL: iniciar nuevas variantes (cambio de arquitectura, hiperparámetros o recompensas) a partir de los ficheros `doom.py` y de los pesos del repositorio.
-- Análisis de robustez de políticas de RL: evaluar el rendimiento con la acción más probable frente a muestreo estocástico y estudiar la varianza (desviación de ±4,13 en 30 partidas).
-- Docencia y demostración: mostrar, en un aula o taller, un agente entrenado en CPU con APPO y cómo enmarcar la evaluación con la recompensa real del juego.
-- Investigación sobre recompensas y alineación de objetivos: comparar el comportamiento cuando se premia con recompensas extra (entrenamiento) frente a la puntuación verdadera del juego (evaluación).
-- Integración en pipelines de RL: utilitas el agente como referencia de driving de un entorno ViZDoom dentro de frameworks de sindemia de entrenamiento, verificación de compatibilidad de Sample Factory y monitorización de recompensas.
+- Reproducción del ejercicio de la unidad 8 del Deep RL Course: clonar el repositorio, cargar los pesos con Sample Factory y ejecutar `doom.py` para validar el agente en `doom_health_gathering_supreme`.
+- Referencia docente para explicar APPO: comparar la política entrenada durante 10 millones de fotogramas con la de 20 millones para ilustrar el efecto del presupuesto de entrenamiento en la recompensa media (11,74 ± 5,65 frente a 12,90 ± 4,95 en 30 partidas).
+- Evaluación de frameworks de RL: usar el agente como línea base para medir latencia, throughput y reproducibilidad de Sample Factory en entornos visuales discretos.
+- Skeleton de pipeline de experimentación: reutilizar el script `doom.py` y el formato de `results.json` como plantilla de registro de métricas de evaluación determinista en scripts de RL.
+- Benchmark de entornos de recompensa dispersa: emplear el entorno y la recompensa reportada como objeto de comparación frente a otros algoritmos (PPO síncrono, A2C, R2D2) en experimentos académicos.
+- Análisis de variabilidad estadística: revisar los resultados por partida (peor 3,2, mejor 21,0) para estudiar varianza de política en entornos con ciclo de supervivencia y recurso limitado.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados por el sitio):
+resultados declarados por el autor (`verified: false`):
 
-| Modelo / Algoritmo | Entorno | Métrica | Valor | Verificado |
-|---|---|---|---|---|
-| APPO | `doom_health_gathering_supreme` | mean_reward | 10.71 ± 4.13 | No |
-| APPO | `doom_health_gathering_supreme` | Peor partida (30 partidas) | 3.52 | No |
-| APPO | `doom_health_gathering_supreme` | Mejor partida (30 partidas) | 21.01 | No |
+| Algoritmo | Entorno | Metrica | Valor |
+|---|---|---|---|
+| APPO | doom_health_gathering_supreme | mean_reward (30 partidas) | 12,90 ± 4,95 |
+| APPO | doom_health_gathering_supreme | mean_reward (120 partidas) | 13,28 ± 5,71 |
+| APPO (checkpoint 10 M de fotogramas) | doom_health_gathering_supreme | mean_reward | 11,74 ± 5,65 |
 
-La evaluación se realizó sobre 30 partidas, con el puntaje real del juego y elegindo siempre la acción más probable.
+Datos adicionales del autor: partida peor 3,2, mejor 21,0 en la evaluación de 30 partidas; el autor cita además una "voto 7,58" para el checkpoint evaluado en 120 partidas y "voto 6,09" para el checkpoint de 10 millones de fotogramas; la definición exacta de esa métrica no está disponible en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Entrenamiento: la model card indica que se entrenó en CPU durante ~7,1 millones de fotogramas; no se detalla el hardware concreto.
-- Inferencia: al ser una política de ViZDoom de tamaño no disponible y entrenada en CPU, el agente es ligero; no se dispone de cifras de VRAM.
-- GPU recomendadas: no disponible (no se especifican GPU; el entrenamiento reportado fue en CPU).
-- Cabida en GPU de consumo: no disponible explícitamente; por las características de Sample Factory en ViZDoom, cabe razonablemente en hardware de consumo, pero no hay datos del autor que lo confirmen.
-- Opciones de despliegue: Sample Factory (`sample-factory`) y el entorno ViZDoom; no se indican exportaciones a ONNX ni integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un agente de RL).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el entrenamiento reportado se ejecutó en CPU y el repositorio ocupa 0,3 GB, lo que sugiere que no requiere GPU para despliegue.
+- GPU recomendadas: no disponible. Al ser un entrenamiento realizado en CPU, no hay requisitos de GPU declarados por el autor.
+- Encaje en GPU de consumo: no disponible de forma explícita; no se declara requisito de VRAM.
+- Opciones de despliegue: librería `sample-factory` con el script `doom.py`; no se indican soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible. El autor solo indica aproximadamente 20 millones de fotogramas de entrenamiento en CPU, sin datos de rendimiento de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros agentes comparables en la información proporcionada; se indica «no disponible».
-
-| Modelo | Parámetros | Contexto / observación | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Entorno | Recompensa media | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Ivandragon03/rl_course_vizdoom_health_gathering_supreme` | No disponible | No disponible | APPO, mean_reward 10.71 ± 4.13 | No disponible | Hugging Face (repo 0,1 GB) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Ivandragon03/rl_course_vizdoom_health_gathering_supreme (APPO, 20 M fotogramas) | Politica RL visual | doom_health_gathering_supreme | 12,90 ± 4,95 | no disponible | Hugging Face |
+| Ivandragon03/rl_course_vizdoom_health_gathering_supreme (checkpoint 10 M fotogramas) | Politica RL visual | doom_health_gathering_supreme | 11,74 ± 5,65 | no disponible | Referenciado por el autor, checkpoint no verificado en la informacion disponible |
+| Otras politicas de RL para ViZDoom | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han proporcionado datos de comparativas con agentes de terceros para el mismo entorno; las cifras anteriores provienen exclusivamente del autor del modelo.
 
 ## Limitaciones y advertencias
 
-- Sesgos y generalización: la política está entrenada solo para `doom_health_gathering_supreme`; no se espera que funcione en otros mapas o entornos ViZDoom.
-- Riesgo de sobreajuste al entorno: no hay datos sobre generalización ni robustez ante variaciones de escenario.
-- Rendimiento modesto y alta varianza: 10,71 ± 4,13 en 30 partidas, con rango entre 3,52 y 21,01; los resultados no están verificados y son autoinformados.
-- Entrenamiento en CPU: no se especifica el hardware; la reproducibilidad del entrenamiento no está garantizada.
-- Licencia no declarada: no se especifica licencia en el repositorio; antes de cualquier uso comercial o derivado habría que contactar con el autor y aclarar los términos (los del repositorio y de la propia Hugging Face para el curso, así como la licencia de ViZDoom y Sample Factory cuentan aparte).
-- Idiomas: no aplicable; no es un modelo de lenguaje.
-- Contexto idiomático/o de la ficha: la model card está redactada en italiano y no incluye detalles de arquitectura ni de datos de entrenamiento más allá de los indicados.
-- Caveat para producción: es un artefacto didáctico de un curso de RL, no un sistema listo para producción; requiere el entorno ViZDoom y la librería Sample Factory compatibles.
-- Sin verificación externa: la métrica `mean_reward` está marcada como `verified: false` en el model-index.
+- Tarea específica: la política está entrenada para un único entorno (`doom_health_gathering_supreme`) y no generaliza a otras tareas de RL ni a entornos visuales distintos.
+- No es un modelo de lenguaje: no genera texto, no admite tool calling ni instrucciones en lenguaje natural.
+- Resultados no verificados: el campo `verified` del model-index es `false`; las cifras de recompensa provienen del autor.
+- Licencia no disponible: no se declara licencia, por lo que el uso comercial debe considerarse restringido hasta confirmación por el autor.
+- Variabilidad alta: ± 4,95 sobre una media de 12,90 (y el autor reporta partidas entre 3,2 y 21,0) implican una dispersión considerable en el rendimiento por episodio.
+- Dependencia de recompensas auxiliares: la recompensa de entrenamiento incluye incentivos adicionales propios del entorno; el autor advierte que la evaluación se hace con la puntuación real del juego.
+- Sin datos de idiomas, cuantización ni formato de pesos: no es posible verificar compatibilidad con herramientas de despliegue estándar de LLM.
+- Repositorio de baja tracción: 0 descargas y 0 likes en Hugging Face, sin validación externa de la comunidad.
+- Documentación parcial: los pesos y el código están en el repositorio, pero la model card está en italiano y no describe la arquitectura de la red.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ivandragon03/rl_course_vizdoom_health_gathering_supreme
+- Modelo en Hugging Face: https://huggingface.co/Ivandragon03/rl_course_vizdoom_health_gathering_supreme
 - Sample Factory: https://www.samplefactory.dev/
-- Deep RL Course (Hugging Face): https://huggingface.co/learn/deep-rl-course
-- Ficheros adjuntos en el repositorio (según la model card): `doom.py` (código) y `results.json` (puntajes de las partidas)
+- Deep RL Course de Hugging Face: https://huggingface.co/learn/deep-rl-course
+- Artefactos citados en la model card: `results.json` y `doom.py` (en el propio repositorio)

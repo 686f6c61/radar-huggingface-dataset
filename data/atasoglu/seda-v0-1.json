@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "atasoglu/seda-v0.1",
+  "slug": "atasoglu-seda-v0-1",
+  "author": "atasoglu",
+  "url": "https://huggingface.co/atasoglu/seda-v0.1",
+  "created_at": "2026-10-07T17:13:20.000Z",
+  "updated_at": "2026-12-27T13:19:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "sherpa-onnx",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "speech",
+    "asr",
+    "streaming",
+    "zipformer",
+    "transducer",
+    "icefall",
+    "k2",
+    "automatic-speech-recognition",
+    "tr",
+    "dataset:issai/Turkish_Speech_Corpus",
+    "dataset:wikimedia/wikipedia",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 79108093,
+  "storage_human": "79 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "FLEURS (tr_tr), test",
+      "metric": "WER (beam 4 + LM, chunk 32)",
+      "value": 11.52
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Common Voice 27.0 (tr), test",
+      "metric": "WER (beam 4 + LM, chunk 32)",
+      "value": 13.61
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "ISSAI Turkish Speech Corpus, test",
+      "metric": "WER (beam 4 + LM, chunk 32)",
+      "value": 15.23
+    }
+  ],
+  "sources": []
+}

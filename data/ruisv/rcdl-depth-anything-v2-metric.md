@@ -1,123 +1,96 @@
 # ruisv/rcdl-depth-anything-v2-metric
 
 ## Resumen
+Este repositorio contiene dos builds compilados en formato `.rnpu` del modelo Depth Anything V2 Metric en su variante Small (encoder ViT-S) para la NPU del SoC Rockchip RK3588 y RK3588S. Lo publica el autor ruisv dentro del ecosistema RCDL, una biblioteca en C++17 y Python para visión y voz en placas Rockchip. El modelo resuelve la estimación de profundidad métrica (en metros) a partir de una única imagen RGB, diferenciando dos variantes según escena: interior (hasta 20 m, entrenada con Hypersim) y exterior (hasta 80 m, entrenada con Virtual KITTI). La relevancia ahora mismo reside en que permite desplegar profundidad métrica en hardware edge sin GPU, sin librknnrt ni rknn-toolkit2, únicamente con el driver rknpu que ya incluye la imagen de la placa. Los ficheros compilados ocupan 81,5 MB cada uno, en fp16, y aceptan entradas de 518×518 píxeles. Al estar construidos sobre los pesos Small (Apache-2.0), son redistribuibles comercialmente.
 
-El modelo `ruisv/rcdl-depth-anything-v2-metric` es una compilación de los pesos métricos de Depth-Anything-V2, en su variante Small (encoder ViT-S), empaquetados en formato `.rnpu` para la NPU del SoC Rockchip RK3588 / RK3588S. Lo publica el autor ruisv dentro del ecosistema RCDL, una biblioteca en C++17 y Python para visión y voz en placas Rockchip. El modelo resuelve estimación de profundidad métrica (en metros) a partir de una única imagen RGB, con dos variantes: una para interiores (entrenada sobre Hypersim, hasta 20 m) y otra para exteriores (entrenada sobre Virtual KITTI, hasta 80 m).
+## Especificaciones tecnicas
 
-La relevancia de esta ficha es práctica: se trata de un artefacto listo para ejecutar en hardware de borde, sin necesidad de librknnrt ni rknn-toolkit2, ya que la pila de RCDL compila desde ONNX y ejecuta directamente sobre el driver rknpu del kernel. Cada archivo ocupa 81,5 MB en fp16 y procesa entradas de 518×518 píxeles uint8, devolviendo un mapa de profundidad `[1, 1, 518, 518]` en metros. La licencia Apache-2.0 de los pesos Small permite redistribución, incluido uso comercial, a diferencia de las variantes Base y Large, que son no comerciales y no se incluyen.
-
-El modelo está pensado para despliegues embebidos en robótica, visión industrial o vehículos no tripulados ligeros donde se necesita una estimación absoluta de distancia con latencias por debajo del segundo en una NPU de bajo consumo. No es un modelo de lenguaje: no genera texto ni soporta tool calling. Su ámbito es exclusivamente la estimación de profundidad densa.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT-S (encoder) con cabecera de profundidad métrica; Depth-Anything-V2 Metric Small |
-| Parámetros totales | no disponible (ViT-S, del orden de decenas de millones; no se especifica en la model card) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de 518×518 píxeles RGB |
-| Tipos de cuantización | fp16 (compilado para NPU RK3588) |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.rnpu` (formato propietario de RCDL para NPU Rockchip); no hay `.rknn` ni safetensors/GGUF |
-| Tamaño de archivo | 81,5 MB por variante (indoor y outdoor) |
-| Resolución de entrada | 518×518 uint8 RGB |
-| Resolución de salida | `[1, 1, 518, 518]` float, profundidad en metros |
-| Rango de profundidad | indoor hasta 20 m; outdoor hasta 80 m |
-| Normalización | media y std de ImageNet embebidas en el modelo |
-| Hardware objetivo | Rockchip RK3588 / RK3588S (NPU) |
-| Driver requerido | rknpu 0.9.8 (kernels BSP 6.1.118 y 6.1.141) |
-| Librería | RCDL 0.3.1 o superior |
+| Arquitectura | ViT-S (Depth Anything V2 Metric, variante Small) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada fija de 518×518) |
+| Tipos de cuantizacion | fp16 (compilado a `.rnpu`); el modelo admite entrada uint8 RGB 518×518 |
+| Idiomas soportados | no disponible (modelo de visión, no de lenguaje) |
+| Licencia | Apache-2.0 (código Depth-Anything-V2 y pesos Small metric) |
+| Formato de pesos | `.rnpu` (formato propietario de RCDL); no hay build `.rknn` |
 
 ## Arquitectura y entrenamiento
+Se trata de la variante metric de Depth Anything V2 con encoder ViT-Small. El modelo toma una imagen RGB uint8 de 518×518 y produce un mapa de profundidad de forma `[1, 1, 518, 518]` expresado en metros. La normalización ImageNet (media y desviación estándar) va integrada en el propio modelo, de modo que la NPU recibe bytes crudos. Existen dos builds: `indoor`, entrenada con Hypersim y limitada a 20 m de rango, y `outdoor`, entrenada con Virtual KITTI y con rango hasta 80 m. La compilación desde ONNX a `.rnpu` la realiza el compilador propio de RCDL, y la ejecución usa el runtime de RCDL que interactúa directamente con el kernel driver `rknpu` de Rockchip.
 
-El modelo subyacente es Depth-Anything-V2 en su variante métrica Small. El encoder es un Vision Transformer Small (ViT-S), que produce características densas que una cabecera de profundidad transforma en un mapa métrico. La particularidad de la versión métrica frente a la relativa es que la salida está calibrada en metros absolutos, no en profundidad inversa relativa. Los pesos se entrenaron sobre Hypersim (interiores, hasta 20 m) y Virtual KITTI (exteriores, hasta 80 m), según indica la model card al referenciar el repositorio upstream de Depth-Anything-V2.
-
-La innovación técnica relevante aquí no está en el entrenamiento, sino en el empaquetado. RCDL compila el grafo ONNX a su propio formato `.rnpu` y lo ejecuta sobre el driver rknpu del kernel, sin depender de librknnrt ni de rknn-toolkit2. La normalización de ImageNet (media y std) está embebida en el modelo, de modo que la NPU acepta bytes crudos. El autor reporta que la build outdoor, comparada con el ONNX float sobre la misma entrada 518×518, alcanza un coseno de 0,999999 y una diferencia relativa mediana de aproximadamente el 0,1 %, lo que indica una fidelidad numérica muy alta respecto al modelo original en fp32.
-
-No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset más allá de Hypersim y Virtual KITTI, ni si hubo etapas de RLHF o DPO (poco habituales en modelos de profundidad). Tampoco se especifica el número exacto de parámetros del ViT-S.
+No hay información disponible sobre el número de tokens o iteraciones de entrenamiento, la composición completa del dataset ni si se aplicó RLHF o DPO. La información publicada indica únicamente las fuentes de datos de las dos variantes (Hypersim y Virtual KITTI). Tampoco se documentan innovaciones adicionales más allá de la integración de la normalización dentro del grafo y la compilación directa a NPU sin dependencia de rknn-toolkit2.
 
 ## Capacidades
-
-- Estimación de profundidad métrica densa a partir de una única imagen RGB, con salida en metros.
-- Dos modos de escena: interior (hasta 20 m) y exterior (hasta 80 m), seleccionables cambiando el archivo del modelo.
-- Salida a la resolución de la imagen de origen cuando se usa `normalize=False`, conservando los metros.
-- Modo de visualización con `normalize=True`, que reescala el mapa para representación y pierde la escala métrica.
-- Procesamiento en NPU con precisión fp16, sin necesidad de GPU dedicada.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni de audio; es exclusivamente visual.
-- No dispone de modo "thinking" ni etiquetas think; no es un modelo generativo de lenguaje.
+- Estimación de profundidad métrica en metros a partir de una única imagen RGB.
+- Dos variantes especializadas por escena: interior (0–20 m) y exterior (0–80 m).
+- Entrada fija de 518×518 píxeles en uint8; salida `[1, 1, 518, 518]` en metros.
+- Salida escalable al tamaño original de la imagen mediante `depth_estimator(normalize=False)` y `rcdl.estimate_depth`, manteniendo las unidades en metros.
+- Visualización opcional mediante recoloreado (`rcdl.depth_colorize`).
+- Ejecución sobre NPU de RK3588 / RK3588S (y RK3576 desde RCDL 0.12.0) sin necessidade de librknnrt.
+- No soporta tool calling, agentes ni capacidades de lenguaje: es un modelo puramente visual.
 
 ## Casos de uso
-
-- Robótica móvil de interior: el modelo indoor (hasta 20 m) permite a un robot estimar distancias a obstáculos y paredes en tiempo real sobre la NPU del RK3588, con latencias de unos 570 ms por fotograma, suficiente para navegación a baja velocidad sin depender de un sensor LiDAR.
-- Vehículos autónomos ligeros o AGV en exterior: la variante outdoor (hasta 80 m) estima la distancia a peatones, vehículos y mobiliario urbano; en la imagen de ejemplo `bus.jpg`, el peatón más cercano se lee a 9,6 m y el autobús a 12,5 m, lo que da una idea de la escala útil para planificación de trayectorias.
-- Detección de obstáculos en drones o robots de reparto: al ejecutarse en una NPU de bajo consumo, el modelo cabe en plataformas con presupuesto energético reducido y permite generar mapas de profundidad a bordo sin enviar vídeo a la nube.
-- Realidad aumentada y medición de distancias: con `normalize=False` se obtienen metros reales, lo que permite superponer mediciones o anclajes virtuales en aplicaciones de inspección técnica o arquitectura.
-- Control de calidad industrial: estimación de la distancia de piezas o personas a la cámara en cadenas de montaje, usando la salida métrica para verificar posiciones dentro de tolerancias.
-- Segmentación y recorte asistido por profundidad: el mapa métrico sirve como señal auxiliar para separar primer plano y fondo en pipelines de visión clásica (OpenCV) sobre la propia placa.
-- Prototipado en borde con RCDL: al integrarse en la biblioteca RCDL, se puede combinar con otros modelos del zoo (detección, estéreo) en el mismo runtime y sobre el mismo driver, simplificando el despliegue en producción.
+- Navegación de robots móviles en interiores: la variante `indoor` (hasta 20 m) permite obtener distancia absoluta a obstáculos en pasillos y habitaciones sin LiDAR, usando la NPU de la placa para mantener el consumo y la latencia acotados.
+- Detección de obstáculos en vehículos o drones en exteriores: la variante `outdoor` (hasta 80 m) proporciona un mapa métrico adecuado para planificación de trayectorias a media distancia sobre un RK3588 embarcado.
+- Monitorización de aforo y distancias interpersonales: al devolver metros por píxel, permite medir la distancia real entre personas detectadas en una imagen fija o en vídeo de baja cadencia, útil en aplicaciones de seguridad en edge.
+- Control de accesos y presencia con cámara única: combinado con un detector de personas, el modelo permite estimar a qué distancia está el sujeto antes de activar actuadores, sin necesidad de cámara estéreo calibrada.
+- Realidad aumentada y superposición de objetos en dispositivos empotrados: la profundidad en metros facilita la inclusión correcta de elementos virtuales en la escena con un único sensor RGB y cómputo local en NPU.
+- Automoción y logística en interiores: estimación de distancia a estanterías, palets o vehículos en almacenes mediante cámaras IP conectadas a placas RK3588, aprovechando que la licencia Apache-2.0 permite redistribución comercial.
+- Análisis de escenas de vídeo en placas con presupuesto térmico limitado: el modelo corre en fp16 en NPU con ~570 ms por imagen, suficiente para aplicaciones de baja frecuencia (1–2 fps) sin calentar la CPU.
 
 ## Benchmarks y rendimiento
+La información proporcionada incluye métricas de fidelidad frente al ONNX en coma flotante y medidas de latencia en placa:
 
-La model card reporta mediciones de latencia y fidelidad numérica, no benchmarks estándar de profundidad (como AbsRel o RMSE sobre datasets públicos). Se presentan los datos disponibles:
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Coseno vs ONNX float (outdoor, `bus.jpg`) | 0,999999 |
+| Similitud coseno vs ONNX float (outdoor, `bus.jpg`) | 0,999999 |
 | Diferencia relativa mediana vs ONNX float | ~0,1 % |
-| Latencia modelo (RK3588S) | 574,69 ms |
-| Latencia modelo (RK3588) | 565,32 ms |
+| Tiempo de ejecución del modelo (RK3588S) | 574,69 ms |
+| Tiempo de ejecución del modelo (RK3588) | 565,32 ms |
 | Foto a mapa de profundidad (RK3588S) | 579,5 ms |
 | Foto a mapa de profundidad (RK3588) | 570,0 ms |
-| Rango de profundidad medido en `bus.jpg` | 4,2 a 38,1 m |
-| Peatón más cercano en `bus.jpg` | 9,6 m |
-| Autobús en `bus.jpg` | 12,5 m |
 
-Las latencias son medianas de nueve ejecuciones, con un núcleo NPU, driver 0.9.8, kernels BSP 6.1.118 y 6.1.141, y gobernador de CPU en `performance`. No se han publicado resultados de benchmarks estándar (AbsRel, RMSE, δ1) en la información disponible.
+Las medidas se obtuvieron con RCDL 0.3.0, un núcleo NPU, driver rknpu 0.9.8 (kernels BSP 6.1.118 y 6.1.141) y governor CPU en `performance`, con mediana de nueve ejecuciones. En el ejemplo `bus.jpg`, el rango de profundidad del mapa es de 4,2 a 38,1 m, con la persona más cercana a 9,6 m y el autobús a 12,5 m. No se han publicado resultados de benchmarks académicos (AbsRel, RMSE, δ1) en la información disponible.
 
 ## Requisitos de hardware
-
-- Hardware objetivo: SoC Rockchip RK3588 o RK3588S con NPU integrada; no se ejecuta en GPU convencional ni en CPU x86 con este formato.
-- VRAM: no aplica; el modelo usa la NPU y memoria del sistema. Cada archivo pesa 81,5 MB en fp16.
-- GPU recomendadas: no aplica; el despliegue es sobre NPU Rockchip. Para inferencia en GPU habría que usar los pesos originales de Depth-Anything-V2 en otro formato (no incluidos aquí).
-- ¿Cabe en GPU de consumo? No en este formato; requiere la NPU del RK3588. Los pesos originales Small sí caben en GPUs de consumo, pero no se distribuyen en este repositorio.
-- Opciones de despliegue: RCDL 0.3.1 o superior, instalable vía conda desde `https://mirrors.ruis.ai/conda` y conda-forge. No compatible con vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
-- Driver: rknpu 0.9.8 sobre kernels BSP 6.1.118 o 6.1.141. El driver `rocket` de kernels mainline no está soportado.
-- Latencia y throughput: aproximadamente 570 ms por fotograma a 518×518 en un núcleo NPU, lo que equivale a menos de 2 fotogramas por segundo en configuración de un solo núcleo. No se reportan cifras con varios núcleos NPU.
+- Hardware objetivo: NPU de Rockchip RK3588 o RK3588S; soporte experimental en RK3576 desde RCDL 0.12.0.
+- No requiere GPU dedicada: la inferencia se hace íntegramente en la NPU integrada en el SoC.
+- Memoria: los ficheros pesan 81,5 MB cada uno en fp16, por lo que el modelo cabe holgadamente en memoria del sistema; no se publica una cifra explícita de VRAM/RAM de inferencia.
+- Drivers: kernel con driver rknpu 0.9.8 (BSP 6.1.118 y 6.1.141 verificados). El driver `rocket` de kernels mainline no está soportado.
+- Despliegue: runtime y compilador propios de RCDL (no se usa vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato). Instalación vía conda desde el canal de RCDL (`linux-aarch64`).
+- Latencia medida: ~570 ms por imagen de 518×518 en fp16 con un núcleo NPU, mediana de nueve ejecuciones; prácticamente todo el tiempo corresponde al modelo ViT-S.
+- No se ha publicado throughput para procesamiento por lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Formato | Licencia | Ejecución |
 |---|---|---|---|---|---|
-| rcdl-depth-anything-v2-metric (este) | ViT-S (no especificado) | 518×518 RGB | Profundidad métrica en metros (20 m indoor / 80 m outdoor) | Apache-2.0 | `.rnpu` para RK3588 |
-| rcdl-depth-anything-v2-small | ViT-S | 518×518 RGB | Profundidad inversa relativa | Apache-2.0 (según model card del autor) | `.rnpu` para RK3588 |
-| rcdl-lite-any-stereo | no disponible | par estéreo calibrado | Profundidad métrica por geometría (focal y baseline) | no disponible | `.rnpu` para RK3588 |
-| Depth-Anything-V2 Metric Base/Large (upstream) | ViT-B / ViT-L | 518×518 RGB | Profundidad métrica | No comercial | Pesos originales, no en este repo |
+| Depth Anything V2 Metric Small (este build) | no disponible (ViT-S) | 518×518 | `.rnpu` | Apache-2.0 | NPU RK3588 / RK3588S |
+| Depth Anything V2 Metric Base / Large | no disponible | 518×518 | no disponible | no comercial (según model card) | no disponible |
+| Depth Anything V2 Small (depth-anything relativo) | no disponible | 518×518 | `.rnpu` (RCDL) | no disponible en la información | NPU RK3588 (RCDL) |
+| RCDL Lite Any Stereo | no disponible | par estéreo rectificado | `.rnpu` (RCDL) | no disponible en la información | NPU RK3588 (RCDL) |
 
-La comparativa se limita al ecosistema RCDL y a las variantes upstream citadas en la model card. No se dispone de datos de benchmarks comunes que permitan comparar numéricamente con otros estimadores de profundidad métrica (por ejemplo, ZoeDepth o Metric3D), por lo que no se incluyen cifras comparativas.
+La diferencia fundamental entre este modelo y la variante relativa de Depth Anything V2 Small es que el primero devuelve metros (profundidad métrica) y el segundo devuelve profundidad inversa relativa. Respecto a Lite Any Stereo, este último obtiene escala a partir de geometría estéreo calibrada, mientras que el modelo de este repositorio aprende la escala a partir de los datos. Los modelos Base y Large metric no están aquí porque sus pesos son no comerciales.
 
 ## Limitaciones y advertencias
-
-- La escala métrica es aprendida, no geométrica: con una sola cámara, los metros dependen de lo que la red aprendió y no de la geometría del sensor. Para profundidad métrica fiable por geometría se recomienda un par estéreo calibrado (build Lite Any Stereo).
-- Hay que elegir el modelo según la escena: el indoor llega a 20 m y el outdoor a 80 m; usar el equivocado degrada la escala.
-- Las cifras de precisión reportadas corresponden solo a la build outdoor sobre `bus.jpg`; la build indoor tiene la misma interfaz pero no cuenta con referencia float en el repositorio.
-- El stack NPU de RCDL está marcado como experimental y el formato `.rnpu` puede cambiar, lo que supone un riesgo para producción a largo plazo.
-- Solo funciona con el driver rknpu 0.9.8 de kernels BSP; el driver `rocket` de mainline no está soportado, lo que limita la portabilidad a otras distribuciones o kernels.
-- Verificado únicamente en dos placas y dos kernels (6.1.118 y 6.1.141); no hay garantía en otras configuraciones.
-- La licencia Apache-2.0 cubre los pesos Small y el código de Depth-Anything-V2; las variantes Base y Large son no comerciales y no se incluyen, por lo que no se pueden redistribuir con fines comerciales.
-- Riesgo de alucinación en el sentido de profundidades plausibles pero incorrectas en escenas fuera de la distribución de entrenamiento (Hypersim y Virtual KITTI), especialmente con iluminación, clima o geometrías no vistas.
-- No es un modelo de lenguaje: no genera texto, no soporta agentes ni tool calling, y no tiene capacidades multilingües ni de audio.
-- El rendimiento es de menos de 2 fps en un núcleo NPU; para aplicaciones de tiempo real estricto habría que evaluar el uso de varios núcleos o reducir la resolución (no documentado).
+- La escala métrica en mono es aprendida, no geométrica: la precisión real depende del dominio de entrenamiento (Hypersim para interior, Virtual KITTI para exterior) y se degrada fuera de esos dominios.
+- Las métricas de precisión publicadas corresponden únicamente al build `outdoor` sobre `bus.jpg`; el build `indoor` no tiene referencia float en el repositorio.
+- La variante `outdoor` está limitada a 80 m y la `indoor` a 20 m; usar la equivocada para el tipo de escena produce errores sistemáticos de escala.
+- Requiere el stack NPU de RCDL; no hay build `.rknn` oficial. El formato `.rnpu` está marcado como experimental y puede cambiar.
+- El driver `rocket` de kernels mainline no está soportado; depende del driver rknpu del kernel BSP de Rockchip.
+- La información no documenta sesgos conocidos ni riesgos de alucinación concretos (al ser un modelo de visión pura, el riesgo se traduce en mapas de profundidad erróneos en escenas no cubiertas por el dataset).
+- La licencia Apache-2.0 cubre los pesos Small y el código de Depth Anyting V2; los pesos Base y Large son no comerciales y no deben mezclarse si se busca redistribución comercial.
+- Al ejecutarse en NPU con latencia de ~570 ms, no es adecuado para aplicaciones que requieran más de 1–2 fps.
+- El modelo no admite tool calling, agentes ni capacidades de lenguaje; cualquier integración debe combinarlo con detectores o clasificadores externos.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-depth-anything-v2-metric
-- Repositorio RCDL: https://github.com/ruisv/rcdl
+- Repositorio Hugging Face: https://huggingface.co/ruisv/rcdl-depth-anything-v2-metric
+- Repositorio GitHub de RCDL: https://github.com/ruisv/rcdl
 - Documentación de la pila NPU abierta: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
 - Contrato de entrada de modelos: https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md
-- Zoo de modelos verificados y licencias: https://github.com/ruisv/rcdl/tree/main/model_zoo
+- Zoo de modelos verificados: https://github.com/ruisv/rcdl/tree/main/model_zoo
 - Imágenes de ejemplo (`bus.jpg`): https://github.com/ruisv/rcdl/tree/main/data/images
-- Depth-Anything-V2 upstream (metric depth): https://github.com/DepthAnything/Depth-Anything-V2/tree/main/metric_depth
-- Build de profundidad relativa Small: https://huggingface.co/ruisv/rcdl-depth-anything-v2-small
-- Build estéreo Lite Any Stereo: https://huggingface.co/ruisv/rcdl-lite-any-stereo
+- Repositorio upstream Depth Anything V2 (metric): https://github.com/DepthAnything/Depth-Anything-V2/tree/main/metric_depth
+- Build relativa de Depth Anything V2 Small para RCDL: https://huggingface.co/ruisv/rcdl-depth-anything-v2-small
+- Build Lite Any Stereo: https://huggingface.co/ruisv/rcdl-lite-any-stereo

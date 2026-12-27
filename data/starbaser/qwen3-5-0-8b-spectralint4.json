@@ -5,7 +5,7 @@
   "author": "starbaser",
   "url": "https://huggingface.co/starbaser/qwen3.5-0.8b-spectralint4",
   "created_at": "2026-12-26T09:51:03.000Z",
-  "updated_at": "2026-12-26T09:56:45.000Z",
+  "updated_at": "2026-12-27T03:58:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": 873438784,
   "parameters_human": "873.4M",

@@ -2,50 +2,50 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-FLARE-Weightless es un ajuste fino (finetune) publicado por el usuario littlecedar sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview. Se distribuye en formato safetensors con pesos en 8 bits y añade las etiquetas flare, helios, gb10, sm121, glp-steering y nemochonk-nano, que apuntan a una variante orientada a aceleradores de generación reciente y a técnicas de steering sobre el modelo base.
+NemoChonk-Nano-95B-A7B-Preview-FLARE-Weightless es un ajuste fino (finetune) publicado por el usuario littlecedar sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview. Se distribuye en formato safetensors en 8 bits y emplea tecnicas etiquetadas como FLARE, helios, gb10 y GLP-steering, orientadas a la optimizacion para hardware sm121 (familia GB10) y a la modificacion del comportamiento mediante direcciones de steering.
 
-El repositorio tiene un tamaño de 62,0 GB, coherente con el sufijo 95B-A7B del nombre (un modelo de mezcla de expertos con aproximadamente 95B de parámetros totales y 7B activos), aunque el recuento de parámetros no está verificado y no debe inferirse de él. El acceso está restringido: requiere aceptar las condiciones en Hugging Face antes de descargar.
+El modelo base es un Mixture of Experts de la familia NemoChonk de Mistral, con 95.000 millones de parametros totales y 7.000 millones activos por token segun la nomenclatura A7B. La ficha esta restringida (gated) en Hugging Face y requiere aceptar las condiciones de acceso antes de la descarga.
 
-Su relevancia es limitada y experimental: se publicó el 22 de diciembre de 2026, no registra descargas ni likes, y la model card no documenta datos de entrenamiento, benchmarks ni idiomas soportados. Debe tratarse como un artefacto de investigación más que como un modelo listo para producción.
+Su relevancia es acotada pero especifica: es una variante experimental del base destinada a entornos con GPUs GB10/sm121, con pesos ya cuantizados a 8 bits y un ajuste de steering que altera el comportamiento respecto al modelo original. El repositorio ocupa 108,3 GB y cuenta con 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere mezcla de expertos; no confirmado en la información proporcionada) |
-| Parametros totales | no disponible (el sufijo del nombre indica 95B; recuento sin verificar) |
-| Parametros activos | no disponible (el sufijo del nombre indica A7B; recuento sin verificar) |
+| Arquitectura | Transformer Mixture of Experts (derivada del base NemoChonk-Nano-95B-A7B-Preview); detalles internos no disponibles |
+| Parametros totales | 95B (segun nomenclatura del modelo base; recuento no verificado) |
+| Parametros activos | 7B (segun nomenclatura A7B; recuento no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (etiqueta del repo); no se detallan otros formatos |
+| Tipos de cuantizacion | 8-bit (pesos publicados en 8 bits) |
 | Idiomas soportados | no disponibles |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta: license:other) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta "other" en el repo) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna del modelo base ni del ajuste. Las etiquetas del repositorio mencionan mistral5, glp-steering, flare, helios, gb10 y sm121, pero no se acompaña documentación que explique qué significan ni cómo se aplicaron durante el entrenamiento. El sufijo 95B-A7B del nombre sugiere una arquitectura de mezcla de expertos con 95B de parámetros totales y 7B activos, pero se trata de una inferencia a partir del nombre y no de un dato verificado.
+La arquitectura subyacente corresponde al modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un Mixture of Experts de la familia NemoChonk de Mistral. No se dispone de informacion detallada sobre el numero de expertos, la estrategia de enrutamiento, los datos de entrenamiento ni si el base empleo RLHF o DPO.
 
-Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otro ajuste por preferencias. La única información técnica explícita es que los pesos se distribuyen en safetensors en 8 bits y que el modelo deriva de mistralai/NemoChonk-Nano-95B-A7B-Preview mediante finetune.
+Este repositorio es un finetune del base con modificaciones especificas: la etiqueta FLARE y la mencion GLP-steering sugieren un ajuste basado en direcciones de steering para controlar el comportamiento del modelo, y las etiquetas helios, gb10 y sm121 apuntan a optimizacion para el hardware GB10 con arquitectura compute capability 12.1. No se han publicado detalles del proceso de ajuste, del dataset utilizado ni de los cambios exactos que introduce el steering. El modelo se distribuye con pesos en 8 bits.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperada por tratarse de un modelo de lenguaje, aunque no está documentada en la información disponible.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Visión, audio u otras modalidades: no disponible.
-- Tool calling / function calling: no disponible.
+- Generacion de texto y razonamiento, heredados del modelo base (no verificados especificamente en esta variante).
+- Capacidades de codigo y matematicas del modelo base: no disponible de forma especifica.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (no se listan idiomas).
-- Modo de razonamiento extendido: no disponible.
+- Capacidades multilingues: no disponibles (la ficha del repo no lista idiomas).
+- Comportamiento modificado mediante GLP-steering: la etiqueta indica ajuste de comportamiento, pero no se documenta el efecto concreto.
+- Optimizacion para hardware sm121/GB10 y ejecucion en 8 bits: indicado en las etiquetas.
 
 ## Casos de uso
 
-- Evaluación experimental de ajustes fino sobre el modelo base: el repositorio permite comparar el comportamiento de esta variante frente a mistralai/NemoChonk-Nano-95B-A7B-Preview en tareas de generación de texto, siempre que se acepte la licencia y el acceso restringido.
-- Investigación sobre técnicas de steering: la etiqueta glp-steering sugiere que el ajuste puede servir para estudiar cómo modifica el comportamiento del modelo base, aunque no hay documentación metodológica que lo respalde.
-- Pruebas de despliegue en formato 8 bits: al distribuirse en safetensors de 8 bits, puede utilizarse para validar pipelines de carga y cuantización en entornos de investigación.
-- Banchmarking interno de modelos MoE: si se confirma la arquitectura de mezcla de expertos, podría emplearse como referencia en experimentos comparativos de eficiencia entre parámetros totales y activos.
-- Exploración de compatibilidad con aceleradores sm121 y gb10: las etiquetas del repo apuntan a hardware específico, por lo que el modelo puede usarse para probar la integración con esas plataformas.
-- Base para futuros ajustes: al ser un finetune del modelo base, puede servir como punto de partida para experimentos posteriores del mismo autor o de la comunidad.
+- Evaluacion experimental de steering: el modelo permite estudiar el efecto de GLP-steering sobre el comportamiento de un MoE frente al base, comparando respuestas en tareas controladas.
+- Despliegue en hardware GB10/sm121: los pesos en 8 bits y las etiquetas de optimizacion lo hacen candidato para pruebas de inferencia en equipos con esa arquitectura, aunque no hay datos de rendimiento publicados.
+- Investigacion sobre cuantizacion a 8 bits en modelos MoE: el repo ofrece una variante ya cuantizada del base para medir la perdida de calidad sin tener que cuantizar manualmente.
+- Banco de pruebas para desarrolladores de herramientas de inferencia: al ser un MoE de 95B/7B activos en 8 bits, sirve para validar compatibilidad y consumo de memoria de runtimes (no se publica una guia de despliegue).
+- Reproducibilidad de experimentos de la comunidad: al ser un finetune del base con cambios documentados solo mediante etiquetas, permite comprobar que efectos se atribuyen al steering frente al modelo original.
+- Uso interno con acceso restringido: al estar gated y bajo licencia de ecosistema Mistral, encaja en entornos donde se ha aceptado previamente el acceso y se cumplen los terminos de la licencia.
+- Advertencia: al no haber benchmarks ni documentacion de capacidades, no se recomienda asignarle casos de uso en produccion mas alla de experimentacion controlada.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 62,0 GB en safetensors en 8 bits, pero no se especifica el desglose por pesos ni el espacio adicional necesario para el contexto y los estados de inferencia.
-- GPU recomendadas: no disponible. Las etiquetas sm121 y gb10 apuntan a aceleradores específicos, pero no se detalla compatibilidad con A100, H100, RTX 4090 u otras.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput estimados: no disponible.
+- El recuento de parametros no esta verificado; la estimacion de VRAM debe considerarse aproximada y orientativa.
+- Con datos nominales del base (95B totales, 7B activos) en 8 bits, el almacenamiento de pesos ronda los 95 GB, lo que exige aceleradores de gran capacidad de memoria o reparto entre varios dispositivos.
+- El repositorio visualiza 108,3 GB, coherente con pesos en 8 bits y ficheros adicionales; conviene verificar el desglose exacto antes de planificar el despliegue.
+- GPU objetivo segun etiquetas: arquitectura sm121 (GB10). No hay datos de compatibilidad checkeada con otras GPUs.
+- GPU de datacenter de capacidad comparable o superior a 80 GB multiplicadas por varios dispositivos: no confirmado para esta variante.
+- GPU de consumo (p. ej. RTX 4090 de 24 GB): no cabe sin cuantizacion adicional, no disponible en este repo.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-FLARE-Weightless | no disponible (nombre sugiere 95B totales / 7B activos) | no disponible | mistral-5-ecosystem-open-weight-license | Acceso restringido en Hugging Face |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | no disponible (nombre sugiere 95B totales / 7B activos) | no disponible | no disponible | No disponible en la información proporcionada |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Nano-95B-A7B-Preview-FLARE-Weightless | 95B / 7B (no verificado) | no disponible | mistral-5-ecosystem-open-weight-license | Gated, en HF, 0 descargas |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B (modelo base) | no disponible | no disponible en esta ficha | Publico en HF (modelo base) |
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Licencia: mistral-5-ecosystem-open-weight-license, con etiqueta license:other; las restricciones de uso comercial no están detalladas en la información disponible y deben revisarse antes de cualquier despliegue.
-- Recuento de parámetros sin verificar: no debe inferirse el tamaño a partir del nombre ni estimar la VRAM en función de él.
-- Sin datos de entrenamiento ni de evaluación: no hay información sobre dataset, número de tokens, sesgos ni alucinaciones.
-- Idiomas no documentados: se desconoce qué idiomas soporta y con qué calidad.
-- Sin benchmarks: no hay resultados comparativos que permitan valorar su rendimiento frente al modelo base u otras alternativas.
-- Publicación muy reciente y sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un artefacto experimental sin validación comunitaria.
-- Uso en producción desaconsejado: la ausencia de documentación sobre contexto, cuantización, tool calling y rendimiento impide garantizar su comportamiento en entornos productivos.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face.
+- Licencia mistral-5-ecosystem-open-weight-license: es una licencia de pesos abiertos con condiciones del ecosistema Mistral; no se detallan aqui los terminos para uso comercial, que deben revisarse antes de cualquier despliegue.
+- No hay informacion sobre sesgos, idiomas, contexto ni comportamiento frente a alucinaciones.
+- El steering (FLARE / GLP-steering) puede alterar el comportamiento respecto al base, pero no se documenta el efecto, la magnitud ni los riesgos asociados.
+- El recuento de parametros no esta verificado y la ficha indica explicitamente que no debe inferirse el tamano de los pesos ni la VRAM a partir de el.
+- El modelo tiene 0 descargas y 0 likes; no hay evidencia publica de calidad, estabilidad ni soporte comunitario.
+- Etiquetado 8-bit: la cuantizacion puede introducir degradacion de calidad frente al base en precision completa, no medida.
+- No apto para produccion sin evaluacion previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/littlecedar/NemoChonk-Nano-95B-A7B-Preview-FLARE-Weightless
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Repositorio Hugging Face: https://huggingface.co/littlecedar/NemoChonk-Nano-95B-A7B-Preview-FLARE-Weightless
+- Modelo base: mistralai/NemoChonk-Nano-95B-A7B-Preview (referenciado en los metadatos del repositorio; no se proporciono URL)

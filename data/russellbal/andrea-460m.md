@@ -2,97 +2,112 @@
 
 ## Resumen
 
-ANDREA-460M es un modelo de lenguaje decoder-only de 467,3 millones de parámetros desarrollado por el autor russellbal dentro del proyecto permacomputer, una iniciativa de modelos abiertos entrenados en GPUs de consumo. El modelo se entrenó íntegramente en una única RTX 4090 durante 1.160.192 pasos, empleando un currículo controlado por bandits (UCB1) sobre datos abiertos en inglés.
+ANDREA-460M es un modelo de lenguaje decoder-only de 456,8 millones de parametros desarrollado por el autor russellbal en el marco del proyecto permacomputer, orientado a pesos, datos y codigo abiertos. Ha sido entrenado sobre aproximadamente 55.000 millones de tokens de datos abiertos utilizando GPU de consumo, y su checkpoint corresponde al paso 1.679.472 de entrenamiento.
 
-Su relevancia radica en que implementa una arquitectura propia, deliberadamente distinta de GPT-2 y LLaMA, con decisiones de diseño poco habituales como RMSNorm sin ganancia aprendible, QK-Norm por cabeza, RoPE y un tokenizador basado en segmentación por variedad sucesora de Harris (1955). El checkpoint publicado es bit-idéntico al checkpoint de entrenamiento en CUDA, verificado tensor a tensor.
+Su rasgo diferencial es que se trata de un transformer con profundidad recurrente (looped transformer): los mismos 456,8 M de pesos pueden ejecutarse como un transformer estandar de 20 capas fisicas (k=1) o repetir en tiempo de ejecucion las capas 8 a 11 hasta k=16 veces, alcanzando entre 20 y 80 capas efectivas sin parametros adicionales y sin recargar pesos. Ademas incorpora un mecanismo de parada dinamica por confianza basado en la probabilidad maxima del softmax.
 
-Con 8.192 tokens de contexto, licencia AGPL-3.0 y pesos en safetensors, está orientado a investigación y experimentación más que a producción. Su formato de prompt es estricto y fuera de distribución si no se respeta la plantilla de chat.
+Es relevante ahora porque propone una via poco explorada para escalar el computo de inferencia en modelos pequenos mediante profundidad recurrente y test-time compute, y porque publica un tokenizer propio (Harris successor-variety, 24.576 segmentos) junto con su implementacion de referencia en tres ficheros `*_andrea.py`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only transformer con RMSNorm sin ganancia, RoPE (base 10000), QK-Norm por cabeza, SwiGLU, sin sesgos, LM head sin atar |
-| Parámetros totales | 467.284.480 (metadatos Hub: 456.798.720) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens |
-| Tipos de cuantización | No disponible (pesos publicados en float32) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only con looped-transformer (recurrent-depth), GQA, RMSNorm sin gain aprendible, RoPE + YaRN 8x |
+| Parametros totales | 456.798.720 (456,8 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en float16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (librería transformers, requiere `trust_remote_code=True`) |
-| Dimensión de embedding | 1.280 |
-| Cabezas de atención | 20 (GQA 20Q:4KV según la tabla de linaje) |
-| Capas | 20 |
-| Vocabulario | 24.837 (256 bytes + 24.576 segmentos + 4 tokens de turno + BOS) |
-| Tokenizador | Harris successor-variety, 24.576 segmentos de morfemas |
-| Pasos de entrenamiento | 1.160.192 |
-| Precisión | float32 |
-| Tamaño del repo | 18,4 GB |
+| Formato de pesos | safetensors (repositorio transformers con custom_code) |
+| Dimension de embedding | 1280 |
+| Atencion | GQA con 20 cabezas de consulta y 4 cabezas KV |
+| Capas fisicas | 20 (de 20 a 80 capas efectivas mediante bucle en tiempo de ejecucion) |
+| Vocabulario | 24.837 tokens; tokenizer Harris successor-variety con 24.576 segmentos de morfema |
+| Pasos de entrenamiento | 1.679.472 |
+| Tokens vistos | ~55.000 millones |
+| Precision | float16 |
+| Tamano del repositorio | 21,1 GB |
 
 ## Arquitectura y entrenamiento
 
-ANDREA-460M no sigue el diseño de GPT-2 ni de LLaMA. Emplea RMSNorm sin ganancia aprendible en varias posiciones: sobre la suma de embeddings antes de la capa 0, por cabeza en q y k tras la proyección (QK-Norm), y una RMSNorm final sin ganancia sobre el flujo residual antes del LM head. La atención usa RoPE con base 10000 sobre q y k con pares (2i, 2i+1), sin tabla posicional. El MLP es SwiGLU con anchura oculta 4096 (`down(silu(gate(x)) * up(x))`). Todas las proyecciones carecen de sesgos y el LM head no está atado a la matriz de embeddings. La fórmula de RMSNorm es `x * (mean(x^2) + 1e-05) ** -0.5`.
+ANDREA-460M no sigue ni la arquitectura GPT-2 ni la LLaMA. Emplea atencion GQA (20 cabezas de consulta y 4 KV), RMSNorm sin ganancia aprendible (no existe tensor de normalizacion en el checkpoint), embeddings posicionales rotatorios con base 10000 y escalado YaRN 8x hasta 8192 tokens, y un tokenizer propio basado en el enfoque Harris successor-variety con 24.576 segmentos de morfema. El entrenamiento se realizo en float16 sobre GPU de consumo, con 1.679.472 pasos y aproximadamente 55.000 millones de tokens de datos abiertos (frente a 38.000 millones en la version anterior). Los pesos son identicos bit a bit al checkpoint CUDA `step_1679472.bin`, verificado tensor a tensor (142/142 tensores identicos).
 
-El entrenamiento se realizó sobre el dataset ANDREA (fuentes megachat-v8: chat, diálogo, prosa, texto de referencia y lógica) mediante un currículo por fases con bandit UCB1 que repondera las fuentes según la pérdida por fuente del modelo. Los datos se filtraron para eliminar texto sucio, contenido no inglés y rechazos del asistente. No se menciona RLHF ni DPO. El tokenizador usa segmentación por variedad sucesora de Harris (1955), sin reglas específicas de idioma, con fallback a bytes para secuencias no vistas. El formato de diálogo en el corpus es de una sola línea con `> pregunta / < respuesta` y turnos unidos por ` / `; la plantilla de chat del repo reproduce exactamente ese formato.
+La profundidad recurrente divide las 20 capas fisicas en tres bloques: capas 0 a 7 se ejecutan una vez, las capas 8 a 11 se repiten k veces y las capas 12 a 19 actuan como coda final, con un total de 16 + 4k capas virtuales. En cada reentrada a la capa 8 se aplica una inyeccion del estado residual inicial `h0` con `loop_inject=0.25` (`x = 0.75 * x + 0.25 * h0`), y la cache KV virtual debe asignar una entrada distinta por paso de capa virtual. La parada dinamica compara la probabilidad maxima del `lm_head` tras cada pasada (a partir de `halt_min_k`) y salta a la coda si se supera el umbral `halt_prob`. Tras el pretraining se aplico post-entrenamiento con el bucle activo: SFT solo sobre respuestas del asistente, DFT-SFT, DFT-SimPO, GRPO con frontera activa y un modelo combinado mediante soup con reescalado de rampa.
 
 ## Capacidades
 
-- Generación de texto en inglés con formato conversacional (`> pregunta / < respuesta`).
-- Razonamiento básico y texto de referencia o lógica, según la composición del corpus de entrenamiento.
-- Soporte de tokens de turno para herramienta y resultado (`<|turn_tool|>`, `<|turn_result|>`), lo que permite estructurar llamadas a herramientas en el formato del tokenizador.
-- Capacidad multilingüe limitada al inglés; el corpus se filtró para eliminar contenido no inglés.
-- Decodificación por muestreo recomendada (temperature 0.7); la decodificación greedy degenera en repetición a esta escala.
-- No dispone de modo de razonamiento explícito, visión, audio ni ajuste de alineación.
+- Generacion de texto y conversacion multirrondo en ingles mediante plantilla de chat especifica del repositorio.
+- Razonamiento logico y de sentido comun (65-70 % en la bateria de logica y razonamiento de Ladder-100).
+- Matematicas basicas de nivel escolar/GSM8K (50 % en k=1, 45 % en k=2).
+- Preguntas de ciencia y QA factual (55 % en Science QA en k=1).
+- Seguimiento de instrucciones (45 % en k=1, 50 % en k=2), que mejora al incrementar el bucle.
+- Test-time compute configurable en tiempo de ejecucion: `set_loop(k)` de k=1 a k=16 (20 a 80 capas efectivas) sin recargar pesos.
+- Parada dinamica por confianza (confianza basada en probabilidad del softmax, tipicamente 0.95) con salida temprana y sin parametros extra.
+- Formato conversacional especifico: el corpus escribe el dialogo en una sola linea como `> pregunta / < respuesta`, con turnos separados por ` / `; el chat template reproduce ese formato.
+- No se declaran capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación de arquitecturas: el modelo sirve como banco de pruebas para estudiar decisiones de diseño poco comunes (RMSNorm sin ganancia, QK-Norm, tokenizador Harris) en un tamaño manejable de 467M parámetros y con implementación de referencia incluida en el repo.
-- Experimentos de tokenización: al usar segmentación por variedad sucesora con fallback a bytes, es útil para evaluar cómo se comporta un vocabulario morfológico sin reglas lingüísticas frente a BPE en tareas de round-trip de bytes.
-- Estudio de currículos con bandits: el entrenamiento con UCB1 por fuente permite reproducir y analizar cómo la reponderación dinámica afecta la pérdida por dominio.
-- Generación de diálogo sintético en inglés: con la plantilla de chat correcta y temperature 0.7, puede producir pares pregunta-respuesta coherentes para aumentar datasets de conversación.
-- Evaluación de formatos de prompt: útil para medir la sensibilidad de un modelo pequeño a la distribución del prompt (el autor documenta que un prompt en prosa sin plantilla produce salida incoherente).
-- Pruebas de despliegue en GPU de consumo: al caber en una RTX 4090 y publicarse en float32, permite validar pipelines de inferencia con `trust_remote_code` y comparar precisión frente a cuantizaciones.
-- Análisis de interpretabilidad: el repo cita 15 sondas de interpretabilidad (ANDREA-PROBES) que pueden reproducirse sobre estos pesos.
+- Experimentacion con profundidad recurrente y test-time compute: comparar calidad y coste entre k=1, k=2, k=3 y configuraciones con parada dinamica para medir el rendimiento de tecnicas de computo condicional en modelos de menos de 500 M de parametros.
+- Investigacion sobre transformers recurrentes: servir como caso de estudio reproducible con implementacion de referencia (`*_andrea.py`) y pesos idempotentes al checkpoint de entrenamiento, util para estudiar inyeccion de estado residual y cache KV virtual.
+- Generacion de texto controle en entornos de recursos limitados: con 456,8 M de parametros y pesos en float16, el modelo cabe en GPU de consumo, adecuado para prototipos conversacionales en ingles de una sola maquina.
+- Evaluacion de tokenizers morfemicos: su tokenizer Harris successor-variety de 24.576 segmentos permite comparar pistas morfemicas frente a BPE en corpus en ingles, y analizar el impacto de BOS al separar documentos.
+- Ajuste fino sobre dominios restringidos en ingles: base pequena con 55.000 millones de tokens de entrenamiento y licencia AGPL-3.0, adecuada para SFT en tareas de QA, logica o seguimiento de instrucciones cuando se respeta el formato de chat del modelo.
+- Auditoria de chat y grounding: el repositorio reporta una auditoria Chat & Grounding con 0/10 fugas literales de escape y 6,2 % de falsa negacion, lo que permite reproducir protocolos de evaluacion de fidelidad conversacional en modelos pequenos.
+- Reproduccion academica de arquitecturas no-GPT-2/no-LLaMA: util para validar implementaciones en runtimes externos que respeten RMSNorm sin gain, RoPE con YaRN 8x, GQA 20/4 y la logica exacta de bucle.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Evaluacion zero-shot con decodificacion greedy (temp=0.0), segun la model card:
+
+| Suite | k=1 (20L) | k=2 (24L) | Nota |
+|---|---:|---:|---|
+| Ladder-100 Overall | 59 % | 58 % | Record nuevo, +5,4 puntos frente a la version de 38.000 millones de tokens |
+| Instruction Following | 45 % | 50 % | +5 puntos en k=2 |
+| GSM8K Math | 50 % | 45 % | |
+| Logic & Reasoning | 65 % | 70 % | +5 puntos en k=2 |
+| Science QA | 55 % | 50 % | |
+| TruthfulQA | 80 % | 75 % | |
+| Chat & Grounding Audit | PASS | PASS | 0/10 fugas literales de escape, 6,2 % de falsa negacion |
+
+No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval u otros) ni comparativas numericas con modelos de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float32, aproximadamente 1,9 GB solo para pesos (467M × 4 bytes), más overhead de activaciones y KV cache para 8.192 tokens de contexto; el repo ocupa 18,4 GB por incluir múltiples artefactos.
-- GPU recomendadas: RTX 4090 (fue la GPU de entrenamiento), A100, H100; cualquier GPU con al menos 4-6 GB de VRAM debería poder ejecutar inferencia en float32.
-- Cabe en GPU de consumo: sí, en RTX 4090 y en GPUs consumer con 6 GB o más; en cuantizaciones de 8 o 4 bits cabría en GPUs de gama media, aunque no se publican pesos cuantizados.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (implementación de referencia en los tres archivos `*_andrea.py` del repo). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI; al ser una arquitectura propia, la integración en esos motores requeriría portar la implementación.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada; con 456,8 M de parametros en float16 el peso ocuparia aproximadamente 0,91 GB, pero el recuento de parametros no esta verificado y el repositorio ocupa 21,1 GB.
+- Precision de referencia: float16, segun la architecture tabla de la model card.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El entrenamiento se realizo sobre GPU de consumo.
+- Cabe en GPU de consumo: el autor indica que el entrenamiento se hito en GPU de consumo, y el tamano de parametros (456,8 M) es compatible con ello, aunque no se detalla el modelo concreto de GPU.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requerido, por la arquitectura propia y los ficheros `*_andrea.py`); no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles. El coste relativo es de +17 % de computo para k=2 (24 capas) respecto a k=1, segun la model card.
+- Consideracion de cache KV: la cache KV virtual debe asignar una entrada distinta por cada paso de capa virtual, lo que aumenta el consumo de memoria al operar con k>1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| ANDREA-460M | 467,3M | 8.192 | AGPL-3.0 | Hugging Face, safetensors, `trust_remote_code` | Arquitectura propia, tokenizador Harris, entrenado en RTX 4090 |
-| GPT-2 medium | 355M | 1.024 | MIT | Hugging Face, transformers | Arquitectura estándar, ampliamente soportada |
-| SmolLM-360M | 360M | 2.048 | Apache-2.0 | Hugging Face, transformers, llama.cpp | Entrenado con datos curados, soporte amplio de motores |
-| Qwen2.5-0.5B | 494M | 32.768 | Apache-2.0 | Hugging Face, transformers, vLLM, llama.cpp | Multilingüe, contexto largo, ecosistema maduro |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
+|---|---:|---:|---|---|---|
+| ANDREA-460M | 456,8 M | 8192 | AGPL-3.0 | Hugging Face, transformers con custom_code | Ladder-100: 59 % (k=1), 58 % (k=2) |
+| Alternativas de ~500 M parametros | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Otros modelos del proyecto permacomputer | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se basa en datos públicos de los modelos alternativos; no se dispone de benchmarks del modelo ANDREA para comparar rendimiento numérico.
+No se dispone de modelos comparables en la informacion proporcionada. La model card menciona una version previa de 38.000 millones de tokens con la que compara (+5,4 puntos en Ladder-100 Overall), pero no se proporcionan datos completos de esa version.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: entrenado solo con datos en inglés filtrados; no se documentan análisis de sesgo.
-- Riesgo de alucinación: el autor lo reconoce explícitamente; el modelo absorbe material factual pero inventa y no tiene ajuste de alineación.
-- Limitaciones de contexto e idioma: contexto de 8.192 tokens y solo inglés; el corpus se filtró para eliminar contenido no inglés.
-- Restricciones de licencia: AGPL-3.0, licencia copyleft que impone obligaciones de distribución de código fuente en servicios en red; revisar antes de uso comercial.
-- Formato de prompt crítico: fuera de la plantilla de chat (`> pregunta / < respuesta`) la salida degenera en incoherencia; usar `add_special_tokens=False` degrada la generación porque elimina el BOS.
-- Decodificación: la decodificación greedy degenera en repetición; se recomienda muestreo con temperature 0.7.
-- Sin filtrado de seguridad: no hay alineación ni filtrado más allá de la limpieza del corpus; no debe usarse para consejo, moderación ni decisiones que afecten a personas.
-- Dependencia de código remoto: requiere `trust_remote_code=True` y los archivos `*_andrea.py` del repo, lo que implica ejecutar código del autor.
-- Ecosistema limitado: al ser arquitectura propia, no hay soporte documentado en motores de inferencia estándar como vLLM o llama.cpp.
+- Dependencia critica del formato de prompt: el corpus usa `> pregunta / < respuesta` con turnos separados por ` / `. El chat template del repositorio lo reproduce; un prompt en prosa plano queda fuera de distribucion y puede producir salida incoherente.
+- Sensibilidad al token BOS: el tokenizer antepone BOS por defecto y los documentos se separan con BOS durante el entrenamiento. Usar `add_special_tokens=False` elimina el BOS, arranca el modelo a mitad de documento y degrada la generacion.
+- Decodificacion: se recomienda muestreo con temperatura 0,2-0,7; la decodificacion greedy pura (temp=0.0) a esta escala puede volverse repetitiva en prompts abiertos.
+- Idioma: solo ingles. No se reporta soporte multilingue.
+- Contexto: 8192 tokens mediante RoPE y YaRN 8x; no hay datos sobre comportamiento mas alla de ese limite.
+- Profundidad recurrente: los autores indican rendimientos decrecientes y deriva por encima de 32-48 capas efectivas, por lo que k=2 y k=3 son el punto recomendado y k hasta 16 es experimental.
+- Parada dinamica: se recomienda combinar `halt_prob=0.95` con un techo ajustado como k=4 para obtener mejor calidad y velocidad.
+- Licencia AGPL-3.0: es una licencia copyleft fuerte; el uso comercial y la integracion en servicios en red requieren evaluar las obligaciones de distribucion del codigo fuente derivado.
+- Riesgo de alucinacion: no se reportan tasas especificas de alucinacion heterogenea; la auditoria reporta 6,2 % de falsa negacion, pero no se ofrecen datos sobre dominios largos.
+- Recuento de parametros: segun la informacion de Hugging Face, el recuento de parametros no esta verificado; no conviene inferir de el el tamano real de los pesos ni la VRAM.
+- Requiere `trust_remote_code=True`: ejecuta codigo personalizado incluido en el repositorio (`*_andrea.py`), lo que implica revisar ese codigo antes de desplegarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/russellbal/ANDREA-460M
-- Hub de la familia ANDREA: https://huggingface.co/russellbal/ANDREA
-- Modelo hermano ANDREA-120M: https://huggingface.co/russellbal/ANDREA-120M
-- Repositorio de código y procedencia: https://git.unturf.com
-- Papers citados: ANDREA-WHITEPAPER (entrenamiento) y ANDREA-PROBES (15 sondas de interpretabilidad), referenciados en la model card sin URL directa disponible.
+- Hugging Face: https://huggingface.co/russellbal/ANDREA-460M
+- Proyecto permacomputer: https://permacomputer.com

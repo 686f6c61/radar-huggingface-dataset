@@ -1,96 +1,99 @@
 # arthurhdr/lite-embed-core-v1
 
 ## Resumen
-lite-embed-core-v1 es un modelo de embeddings de frases derivado de google/embeddinggemma-300m, publicado por el usuario arthurhdr como parte de la suite lite-embedding-agent. No entrena un modelo nuevo: convierte el modelo base a ONNX con cuantización INT4 e INT8 y empaqueta todo el pipeline (Transformer, masked mean pooling, dos capas densas y normalización L2) en un único grafo, pensado para inferencia offline en contenedores Rust con poca memoria.
+`arthurhdr/lite-embed-core-v1` es una version cuantizada en ONNX del modelo de embeddings `google/embeddinggemma-300m`, publicada por el usuario arthurhdr el 24 de diciembre de 2026. Se distribuye como pipeline completo (Transformer, masked mean pooling, dos capas densas y normalizacion L2) con cuantizacion externa mapeada en memoria, pensada para ejecutarse en entornos con RAM muy limitada.
 
-La propuesta de valor es la eficiencia: la variante INT4 ocupa 240,4 MiB en disco y 356,3 MiB de RAM pico, frente a 1.210,8 MiB y 1.639,5 MiB del base en PyTorch FP32, conservando un 98,59 % de calidad compuesta y un 99,62 % de Mean Recall@5. Soporta dimensiones Matryoshka (vectores de 256 dimensiones, 256 B en INT8) y está orientado a búsqueda semántica y similitud de frases en inglés y portugués. Es relevante para despliegues en entornos con restricciones de memoria (512 MB sin swap) y para pipelines de recuperación de información locales o embebidos.
+El modelo resuelve el problema de desplegar un encoder de embeddings de calidad razonable en contenedores pequenos sin GPU y sin acceso a red. La variante INT4 ocupa 240,4 MiB en disco y 356,3 MiB de RAM maxima, con una retencion de calidad compuesta del 98,59% respecto al modelo base en FP32, segun las mediciones del autor. Es relevante para quienes necesitan busqueda semantica o similitud de frases en entornos Rust offline con un limite de 512 MB sin swap.
 
-El repositorio mide 0,6 GB y no registra descargas ni likes en el momento de la consulta, creado y actualizado el 24 de diciembre de 2026.
+El modelo base tiene aproximadamente 300 millones de parametros (el dato exacto de parametros del derivado no se detalla en la informacion disponible), soporta los idiomas portugues y ingles, y utiliza dimensiones de embedding reducibles mediante truncamiento Matryoshka hasta 256 dimensiones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (derivado de embeddinggemma-300m), con pipeline ONNX completo: pooling con máscara y media, 2_Dense, 3_Dense y normalización L2 |
-| Parametros totales | No detallado; el modelo base declara 300 M en su nombre (embeddinggemma-300m) |
+| Arquitectura | Transformer encoder con masked mean pooling, dos capas densas y normalizacion L2 (derivado de google/embeddinggemma-300m) |
+| Parametros totales | No disponible (modelo base de aproximadamente 300 millones; el derivado cuantizado no informa el recuento exacto) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT4 e INT8 con datos externos y mmap; el modelo base en FP32 como referencia |
-| Idiomas soportados | Portugués (pt) e inglés (en) |
-| Licencia | Gemma (Gemma Terms of Use y Gemma Prohibited Use Policy) |
-| Formato de pesos | ONNX; variantes en carpetas int4/ e int8/; también se referencia un formato frontier/safetensors en los tags (pt) |
-| Dimension de embedding | Matryoshka; 256 dimensiones usadas en los benchmarks (base: 768 dimensiones) |
-| Libreria / runtime | ONNX; runtime Rust core-rs incluido en el repositorio lite-embedding-agent |
+| Tipos de cuantizacion | INT4 e INT8 (datos externos con mmap) |
+| Idiomas soportados | Portugues (pt) e ingles (en) |
+| Licencia | Gemma Terms of Use (licencia "gemma") |
+| Formato de pesos | ONNX con datos externos cuantizados; pipeline completo en ONNX |
+| Dimension de embedding | Reducible a 256 dimensiones mediante Matryoshka (base de 768 dimensiones) |
 | Tamano del repositorio | 0,6 GB |
+| Biblioteca | onnx |
+| Pipeline | sentence-similarity |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura del encoder google/embeddinggemma-300m, un transformer entrenado para sentence similarity. La novedad de lite-embed-core-v1 no está en el entrenamiento sino en la exportación: el grafo ONNX incluye el encoder completo, la capa de masked mean pooling, dos capas densas (2_Dense y 3_Dense) y la normalización L2 final, de modo que la salida es directamente un vector unitario listo para búsqueda por similitud coseno.
+El repositorio no entrena un modelo nuevo: es un derivado cuantizado en ONNX de `google/embeddinggemma-300m`. El pipeline incluye la totalidad de las operaciones necesarias para generar embeddings en un unico grafo ONNX: el Transformer, el masked mean pooling, dos capas densas sucesivas y la normalizacion L2 final. La cuantizacion se realiza con datos externos (`mmap`) en formatos INT4 e INT8, lo que permite cargar solo las porciones necesarias y mantener una huella de memoria baja.
 
-La cuantización usa datos externos con mmap, lo que permite cargar segmentos del grafo bajo demanda y mantener un pico de RAM controlado. Las variantes INT4 (240,4 MiB en disco) e INT8 (335,2 MiB) se midieron con paridad exacta entre Python ORT y Rust core-rs: coseno medio de 1,00000000, coseno mínimo de 0,99999995 y cero diferencias de bits en 25.600 comprobaciones INT8 sobre 100 consultas. Se activa mediante Matryoshka, lo que permite reducir la dimensión de 768 a 256 a costa de una pérdida mínima de recall.
+La model card no detalla datos de entrenamiento, composicion del dataset ni si hubo fases de RLHF o DPO; esos datos corresponderian al modelo base `google/embeddinggemma-300m` y no se reproducen aqui. Como innovaciones destacadas, el autor reporta una retencion del 98,59% (compuesta) y del 99,62% (Mean Recall@5) en la variante INT4, asi como paridad numerica casi exacta entre la ejecucion en Python con ONNX Runtime y el runtime Rust `core-rs`: coseno medio de 1,00000000, coseno minimo de 0,99999995, diferencia maxima absoluta de 0 en INT8 y 0 diferencias de bits en 25.600 comparaciones. El soporte de truncamiento Matryoshka permite reducir la dimension del embedding a 256 valores, lo que rebaja de 3.072 a 256 bytes por vector en INT8.
 
 ## Capacidades
-- Generación de embeddings de frases para tareas de similitud semántica y búsqueda de similitud (pipeline sentence-similarity).
-- Codificación de consultas y documentos en vectores de 768 dimensiones, reducibles a 256 con Matryoshka.
-- Inferencia puramente offline dentro de un contenedor Rust de 512 MB sin swap.
-- Dos niveles de cuantización intercambiables: INT4 para memoria (240,4 MiB) o INT8 para velocidad (59,6 ms p50).
-- Bilingüe: inglés y portugués.
-- Ejecución concurrente SSE/BS=1 con paralelismo de hilos configurable (benchmarks con 1 hilo).
-- No dispone de tool calling, agentes, ventanas largas ni capacidad generativa: es un modelo de recuperación.
+- Generacion de embeddings de frases y documentos para tareas de similitud semantica.
+- Recuperacion de informacion y busqueda vectorial en portugues e ingles.
+- Similitud entre idiomas (cross-lingual PT a EN), con una media reportada de 92,97 en el conjunto MTEB v2.
+- Truncamiento Matryoshka: el embedding puede recortarse a 256 dimensiones sin reentrenar.
+- Ejecucion offline en Rust o mediante ONNX Runtime en Python.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso, vision ni audio: es exclusivamente un encoder de embeddings.
+- No se informa de modo de pensamiento (thinking) ni de capacidades de agente.
 
 ## Casos de uso
-- Búsqueda semántica local en aplicaciones de escritorio: el modelo puede indexar y recuperar documentos en inglés y portugués en un entorno sin conexión, gracias a un pico de 356 MB de RAM y una latencia de 59,6 ms en modo INT8.
-- Recuperación en contenedores con cgroups estrictos de 512 MB: la variante INT4 deja margen para el proceso HTTP y el índice de vectores, algo imposible con el modelo base en FP32 (1.639,5 MiB).
-- RAG en dispositivos de borde: al usar vectores de 256 B por documento (INT8), el almacenamiento de un índice de 1 millón de fragmentos se reduce 12 veces frente a los 3.072 B por vector del modelo base.
-- Deduplicación y agrupación de tickets de soporte: la alta retención de Recall@5 (99,83 % en INT8) permite agrupar reclamaciones semánticamente equivalentes sin GPU.
-- Desarrollo de plugins en Rust: la paridad exacta entre ONNX Runtime y core-rs permite usar la librería nativa lite-embed sin la pila de Python en producción.
-- Clasificación de documentos por similitud de prototipos: los embeddings normalizados permiten asignar categorías comparando el vector del documento con vectores de referencia, con coste de inferencia de milisegundos.
-- Filtrado rápido de resultados antes de un re-ranking más costoso: el modelo actúa como primera fase de recuperación dentro de pipelines de búsqueda.
+- Busqueda semantica en dispositivos sin GPU: el modelo se ejecuta en contenedores de 512 MB sin swap, por lo que encaja en entornos de borde o embebidos donde no hay acelerador disponible.
+- Recuperacion de documentos en Rust offline: el runtime `core-rs` del autor permite integrar la generacion de embeddings en aplicaciones nativas sin dependencias de red ni de Python.
+- Deduplicacion y agrupacion de textos breves: con embeddings de 256 dimensiones y 256 bytes por vector en INT8, se pueden almacenar y comparar millones de frases con bajo consumo de memoria.
+- Sistemas de recomendacion basados en contenido: la similitud entre descripciones de productos o articulos en portugues e ingles se puede calcular en tiempo real con latencias de decenas de milisegundos por consulta.
+- RAG con indice local: sirve como encoder para indexar una base documental pequena en un contenedor con recursos limitados, aunque no cubre la parte generativa.
+- Filtrado de contenido y clasificacion por similitud: comparar cada entrada con un conjunto de ejemplos etiquetados para asignar categorias o descartar contenido fuera de dominio.
+- Deteccion de similitud multiidioma PT-EN: util en soportes de atencion al cliente o catalogos que mezclan portugues e ingles, con una retencion reportada del 97,98% en MTEB v2 respecto al modelo base FP32.
 
 ## Benchmarks y rendimiento
-Los benchmarks aportados por el autor son propios y miden calidad y recursos, no tareas estándar (MMLU, HumanEval, etc.):
+Los datos provienen de las mediciones publicadas por el autor en la model card y en `BENCHMARK.md`.
 
-| Variante | Disco | RAM pico (Rust) | p50 en caliente (1 hilo) | Bytes/vector (256d INT8) | Retención compuesta | Mean R@5 |
+| Variante | Disco | RAM maxima (Rust) | Latencia p50 en caliente (1 hilo) | Bytes por vector (256d INT8) | Retencion compuesta | Mean R@5 |
 |---|---|---|---|---|---|---|
-| BASE-00 (PyTorch FP32, 768d) | 1.210,8 MiB | 1.639,5 MiB (Py) | 128,3 ms | 3.072 B | 100,0 % | 100,0 % |
-| T1-RS-I4-256 (memoria) | 240,4 MiB | 356,3 MiB | 90,9 ms | 256 B | 98,59 % | 99,62 % |
-| T1-RS-I8-256 (velocidad) | 335,2 MiB | 356,1 MiB | 59,6 ms | 256 B | 98,50 % | 99,83 % |
+| BASE-00 (PyTorch FP32, 768d) | 1.210,8 MiB | 1.639,5 MiB (Python) | 128,3 ms | 3.072 B | 100,0% | 100,0% |
+| T1-RS-I4-256 (INT4, 256d) | 240,4 MiB | 356,3 MiB | 90,9 ms | 256 B | 98,59% | 99,62% |
+| T1-RS-I8-256 (INT8, 256d) | 335,2 MiB | 356,1 MiB | 59,6 ms | 256 B | 98,50% | 99,83% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, MTEB u otros) en la información disponible.
+En MTEB v2 (12 tareas oficiales, 14 subconjuntos) el modelo obtiene 77,27 global, frente a 78,86 del `embeddinggemma-300m` en FP32. Desglose reportado: promedio PT de 77,25, cross-lingual PT-EN de 92,97, BEIR en ingles de 58,29 y Short-7 de 82,01. El autor afirma que estas cifras superan en 8,49 a `multilingual-e5-small` con la mitad de espacio en disco y en 10,01 a `granite-107m-multilingual`.
+
+Paridad entre Python ORT y Rust `core-rs` en INT4: coseno medio de 1,00000000, coseno minimo de 0,99999995, 0 discrepancias binarias en 25.600 comparaciones.
 
 ## Requisitos de hardware
-- VRAM/RAM: 356,3 MiB de RAM pico en la variante INT4 y 356,1 MiB en INT8, medidos en un contenedor Rust de 512 MB sin swap; el modelo base en PyTorch exige 1.639,5 MiB.
-- Disco: 240,4 MiB para int4/ y 335,2 MiB para int8/; el repositorio completo ocupa 0,6 GB.
-- GPU: funciona en CPU; no se reportan requisitos ni benchmarks de GPU. Cualquier GPU consumer compatible con ONNX Runtime basta, sin datos concretos disponibles.
-- Cabe en GPU de gama de entrada y en Raspberry Pi / SoC ARM con ONNX Runtime, si bien no hay mediciones publicadas.
-- Despliegue: ONNX Runtime (Python ORT) y runtime Rust core-rs (crate lite-embed), con mmap de datos externos; la descarga se hace con `hf download arthurhdr/lite-embed-core-v1 --include "int4/*"`.
-- Latencia: p50 de 90,9 ms (INT4) y 59,6 ms (INT8) en caliente, con 1 hilo y batch size 1. El throughput con más hilos o lotes no está documentado.
-- Para requisitos más ajustados (64 MB de RAM y arranque en frío inferior a 100 ms) el autor remite a la variante Tier 2 arthurhdr/lite-embed-edge-v1 (17,2 MiB).
+- RAM: 356,3 MiB maximos en Rust con la variante INT4 o INT8; 1.639,5 MiB con el modelo base en PyTorch FP32.
+- Disco: 240,4 MiB (INT4) o 335,2 MiB (INT8); repositorio completo de 0,6 GB.
+- GPU: no requiere GPU; las mediciones se realizaron en CPU con 1 hilo.
+- Consumo en GPU de consumo: no aplica como requisito, aunque podria ejecutarse en CPU de un equipo de escritorio.
+- Despliegue: runtime Rust `lite-embed` / `core-rs` del autor, o Python con ONNX Runtime.
+- Latencia y throughput: p50 en caliente de 90,9 ms (INT4) y 59,6 ms (INT8) con lote de 1 y 1 hilo, segun el autor.
+- Contenedor recomendado: 512 MB sin swap para la variante Tier 1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento MTEB | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lite-embed-core-v1 (INT4) | ~300 M (base) | No disponible | 98,59 % retención compuesta, R@5 99,62 % | Gemma | HF, ONNX, Rust |
-| google/embeddinggemma-300m (FP32) | ~300 M | No disponible | 100 % referencia | Gemma | HF, PyTorch |
-| arthurhdr/lite-embed-edge-v1 (Tier 2) | no disponible | No disponible | No detallado (17,2 MiB) | Gemma (derivado) | HF |
-
-Otras alternativas de embeddings ligeros de la misma categoría no tienen datos en la información proporcionada; no disponible.
+| lite-embed-core-v1 (este modelo) | ~300M base (derivado cuantizado) | No disponible | 77,27 global (14 tareas v2) | Gemma Terms of Use | ONNX, Rust, Python |
+| google/embeddinggemma-300m | ~300M | No disponible | 78,86 global (14 tareas v2) | Gemma Terms of Use | PyTorch |
+| multilingual-e5-small | No disponible | No disponible | Segun el autor, 8,49 puntos por debajo en Short-7 | MIT (segun el autor del modelo base, no confirmado en la informacion proporcionada) | Amplia |
+| granite-107m-multilingual | ~107M | No disponible | Segun el autor, 10,01 puntos por debajo en Short-7 | No disponible | Amplia |
 
 ## Limitaciones y advertencias
-- Solo cubre inglés y portugués; el resto de idiomas no está garantizado.
-- No es un modelo generativo: no admite diálogo, tool calling ni razonamiento multi-paso.
-- La longitud máxima de contexto y el comportamiento en textos largos no están documentados.
-- Herencia de sesgos y riesgos de alucinación en recuperación: los embeddings pueden devolver similitudes engañosas en documentos ambiguos; conviene validar con un re-ranking.
-- Licencia Gemma con restricciones adicionales: el uso comercial y algunos fines están sujetos a Gemma Terms of Use y a la Gemma Prohibited Use Policy; revisar NOTICE y MODEL_LICENSE_NOTICE.md del repositorio.
-- Los benchmarks son del autor, con 1 hilo y BS=1, y no se han contrastado con pruebas independientes; no hay resultados en MTEB.
-- La cuantización INT4 introduce una pérdida de calidad medible (98,59 % frente a 100 %), aceptable para búsqueda pero a evaluar en tareas sensibles.
-- El repositorio es nuevo (0 descargas, 0 likes), sin historial de mantenimiento ni comunidad.
-- La búsqueda web solo devolvió un dominio irrelevante (LiveFoot); no hay documentación externa adicional verificable.
+- Es un derivado cuantizado: la retencion compuesta es del 98,59%, no del 100%, por lo que puede perder precisión en tareas muy sensibles.
+- Solo soporta portugues e ingles segun la model card; el rendimiento en otros idiomas no esta documentado.
+- Los resultados de MTEB v2 corresponden a 12 tareas y 14 subconjuntos, una muestra reducida respecto al conjunto completo.
+- La longitud de contexto no se especifica, lo que impide dimensionar el truncado de documentos largos.
+- Licencia Gemma Terms of Use: restringe usos y exige cumplir la Gemma Prohibited Use Policy; revisar `NOTICE` y `MODEL_LICENSE_NOTICE.md` antes de uso comercial.
+- Al ser un encoder, no genera texto ni razona: no puede emplearse para tareas generativas.
+- El autor reporta 0 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto muy reciente.
+- Las latencias publicadas se midieron con 1 hilo y lote de 1; el rendimiento con paralelismo o lotes mayores no se informa.
+- Riesgo de alucinacion: no aplica de forma directa al ser un encoder, pero la similitud semantica puede dar falsos positivos en textos muy cortos o ambiguos.
 
 ## Enlaces
 - Modelo en Hugging Face: https://huggingface.co/arthurhdr/lite-embed-core-v1
 - Modelo base: https://huggingface.co/google/embeddinggemma-300m
-- Suite lite-embedding-agent: https://github.com/arthurhdr/lite-embedding-agent
-- Variante Tier 2: https://huggingface.co/arthurhdr/lite-embed-edge-v1
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
+- Repositorio del suite: https://github.com/arthurhdr/lite-embedding-agent
+- Benchmarks: https://github.com/arthurhdr/lite-embedding-agent/blob/main/BENCHMARK.md
+- Tier 2 (edge): https://huggingface.co/arthurhdr/lite-embed-edge-v1
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 40,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": 502294,
   "parameters_human": "502294",
@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Best DeFi Yield Aggregators In 2026 For Crypto Investors",
+      "url": "https://www.analyticsinsight.net/defi/best-defi-yield-aggregators-in-2026-to-optimise-crypto-returns",
+      "snippet": "Sep 1, 2024 · Explore the best DeFi yield aggregators in 2026, their features, automated strategies, risks, fees and factors investors …"
+    }
+  ]
 }

@@ -1,99 +1,95 @@
 # xiaoli1234/whisper-cs-asr
 
 ## Resumen
+Whisper-CS-ASR es un paquete de inferencia para reconocimiento automatico del habla (ASR) orientado a escenarios de cambio de codigo (code-switching) entre chino y ingles. Lo publica el usuario xiaoli1234 en Hugging Face y se distribuye como artefactos para CTranslate2 y faster-whisper, ademas de integrarse con el cliente WhisperFlow.
 
-Whisper-CS-ASR es un paquete de inferencia para reconocimiento automatico del habla (ASR) en escenarios de cambio de codigo chino-ingles, distribuido por el usuario xiaoli1234 en Hugging Face. Se basa en la arquitectura Whisper de OpenAI y se publica en formato CTranslate2 (CT2) para su carga directa en los runtimes locales CTranslate2 y faster-whisper, asi como en el cliente WhisperFlow.
+Se proporcionan dos variantes cuantizadas en int8_float16: `v5-turbo-fast`, con 4 capas de decodificador y 781,1 MB, y `v6-large-v3-pro` (predeterminada), con 32 capas de decodificador y 1484,2 MB. La variante pro reduce el error MER en audios limpios (8,06 % frente a 7,86 % del modelo turbo, aunque la version turbo obtiene mejor cifra en este metrica concreta) y ambas mantienen un recuerdo de terminos del 95,29 %.
 
-El paquete esta pensado para conversaciones bilingues zh-en donde los hablantes alternan idiomas dentro de una misma frase, un caso mal cubierto por los modelos Whisper estandar. La unica variante publicada es `v5-turbo-fast`, con 4 capas de decodificador, cuantizacion `int8_float16` y un tamano de 781,1 MB. Segun la model card, reporta un MER_clean del 7,86 % y un Term Recall del 95,29 %.
-
-Su relevancia actual reside en que ofrece un empaquetado ligero (menos de 1 GB) con requisitos de VRAM de 2,0 GB minimos y 4,0 GB recomendados, lo que permite desplegar ASR bilingue en GPU de consumo o entornos locales sin infraestructura de gran escala.
+El modelo es relevante porque el ASR bilingue con alternancia de idioma dentro de una misma frase es un caso problematico para Whisper estandar; este paquete ofrece pesos ya cuantizados y un manifiesto de seleccion automatica segun la VRAM disponible, lo que simplifica el despliegue local.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder), exportado a CTranslate2; 4 capas de decodificador en la variante publicada |
+| Arquitectura | Whisper (encoder-decoder transformer); variante turbo con 4 capas de decodificador y variante large-v3 con 32 capas |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8_float16 (unica variante publicada) |
-| Idiomas soportados | chino (zh) e ingles (en), con enfoque en code-switching zh-en |
+| Tipos de cuantizacion | int8_float16 (CTranslate2) |
+| Idiomas soportados | Chino (zh), ingles (en), con foco en code-switching zh-en |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (CT2), carpeta `models/v5-turbo-int8_fp16` con verificacion SHA256 mediante `manifest.json` |
+| Formato de pesos | CTranslate2 (compatible con faster-whisper) |
+
+Tamanos de artefacto reportados:
+
+| Variante | Tamano | VRAM minimo / recomendado | MER_clean | Recuerdo de terminos |
+|---|---|---|---|---|
+| v5-turbo-fast | 781,1 MB | 2,0 / 4,0 GB | 7,86 % | 95,29 % |
+| v6-large-v3-pro | 1484,2 MB | 3,0 / 6,0 GB | 8,06 % | 95,29 % |
+
+Tamano del repositorio completo: 2,4 GB.
 
 ## Arquitectura y entrenamiento
+El paquete parte de la arquitectura Whisper de OpenAI (transformer encoder-decoder para ASR) y ofrece dos implementaciones: una de tipo turbo con 4 capas de decodificador (v5-turbo-fast) y otra basada en large-v3 con 32 capas de decodificador (v6-large-v3-pro). Los pesos se distribuyen en formato CTranslate2 cuantizado a int8_float16 para reducir huella de memoria y acelerar la inferencia en GPU, con integracion directa en faster-whisper.
 
-El modelo sigue la arquitectura Whisper de OpenAI, un transformer encoder-decoder orientado a transcripcion de audio. La distribucion publicada corresponde a una conversion a CTranslate2 con cuantizacion `int8_float16` y una configuracion reducida de 4 capas de decodificador, lo que explica el tamano de 781,1 MB y los requisitos de VRAM de 2,0 GB minimos y 4,0 GB recomendados. El repositorio incluye un `manifest.json` que el cliente WhisperFlow consulta para recomendar un nivel segun la VRAM disponible y descargar la carpeta CT2 correspondiente con verificacion SHA256.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas adicionales como decodificacion especulativa. Las etiquetas del repositorio indican el uso de faster-whisper y CTranslate2 como runtimes de destino.
+No se documentan en la informacion disponible detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset, procesos de ajuste fino (RLHF, DPO, fine-tuning supervisado) ni innovaciones tecnicas adicionales. Tampoco se indica si el modelo parte de pesos oficiales de Whisper ajustados o de un entrenamiento propio.
 
 ## Capacidades
-
-- Reconocimiento automatico del habla en chino, ingles y cambio de codigo zh-en dentro de una misma intervencion.
-- Transcripcion de audio mediante `faster_whisper.WhisperModel` con `compute_type="int8_float16"` sobre CUDA.
-- Ejecucion local en CTranslate2, sin dependencia de servicios en la nube.
-- Integracion con el cliente WhisperFlow, que selecciona automaticamente el nivel segun la VRAM y verifica la integridad del paquete con SHA256.
-- Soporte de espejos de descarga: `huggingface.co` y `hf-mirror.com`.
-- Seleccion de idioma en la llamada de transcripcion (`language="zh"` en el ejemplo de la model card).
-- No se documentan capacidades de tool calling, agentes, vision, audio generativo, modo de razonamiento ni traduccion explicita.
+- Reconocimiento automatico del habla en chino, en ingles y en modo code-switching chino-ingles.
+- Transcribe audio en una llamada single-turn mediante la API de faster-whisper con seleccion de idioma (`language="zh"` en el ejemplo de la model card).
+- Salida por segmentos con texto transcrito (`segment.text`).
+- Ejecucion local con CTranslate2 y faster-whisper, incluida la verificacion de integridad SHA256 mediante `manifest.json` en el flujo de WhisperFlow.
+- Seleccion automatica de variante segun VRAM disponible cuando se usa el cliente WhisperFlow (recomienda `fast` o `pro`).
+- No se documentan capacidades de traduccion, diarizacion, vision, audio aparte del propio ASR ni function calling.
 
 ## Casos de uso
-
-- Transcripcion de reuniones bilingues zh-en: el modelo esta especializado en cambio de codigo, por lo que es adecuado para equipos donde los participantes alternan chino e ingles en la misma frase, con un consumo de VRAM de 2,0 a 4,0 GB.
-- Subtitulado de contenido audiovisual mixto: generacion de subtitulos para videos donde aparecen terminos tecnicos en ingles dentro de discurso en chino, usando el pipeline `automatic-speech-recognition` de faster-whisper.
-- Atencion al cliente en centros bilingues: transcripcion de llamadas de soporte con terminologia tecnica en ingles y conversacion en chino, donde el Term Recall reportado del 95,29 % favorece la fidelidad de nombres de producto y terminos clave.
-- Despliegue en el borde o en estaciones de trabajo: al requerir solo 2,0 GB de VRAM minima y pesar 781,1 MB, puede ejecutarse en GPU de consumo para prototipos de ASR local sin conexion.
-- Integracion en aplicaciones de escritorio mediante WhisperFlow: el cliente descarga el nivel recomendado segun la VRAM y verifica SHA256, lo que simplifica la distribucion a usuarios finales.
-- Pipelines de analitica de audio en entornos con espejo de red: el soporte de `hf-mirror.com` permite descargar el paquete en redes donde el acceso a `huggingface.co` es limitado.
-- Evaluacion comparativa de ASR code-switching: el paquete proporciona metricas declaradas (MER_clean 7,86 %, Term Recall 95,29 %) utiles como referencia en pruebas internas de transcripcion bilingue.
+- Transcripcion de reuniones bilingues chino-ingles: el modelo gestiona frases donde se alternan ambos idiomas dentro de la misma oracion, algo que los modelos Whisper estandar suelen transcribir con errores; con un recuerdo de terminos del 95,29 % mantiene terminologia tecnica reconocible.
+- Subtitulado de contenido audiovisual para audiencias sinofonas y anglosajonas: la salida por segmentos con marcas temporales permite generar subtitulos sincronizados en reproductores o pipelines de video.
+- Atencion al cliente en canales de voz: transcripcion en tiempo casi real en centros de soporte donde el cliente alterna chino e ingles, delegando despues la respuesta generada por un LLM.
+- Generacion de notas y actas de clase o formacion tecnica: la variante `pro` con 32 capas de decodificador reduce errores en vocabulario especializado y nombres propios en entornos donde el vocabulario tecnico es denso.
+- Despliegue en equipos con GPU de gama media: la variante `v5-turbo-fast` (781,1 MB y 2 GB minimos) permite transcripcion local en tarjetas de consumo como RTX 3060 o similares, sin servicio en la nube.
+- Prototipado de asistentes de voz en entornos de desarrollo: la integracion directa con faster-whisper y la API Python en la model card permiten incorporar la transcripcion en menos de 20 lineas de codigo.
+- Investigacion en ASR code-switching: el par de cuantizaciones y las metricas MER y recuerdo de terminos publicadas facilitan comparativas reproducibles con otros modelos.
 
 ## Benchmarks y rendimiento
+La model card publica dos metricas propias:
 
-Los unicos datos disponibles provienen de la model card y corresponden a la variante `v5-turbo-fast`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER sobre LibriSpeech o Common Voice) en la informacion disponible.
+| Variante | MER_clean | Recuerdo de terminos |
+|---|---|---|
+| v5-turbo-fast | 7,86 % | 95,29 % |
+| v6-large-v3-pro | 8,06 % | 95,29 % |
 
-| Metrica | Valor (v5-turbo-fast) |
-|---|---|
-| MER_clean | 7,86 % |
-| Term Recall | 95,29 % |
-| Tamano del paquete | 781,1 MB |
-| Capas de decodificador | 4 |
-| Cuantizacion | int8_float16 |
-| VRAM minima / recomendada | 2,0 GB / 4,0 GB |
+No se publican resultados en benchmarks estandar como MMLU, HumanEval, GSM8K, WER en LibriSpeech, Common Voice ni conjuntos de evaluacion publicos de ASR. No se ofrecen comparaciones frente a Whisper large-v3 original u otros modelos code-switching.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 2,0 GB minimos y 4,0 GB recomendados segun la model card para la variante `v5-turbo-fast` con cuantizacion `int8_float16`.
-- GPU recomendadas: no se especifican modelos concretos; la unica referencia es el uso de `device="cuda"` en el ejemplo de faster-whisper.
-- GPU de consumo: con 2,0 a 4,0 GB de VRAM, el modelo cabe en GPU de consumo con al menos 4 GB de memoria, aunque la model card no nombra modelos concretos.
-- Opciones de despliegue: CTranslate2 y faster-whisper (soporte documentado); cliente WhisperFlow con descarga automatica y verificacion SHA256. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM minima y recomendada por variante segun la model card: 2,0 / 4,0 GB para `v5-turbo-fast` y 3,0 / 6,0 GB para `v6-large-v3-pro` (valores con cuantizacion int8_float16).
+- Cabe en GPU de consumo: la variante `fast` es utilizable en tarjetas con 4 GB o mas (por ejemplo RTX 3050 8 GB, RTX 3060, RTX 4060); la variante `pro` encaja en tarjetas de 8 GB o mas como RTX 3070, RTX 4070 o RTX 4090.
+- Para entornos de servidor, segun el patron de Whisper, se esperan GPU tipo A10, L4, A100 o H100, aunque la model card no las menciona explicitamente.
+- Opciones de despliegue: faster-whisper sobre CTranslate2 (`WhisperModel` con `device="cuda"` y `compute_type="int8_float16"`), WhisperFlow como cliente, y descarga programatica con `huggingface_hub.snapshot_download` filtrando `models/v6-large-v3-int8_fp16/*`. No se documentan integraciones con vLLM, TGI, Ollama ni llama.cpp (que no aplica a Whisper-CT2).
+- Latencia y throughput: no disponibles en la model card.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa se limita a los datos declarados por el autor.
-
-| Modelo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Whisper-CS-ASR (v5-turbo-fast) | ASR code-switching zh-en en CT2 | no disponible | no disponible | MIT | Hugging Face, WhisperFlow, faster-whisper |
-| Whisper estandar de OpenAI | ASR multilingue general | no disponible en la informacion | no disponible | MIT (segun distribucion original) | Hugging Face |
-| Otros modelos ASR comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Whisper-CS-ASR (este) | no disponible | no disponible | MIT | Hugging Face, CT2/faster-whisper | Especializado en code-switching zh-en; dos variantes cuantizadas |
+| Whisper large-v3 (OpenAI) | 1550 M (aprox.) | 30 s de audio por ventana | MIT | OpenAI / HF / faster-whisper | Referencia general multilingue; no enfocado en code-switching |
+| Whisper large-v3-turbo (OpenAI) | 809 M (aprox.) | 30 s de audio por ventana | MIT | OpenAI / HF / faster-whisper | Version turbo de 4 capas de decodificador, base probable de v5-turbo-fast |
+| no disponible | - | - | - | - | No se identifican en la informacion proporcionada otros modelos comparables especificos de code-switching zh-en |
+
+Las cifras de Whisper large-v3 y large-v3-turbo son parametros publicos conocidos del modelo original; la model card de este paquete no aporta comparativas propias.
 
 ## Limitaciones y advertencias
-
-- Solo se publica una variante (`v5-turbo-fast`), con 4 capas de decodificador; no hay niveles alternativos de mayor precision en el repositorio.
-- Los idiomas declarados son unicamente zh y en; no se documenta soporte para castellano ni otros idiomas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion externa de la comunidad.
-- El autor es un usuario individual (xiaoli1234) y no se documenta el origen del dataset de entrenamiento, el proceso de ajuste ni la procedencia de las metricas MER_clean y Term Recall.
-- Riesgo de alucinacion y sesgos: no documentados en la model card.
-- Restricciones de licencia: MIT, permite uso comercial sin restricciones documentadas, pero no se detallan condiciones adicionales sobre los datos de entrenamiento.
-- Para produccion, la ausencia de datos sobre latencia, throughput, contexto de audio maximo y comportamiento en dominios ruidosos impide estimar prestaciones sin pruebas propias.
-- La carga requiere respetar la estructura de carpetas (`models/v5-turbo-int8_fp16/`) y el tipo de computo `int8_float16`; no se documenta compatibilidad con otras configuraciones.
+- No se documentan evaluaciones de sesgo; los modelos ASR heredan sesgos de sus datos de entrenamiento (acento, genero, ruido).
+- Riesgo de alucinacion en transcripciones de audio con silencios largos, ruido o vocabulario fuera de dominio, comportamiento tipico de Whisper y del que la model card no advierte explicitamente.
+- Soporte limitado a chino e ingles: no se garantiza calidad en otros idiomas aunque Whisper subyacente sea multilingue, porque el ajuste se centra en zh-en.
+- MER_clean del 7,86 % en la variante turbo es inferior al 8,06 % de la variante pro: la eleccion de variante debe considerar el caso de uso y no solo el tamano.
+- La metrica "MER_clean" no se define en la model card y no es comparable directamente con WER estandar; para evaluacion en produccion se recomienda medir con un corpus propio.
+- Licencia MIT: uso comercial permitido sin restricciones relevantes, aunque no se indica la atribucion exigida ni el origen exacto de los datos de entrenamiento.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria ni pruebas independientes; conviene validar el modelo antes de usarlo en produccion.
+- Requiere WhisperFlow o faster-whisper/CT2 para cargar los pesos; no son directamente compatibles con transformers ni con llama.cpp.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/xiaoli1234/whisper-cs-asr
-- Espejo de Hugging Face: https://hf-mirror.com
-- Modelo base de referencia (Whisper de OpenAI): no disponible en la informacion proporcionada
-- CTranslate2: no disponible en la informacion proporcionada
-- faster-whisper: no disponible en la informacion proporcionada
-- WhisperFlow: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/xiaoli1234/whisper-cs-asr
+- Mirrors indicados en la model card: https://huggingface.co y https://hf-mirror.com
+- faster-whisper (runtime usado en el ejemplo): no incluido en la busqueda web pero referenciado en la model card
+- WhisperFlow: referenciado en la model card, sin URL directa disponible
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

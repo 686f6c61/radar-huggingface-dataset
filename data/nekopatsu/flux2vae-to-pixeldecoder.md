@@ -2,112 +2,138 @@
 
 ## Resumen
 
-Flux2VAE-to-PixelDecoder es un conjunto de decodificadores de píxeles ligeros creados por NekoPatsu para modelos que comparten el espacio latente del VAE de FLUX.2 (128 canales, equivalente a 32 canales con empaquetado 2x2). Sustituye al VAE oficial `flux2-vae.safetensors` (336 MiB) durante la fase de decodificación en `txt2img`, reduciendo la VRAM pico hasta un 80,8 % y eliminando los problemas de OOM en resoluciones 2048x2048.
+Flux2VAE-to-PixelDecoder es un conjunto de decodificadores de píxel ligeros publicados por NekoPatsu que sustituyen al VAE oficial `flux2-vae.safetensors` (336 MiB) en el proceso de decodificación de latentes a imagen. El repositorio agrupa seis variantes: decodificadores 1× base y 1× sharp, superresolución directa 2× y sus equivalentes en versión de fidelidad completa (FullPiD). Están pensados para modelos que comparten el espacio latente de FLUX.2 de 128 canales (32 canales empaquetados en bloques 2×2), como FLUX.2 Klein 4B/9B, MOSS-Image (Base, SFT y Turbo) y Mugen.
 
-El repositorio incluye dos pesos en formato safetensors FP16: `flux2_fullpid.safetensors` (94,66 MiB, decodificador sin pérdida derivado del decoder nativo de Flux2, sin encoder) y `flux2_litepid.safetensors` (48,36 MiB, decodificador destilado con arquitectura `RMS96-R3` de streaming por franjas sin costuras). Ambos son compatibles con FLUX.2 (Klein 4B / 9B), MOSS-Image (Base / SFT / Turbo) y Mugen, y se distribuyen junto con extensiones listas para usar en Stable Diffusion WebUI Forge - Neo y ComfyUI.
+La propuesta técnica es reducir el consumo de VRAM en la decodificación final de `txt2img` hasta un 80 %, con pesos de entre 48 y 96 MiB que decodifican en FP16 estricto sin artefactos de mosaico (tiling). La variante `flux2_litepid_2x` decodifica directamente de latente 1024² a imagen 2048² en una sola pasada en 365 ms con 579 MB de VRAM pico, evitando un pase externo de ESRGAN; la variante `flux2_fullpid` opera como decodificador casi sin pérdida (64,3–66,0 dB frente a referencia FP32).
 
-El interés de este lanzamiento radica en hacer viable la inferencia a 4 MP en GPUs de consumo (RTX 4070 de 12 GB) con calidad verificada mediante PSNR frente al VAE oficial en FP32: 66,04 dB para el decodificador sin pérdida y 32,93 dB para el destilado, sin artefactos de tileado.
+El interés inmediato para desarrolladores es práctico: permite ejecutar pipelines de FLUX.2 y MOSS-Image en GPU de consumo de 12 GB (validado en RTX 4070) con integración directa en ComfyUI y Forge Neo, manteniendo calidad medible con métricas PSNR sobre un conjunto de auditoría de 108 imágenes.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Decodificador convolucional (encoder+decoder GroupNorm32 para el VAE oficial; `RMS96-R3` destilado con streaming por franjas para `flux2_litepid`; decoder-only para `flux2_fullpid`) |
-| Parámetros totales | no disponible (el encoder descartado del VAE oficial era de 34,4M) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de decodificación de latentes a píxeles) |
-| Tipos de cuantización | FP16 (los pesos publicados); soporte FP16 primero con fallback a BF16/FP32 y offload a CPU en ComfyUI |
-| Idiomas soportados | no disponibles (no es un modelo de lenguaje) |
-| Licencia | MIT para `flux2_litepid.safetensors` y las extensiones; `flux2_fullpid.safetensors` sujeta a la licencia upstream del VAE de FLUX.2 |
-| Formato de pesos | safetensors (PyTorch); paquetes .zip para extensiones de Forge-Neo y ComfyUI |
+| Arquitectura | Decodificador de píxel RMS96-R3 (variantes LitePiD) y FullPiD con `channels_last`; superresolución directa multi-profesor (direct 2×) |
+| Parámetros totales | No disponible (pesos de 48,36 a 95,79 MiB por variante) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen, no de lenguaje) |
+| Tipos de cuantización | No disponible; el autor valida y recomienda FP16 estricto |
+| Idiomas soportados | No aplica (modelo de imagen) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (librería PyTorch) |
+
+Variantes incluidas en el repositorio:
+
+| Archivo | Variante | Tamaño |
+|---|---|---:|
+| `flux2_litepid.safetensors` | 1× RMS96-R3 base | 48,36 MiB |
+| `flux2_litepid_sharp.safetensors` | 1× RMS96-R3 + `sharp_refine=2` | 49,00 MiB |
+| `flux2_litepid_2x.safetensors` | Direct 2× multi-profesor universal | 49,21 MiB |
+| `flux2_fullpid.safetensors` | 1× sin pérdida (dec-only) | 94,66 MiB |
+| `flux2_fullpid_sharp.safetensors` | 1× FullPiD + `sharp_refine=2` | 95,79 MiB |
+| `flux2_fullpid_2x.safetensors` | Direct 2× FullPiD | 95,65 MiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sobre el que se construye esta pieza es el VAE de FLUX.2, un autoencoder de 128 canales en su espacio latente (32 canales empaquetados 2x2) con GroupNorm32 en encoder y decoder y pesos en FP32/BF16, con un tamaño de 336 MiB. `flux2_fullpid.safetensors` es un reempaquetado en FP16 del decoder nativo únicamente, eliminando el encoder de 34,4M que no se usa en `txt2img`; según la model card es matemáticamente lossless en FP16 (66,04 dB frente a la referencia FP32).
+Los decodificadores LitePiD emplean un bloque de normalización RMS96-R3 que reemplaza el GroupNorm32 del decodificador oficial (NCHW) y operan en disposición `channels_last` para FullPiD. La variante `sharp_refine=2` aplica un refinador entrenado frente a un profesor FP32 `1x-SuperScale_RPLKSR_S` congelado y con el decodificador base congelado, de modo que el autor reporta cero desplazamiento de color o tono. Las variantes Direct 2× usan destilación con múltiples profesores enrutados por dominio por muestra: el 70 % de las muestras se toman de 1K→2K y el 30 % de 2K→4K; las imágenes fotorrealistas, cosplay, tejidos y fotografía se enrutan a `4xNomosWebPhoto_RealPLKSR` (70 %) y `4xPurePhoto-RealPLSKR` (30 %) con SSAA 2×, mientras que las de anime y 2D se enrutan a `2x-AnimeSharpV4_RCAN`.
 
-`flux2_litepid.safetensors` es un decodificador destilado de 48,36 MiB con arquitectura `RMS96-R3`. Introduce una innovación clave: sustituye la normalización global `GroupNorm32` por `RMSNorm2d` por píxel, lo que permite streaming exacto por franjas (halo exacto, presupuesto de 24M por franja) con cero artefactos de tileado incluso a 4 MP (2048x2048). La model card indica una alineación on-policy con latentes reales del DiT `z_dit` de MOSS-Image (+0,41 dB en la validación general, +0,63 dB en Turbo de 8 pasos). No se detalla la composición del dataset de destilación ni el número de tokens o imágenes de entrenamiento.
+El autor documenta una auditoría en FP16 estricto sobre 108 imágenes retenidas (84 imágenes generales bloqueadas de anime, foto, tejidos, rejilla, texto y MOSS real; 16 latentes reales no vistos de MOSS `z_dit`; y 8 fotos de cosplay/retrato de alta resolución fuera de muestra), con 0/108 valores NaN o Inf y un error de costura determinista inferior a 2,3e-6. No se especifican en la información disponible el número de tokens ni la composición detallada del dataset de entrenamiento.
 
 ## Capacidades
 
-- Decodificación de latentes del espacio VAE de FLUX.2 (128 canales / 32 canales 2x2) a imágenes a píxel.
-- Sustitución directa del VAE oficial en `txt2img` en FLUX.2 (Klein 4B / 9B), MOSS-Image (Base / SFT / Turbo) y Mugen (32ch).
-- Streaming por franjas sin costuras con `flux2_litepid` (RMSNorm2d por píxel), lo que evita artefactos de tileado en resoluciones altas.
-- Ejecución en FP16 estricto con offload a CPU y fallback automático a BF16/FP32.
-- Integración nativa vía extensión de Stable Diffusion WebUI Forge - Neo (selección directa en el desplegable VAE / Text Encoder).
-- Integración en ComfyUI mediante nodos personalizados puros en PyTorch (`Load Flux2 Pixel Decoder` → `Flux2 Pixel Decoder Decode`), sin dependencias adicionales.
-- Coexistencia con `flux2-vae.safetensors` cuando se usa junto a él: `txt2img` decodifica con `Flux2PiD` y `img2img`, Hires Fix y Reference encoding siguen usando el VAE oficial.
-- Convive con `sd-forge-anima-pixel-decoder` y otros loaders.
+- Decodificación de latentes del espacio FLUX.2 (128 canales, 32 canales empaquetados 2×2) a imagen RGB.
+- Sustitución directa del VAE oficial en `txt2img` sin cambios en el pipeline.
+- Decodificación 1× con dos niveles de fidelidad: LitePiD (rápido, bajo consumo) y FullPiD (sin pérdida en FP16).
+- Refinado de nitidez 1× mediante `sharp_refine=2` con preservación de color y tono.
+- Superresolución directa 2× de latente 1024² a imagen 2048² en una sola pasada, sin pase ESRGAN externo.
+- Enrutado automático por dominio entre profesores de anime/2D y fotorrealistas con un único juego de pesos.
+- Compatibilidad con MOSS-Image (Base, SFT, Turbo) y modelos con espacio latente 32ch, incluido Mugen.
+- Ejecución en FP16 estricto sin mosaicos ni costuras de tiling.
+- No dispone de generación de texto, razonamiento, código, tool calling ni capacidades de agente; no es un modelo multimodal conversacional.
 
 ## Casos de uso
 
-- Generación de imagen a 1024x1024 en GPUs de 12 GB: con `flux2_litepid` la VRAM pico es de 458,4 MB frente a los 2.382 MB del VAE oficial, lo que libera VRAM para el DiT y el text encoder en modelos como FLUX.2 Klein.
-- Generación a 2048x2048 en una RTX 4070 12 GB: `flux2_litepid` mantiene el pico en 1.652,6 MB (809,5 ms), mientras el VAE oficial requiere aproximadamente 9,5 GB y sufre riesgo de OOM.
-- Flujos `txt2img` en Forge-Neo con VAE seleccionado en solitario: se evita cargar el VAE oficial de 336 MiB (0 MB de VRAM del VAE oficial) y se usa `Flux2PiD` para decodificar.
-- Flujos mixtos `txt2img` + `img2img` + Hires Fix en Forge-Neo: seleccionar `Flux2PiD` junto al VAE oficial permite que `txt2img` utilice el decodificador ligero y el resto de etapas el VAE completo, con un único selector.
-- Pipeline de ComfyUI para MOSS-Image: sustituir el nodo `VAE Decode` por los nodos `Flux2 Pixel Decoder` para reducir VRAM sin depender de paquetes externos y con offload a CPU automático cuando el sistema lo necesite.
-- Evaluación reproducible de calidad de decodificación: comparar 1:1 contra las referencias FP32 oficiales publicadas en la model card (auditoría de MOSS `z_dit` y de 6 dominios generales) antes de desplegar el decodificador en un pipeline propio.
-- Mezcla de modelos con latente compartido: usar el mismo decodificador con Mugen (32 canales) o con latentes de FLUX.2 sin reentrenar nada, gracias a que el espacio latente está estandarizado.
+- Generación de imágenes en GPU de consumo: sustituir el VAE oficial por `flux2_litepid_sharp` reduce la VRAM pico de decodificación de 2.286 MB a 452 MB (un 80,2 %), lo que permite completar pipelines FLUX.2 y MOSS-Image en tarjetas de 12 GB como la RTX 4070 validada por el autor.
+- Superresolución integrada en un flujo de `txt2img`: `flux2_litepid_2x` decodifica latente 1024² directamente a 2048² en 365 ms con 579 MB pico, eliminando el pase ESRGAN externo y su latencia añadida.
+- Producción en ComfyUI: los archivos safetensors se cargan como nodo de decodificación, con tags explícitos de comfyui y forge-neo en el repositorio, reduciendo el riesgo de OOM en lotes de varias imágenes.
+- Flujos fotorrealistas y de retrato: la ruta de enrutado a profesores fotográficos (`4xNomosWebPhoto_RealPLKSR` y `4xPurePhoto-RealPLSKR`) mejora +4,74 dB en cosplay/retratos y +5,34 dB en fotos reales frente a bicúbica 2× con `flux2_litepid_2x`.
+- Ilustración y anime: el peso universal enruta automáticamente a `2x-AnimeSharpV4_RCAN` y logra +6,62 dB (LitePiD) o +7,24 dB (FullPiD) frente a bicúbica 2× en el dominio anime.
+- Preservación de fidelidad en pipelines de investigación: `flux2_fullpid` mantiene 64,3–66,0 dB frente a ground truth FP32 (matemáticamente sin pérdida en FP16), útil cuando se compara un checkpoint contra el VAE oficial.
+- Despliegue en entornos con memoria limitada y sin tiling: la ausencia de costuras (`seam_err < 2,3e-6`) permite decodificar imágenes grandes con LitePiD 1× en 158,4 ms a 1024² usando 451 MB, lo que facilita la inferencia por lotes en memoria compartida.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en RTX 4070 12 GB con PyTorch FP16:
+Auditoría FP16 estricta en RTX 4070 12 GB, comparando frente al VAE oficial `flux2-vae.safetensors`:
 
-| Modelo | Arquitectura | Tamaño | Latencia 1024x1024 | VRAM pico 1024x1024 | VRAM pico 2048x2048 | Calidad (FP16 estricto vs GT FP32) |
-|---|---|---:|---:|---:|---:|---|
-| `flux2-vae.safetensors` (oficial) | GroupNorm32 Enc+Dec (FP32/BF16) | 336,0 MiB | ~245 ms | 2.382 MB | ~9,5 GB (riesgo de OOM) | Referencia (BF16: ~58,2 dB) |
-| `flux2_fullpid.safetensors` | Decoder-only FP16 sin pérdida (sin encoder) | 94,66 MiB | 268,8 ms | 1.401,5 MB (-41,2 %) | — | 66,04 dB (lossless FP16) |
-| `flux2_litepid.safetensors` | `RMS96-R3` 2D puro, streaming sin costuras | 48,36 MiB | 143-154 ms (832x1216: 128-146 ms) | 458,4 MB (-80,8 %) | 1.652,6 MB (809,5 ms) | 32,93 dB (84 imágenes generales) / 31,80 dB (16 imágenes reales MOSS `z_dit`, `seam_err = 0.000000`) |
+| Variante | Tamaño | Latencia 1024² | VRAM pico | 2048² | Calidad FP16 |
+|---|---:|---:|---:|---:|---:|
+| VAE oficial (GroupNorm32) | 336,0 MiB | 285,5 ms | 2.286 MB | 7.600 ms / 8.838 MB | Referencia (BF16 ≈58,2 dB) |
+| `flux2_litepid` 1× | 48,36 MiB | 158,4 ms (1,80×) | 451 MB (−80,3 %) | 832,5 ms / 1.642 MB | 33,27 dB (84 img) / 32,39 dB (MOSS real) |
+| `flux2_litepid_sharp` 1× | 49,00 MiB | 188,7 ms (1,51×) | 452 MB (−80,2 %) | 997,5 ms / 1.643 MB | +4,20 dB vs 1×-SuperScale |
+| `flux2_litepid_2x` direct 2× | 49,21 MiB | 365,2 ms (2048²) | 579 MB (−74,7 %) | Una pasada | +5,14 dB vs bicúbica 2× |
+| `flux2_fullpid` 1× | 94,66 MiB | 264,7 ms (1,08×) | 1.393 MB (−39,1 %) | 1.339 ms / 5.272 MB | 64,3–66,0 dB vs FP32 GT |
+| `flux2_fullpid_sharp` 1× | 95,79 MiB | 338,5 ms | 1.394 MB (−39,0 %) | 1.605 ms / 5.273 MB | +2,95 dB vs 1×-SuperScale |
+| `flux2_fullpid_2x` direct 2× | 95,65 MiB | 471,1 ms (2048²) | 1.430 MB (−37,4 %) | Una pasada | +3,66 dB vs bicúbica 2× |
 
-PSNR por dominio de `flux2_litepid` en FP16 estricto:
+Superresolución directa 2× frente a bicúbica 2× (PSNR por dominio):
 
-| Dominio | PSNR |
-|---|---:|
-| Anime | 38,28 dB |
-| Texto | 34,54 dB |
-| MOSS real | 34,32 dB |
-| Foto | 32,42 dB |
-| Red de pesca (fishnet) | 30,24 dB |
-| Tejidos (fabrics) | 29,48 dB |
-| Global (84 imágenes de validación bloqueada) | 32,93 dB |
-| MOSS DiT `z_dit` no visto (16 imágenes, SFT-32 + Base-Turbo-8) | 31,80 dB |
+| Dominio (N) | `flux2_litepid_2x` | `flux2_fullpid_2x` |
+|---|---:|---:|
+| Anime (20) | 37,45 → 44,08 dB (+6,62) | 37,25 → 44,49 dB (+7,24) |
+| MOSS `z_dit` no visto (16) | 33,52 → 39,03 dB (+5,50) | 34,06 → 37,28 dB (+3,22) |
+| Fotos reales (20) | 33,49 → 38,83 dB (+5,34) | 33,29 → 36,51 dB (+3,22) |
+| Cosplay / retratos (8) | 35,17 → 39,91 dB (+4,74) | 35,15 → 38,23 dB (+3,08) |
+| Rejilla / encaje (20) | 29,26 → 33,89 dB (+4,63) | 29,24 → 31,95 dB (+2,70) |
+| Telas / tejido (16) | 28,03 → 32,58 dB (+4,55) | 27,75 → 30,17 dB (+2,42) |
+| MOSS real (4) | 31,67 → 35,88 dB (+4,21) | 32,54 → 34,66 dB (+2,12) |
+| Tipografía / texto (4) | 29,62 → 31,60 dB (+1,98) | 29,83 → 32,01 dB (+2,18) |
+| Global (108) | 32,55 → 37,69 dB (+5,14) | 32,55 → 36,21 dB (+3,66) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un componente de decodificación de imagen, no de un modelo de lenguaje.
+Refinador 1× sharp frente a profesor `1x-SuperScale_RPLKSR_S` congelado:
+
+| Dominio (N) | `litepid` → `litepid_sharp` | `fullpid` → `fullpid_sharp` |
+|---|---:|---:|
+| Cosplay / retratos (8) | 47,75 → 53,43 dB (+5,68) | 45,81 → 49,21 dB (+3,40) |
+| MOSS `z_dit` no visto (16) | 46,99 → 52,28 dB (+5,29) | 43,99 → 47,60 dB (+3,60) |
+| Fotos reales (20) | 46,75 → 52,95 dB (+6,20) | 44,28 → 48,72 dB (+4,43) |
+| Rejilla / encaje (20) | 40,53 → 44,32 dB (+3,78) | 38,84 → 41,75 dB (+2,91) |
+| Telas / tejido (16) | 39,76 → 43,49 dB (+3,73) | 37,82 → 40,84 dB (+3,02) |
+| Anime (20) | 47,14 → 49,05 dB (+1,91) | 45,81 → 46,95 dB (+1,14) |
+| Global (108) | 44,37 → 48,57 dB (+4,20) | 42,37 → 45,32 dB (+2,95) |
+
+No se han publicado resultados de benchmarks estándar de generación de imagen (FID, CLIP score, etc.) en la información disponible; las métricas anteriores son PSNR interno de la auditoría del autor.
 
 ## Requisitos de hardware
 
-- `flux2_litepid`: 458,4 MB de VRAM pico a 1024x1024; 1.652,6 MB a 2048x2048 (medido en RTX 4070 12 GB, PyTorch FP16).
-- `flux2_fullpid`: 1.401,5 MB de VRAM pico a 1024x1024 (-41,2 % respecto al VAE oficial).
-- VAE oficial de FLUX.2: 2.382 MB a 1024x1024 y ~9,5 GB a 2048x2048, con riesgo de OOM en GPUs de 12 GB.
-- Cualquier GPU consumer con al menos ~2 GB de VRAM libre para el decodificador destilado es suficiente para 1024x1024 (probado en RTX 4070 de 12 GB; no se han publicado pruebas en GPUs de 8 GB).
-- Latencia: 143-154 ms a 1024x1024 y 128-146 ms a 832x1216 con `flux2_litepid`; 268,8 ms a 1024x1024 con `flux2_fullpid`; ~245 ms con el VAE oficial.
-- Despliegue: extensión para Stable Diffusion WebUI Forge - Neo (`sd-forge-flux2-pixel-decoder.zip`), nodos personalizados para ComfyUI (`comfyui-flux2-pixel-decoder.zip`), y carga directa en PyTorch con `safetensors`.
-- Funciones de robustez en ComfyUI: FP16 primero con fallback a BF16/FP32 y offload a CPU automático.
-- No se han publicado medidas de throughput por segundo ni datos para vLLM, llama.cpp, Ollama o TGI (no son aplicables a un decodificador de VAE).
+- VRAM estimada en inferencia (datos del autor en RTX 4070 12 GB, FP16): `flux2_litepid` 451 MB a 1024² y 1.642 MB a 2048²; `flux2_litepid_sharp` 452 MB y 1.643 MB; `flux2_litepid_2x` 579 MB decodificando 2048²; `flux2_fullpid` 1.393 MB y 5.272 MB; `flux2_fullpid_2x` 1.430 MB.
+- GPU recomendadas: RTX 4070 12 GB es la referencia validada por el autor. La reducción de hasta un 80 % de VRAM pico hace viables configuraciones de 12 GB; el VAE oficial declara riesgo de OOM a 2048² con 8.838 MB.
+- Cabe en GPU de consumo: sí, con las variantes LitePiD (todas por debajo de 1 MB de pesos y 579 MB de VRAM pico como máximo en el peor caso medido). Las variantes FullPiD necesitan más VRAM (hasta 5.272 MB en 2048²) pero siguen siendo aptas para tarjetas de 12 GB.
+- Despliegue: integración directa en ComfyUI y Forge Neo; el repositorio usa PyTorch y safetensors. No se mencionan vLLM, llama.cpp ni TGI (no aplica a decodificadores de imagen).
+- Latencia y throughput medidos: 158,4 ms (litepid 1×) a 365,2 ms (litepid 2× 2048²); FullPiD de 264,7 ms a 471,1 ms. No se da throughput agregado para lotes mayores.
 
 ## Comparativa con modelos similares
 
-| Componente | Tamaño | Licencia | Integración | Uso previsto | Notas |
-|---|---:|---|---|---|---|
-| `flux2-vae.safetensors` (oficial) | 336,0 MiB | Licencia upstream FLUX.2 | Nativa en FLUX.2 y compatibles | Decodificación de referencia (FP32/BF16) | Encoder + decoder completos; OOM a 2048x2048 en 12 GB |
-| `flux2_fullpid.safetensors` | 94,66 MiB | Upstream FLUX.2 (reempaquetado) | Forge-Neo / ComfyUI / PyTorch | Decodificación sin pérdida en FP16 | Decoder-only, 66,04 dB |
-| `flux2_litepid.safetensors` | 48,36 MiB | MIT | Forge-Neo / ComfyUI / PyTorch | Decodificación destilada de bajo coste | 32,93 dB, -80,8 % VRAM, streaming sin costuras |
+| Modelo | Tamaño | Función | VRAM pico (2048²) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| `flux2-vae.safetensors` (oficial) | 336,0 MiB | Decodificador VAE FLUX.2 | 8.838 MB | No disponible en la información | Oficial FLUX.2 |
+| `flux2_litepid_2x` | 49,21 MiB | Direct 2× a 2048² | 579 MB | MIT | Este repo |
+| `flux2_fullpid` | 94,66 MiB | 1× sin pérdida FP16 | 5.272 MB | MIT | Este repo |
+| ESRGAN / RealPLKSR (profesores) | No disponible | Superresolución 4× separada | No disponible | No disponible | No forma parte del repo; se citan como profesores en la destilación |
 
-No se dispone de información sobre otros decodificadores alternativos de latente FLUX.2 con los que comparar (datos no disponibles en la información proporcionada).
+No se dispone de datos de modelos comparables de la misma categoría (decodificadores de píxel específicos para latentes FLUX.2) fuera de los incluidos en este mismo repositorio.
 
 ## Limitaciones y advertencias
 
-- `flux2_litepid` es un decodificador destilado: con 32,93 dB degrada la calidad respecto al VAE oficial (~58,2 dB en BF16) y respecto a `flux2_fullpid` (66,04 dB). Los dominios con texturas finas como redes de pesca (30,24 dB) y tejidos (29,48 dB) presentan las mayores pérdidas.
-- `flux2_fullpid` es un reempaquetado del decoder upstream y no queda cubierto por la licencia MIT; hereda las condiciones de la licencia del VAE de FLUX.2.
-- Es un decodificador sin encoder: no sirve para `img2img`, Hires Fix ni Reference encoding; en Forge-Neo conviene seleccionarlo junto al VAE oficial si se usan esas etapas.
-- Solo está validado en el espacio latente de FLUX.2 / MOSS-Image / Mugen; no funciona con latentes de otros modelos (por ejemplo, SDXL o flux1) ni con otros empaquetados.
-- Los pesos publicados están en FP16; se admite fallback a BF16/FP32, pero el rendimiento y la calidad en precisión reducida más allá de FP16 no se documenta.
-- No se ha publicado información sobre licencia en modelos derivados, sesgos, riesgos de contenido ni intervalo de resoluciones fuera de las probadas (1024x1024, 832x1216 y 2048x2048).
-- Los datos de rendimiento se han medido en una única RTX 4070 12 GB; no hay información sobre rendimiento en AMD, Apple Silicon ni GPUs de datacenter.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no existe validación comunitaria independiente.
+- Es un decodificador de latentes, no un modelo generativo completo: requiere FLUX.2 Klein o un modelo compatible con espacio latente FLUX.2 para generar la imagen.
+- La calidad absoluta de `flux2_litepid` (33,27 dB en la auditoría global) es inferior a la de `flux2_fullpid` (64,3–66,0 dB frente a FP32 GT); el autor presenta LitePiD como intercambio entre calidad y VRAM, no como sustituto equivalente en fidelidad.
+- El enrutado por dominio en las variantes Direct 2× usa heurísticas de clasificación; no se documentan fallos ni comportamiento fuera de los dominios auditados (anime, fotografía, tejidos, rejilla, tipografía, MOSS real).
+- La ventana de auditoría es de 108 imágenes; no hay resultados con prompts arbitrarios más allá de los dominios citados.
+- No se proporcionan parámetros de configuración (`sharp_refine`, rutas de carga) en la información disponible del README; deben consultarse en el repositorio.
+- Licencia MIT, por tanto permisiva para uso comercial, con atribución de copyright e inclusión del texto de licencia.
+- El título de la auditoría mention "0/108 NaN/Inf"; valores tan altos de PSNR en FullPiD son respecto a una referencia FP32 del propio decodificador, no una métrica de calidad perceptual.
+- No se han publicado datos de sesgos, seguridad ni filtros de contenido; el comportamiento en producción depende del pipeline FLUX.2/MOSS-Image que lo invoque.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/NekoPatsu/Flux2VAE-to-PixelDecoder
-- README en chino: ./README_zh.md (referenciado desde la model card)
-- Auditoría visual 1:1 de MOSS real (`z_dit`, SFT-32 y Turbo-8): ./assets/flux2_litepid_zdit_audit.jpg
-- Auditoría visual general de 6 dominios: ./assets/flux2_litepid_final_audit.jpg
+- [Repositorio en Hugging Face](https://huggingface.co/NekoPatsu/Flux2VAE-to-PixelDecoder)
+- [README en chino](./README_zh.md) (referenciado en el repositorio)
+- No se han encontrado en la búsqueda otros enlaces (papers, blogs, demos o repos) adicionales.

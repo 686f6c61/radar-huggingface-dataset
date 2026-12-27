@@ -1,93 +1,92 @@
 # mobilint/EXAONE-Deep-2.4B-Batch16-aries-rb
 
 ## Resumen
-EXAONE-Deep-2.4B-Batch16-aries-rb es una compilación del modelo LGAI-EXAONE/EXAONE-Deep-2.4B, desarrollado por LG AI Research y empaquetado por mobilint para su acelerador NPU aries-rb. Se trata de un transformador denso de 2,4 mil millones de parámetros, orientado a generación de texto en modo conversacional y distribuido con los artefactos que carga el runtime propietario de mobilint (incluido `decoder.mxq`).
 
-Su relevancia es eminentemente práctica: permite ejecutar en hardware NPU específico un modelo cuantizado de forma agresiva (pesos de 4 y 8 bits según la proyección) manteniendo una retención cercana al 99 % en MMLU respecto al modelo en coma flotante en el mismo protocolo. Es, por tanto, una variante de despliegue para entornos de inferencia embebida con batch 16 y ventana de 1024 tokens, no un modelo nuevo.
+EXAONE-Deep-2.4B-Batch16-aries-rb es una compilacion cuantizada del modelo LGAI-EXAONE/EXAONE-Deep-2.4B, realizada por Mobilint para su acelerador NPU aries-rb. El repositorio contiene los pesos y artefactos de ejecucion que el runtime de Mobilint necesita para desplegar el modelo en un entorno de inferencia con lotes de 16 solicitudes simultaneas. El modelo base es un LLM generativo de texto de 2.400 millones de parametros desarrollado por LG AI Research, orientado a tareas conversacionales y de razonamiento.
 
-El repositorio conserva la licencia original EXAONE AI Model License Agreement 1.1 - NC, de uso no comercial, sin conceder derechos adicionales. La ficha describe tanto el modelo base conceptual como las particularidades de esta compilación.
+La relevancia de esta variante reside en la compilacion para hardware NPU especifico: no se trata de un checkpoint generico, sino de un paquete optimizado para una configuracion concreta de memoria, anchos de bit y chunking de prefill. Su ejecucion requiere los paquetes `transformers-mblt` y `vllm-mblt`, lo que condiciona el despliegue a la infraestructura de Mobilint. El modelo se distribuye bajo la licencia EXAONE AI Model License Agreement 1.1 - NC, sin derechos adicionales sobre el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformador denso (base EXAONE-Deep-2.4B), compilado para NPU aries-rb |
-| Parametros totales | 2.621.440.000 (2,4 B, según metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | maxSequenceLength 1024; maxCacheLength 4096 (cache); prefill con longitudes 1024, 2048 y 3072 |
-| Tipos de cuantizacion | Pesos: 4 bits (ffn.down/gate/up, head, key, output, query) y 8 bits (router, value); activaciones: 16 bits (ffn.*, output) y 8 bits (head, key, query, router, value) |
-| Idiomas soportados | No disponible |
-| Licencia | EXAONE AI Model License Agreement 1.1 - NC (uso no comercial) |
-| Formato de pesos | safetensors (`model.safetensors`) y artefacto propietario `decoder.mxq` |
-| Tamano del repositorio | 10,9 GB |
-| Batch de ejecucion | 16 |
-| Variante de compilacion | llm-b16-s1024-c4k-cut3-global8 |
-| Modos de core | mixed (`core_mode: auto`); tamaño de chunk de prefill 256 |
+| Arquitectura | No disponible (modelo base transformer auto-regresivo de LG AI Research) |
+| Parametros totales | 2.400 millones (262.144.000 segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.024 tokens de secuencia maxima; cache maxima de 4.096 tokens; prefill en bloques de 1.024, 2.048 y 3.072 |
+| Tipos de cuantizacion | Pesos a 4 y 8 bits segun proyeccion; activaciones de 16 y 8 bits (ver detalle en arquitectura) |
+| Idiomas soportados | No disponibles |
+| Licencia | EXAONE AI Model License Agreement 1.1 - NC (id: other) |
+| Formato de pesos | safetensors, GGUF no disponible; artefacto especifico `decoder.mxq` para runtime Mobilint |
 
 ## Arquitectura y entrenamiento
-El modelo subyacente es EXAONE-Deep-2.4B de LG AI Research, una arquitectura de transformador denso con 2.621.440.000 parámetros. Esta versión no introduce cambios arquitectónicos en el modelo base: es un proceso de compilación y cuantización posterior para el NPU aries-rb de mobilint, con calibración sobre el dataset `mobilint/EXAONE-Deep-2.4B_CalibrationDataset` y checkpoint fijado a `LGAI-EXAONE/EXAONE-Deep-2.4B@69d80cdf4784e2c182854d83e9b2d02494626a3e`. No se especifican detalles de la composición del dataset de entrenamiento original, ni el uso de RLHF o DPO, en la información disponible.
 
-La innovación relevante de esta publicación está en la cuantización heterogénea por proyección: el router y la proyección de valor operan en 8 bits, mientras que el resto de proyecciones lo hacen en 4 bits, con activaciones de 16 bits en las capas FFN y output y de 8 bits en head, key, query, router y value. La variante añade cache de 4096 tokens (`c4k`) y un esquema de inferencia `global8`. El runtime está emparejado a versiones concretas de librerías: `transformers-mblt==0.8.0` y `vllm-mblt==0.11.0`, con `trust_remote_code=True` obligatorio para cargar el modelo.
+El modelo base es EXAONE-Deep-2.4B de LG AI Research, un LLM auto-regresivo de 2.400 millones de parametros. La variante publicada por Mobilint corresponde a la configuracion `llm-b16-s1024-c4k-cut3-global8`, compilada para el NPU aries-rb con un esquema de inferencia `global8`, batch size de 16, longitud de secuencia maxima de 1.024 y cache maxima de 4.096 tokens. El checkpoint upstream correspondiente es `LGAI-EXAONE/EXAONE-Deep-2.4B@69d80cdf4784e2c182854d83e9b2d02494626a3e`.
+
+La cuantizacion aplicada es mixta por proyeccion: `ffn.down`, `ffn.gate`, `ffn.up` y `output` usan pesos de 4 bits y activaciones de 16 bits; `key`, `query` y `router` usan pesos de 4 bits y activaciones de 8 bits; `value` y `head` usan 8 bits tanto en pesos como en activaciones. Las capas se ejecutan en modos de core mixtos con `core_mode` en `auto` y un tamano de prefill de 256 tokens por modo. No se dispone de informacion sobre los datos de entrenamiento, el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
-- Generación de texto en modo conversacional (`conversational` en los tags del repositorio).
-- Razonamiento de varios pasos según modelo base EXAONE-Deep (incluida la variante Deep, orientada a pensamiento).
-- Capacidad de ejecución en NPU aries-rb mediante runtime propietario de mobilint.
-- Soporte de batch de hasta 16 peticiones concurrentes con cache de 4096 tokens.
-- Utilización con vLLM a través de `vllm-mblt` y con `transformers` a través de `transformers-mblt`.
-- No se declaran capacidades de tool calling, function calling, visión, audio o multilingüismo específico en la información disponible.
-- El modelo base utiliza etiquetas think para el modo de razonamiento, según la práctica de la familia EXAONE-Deep (no documentada en este README).
+
+- Generacion de texto conversacional multi-turno mediante `text-generation` y configuracion `conversational`.
+- Razonamiento textual dentro de la ventana efectiva de 1.024 tokens de entrada.
+- Ejecucion por lotes de hasta 16 solicitudes concurrentes en el runtime de Mobilint.
+- Compatibilidad con APIs `AutoModelForCausalLM` y `AutoTokenizer` con `trust_remote_code=True`.
+- Integracion con vLLM mediante el paquete `vllm-mblt` (version evaluada 0.11.0).
+- No hay informacion sobre soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la documentacion proporcionada.
 
 ## Casos de uso
-- Atención al cliente en dispositivos o servidores con NPU aries-rb: conversaciones multipartida con hasta 1024 tokens de longitud de secuencia y cache de 4096, dependiendo del flujo de turnos.
-- Clasificación y extracción de información estructurada en producción: batch de 16 reduce el coste por petición en cargas medianas.
-- Asistente local en entornos industriales o de borde con NPU dedicada, donde no se quiere depender de GPUs CUDA.
-- Generación asistida de documentación y borradores en herramientas internas no comerciales (la licencia NC restringe este uso a proyectos sin ánimo de lucro).
-- Experimentación en investigación sobre cuantización heterogénea y retención de precisión en NPU, usando las métricas de retención incluidas.
-- Integración en pipelines de evaluación interna con `vllm-mblt`, replicando el protocolo mmlu_validation 5-shot para medir impactos de cambios de compilación.
-- Despliegue en sistemas multi-cliente con límite de memoria estricto: 16 peticiones simultáneas y pesos de 4 bits para las proyecciones de mayor tamaño.
+
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones con historial acotado a 1.024 tokens de secuencia y hasta 4.096 tokens de cache, suficiente para sesiones de soporte breve en un NPU de bajo consumo.
+- Clasificacion y resumen de documentos cortos: util para pipelines que procesan fichas, correos o notas hasta 1.024 tokens y requieren respuestas rapidas en lote de 16.
+- Asistente de busqueda interna: respuestas extractivas o generativas sobre fragmentos recuperados por un sistema RAG que recorte los contextos a la ventana soportada.
+- Generacion de borradores en aplicaciones de escritorio o embebidas: el despliegue sobre NPU aries-rb reduce dependencia de GPU y permite inferencia local en equipos con ese acelerador.
+- Filtrado y moderacion de texto: procesamiento por lotes de 16 mensajes para etiquetado o reescritura de contenido en entornos con requisitos de soberania de datos.
+- Evaluacion de prompts en entornos de desarrollo: uso de `vllm-mblt` para medir calidad y latencia antes de escalar a un modelo de mayor tamano.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Protocolo | Conjunto de evaluación | Muestras | Metrica | NPU | Float | Retencion |
-|---|---|---|---|---|---|---|---|
-| mmlu_validation | mmlu_validation-5shot-accuracy@1 | validation/all-1531 | 1531 | Accuracy | 0.4396 | 0.4448 | 98,83 % |
+Unica metrica publicada por el autor, comparada con el modelo en precision flotante sobre el mismo conjunto y protocolo:
 
-Solo se ha publicado el benchmark MMLU del modelo base comparado con la versión en coma flotante evaluada en el mismo protocolo y selección de muestras. La retención del 98,83 % indica que la cuantización a 4/8 bits por proyección prácticamente no degrada la precisión observada en ese conjunto. No hay otros benchmarks (HumanEval, GSM8K, etc.) en la información disponible.
+| Benchmark | Protocolo | Muestras | Metrica | NPU | Float | Retencion |
+|---|---|---|---|---|---|---|
+| mmlu_validation | mmlu-validation-5shot-accuracy@1 | 1531 | Exactitud | 0,4396 | 0,4448 | 98,83 % |
+
+No se han publicado resultados adicionales de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- Acelerador objetivo: NPU Mobilint aries-rb; la compilación está específicamente producida para esa plataforma (`Target device: aries-rb`).
-- VRAM equivalentes: no se especifica uso de RAM total ni de memoria del acelerador más allá de la cache de 4096 tokens y el batch 16. El repo ocupa 10,9 GB, con `decoder.mxq` de 1,62 GB y `model.safetensors` de 1,05 GB.
-- No está pensado para ejecución en GPU NVIDIA; las librerías requeridas (`transformers-mblt`, `vllm-mblt`) están vinculadas al ecosistema de mobilint.
-- Opciones de despliegue: `vllm-mblt==0.11.0` (utilizado en la evaluación) y `transformers-mblt==0.8.0` con `trust_remote_code=True`.
-- Latencia y throughput: no disponibles explícitamente. El batch de runtime es 16 y las longitudes de prefill permitidas son 1024, 2048 y 3072, con chunk de 256 por modo de core.
-- Configuración por capa: `core_mode: auto` y sin sobrescritura de bits por capa.
+
+- Acelerador objetivo: NPU Mobilint aries-rb; no es un despliegue generico sobre GPU.
+- Tamano del repositorio: 10,9 GB (incluye `decoder.mxq` de 1,62 GB y `model.safetensors` de 1,05 GB, ademas de tokenizer y metadatos).
+- VRAM estimada en GPU: no disponible; el modelo esta compilado para NPU, por lo que los datos de memoria en GPU no se proporcionan.
+- GPU recomendadas: no disponible; el despliegue documentado es en aries-rb.
+- Opciones de despliegue: `transformers-mblt` (Transformers 0.8.0 evaluado) y `vllm-mblt` (vLLM 0.11.0 evaluado), ambos con `trust_remote_code=True`.
+- Parametros de ejecucion: batch 16, `maxSequenceLength` 1.024, `maxCacheLength` 4.096, `maxCoreDataLength` 256, chunk de prefill 256.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EXAONE-Deep-2.4B-Batch16-aries-rb (este) | 2,4 B | secuencia 1024, cache 4096 | Pesos 4/8 bits por proyeccion, activaciones 8/16 bits | EXAONE 1.1 - NC | Hugging Face, runtime mobilint |
-| LGAI-EXAONE/EXAONE-Deep-2.4B | 2,4 B | según upstream (no disponible en esta ficha) | Coma flotante | EXAONE 1.1 - NC | Hugging Face (upstream) |
+| EXAONE-Deep-2.4B-Batch16-aries-rb | 2.400 M (262.144.000 en metadatos) | 1.024 de secuencia, cache 4.096 | MMLU 5-shot 0,4396 en NPU; 0,4448 en float | EXAONE AI Model License Agreement 1.1 - NC | Hugging Face, runtime Movilint |
+| LGAI-EXAONE/EXAONE-Deep-2.4B | 2.400 M | No disponible | Modelo de referencia en float | EXAONE AI Model License Agreement 1.1 - NC | Hugging Face |
+| Otros modelos de ~2.400 M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han identificado otros modelos comparables compilados para aries-rb en la información disponible. Las alternativas de 2-3 B de otros fabricantes no se detallan porque no se dispone de datos verificados en esta búsqueda; no se ofrecen cifras que no procedan de la fuente.
+No se dispone de datos suficientes para comparar con modelos de la misma categoria y tamano de otros autores.
 
 ## Limitaciones y advertencias
-- Licencia EXAONE AI Model License Agreement 1.1 - NC: restricción de uso comercial. Este repositorio mantiene la licencia original y no concede derechos adicionales.
-- La variante está acoplada al hardware aries-rb y a versiones concretas de runtime (`transformers-mblt==0.8.0`, `vllm-mblt==0.11.0`); no es portable a otras plataformas sin volver a compilar.
-- La longitud de secuencia efectiva está limitada a 1024 tokens por petición, con cache de hasta 4096; contextos superiores pueden comprimir la calidad respecto al modelo base.
-- El batch fijo de 16 puede penalizar aplicaciones de baja concurrencia o de baja latencia.
-- La cuantización a 4 bits en proyecciones de atención y FFN podría degradar tareas no medidas (razonamiento matemático, código) fuera del benchmark MMLU disponible.
-- Riesgo de alucinación propio del modelo base: no se publican tasas ni evaluaciones de alineación en esta ficha.
-- Idiomas soportados no disponibles en la información del repositorio; conviene validar el rendimiento en castellano antes de producción.
-- `model.safetensors` y `decoder.mxq` coexisten; la ruta de inferencia real depende del runtime mobilint, por lo que no debe asumirse que el safetensors se ejecute correctamente con un stack estándar de PyTorch.
-- No se ofrecen datos de sesgos ni de robustez frente a contenido sensible.
+
+- La licencia EXAONE AI Model License Agreement 1.1 - NC es no comercial: no permite uso comercial sin autorizacion expresa del titular.
+- La ventana de secuencia maxima es de 1.024 tokens en esta configuracion; tareas con prompts mas largos requeriran recorte o otro despliegue.
+- El modelo esta compilado para el NPU aries-rb y depende de `transformers-mblt` y `vllm-mblt`; no es portable a GPU estandar sin recompilacion.
+- Riesgo de alucinacion inherente a un LLM de 2.400 millones de parametros y con rendimiento MMLU 5-shot de 0,4396: insuficiente para tareas de alta precision sin verificacion humana.
+- Sesgos conocidos: no disponibles en la documentacion proporcionada.
+- Idiomas soportados: no disponibles; no hay garantia de rendimiento multilingue.
+- El checkpoint upstream este fijado (`69d80cdf4784e2c182854d83e9b2d02494626a3e`); los cambios en el modelo base no se reflejan automaticamente.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio (`proxy_exaone.py`); auditar antes de usar en produccion.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/mobilint/EXAONE-Deep-2.4B-Batch16-aries-rb
-- Modelo base (upstream): https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B
-- Checkpoint fijado: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B/tree/69d80cdf4784e2c182854d83e9b2d02494626a3e
-- Licencia: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B/blob/69d80cdf4784e2c182854d83e9b2d02494626a3e/LICENSE
-- Dataset de calibración: https://huggingface.co/datasets/mobilint/EXAONE-Deep-2.4B_CalibrationDataset/tree/aedfd2798c86d08681303f0da48312cbb986e23b
-- Configuración: https://huggingface.co/mobilint/EXAONE-Deep-2.4B-Batch16-aries-rb/blob/main/config.json
-- Manifiesto de runtime: https://huggingface.co/mobilint/EXAONE-Deep-2.4B-Batch16-aries-rb/blob/main/HF_RUNTIME_MANIFEST.json
+
+- Hugging Face: https://huggingface.co/mobilint/EXAONE-Deep-2.4B-Batch16-aries-rb
+- Modelo base upstream: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B
+- Licencia upstream: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B/blob/69d80cdf4784e2c182854d83e9b2d02494626a3e/LICENSE
+- Dataset de calibracion: https://huggingface.co/datasets/mobilint/EXAONE-Deep-2.4B_CalibrationDataset/tree/aedfd2798c86d08681303f0da48312cbb986e23b

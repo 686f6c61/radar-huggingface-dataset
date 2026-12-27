@@ -1,109 +1,118 @@
 # jrvr16f84/onb-logic-copilot-qwen2.5-1.5b-instruct
 
 ## Resumen
-ONB Logic Copilot es un "cartucho" neuro-simbólico publicado por el usuario jrvr16f84 sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. No se trata de un modelo entrenado desde cero, sino de un paquete (formato `open-neural-bus`, ABI v1) que combina un adaptador LoRA sin fusionar, un sensor de intención en tres estados (IDLE/UNCERTAIN/FIRE), decodificación JSON restringida con XGrammar y un solucionador determinista de restricciones con Z3 (lógica QF_LIA) para resolver acertijos de rejilla lógica tipo ZebraLogic/Einstein.
 
-El problema que aborda es la baja fiabilidad de los modelos pequeños en razonamiento lógico de restricciones: en lugar de pedir al LLM la respuesta final, el sistema traduce cada pista a una estructura JSON y delega la resolución en Z3, con un bucle acotado de reparación de pistas. Todo el proceso queda acotado por una política SQLite firmada (máximo 2 saltos de reparación y 500 ms de tiempo límite del solver).
+ONB Logic Copilot es un "cartucho" neuro-simbolico distribuido a traves de la libreria open-neural-bus (ONB), construido sobre el modelo congelado Qwen/Qwen2.5-1.5B-Instruct. Lo desarrolla el usuario jrvr16f84 y su objetivo es resolver problemas de logica tipo ZebraLogic/Einstein (cuadriculas de logica con pistas) combinando decodificacion restringida a JSON por pista, un adaptador LoRA no fusionado y un solver determinista Z3 sobre aritmetica lineal entera (QF_LIA).
 
-Su relevancia actual es metodológica: demuestra que un modelo de 1.5B parámetros con un envoltorio simbólico bien diseñado puede superar ampliamente su rendimiento directo en tareas de satisfacción de restricciones, manteniendo el host congelado y sin deriva en modo inactivo. El paquete está firmado con Ed25519 y la licencia es Apache-2.0. El repositorio ocupa 0.0 GB, no tiene descargas ni likes y se publicó el 24 de diciembre de 2026.
+El paquete no es un modelo de pesos completos: es un bundle firmado con Ed25519 (ABI v1) que contiene el perfil del host, un sensor de intencion de tres estados (IDLE/UNCERTAIN/FIRE), el adaptador PEFT, el esquema canonico del AST de verificacion y la base SQLite de politicas. En la certificacion v7.1 sobre el conjunto completo allenai/ZebraLogicBench grid_mode (1.000 problemas) reporta 886/1000 resueltos (88,6 %) y un 98,28 % de pistas traducidas de forma exacta.
 
-## Especificaciones técnicas
+Es relevante porque muestra un patron reproducible para acoplar un modelo pequeno de 1.5B a un verificador simbolico determinista y a un decoder gramatical, obteniendo resultados muy superiores a los de la generacion directa (0/100 en la linea base Direct y 0/25 en CoT segun el propio autor), con un consumo de recursos muy bajo y sin modificar el host.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformador denso (Qwen2.5-1.5B-Instruct como host congelado) + LoRA por capas y planificador neuro-simbólico externo (XGrammar + Z3) |
-| Parámetros totales | 1.5B (modelo base); LoRA añadida de rango 16, alpha 32.0 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponibles en la información proporcionada |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer decoder-only (host Qwen2.5-1.5B-Instruct) con adaptador LoRA PEFT no fusionado |
+| Parametros totales | 1.500 millones en el host; parametros del adaptador LoRA: no disponible (rango 16, alfa 32,0, capas 17..27, proyecciones q/v) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del host Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | no disponible (el bundle incluye host_profile.pt sin fusionar; no se declaran formatos cuantizados) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (LoRA PEFT sin fusionar en `adapters/logic_lora/`, capas 17..27, proyecciones q/v); manifiestos YAML/JSON y perfiles `.pt` |
+| Formato de pesos | safetensors y PEFT (adapters/logic_lora), mas artefactos propietarios ONB (.pt, .yaml, .json, .db) |
 
 ## Arquitectura y entrenamiento
-El sistema se compone de varias piezas coordinadas bajo un plano de control con prioridad `SECURITY_OVERRIDE > PHASE_SCHEDULE (logic_copilot) > IDLE_PASSTHROUGH`. En modo inactivo o incierto, el backend no interviene y los logitos se devuelven sin modificación (deriva medida de 0.0). En modo FIRE, el sensor `logic_intent` (basado en `hidden_L16` y el último token del usuario) activa la traducción por pistas mediante JSON restringido con XGrammar, usando un esquema dinámico de enumeración de entidades por pista, con el `cid` inyectado de forma determinista en Python para garantizar cobertura del 100% de las pistas. Durante la decodificación puede modularse un LoRA de rango 16 y alpha 32.0 aplicado a las capas 17 a 27 sobre las proyecciones q/v, sin fusionar y sin modificar el prefijo KV del host. La resolución final se delega en Z3 (QF_LIA) con un bucle de reparación acotado a 2 saltos y un tiempo límite de 500 ms.
 
-No se documentan detalles de datos de entrenamiento (composición del dataset, número de tokens, RLHF/DPO) para el adaptador LoRA. La información disponible indica que el cartucho excluye explícitamente la clave privada de firma, cachés de código, datos de entrenamiento y registros temporales. El sensor de intención está marcado como `offline_surrogate=true` y `qwen_model_backed=false` en su sobre de artefacto. Las métricas de calibración del sensor reportan un FPR de 0/500 y una sensibilidad positiva en held-out de 1.0 sobre 60 casos.
+El sistema se organiza como un plano de control con prioridad `SECURITY_OVERRIDE > PHASE_SCHEDULE (logic_copilot) > IDLE_PASSTHROUGH`. En estado IDLE o UNCERTAIN el backend permanece inactivo y los logits se devuelven intactos, con una deriva medida de 0,0 (`max_loss_diff=0.0`, `max_logits_abs_diff=0.0`, 0/500 falsos positivos). Un sensor de intencion de tres estados (IDLE/UNCERTAIN/FIRE) basado en `hidden_L16` y en el ultimo token de usuario decide si se activa la fase FIRE. El autor advierte de que dicho sensor esta marcado como `offline_surrogate=true` y `qwen_model_backed=false`.
+
+En FIRE, cada pista se traduce a JSON restringido mediante XGrammar con un esquema dinamico de enumeracion de entidades por pista; Python adjunta el `cid` de forma determinista, lo que da una cobertura del 100 % de las pistas. Durante la decodificacion se aplica un LoRA Layer-L no fusionado (capas 17 a 27, proyecciones q/v), reutilizando la KV de prefill del host congelado. Despues, Z3 resuelve el CSP de dominio finito en QF_LIA bajo una envolvente de politicas SQLite de solo lectura (maximo 2 reparaciones, timeout del solver de 500 ms). El entrenamiento del adaptador y la composicion del dataset no se detallan; si se explicita que el repositorio excluye datos de entrenamiento, la clave privada de firma y caches.
 
 ## Capacidades
-- Traducción de pistas de acertijos de rejilla lógica (ZebraLogic/Einstein) a JSON restringido por pista mediante XGrammar, con esquema dinámico de entidades.
-- Verificación y resolución determinista de problemas CSP de dominio finito con Z3 en lógica QF_LIA.
-- Reparación acotada de pistas (hasta 2 saltos) y solución con restricciones bajo política firmada.
-- Modo passthrough sin intervención (IDLE/UNCERTAIN) con preservación bit a bit de los logitos (deriva 0.0) y sin regresión en el comportamiento del host.
-- Control de seguridad previo: bloqueo de prompts inseguros o inyecciones antes de traducir o invocar Z3.
-- Modulación opcional mediante LoRA por capas sin fusionar (capas 17..27, q/v) durante la decodificación.
-- No se documentan capacidades generales de visión, audio, razonamiento libre o generación abierta fuera del flujo lógico.
+
+- Traduccion de pistas de logica en lenguaje natural a un AST JSON canonico, con esquema de verificacion definido por el bundle.
+- Resolucion determinista de restricciones de dominio finito mediante Z3 (QF_LIA).
+- Reparacion acotada por pista (hasta 2 saltos) sin regresiones sobre problemas ya resueltos.
+- Decodificacion restringida por gramatica (XGrammar) y descriptor de herramienta `logic_solver`.
+- Bloqueo previo de prompt injection y prompts inseguros mediante override de seguridad.
+- Preservacion exacta del comportamiento del host cuando el copiloto esta inactivo (passthrough sin deriva de logits).
+- Aplicacion opcional de un LoRA por capas unicamente en decodificacion, con un maximo de un adaptador activo concurrente.
+- Soporte de operadores logicos: `adjacent`, `anywhere_left_of`, `anywhere_right_of`, `at_house_1_based`, `distance_eq`, `immediately_left_of`, `not_at_house_1_based` y `same_entity`.
+- No se declaran capacidades de vision, audio ni generacion multilingue fuera de las que herede el host.
 
 ## Casos de uso
-- Resolución de acertijos lógicos de rejilla: el sistema procesa cada pista con JSON restringido y delega la satisfacción en Z3 (QF_LIA), lo que evita los errores de conteo que sufre el LLM de 1.5B sin envoltorio.
-- Verificación de especificaciones formales: sirve para comprobar sistemáticamente restricciones de tipo "a está al lado de b" o "c está a la izquierda de d" traduciéndolas a restricciones YAML/JSON y pasándolas al solver.
-- Generación asistida de tests y ejercicios de lógica: puede producir iterativamente nuevas instancias y filtrar que sean satisfacibles y únicas gracias a la cobertura del 100% de las pistas.
-- Evaluación de sistemas neuro-simbólicos: sirve como referencia reproducible para comparar arquitecturas que combinan LLM con verificadores simbólicos y medir la deriva nula en modo inactivo.
-- Auditoría de prompts en flujos de traducción estructurada: el plano de control bloquea prompt injections antes de que lleguen al traductor o al solver, integrándose como capa de seguridad en pipelines de extracción de restricciones.
-- Demostración de inferencia sin fusión de LoRA: el diseño permite estudiar el efecto de adaptadores por capas (17..27) en decodificación manteniendo el prefijo KV del host reutilizable, útil para trabajos de investigación en efficiency.
+
+- Resolucion de cuadriculas de logica en produccion: el pipeline traduce cada pista a JSON restringido y resuelve el CSP con Z3, con un 88,6 % de acierto sobre 1.000 problemas completos, lo que lo hace adecuado para tareas de validacion de acertijos en lote.
+- Generacion asistida de audiencias y horarios: las restricciones del dominio (adjacencia, distancia, posicion fija) se expresan como pistas ZebraLogic y se comprueban contra el solver antes de publicar el resultado.
+- Enrutado de datos con requisitos normativos: un campo de "planificacion de turnos" o de "asignacion de aulas" se modela como CSP de dominio finito y la salida de Z3 se usa como fuente verificada, no como texto libre.
+- Tests de consistencia de reglas de negocio: integrado en CI, el paquete puede comprobar que un conjunto de reglas es satisfacible o detectar configuraciones UNSAT con un timeout de 500 ms.
+- Filtro previo de prompts en un asistente generalista: el sensor de intencion activa el copiloto solo cuando detecta pistas logicas; en caso contrario el host responde con su comportamiento original sin deriva de logits, lo que permite compartir la instancia.
+- Evaluacion neuro-simbolica en investigacion: reproduccion del benchmark allenai/ZebraLogicBench grid_mode con reportes automaticos (eval/report.json y eval/sensor_report.json), util como referencia para comparar pipelines de prompting y tooling.
+- Auditoria de seguridad de prompts: el override SECURITY_OVERRIDE corta prompt injection y pistas maliciosas antes de la traduccion o de invocar Z3, lo que permite auditar qué entradas se desviaron.
 
 ## Benchmarks y rendimiento
 
-| Conjunto (ZebraLogicBench `grid_mode`) | Resueltos | Pistas exactas finales |
-|---|---:|---:|
-| Full 1.000 | 886/1.000 (88,6%) | 10.209/10.388 (98,28%) |
-| Subconjunto Frozen-100 | 92/100 (92,0%) | 1.022/1.037 |
-| Restantes 900 | 794/900 (88,2%) | 9.187/9.351 |
+Resultados reportados por el autor en la certificacion v7.1 sobre allenai/ZebraLogicBench grid_mode:
 
-| Bucket de complejidad ((N!)^M) | N | Copilot | Pista exacta |
+| Metrica | Grid mode completo (1.000) | Subconjunto congelado (100) | Restantes (900) |
 |---|---:|---:|---:|
-| Small | 320 | 311/320 (97,2%) | 1.265/1.282 (98,67%) |
-| Medium | 280 | 265/280 (94,6%) | 2.424/2.443 (99,22%) |
-| Large | 200 | 172/200 (86,0%) | 2.578/2.619 (98,43%) |
-| X-Large | 200 | 138/200 (69,0%) | 3.942/4.044 (97,48%) |
+| Problemas resueltos | 886 (88,6 %) | 92 (92,0 %) | 794 (88,2 %) |
+| Pistas exactas | 10.209/10.388 (98,28 %) | 1.022/1.037 | 9.187/9.351 |
+
+Taxonomia de fallos en el conjunto completo: 886 correctos, 54 sub-restringidos (`under_constrained`), 50 `unsat` y 10 solucion incorrecta (`wrong_solution`).
+
+| Bucket de complejidad ((N!)^M) | N | Resueltos | Pistas exactas |
+|---|---:|---:|---:|
+| Pequeno | 320 | 311/320 (97,2 %) | 1.265/1.282 (98,67 %) |
+| Mediano | 280 | 265/280 (94,6 %) | 2.424/2.443 (99,22 %) |
+| Grande | 200 | 172/200 (86,0 %) | 2.578/2.619 (98,43 %) |
+| X-Large | 200 | 138/200 (69,0 %) | 3.942/4.044 (97,48 %) |
 
 | Operador | Total | Exactas finales |
 |---|---:|---:|
-| adjacent | 499 | 499/499 (100,00%) |
-| anywhere_left_of | 810 | 807/810 (99,63%) |
-| anywhere_right_of | 765 | 763/765 (99,74%) |
-| at_house_1_based | 1.217 | 1.217/1.217 (100,00%) |
-| distance_eq | 521 | 513/521 (98,46%) |
-| immediately_left_of | 1.043 | 1.033/1.043 (99,04%) |
-| not_at_house_1_based | 1.284 | 1.272/1.284 (99,07%) |
-| same_entity | 4.249 | 4.105/4.249 (96,61%) |
+| `adjacent` | 499 | 499/499 (100,00 %) |
+| `anywhere_left_of` | 810 | 807/810 (99,63 %) |
+| `anywhere_right_of` | 765 | 763/765 (99,74 %) |
+| `at_house_1_based` | 1.217 | 1.217/1.217 (100,00 %) |
+| `distance_eq` | 521 | 513/521 (98,46 %) |
+| `immediately_left_of` | 1.043 | 1.033/1.043 (99,04 %) |
+| `not_at_house_1_based` | 1.284 | 1.272/1.284 (99,07 %) |
+| `same_entity` | 4.249 | 4.105/4.249 (96,61 %) |
 
-Taxonomía de fallos completos: `{"correct": 886, "under_constrained": 54, "unsat": 50, "wrong_solution": 10}`. En el subconjunto Frozen-100: `{"correct": 92, "under_constrained": 4, "unsat": 3, "wrong_solution": 1}`.
-
-Líneas base medidas del modelo 1.5B sin envoltorio: Direct 0/100 y CoT 0/25 en el split congelado. Se reportan comparaciones publicadas del leaderboard de ZebraLogic con distinto conjunto de herramientas y prompting en `RESULTS.md`.
-
-Actualizaciones de reparación: 95 casos, 4 acertijos rescatados a `unique_sat` correcto; una pista degradada estricta por intercambio semánticamente simétrico de operandos `same_entity` en un acertijo ya fallado, sin regresiones en acertijos resueltos.
+Linea base del propio autor: 1.5B Direct 0/100 y CoT 0/25 en el split congelado. El autor indica que las comparativas publicadas del leaderboard de ZebraLogic corresponden a contextos con distinto tooling y prompting y no son directamente comparables.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible en la información proporcionada. Como orientación derivada del tamaño base (1.5B), la inferencia en FP16 rondaría los 3-4 GB, pero el dato no está documentado por el autor.
-- GPU recomendadas: no documentadas. La ejecución de certificación de 1.000 acertijos se realizó en Modal con GPU L4 (duración total de 2.006,42 s).
-- GPU de consumo: no documentado si cabe en RTX 4090 u otras; por el tamaño base (1.5B) es presumible que sí, pero el dato no está confirmado.
-- Opciones de despliegue: el paquete se distribuye en formato `open-neural-bus` con Crypto ABI v1 y requiere el repositorio `github.com/jrvrc/open-neural-bus`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: latencia media por caso 1.968,8 ms (p95 4.582,0 ms); backend medio 1.837,6 ms; reparación media 251,5 ms. Procesado por lotes de 1.000 llamadas para 10.388 pistas (media 10,39 pistas por lote, máximo 29); fase de reparación con 261 llamadas y 537 filas de prompt.
-- Verificación local: suite pytest con 691 pruebas superadas y 2 omitidas.
+
+- VRAM estimada: el host de 1.500 millones de parametros en fp16 ocupa aproximadamente 3 GB de pesos; en bf16/fp16 cabe holgadamente en GPU de 8 GB, y en cuantizacion de 4 bits (si se aplica, no documentada en el bundle) cabria en torno a 1,5 GB. El adaptador LoRA (rango 16, capas 17..27) anade un sobrecoste pequeno (decenas de MB).
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para el host en bf16; recomendables RTX 3090/4090 (24 GB) para ejecutar lotes y el solver en paralelo. No se requieren A100 ni H100.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 3080/4070 o superiores; tambien en CPU mediante llama.cpp/Ollama si se exporta el host a GGUF, aunque el adaptador LoRA y los artefactos .pt son especificos del runtime ONB.
+- Opciones de despliegue: el bundle esta disenado para el runtime open-neural-bus (snapshot_download mas el ejemplo examples/logic_copilot/zebralogic100_eval). vLLM, TGI, llama.cpp u Ollama no estan soportados por el bundle (requieren conversion y no pueden aplicar los gate/sensor/LoRA del cartucho); para el host puro si son viables.
+- Latencia y throughput reportados: media por caso 1.968,8 ms (p95 4.582,0 ms), backend medio 1.837,6 ms, reparacion media 251,5 ms. Batching inicial: 1.000 llamadas agrupadas y 10.388 pistas (media 10,39, maximo 29); reparacion: 261 llamadas y 537 filas de prompt.
+- Suite de verificacion local: 691 tests pasados y 2 omitidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | Contexto | Licencia |
-|---|---:|---|---|---|
-| ONB Logic Copilot (Qwen2.5-1.5B) | 1.5B + LoRA | Neuro-simbólico (XGrammar + Z3) | No disponible | Apache-2.0 |
-| Qwen2.5-1.5B-Instruct | 1.5B | LLM conversacional puro | No disponible | Apache-2.0 |
-| ZebraLogic + envoltorios publicados | No disponible | Leaderboard con prompting/tooling diverso | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ONB Logic Copilot (Qwen2.5-1.5B-Instruct) | 1.500 M + LoRA rango 16 | no disponible | 88,6 % en ZebraLogic grid mode (1.000), 98,28 % pistas exactas | Apache-2.0 | HF + github.com/jrvrc/open-neural-bus |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.500 M | no disponible | 0/100 directo y 0/25 CoT en la evaluacion del autor sobre el split congelado | Apache-2.0 | HF |
+| ZebraLogic leaderboard (soluciones tooling-different) | no disponible | no disponible | no comparable segun el autor | no disponible | no disponible |
 
-No se dispone de resultados de benchmarks de modelos comparables en la información proporcionada más allá de las líneas base del propio modelo (1.5B Direct 0/100, CoT 0/25). Cualquier comparación con otros sistemas de resolución de restricciones requeriría datos no disponibles.
+Nota: el propio autor senala que las comparaciones con el leaderboard publico no son equivalentes por diferencias de prompting y tooling.
 
 ## Limitaciones y advertencias
-- El sensor de intención es un sustituto offline (`offline_surrogate=true`, `qwen_model_backed=false`), por lo que la activación no está respaldada por el propio Qwen y puede no generalizar a dominios distintos de ZebraLogic.
-- El sistema está especializado en acertijos lógicos de rejilla; no resuelve otras tareas de razonamiento general ni generación abierta.
-- Riesgo de alucinación en el modelo base en modo passthrough cuando el sensor no dispara o en prompts fuera de dominio; el envoltorio simbólico no protege esas rutas.
-- 54/1.000 casos terminan `under_constrained` y 50/1.000 `unsat` en la certificación completa; la cobertura del 100% de pistas no implica que todas las instancias sean resueltas.
-- Los datos de idiomas, contexto y cuantizaciones no están disponibles y no se puede asumir su comportamiento en español o en contextos largos.
-- La ejecución de certificación incurrió en un sobrecoste de 0,05 USD (1,90 frente al tope de 1,85) y en un fallo de ruta de checkpoint local; ambos documentados en `RESULTS.md`.
-- La licencia Apache-2.0 permite uso comercial, pero al tratarse de un cartucho firmado y de un formato propietario con ABI v1, la integración en producción exige validar los checksums SHA-256 y la firma Ed25519; omitir esa verificación invalida las garantías de seguridad declaradas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso extendido ni de soporte de la comunidad.
+
+- Sesgo y alucinacion: el modelo es un orquestador que delega en Z3; las pistas mal traducidas pueden derivar en `under_constrained` (54 casos) o `wrong_solution` (10 casos). Aunque las pistas se validan por gramatica y arbol, no se elimina la posibilidad de una interpretacion distinta de la original.
+- La deriva del solucionador aumenta en problemas grandes: cae del 97,2 % en bucket pequeno al 69,0 % en X-Large.
+- El sensor de intencion es un sustituto offline (`offline_surrogate=true`, `qwen_model_backed=false`): no esta respaldado por el propio Qwen y su comportamiento fuera del conjunto de evaluacion no esta garantizado.
+- El paquete no incluye datos de entrenamiento ni la clave de firma; el adaptador no se puede reproducir a partir del repo publico.
+- Idiomas no declarados: no se documenta soporte multilingue, por lo que el comportamiento en castellano o en pistas no inglesas no esta verificado.
+- Uso comercial: el bundle es Apache-2.0, pero el runtime open-neural-bus y la firma Ed25519 son especificos del proyecto; el despliegue fuera de ese runtime no mantiene las garantias (passthrough sin deriva, gate de seguridad, LoRA no fusionado).
+- Restricciones de politica en produccion: solo una instancia activa concurrente (`max_concurrent_active=1`), maximo 2 reparaciones y 500 ms de solver; problemas que excedan esos limites pueden quedar sin resolver o responder UNSAT.
+- La verificacion reportada se realizo en un entorno concreto (pytest/ABI/solver/sensor: 691 pasados, 2 omitidos); no hay evidencia independiente de terceros.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/jrvr16f84/onb-logic-copilot-qwen2.5-1.5b-instruct
+
+- Modelo en Hugging Face: https://huggingface.co/jrvr16f84/onb-logic-copilot-qwen2.5-1.5b-instruct
 - Repositorio del proyecto: https://github.com/jrvrc/open-neural-bus
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Dataset de evaluación: https://huggingface.co/datasets/allenai/ZebraLogicBench
+- Benchmark citado: allenai/ZebraLogicBench (grid_mode); referencia adicional al leaderboard de ZebraLogic en la documentacion del proyecto.

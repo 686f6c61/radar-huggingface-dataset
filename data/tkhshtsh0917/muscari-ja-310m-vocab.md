@@ -1,113 +1,115 @@
 # tkhshtsh0917/muscari-ja-310m-vocab
 
 ## Resumen
+muscari-ja-310m-vocab es un codificador disperso aprendido (learned sparse retrieval) para japones, desarrollado por el usuario tkhshtsh0917 y construido sobre el encoder ModernBERT de cl-nagoya/ruri-v3-pt-310m. Genera representaciones dispersas cuyas dimensiones corresponden a los 102.400 tokens del vocabulario, al estilo de SPLADE, de modo que pueden indexarse y consultarse directamente con invertidos como Lucene, OpenSearch o Elasticsearch.
 
-muscari-ja-310m-vocab es un modelo de recuperación dispersa aprendida (learned sparse retrieval) para japonés, desarrollado por tkhshtsh0917 dentro del toolkit muscari. Convierte consultas y documentos en vectores dispersos cuyas dimensiones corresponden a los 102.400 tokens del vocabulario del codificador, al estilo SPLADE, de modo que las representaciones resultantes se indexan directamente en un índice invertido (por ejemplo, un índice de impacto en Lucene). El modelo se construye sobre el codificador cl-nagoya/ruri-v3-pt-310m (315 millones de parámetros) al que se le añade la cabeza de sbintuitions/modernbert-ja-310m antes del entrenamiento.
+El modelo resuelve el problema de recuperacion de informacion en japones manteniendo la precision de un retriever denso (nivel similar a ruri-v3-310m en las 16 tareas de JMTEB-lite: 0,760 frente a 0,757 a 512 tokens y 0,782 frente a 0,776 a 8.192) pero conservando interpretabilidad por dimension y latencia de busqueda muy baja: 4,4 ms por consulta sobre 105.064 documentos en Lucene con un hilo de CPU.
 
-El modelo es relevante porque ofrece un recuperador disperso en japonés con peso de 315 millones de parámetros, entrenado sin filas derivadas de MS MARCO y con conjuntos de datos que no prohíben el uso comercial, lo que facilita su adopción en producción. Según la model card, su media de nDCG@10 en las 16 tareas de JMTEB-lite es de 0,760 con textos de 512 tokens y de 0,782 con 8.192 tokens, cifras ligeramente superiores a las del modelo denso cl-nagoya/ruri-v3-310m (0,757 y 0,776 respectivamente, con una ejecución cada uno).
-
-El modelo se distribuye bajo licencia Apache 2.0, soporta entradas largas de hasta 8.192 tokens y está pensado para ser usado con la librería sentence-transformers a través de las utilidades de muscari.
+Su relevancia actual radica en que ofrece una alternativa abierta (Apache 2.0) a los retrievers densos para busqueda japonesa, sin necesidad de `trust_remote_code` si se usa la utilidad `load_model` de la libreria muscari, y con licencias de los datos de ajuste documentadas.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador ModernBERT (cl-nagoya/ruri-v3-pt-310m) con cabeza de enmascarado de sbintuitions/modernbert-ja-310m; recuperación dispersa estilo SPLADE |
-| Parametros totales | 315.304.960 (según metadatos del Hub) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens por defecto; entrenado a 256 tokens; lectura configurable hasta 8.192 tokens mediante `model.max_seq_length` |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documenta cuantización) |
-| Idiomas soportados | Japonés (ja) |
+| Arquitectura | Transformer encoder (ModernBERT) con cabeza de codificacion dispersa SPLADE; modelo de sentence-transformers |
+| Parametros totales | 315.304.960 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens por defecto; configurable a 8.192 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño del repositorio: 1,3 GB) |
+| Formato de pesos | safetensors; tamano del repo 1,3 GB |
 
 ## Arquitectura y entrenamiento
+El modelo parte del encoder cl-nagoya/ruri-v3-pt-310m (a su vez basado en sbintuitions/modernbert-ja-310m, ModernBERT de 310M) y se ajusta como codificador disperso aprendido con output indexable por token de vocabulario de 102.400 dimensiones. Se entrenó en una sola ejecucion sobre 330.078 filas, cada una compuesta por una consulta, un positivo y cuatro negativos, con perdida contrastiva. La longitud de entrenamiento fue de 256 tokens por texto.
 
-La arquitectura parte del codificador cl-nagoya/ruri-v3-pt-310m, que no dispone de cabeza de modelo de lenguaje propia. Antes del entrenamiento se le añade la cabeza de sbintuitions/modernbert-ja-310m, que comparte tokenizador con el codificador. Sobre esa base, el modelo produce representaciones dispersas: cada dimensión del vector corresponde a uno de los 102.400 tokens del vocabulario, con los logits desplazados y se conservan 16 pesos por posición tras la operación SPARSEUP, siguiendo el esquema de SPLADE.
-
-El entrenamiento se realizó con el toolkit muscari en el commit 5e960b8 (entre las versiones 0.1.2 y 0.1.3), a 256 tokens por texto. Los conjuntos de datos de ajuste fino son cl-nagoya/ruri-v3-dataset-ft, hpprc/mqa-ja y hotchpotch/JFWIR, sin filas derivadas de MS MARCO. La model card indica que estos conjuntos no prohíben el uso comercial. Se usan los prompts `検索クエリ: ` y `検索文書: `, registrados como `query` y `document`, y la similitud se calcula mediante producto escalar. Existe un modelo hermano, tkhshtsh0917/muscari-ja-310m-sae, con las mismas filas, pérdida, pasos y tasa de aprendizaje, cuyas dimensiones son los latentes de un autoencoder disperso.
+Los datos provienen de cl-nagoya/ruri-v3-dataset-ft (auto-wiki-qa-nemotron, jsquad, jaquad, mkqa, miracl, mr-tydi, quiz-works), hpprc/mqa-ja (FAQ web, CC0) y hotchpotch/JFWIR (paginas web con consultas generadas). El modelo aplica prefijos de prompt ("検索クエリ: " para consultas y "検索文書: " para documentos) mediante `encode_query` y `encode_document`. No se ha publicado el preentrenamiento original del encoder.
 
 ## Capacidades
-
-- Recuperación dispersa de información en japonés: genera vectores de 102.400 dimensiones con pesos interpretables por token, aptos para índices invertidos.
-- Codificación diferenciada de consultas y documentos mediante los métodos `encode_query` y `encode_document`, que añaden los prompts correspondientes.
-- Similitud por producto escalar entre consultas y documentos.
-- Soporte de entradas largas: entrenado a 256 tokens, puede leer hasta 8.192 tokens configurando `model.max_seq_length`.
-- Recorte de vectores en tiempo de búsqueda para reducir costes: por ejemplo, `max_active_dims=64` para consultas y `max_active_dims=256` para documentos.
-- Integración con sentence-transformers a través de `load_model` de muscari, sin necesidad de `trust_remote_code`; también es compatible con text-embeddings-inference.
-- Compatibilidad con motores de búsqueda basados en índices de impacto, como Lucene, según la guía de la documentación de muscari.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes; el modelo es exclusivamente un codificador para feature-extraction.
+- Recuperacion de informacion dispersa en japones: genera vectores dispersos con pesos por token de vocabulario (estilo SPLADE) compatibles con indices invertidos.
+- Similitud por producto escalar (`model.similarity`) para ranking de documentos.
+- Indexacion en motores como Lucene, OpenSearch, Elasticsearch o Qdrant.
+- Soporte de textos largos hasta 8.192 tokens ajustando `max_seq_length`.
+- Re-ranking en pipelines de recuperacion.
+- Integracion con Sentence Transformers y con text-embeddings-inference.
+- Carga sin `trust_remote_code` si se usa `muscari.load_model`.
+- Modelo solo para japones; no soporta multimodalidad, tool calling ni agentes.
 
 ## Casos de uso
-
-- Búsqueda de preguntas frecuentes gubernamentales en japonés: indexación dispersa de las entradas de JaGovFaqs con un índice invertido y recuperación rápida de respuestas candidatas. Es un escenario realista aunque la model card señala que es uno de los puntos más débiles frente al modelo denso ruri-v3-310m.
-- Recuperación de documentos largos: codificación de documentos de hasta 8.192 tokens y búsqueda en colecciones como MultiLongDoc (donde el modelo obtiene 0,538 frente a 0,440 de ruri-v3-310m). Adecuado para informes, artículos o normativas extensas.
-- Búsqueda en artículos científicos japoneses: indexación de títulos y resúmenes (tareas del NLP Journal incluidas en JMTEB-lite) para un buscador interno de publicaciones.
-- Atención al cliente y buscadores internos: el procesamiento de consultas en unos 19 ms en RTX 4090 y la búsqueda en 4,4 ms de media sobre 105.064 documentos de MIRACL Lite en un solo hilo de CPU permiten pipelines de recuperación de baja latencia en producción.
-- Reordenación (reranking) de resultados: uso como codificador de pares consulta-documento en tareas de reranking (ESCI, JQaRA, JaCWIR, MIRACL, MultiLongDoc), integrándolo tras un recuperador inicial.
-- Reducción de costes de almacenamiento del índice: recorte de vectores a 64 pesos por consulta y 256 por documento (con una pérdida de hasta 0,054 nDCG@10) para reducir el tamaño del índice de impacto cuando el presupuesto de memoria es limitado.
-- Estudio comparativo de cabezas dispersas: el modelo hermano muscari-ja-310m-sae permite comparar dimensiones basadas en vocabulario frente a latentes de autoencoder disperso con el mismo presupuesto de entrenamiento.
+- Busqueda documental interna en japones: indexar corpus empresariales en Elasticsearch u OpenSearch con vectores dispersos y obtener resultados en milisegundos por consulta, gracias a la compatibilidad directa con indices invertidos y a la latencia medida de 4,4 ms por consulta sobre 105.064 documentos.
+- Motores de busqueda web o vertical sobre paginas japonesas: su evaluacion en JaCWIR (0,917 nDCG@10) indica buen rendimiento en pares consulta-pagina generados, adecuado para ranking de paginas.
+- Pregunta-respuesta sobre articulos academicos y documentos extensos: con contexto de 8.192 tokens alcanza 0,973 a 0,997 en las tareas NLP Journal, util para buscar en actas y articulos.
+- Re-ranking de resultados de un retriever inicial: el modelo ofrece 0,818 de media en cinco tareas de reranking (0,936 en JaCWIR reranking), lo que permite refinar listas de candidatos.
+- Recuperacion en entornos con pocos recursos de calculo: las dimensiones dispersas permiten ejecutar la busqueda en CPU sin GPU y con memoria contenida, al no requerir busqueda vectorial aproximada.
+- Construccion de recomendadores o busqueda facetada: las dimensiones interpretables por token facilitan analizar por que un documento coincide con una consulta y construir filtros basados en terminos activados.
+- Evaluacion y prototipado de IR en japones: integrable via sentence-transformers o text-embeddings-inference para experimentos academicos o pruebas de concepto reproducibles.
 
 ## Benchmarks y rendimiento
+Resultados publicados por el autor en JMTEB-lite (nDCG@10), comparados con el modelo denso cl-nagoya/ruri-v3-310m:
 
-La model card proporciona medias de nDCG@10 sobre las tareas de JMTEB-lite (11 tareas de recuperación y 5 de reranking), con una ejecución por configuración.
+| Tarea | muscari 512 | ruri-v3-310m 512 | muscari 8.192 | ruri-v3-310m 8.192 |
+|---|---:|---:|---:|---:|
+| Jaqket (lite) | 0,743 | 0,739 | 0,718 | 0,733 |
+| Mr. TyDi (lite) | 0,623 | 0,622 | 0,622 | 0,622 |
+| JaGovFaqs | 0,733 | 0,773 | 0,732 | 0,773 |
+| NLP Journal title-abs | 0,980 | 0,979 | 0,980 | 0,979 |
+| NLP Journal title-intro | 0,898 | 0,873 | 0,973 | 0,965 |
+| NLP Journal abs-intro | 0,963 | 0,947 | 0,990 | 0,990 |
+| NLP Journal abs-article | 0,966 | 0,949 | 0,997 | 0,996 |
+| JaCWIR (lite) | 0,917 | 0,840 | 0,917 | 0,840 |
+| MIRACL (lite) | 0,711 | 0,705 | 0,711 | 0,706 |
+| Mintaka | 0,191 | 0,336 | 0,191 | 0,336 |
+| MultiLongDoc | 0,351 | 0,359 | 0,538 | 0,440 |
+| ESCI (reranking) | 0,825 | 0,839 | 0,825 | 0,839 |
+| JQaRA (lite, reranking) | 0,717 | 0,699 | 0,717 | 0,699 |
+| JaCWIR (lite, reranking) | 0,936 | 0,876 | 0,935 | 0,876 |
+| MIRACL (reranking) | 0,687 | 0,684 | 0,687 | 0,684 |
+| MultiLongDoc (reranking) | 0,924 | 0,888 | 0,984 | 0,935 |
+| Media recuperacion (11 tareas) | 0,734 | 0,738 | 0,761 | 0,762 |
+| Media reranking (5 tareas) | 0,818 | 0,797 | 0,829 | 0,807 |
+| Media total (16 tareas) | 0,760 | 0,757 | 0,782 | 0,776 |
 
-| Métrica | muscari-ja-310m-vocab (512 tokens) | muscari-ja-310m-vocab (8.192 tokens) | cl-nagoya/ruri-v3-310m (denso, 512 tokens) | cl-nagoya/ruri-v3-310m (denso, 8.192 tokens) |
-|---|---|---|---|---|
-| Media nDCG@10 en 16 tareas | 0,760 | 0,782 | 0,757 | 0,776 |
-| MultiLongDoc (8.192 tokens) | no disponible | 0,538 | no disponible | 0,440 |
-
-Otros datos de rendimiento publicados:
-
-| Medida | Valor |
-|---|---|
-| Latencia de búsqueda (100 mejores de MIRACL Lite, 105.064 documentos, índice de impacto Lucene, 1 hilo de CPU, consulta ya codificada) | 4,4 ms de media (japanese-splade-v2: 1,9 ms) |
-| Latencia de búsqueda con vectores recortados a 64/256 pesos | 2,8 ms (coste de hasta 0,054 nDCG@10) |
-| Codificación de consulta en RTX 4090 | aproximadamente 19 ms |
-| Codificación de consulta en CPU | entre 132 y 340 ms |
-
-No se han publicado resultados detallados por tarea en la información disponible.
+Ademas, latencia de busqueda de 4,4 ms por consulta sobre 105.064 documentos en Lucene con un hilo de CPU (consulta ya codificada). El autor advierte que una unica ejecucion por modelo implica que diferencias de 0,02 o menores no son significativas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 315 millones de parámetros en safetensors, el modelo ocupa aproximadamente 1,3 GB en precisión completa según el tamaño del repositorio; no se documentan cuantizaciones.
-- GPU recomendadas: la model card solo menciona la RTX 4090 como referencia de latencia (unos 19 ms por consulta). No se mencionan A100, H100 ni otras GPU.
-- Cabe en GPU de consumo: sí, con 315 millones de parámetros el modelo cabe en GPU de consumo (la RTX 4090 es el único ejemplo documentado).
-- Opciones de despliegue: sentence-transformers con muscari (`load_model`), `SparseEncoder` con `trust_remote_code=True` (con muscari instalado), text-embeddings-inference (etiqueta `text-embeddings-inference` y `endpoints_compatible` en el Hub) e índices de impacto en Lucene para búsqueda. No se menciona vLLM, llama.cpp ni Ollama.
-- Latencia y throughput estimados: codificación de consulta de unos 19 ms en RTX 4090 y de 132 a 340 ms en CPU; búsqueda de 4,4 ms por consulta de media en un hilo de CPU como referencia. El throughput no se documenta.
+- VRAM estimada para inferencia: no disponible en la documentacion; el modelo tiene 315M parametros y pesos en safetensors (repo de 1,3 GB), por lo que en fp32 rondaria ~1,2 GB y en fp16/bf16 ~0,6 GB.
+- GPU recomendadas: no especificadas por el autor; por tamano es viable en RTX 3090/4090, A100 o H100, aunque el caso de uso principal (busqueda en indice invertido) puede ejecutarse en CPU.
+- Cabe en GPU de consumo: si, en cualquier GPU con >= 2 GB de VRAM en cuantizacion reducida o >= 4 GB en precision completa; no se han publicado cifras concretas.
+- Opciones de despliegue: Sentence Transformers, `muscari.load_model`, text-embeddings-inference; indexacion en Lucene, OpenSearch, Elasticsearch o Qdrant.
+- Latencia y throughput: 4,4 ms por consulta en Lucene sobre 105.064 documentos con un hilo de CPU; throughput de codificacion no disponible.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Tipo | Media JMTEB-lite 16 tareas (512) | Licencia | Disponibilidad |
+|---|---|---|---|---:|---|---|
+| muscari-ja-310m-vocab | 315M | 512 (hasta 8.192) | Disperso SPLADE | 0,760 | Apache 2.0 | Hugging Face (145 descargas) |
+| cl-nagoya/ruri-v3-310m | 310M | no disponible | Denso | 0,757 | Apache 2.0 | Hugging Face |
+| cl-nagoya/ruri-v3-pt-310m | 310M | no disponible | Encoder base | no disponible | Apache 2.0 | Hugging Face |
+| muscari-ja-310m-sae | no disponible | no disponible | Disperso (SAE) | no disponible | no disponible | Hugging Face |
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento (media nDCG@10, 16 tareas JMTEB-lite) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| tkhshtsh0917/muscari-ja-310m-vocab | Disperso (vocabulario) | 315 M | 512 por defecto, hasta 8.192 | 0,760 (512 tokens) / 0,782 (8.192) | Apache 2.0 | Hugging Face, toolkit muscari |
-| cl-nagoya/ruri-v3-310m | Denso | No disponible en la información | Hasta 8.192 (según la comparación de la model card) | 0,757 / 0,776 | No disponible en la información | Hugging Face (base de la comparativa) |
-| tkhshtsh0917/muscari-ja-310m-sae | Disperso (autoencoder) | No disponible | No disponible | No disponible | No disponible | Hugging Face, modelo hermano con mismos datos y entrenamiento |
-| japanese-splade-v2 | Disperso | No disponible | No disponible | No disponible; la model card lo cita como más rápido en búsqueda (1,9 ms frente a 4,4 ms) | No disponible | No disponible |
-
-Puntos de comparación con ruri-v3-310m: muscari es ligeramente superior en la media de las 16 tareas, pero la model card indica que ruri-v3-310m va por delante en JaGovFaqs y Mintaka. Frente a japanese-splade-v2, este último va por delante en Mr. TyDi y MIRACL.
+El modelo denso ruri-v3-310m es el principal punto de comparacion: tiene rendimiento agregado casi identico (0,757 frente a 0,760), pero muscari destaca en JaCWIR, NLP Journal title-intro y reranking, mientras que ruri-v3-310m es superior en JaGovFaqs y Mintaka. muscari-ja-310m-sae es una variante del mismo autor entrenada sobre las mismas filas, que pierde como maximo 0,005 al recortar vectores y es mas rapida en busqueda.
 
 ## Limitaciones y advertencias
-
-- Modelo monolingüe en japonés: no se documentan capacidades en otros idiomas.
-- Puntos débiles documentados: JaGovFaqs y Mintaka, donde el modelo denso ruri-v3-310m es superior; Mr. TyDi y MIRACL, donde japanese-splade-v2 es superior.
-- El recorte de vectores en búsqueda (64 pesos por consulta y 256 por documento) puede reducir el nDCG@10 hasta en 0,054.
-- El método de carga estándar requiere muscari instalado (`pip install "muscari[retrieval]>=1.0,<2"`); sin muscari, sentence-transformers rechaza la carpeta, y el uso de `SparseEncoder` con `trust_remote_code=True` habilita la ejecución de código remoto del tokenizador y la configuración.
-- Las versiones de muscari 0.1.x necesitan cargar los archivos con la revisión `muscari-0.1`, ya que la configuración de la cabeza se guardó con los nombres de muscari 0.2.
-- Las cifras de JMTEB-lite son medias con una única ejecución por configuración, no promedios de varias semillas.
-- El tokenizer.json del repositorio ya no recorta los textos a 256 tokens (se eliminó en la actualización para muscari 0.2.1); las herramientas que lean ese archivo directamente pueden comportarse de forma distinta.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un modelo de recuperación, no genera texto y no aplica el riesgo de alucinación generativa, pero sí el de recuperar documentos irrelevantes.
-- La license Apache 2.0 permite uso comercial, pero no se incluye información sobre garantías ni sobre el origen detallado de los datos de ajuste fino más allá de que no derivan de MS MARCO.
+- Solo japones: no esta entrenado ni evaluado para otros idiomas.
+- Entrenado con 256 tokens por texto; el uso con 8.192 tokens requiere configuracion manual y su evaluacion es limitada.
+- Peor rendimiento que el modelo denso en JaGovFaqs (0,733 frente a 0,773) y en Mintaka (0,191 frente a 0,336).
+- No recortar los vectores: 64 pesos por consulta y 256 por documento pueden costar hasta 0,054 de rendimiento; para recortes se recomienda muscari-ja-310m-sae.
+- Posible solapamiento con datos de entrenamiento: Mr. TyDi, MIRACL y preguntas tipo quiz (Jaqket) aparecen entre las fuentes de entrenamiento, por lo que los resultados en esas tareas no son independientes.
+- La evaluacion consta de una sola ejecucion por modelo, de modo que diferencias <= 0,02 no son concluyentes.
+- Incertidumbre legal sobre la aplicacion de licencias CC BY-SA de algunos datasets a los pesos, y el preentrenamiento del encoder no es publico; el autor indica que no es una evaluacion legal.
+- Para usar con Sentence Transformers se necesita `trust_remote_code=True`; con `muscari.load_model` no.
+- Licencia Apache 2.0 permite uso comercial, pero las restricciones de los datasets subyacentes conviene revisarlas.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-vocab
+- Modelo en Hugging Face: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-vocab
 - Modelo base: https://huggingface.co/cl-nagoya/ruri-v3-pt-310m
-- Modelo hermano: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-sae
-- Repositorio del toolkit muscari: https://github.com/tkhshtsh0917/muscari
-- Documentación de muscari: https://tkhshtsh0917.github.io/muscari/
-- Guía de búsqueda con motor: https://tkhshtsh0917.github.io/muscari/guides/search-engine/
-- Paquete en PyPI: https://pypi.org/project/muscari/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Conjuntos de datos: https://huggingface.co/datasets/cl-nagoya/ruri-v3-dataset-ft, https://huggingface.co/datasets/hpprc/mqa-ja, https://huggingface.co/datasets/hotchpotch/JFWIR
-- Cabecera de referencia (tokenizador compartido): https://huggingface.co/sbintuitions/modernbert-ja-310m
+- ModernBERT japones base: https://huggingface.co/sbintuitions/modernbert-ja-310m
+- Modelo denso comparable: https://huggingface.co/cl-nagoya/ruri-v3-310m
+- Variante SAE: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-sae
+- Documentacion de evaluacion: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-vocab/blob/main/docs/evaluation.md
+- Documentacion de entrenamiento: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-vocab/blob/main/docs/training.md
+- Documentacion de la libreria muscari: https://tkhshtsh0917.github.io/muscari/
+- Guia de motores de busqueda: https://tkhshtsh0917.github.io/muscari/guides/search-engine/
+- Repositorio GitHub: https://github.com/tkhshtsh0917/muscari
+- Paquete PyPI muscari: https://pypi.org/project/muscari/
+- Dataset cl-nagoya/ruri-v3-dataset-ft: https://huggingface.co/datasets/cl-nagoya/ruri-v3-dataset-ft
+- Dataset hpprc/mqa-ja: https://huggingface.co/datasets/hpprc/mqa-ja
+- Dataset hotchpotch/JFWIR: https://huggingface.co/datasets/hotchpotch/JFWIR

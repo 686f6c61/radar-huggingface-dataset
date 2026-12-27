@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje, sino una política de aprendizaje por refuerzo entrenada con PPO (Proximal Policy Optimization) para superar el nivel 7-1 del entorno `SuperMarioBros-Nes-v0`, una implementación del clásico de NES para investigación en RL. Lo desarrolla el usuario tsilva dentro del ecosistema GradLab, una librería propia de experimentación en reinforcement learning, y se publica como artefacto reproducible de un experimento concreto.
+SuperMarioBros-Nes-v0_Level7-1 es una política de aprendizaje por refuerzo entrenada desde cero para el nivel 7-1 de Super Mario Bros. (NES). La desarrolla el usuario tsilva y se distribuye a través de Hugging Face dentro del ecosistema GradLab, una librería propia orientada al entrenamiento y despliegue de agentes RL.
 
-El problema que resuelve es acotado: aprender desde cero, sin demostraciones ni recompensas densas, una política capaz de completar un nivel concreto de un videojuego desde el inicio canónico. El checkpoint publicado acumula 3.252.224 transiciones de entorno y reporta una tasa de éxito del 67,0% en evaluación independiente (201 de 300 episodios), con un 80% de clears en los últimos 100 episodios de entrenamiento.
+El modelo resuelve un problema clásico de control secuencial en entornos discretos: aprender una política que complete el nivel 7-1 bajo condiciones de arranque variables (retrasos iniciales uniformes entre 0 y 30 fotogramas del emulador). Se entrena con PPO combinado con self-imitation learning (SIL), un marco que refuerza las trayectorias exitosas del propio agente para acelerar la convergencia en entornos con recompensas dispersas.
 
-No hay información sobre arquitectura de red, número de parámetros, longitud de contexto ni idiomas: no es un modelo generativo de texto y no aplican esas categorías. Su relevancia es la de un ejemplo reproducible de entrenamiento PPO en un benchmark de RL discreto, útil para quienes trabajan con entornos de Atari/NES y quieren comparar recetas o infraestructura de entrenamiento.
+Es relevante ahora como ejemplo reproducible de un pipeline RL completo —receta, checkpoint, manifiesto y vídeo de evaluación incluidos— con métricas de selección publicadas. El paquete ocupa 0,1 GB y se publica bajo la etiqueta de pipeline `reinforcement-learning`; no hay información sobre licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política de RL entrenada con PPO; estructura de red no especificada) |
+| Arquitectura | Política de red neuronal para RL entrenada con PPO + self-imitation learning (arquitectura interna no detallada en la información disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entorno de RL, no modelo de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entorno episódico: nivel 7-1 de Super Mario Bros. NES) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | `model.zip` (bundle GradLab), acompañado de `model.json` y `recipe.yaml` |
+| Formato de pesos | `model.zip` (Policy) + `model.json` (manifiesto); receta `recipe.yaml`; vista previa `replay.mp4` |
 
 ## Arquitectura y entrenamiento
 
-La política se entrena desde cero con PPO en GradLab sobre el entorno `SuperMarioBros-Nes-v0`, partiendo siempre del inicio canónico del nivel 7-1. El run documentado es `gradlab-c41628637d85caf5bf0ab3313ee27ff8`, con semilla de entrenamiento `12`, y generó el checkpoint `checkpoint-3252224-f769be6850bd89d8` tras 3.252.224 transiciones de entorno. No se detalla en la información disponible la topología de la red (CNN, MLP u otra), el preprocesado de observaciones, la función de recompensa ni los hiperparámetros de PPO más allá de lo que figure en el `recipe.yaml` del bundle.
+La política se entrena desde cero en el nivel 7-1 con Proximal Policy Optimization (PPO) y self-imitation learning (SIL). La observación utiliza fotogramas agrupados (pooled frames) y el entorno aplica retrasos iniciales muestreados uniformemente entre 0 y 30 fotogramas del emulador, lo que obliga al agente a ser robusto frente a distintas condiciones de arranque.
 
-El entrenamiento acumuló 1.409 clears sobre 12.692 episodios, lo que da una tasa global de éxito en entrenamiento de aproximadamente el 11,1%, muy inferior al 80/100 de la ventana final, lo que sugiere una curva de aprendizaje con mejora sostenida hacia el final del run. La evaluación independiente se realizó con el checkpoint congelado, el entorno de evaluación registrado para el nivel 7-1 y acciones estocásticas sobre CPU, con 100 episodios por semilla base: 67/100 con semilla 20000, 64/100 con 30000 y 70/100 con 40000.
+El entrenamiento consumió 33 554 432 transiciones (seed de entrenamiento 4401; run `gradlab-280a0db17069e71e54270169f2fad8d0`; checkpoint `checkpoint-33554432-e6e61e98f7b88c15`). La evaluación se realizó con política estocástica congelada, diez episodios por cada retraso inicial de 0 a 30 fotogramas brutos, y la selección del checkpoint se hizo sobre ese mismo panel de evaluación, sin conjunto de validación independiente. Los valores ± indican la desviación estándar muestral entre diez semillas de acciones.
 
 ## Capacidades
 
-- Jugar el nivel 7-1 de Super Mario Bros. (NES) desde el inicio canónico con una tasa de éxito reportada del 67,0% en evaluación estocástica.
-- Política entrenada exclusivamente con PPO, sin imitación ni demostraciones.
-- Ejecución sobre CPU en evaluación, según la model card.
-- Reproducibilidad del experimento mediante el bundle (`model.zip`, `model.json`, `recipe.yaml`) y el archivo del run.
-- No soporta tool calling, function calling, agentes multi-paso, generación de texto, visión artificial general ni capacidades multilingües.
-- No dispone de modo de razonamiento explícito ni etiquetas think.
+- Control de políticas en Super Mario Bros. NES, específicamente el nivel 7-1.
+- Toma de decisiones secuenciales por fotograma con observaciones de fotogramas agrupados.
+- Robustez ante retrasos iniciales variables (0 a 30 fotogramas del emulador).
+- Evaluación estocástica reproducible con diez semillas de acciones.
+- Integración con GradLab mediante el comando `gradlab play 'hf://tsilva/SuperMarioBros-Nes-v0_Level7-1'`.
+- No es un modelo de lenguaje: no ofrece generación de texto, razonamiento simbólico, tool calling, capacidades multilingües ni visión general más allá de los fotogramas del emulador.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL: cargar el checkpoint con `gradlab play` y el ROM correspondiente para verificar la tasa de éxito reportada en el nivel 7-1 y comparar con nuevas ejecuciones.
-- Línea base para investigación en PPO: usar esta política como referencia al probar variantes de hiperparámetros, funciones de recompensa o preprocesado en el mismo entorno.
-- Estudio de currículos y recetas por nivel: el autor publica una colección de políticas por nivel de Super Mario Bros., lo que permite analizar qué niveles son más difíciles y cómo escala el rendimiento con las transiciones.
-- Docencia y divulgación de RL: ejemplo tangible de entrenamiento desde cero con métricas de clears, útil para explicar exploración, estabilidad de PPO y evaluación estocástica.
-- Evaluación de infraestructura de entrenamiento: el run con 3,25 millones de transiciones y su archivo permiten medir throughput y coste de una receta concreta en GradLab.
-- Análisis de robustez ante semillas: las tres semillas de evaluación (20000, 30000, 40000) con resultados entre 64 y 70 clears permiten estudiar varianza de la política congelada.
-- Integración en pipelines de comparación de entornos: al ser un artefacto pequeño (0,0 GB en el repo), se puede incluir en suites de regresión de entornos NES sin coste de almacenamiento relevante.
+- Investigación en RL con recompensas dispersas: usar esta política como línea base para comparar PPO con y sin SIL en entornos NES, partiendo de la métrica publicada de 229/310 clears.
+- Reproducibilidad de experimentos: la receta `recipe.yaml`, el manifiesto `model.json` y el archivo de run permiten reproducir o auditar el entrenamiento con seed 4401 y 33,5 M de transiciones.
+- Docencia en aprendizaje por refuerzo: el paquete contiene política, receta y vídeo de evaluación, lo que facilita mostrar un ciclo RL completo de principio a fin.
+- Benchmarking de robustez ante condiciones iniciales: el diseño con retrasos 0-30 permite medir la sensibilidad del agente a perturbaciones iniciales con un protocolo ya definido (10 episodios × 31 retrasos).
+- Desarrollo de agentes RL en GradLab: servir como ejemplo de formato de bundle (`model.zip`, `model.json`, `recipe.yaml`, `replay.mp4`) para empaquetar nuevas políticas.
+- Demostraciones interactivas del emulador: el comando `gradlab play` permite ejecutar la política sobre una ROM legalmente obtenida para visualizar el comportamiento del agente.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas del propio entrenamiento y evaluación, no comparativas con otros modelos.
+Métricas publicadas por el autor en la model card (panel de selección de checkpoint, sin holdout independiente):
 
 | Metrica | Valor |
 |---|---|
-| Clears en los últimos 100 episodios de entrenamiento | 80 / 100 |
-| Clears acumulados en entrenamiento | 1.409 / 12.692 |
-| Transiciones de entorno | 3.252.224 |
-| Clears en evaluación independiente | 201 / 300 (67,0%) |
-| Evaluación con semilla base 20000 | 67 / 100 |
-| Evaluación con semilla base 30000 | 64 / 100 |
-| Evaluación con semilla base 40000 | 70 / 100 |
-| Semilla de entrenamiento | 12 |
+| Clears en el panel de evaluacion | 229/310 (73,9 % ± 4,2 pp) |
+| Clears con retraso inicial cero | 7/10 |
+| Pasos de politica por clear | 772,9 ± 6,4 |
+| Transiciones de entrenamiento | 33 554 432 |
 
-No se han publicado resultados de benchmarks comparativos con otras políticas en la información disponible.
+No se han publicado comparaciones con otros agentes en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia sobre CPU: la evaluación independiente se ejecutó en CPU con acciones estocásticas, por lo que no requiere GPU.
-- VRAM estimada: no disponible; el repositorio ocupa 0,0 GB y el bundle contiene una política de RL, no un modelo de lenguaje, por lo que la huella es mínima.
-- GPU recomendadas: no aplica para inferencia; para reentrenar desde cero no se especifica hardware en la información disponible.
-- Cabe en cualquier equipo de consumo: el requisito práctico es disponer de un ROM de Super Mario Bros. NES compatible y de GradLab instalado.
-- Despliegue: `gradlab play 'hf://tsilva/SuperMarioBros-Nes-v0_Level7-1' --rom-path /path/to/SuperMarioBros.nes`. No aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Inferencia sobre emulador NES con CPU: el paquete ocupa 0,1 GB y la política se ejecuta en el bucle del emulador; no se detalla requisito de GPU en la información disponible.
+- GPU recomendadas: no disponible; al tratarse de una política para Super Mario Bros. NES con observaciones de fotogramas agrupados, es previsible que pueda ejecutarse en CPU, pero no hay cifras publicadas.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: GradLab mediante `gradlab play 'hf://tsilva/SuperMarioBros-Nes-v0_Level7-1'`. No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponible; las métricas publicadas miden pasos por clear (772,9 ± 6,4) y no tiempo real.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otras políticas comparables con métricas en el mismo entorno, y no se dispone de datos de referencia de terceros para el nivel 7-1 de `SuperMarioBros-Nes-v0`. Como referencia interna, el autor mantiene una colección de políticas por nivel en Hugging Face, pero no se aportan sus métricas en esta ficha.
+| Modelo | Tipo | Entorno | Metrica publicada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tsilva/SuperMarioBros-Nes-v0_Level7-1 | PPO + SIL | Super Mario Bros. NES, nivel 7-1 | 229/310 clears (73,9 % ± 4,2 pp) | no disponible | Hugging Face (0 descargas, 0 likes) |
+| Otras politicas de la coleccion tsilva (policies-supermariobros-nes-v0) | RL (GradLab) | Super Mario Bros. NES | no disponible en esta ficha | no disponible | Hugging Face |
+| Alternativas externas (p. ej. agentes PPO sobre NES) | RL | Super Mario Bros. NES | no disponible | no disponible | no disponible |
+
+No se dispone de comparativas de rendimiento publicadas frente a otras políticas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: la política está entrenada para el nivel 7-1 desde el inicio canónico; no se reporta comportamiento en otros niveles, en posiciones intermedias ni ante modificaciones del entorno.
-- Varianza no despreciable: la tasa de éxito en evaluación es del 67,0%, con entre 64 y 70 clears por cada 100 episodios según la semilla, por lo que no garantiza completar el nivel en un intento.
-- Dependencia de un ROM propietario: el uso requiere aportar un ROM de Super Mario Bros. NES que el usuario debe poseer legalmente; el repositorio no lo incluye.
-- Licencia no disponible: no se especifican términos de uso, redistribución ni uso comercial, lo que impide asumir permisos.
-- Sin datos de arquitectura ni de parámetros: no es posible auditar la política, estimar su coste computacional ni reproducir el entrenamiento sin consultar el `recipe.yaml` y el archivo del run.
-- Archivo del run en un repositorio privado: el enlace al archivo verificado apunta a un dataset privado, lo que limita la verificación externa completa.
-- Sin información sobre sesgos, alucinación o multilingüismo: no aplican las categorías habituales de modelos generativos, pero tampoco se documenta el comportamiento de la política fuera de distribución.
-- Fecha de creación del repositorio poco habitual (2026-11-20): conviene verificar la vigencia y el estado del proyecto antes de integrarlo en producción.
+- Especialización extrema: la política está entrenada exclusivamente para el nivel 7-1 de Super Mario Bros. NES y no se ha validado en otros niveles ni juegos.
+- Selección de checkpoint sesgada: el checkpoint se eligió sobre el mismo panel de evaluación, sin holdout independiente; las métricas de 229/310 clears deben interpretarse como rendimiento de selección, no como rendimiento generalizado.
+- Varianza en arranque: con retraso inicial cero solo se logran 7/10 clears, frente a 229/310 en el panel completo, lo que indica sensibilidad a las condiciones iniciales.
+- Licencia no disponible: no consta licencia expresa, por lo que no puede asumirse uso comercial sin consultar al autor.
+- Dependencia de ROM: la ejecución requiere una ROM de Super Mario Bros. NES obtenida legalmente; el paquete no incluye la ROM.
+- Riesgo de sobreajuste al entorno: al haberse entrenado con 33,5 M de transiciones en un único nivel y con retrasos muestreados uniformemente, puede presentar comportamientos frágiles ante modificaciones del emulador, cambios de versión o perturbaciones no vistas.
+- No es un modelo de lenguaje: no aplica evaluar sesgos lingüísticos, alucinación textual ni capacidades multilingües.
+- Metadatos escasos: sin descargas ni likes, y con la arquitectura interna de la política sin detallar en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tsilva/SuperMarioBros-Nes-v0_Level7-1
-- Informe de entrenamiento (nivel 7-1): https://github.com/tsilva/gradlab/blob/9f7c156de28c68f06e34eb177c1b35bd9dad87ec/experiments/reports/smb-per-level-recipe-qualification.md#level7-1--2026-11-17
-- Instalación de GradLab: https://github.com/tsilva/gradlab#install
-- Archivo del run verificado (privado): https://huggingface.co/datasets/tsilva/gradlab-supermario-run-archives/blob/81d8ff2fdda550f3a300769213bb84146f6a628c/gradlab-c41628637d85caf5bf0ab3313ee27ff8.tar.zst
-- Colección de políticas Super Mario Bros. NES: https://huggingface.co/collections/tsilva/gradlab-supermariobros-nes-v0-6a5675af108d798040f3aafb
+- Repositorio GradLab: https://github.com/tsilva/gradlab
+- Código de entrenamiento (commit concreto): https://github.com/tsilva/gradlab/tree/3db4f5bf2e3e4505bc0cbc030971361429acfabd
+- Archivo de la run de entrenamiento: https://huggingface.co/datasets/tsilva/gradlab-supermario-run-archives/blob/fdb6a770fe7a4cf41dc9005c606d1a3cbee9ee3b/gradlab-280a0db17069e71e54270169f2fad8d0.tar.zst
+- Colección de políticas Super Mario Bros. NES: https://huggingface.co/collections/tsilva/policies-supermariobros-nes-v0-6a5675af108d798040f3aafb

@@ -2,86 +2,88 @@
 
 ## Resumen
 
-X-Tree-WebShop-RLVR-7B es un agente WebShop derivado de Qwen/Qwen2.5-7B-Instruct, publicado por el autor sitao (Sitao Cheng) como parte del paper ICLR 2027 *X-Tree: Tokenizing Reusable Experience for Efficient Agent Generalization*. El modelo está especializado en la tarea WebShop, un entorno de compra online simulado en el que el agente debe navegar por un catálogo, seleccionar productos y ejecutar acciones para completar pedidos a partir de una instrucción en lenguaje natural.
+X-Tree-WebShop-RLVR-7B es un modelo de lenguaje ajustado para actuar como agente en el entorno WebShop (compra online simulada), desarrollado por Sitao Cheng y colaboradores a partir de Qwen/Qwen2.5-7B-Instruct. Se trata del modelo presentado en el articulo ICLR 2027 titulado "X-Tree: Tokenizing Reusable Experience for Efficient Agent Generalization", cuya idea central es minar las rutinas que se repiten en trayectorias de agente y organizarlas en un arbol de habilidades reutilizables ("X-Tree") sin necesidad de llamar a un LLM durante la construccion del arbol. Ese arbol se emplea despues para guiar el entrenamiento por refuerzo.
 
-Su relevancia radica en el método de entrenamiento: X-Tree extrae de trayectorias de agente las rutinas que se repiten y las organiza en un árbol de habilidades reutilizables sin llamadas a un LLM, y ese árbol se usa para guiar el entrenamiento por refuerzo. Sobre el modelo base se aplica un calentamiento SFT con 500 trayectorias y después RLVR con GRPO, añadiendo un bonus por nodo del árbol X-Tree (novedad, progreso, recall de opciones y compuertas de disponibilidad).
-
-El modelo tiene 7.615.616.512 parámetros, se distribuye en formato safetensors con licencia Apache 2.0 y está etiquetado únicamente para inglés. La longitud de contexto no se indica en la información disponible.
+El modelo combina un ajuste supervisado (SFT) sobre 500 trayectorias con un entrenamiento RLVR (reinforcement learning con recompensa verificable) mediante GRPO, al que se le anade un bonus por nodo del X-Tree ejecutado en cada episodio. Su relevancia actual reside en que propone una via alternativa para mejorar la generalizacion de agentes: en lugar de escalar solo con rollouts, reutiliza experiencia estructurada como señal de recompensa. El modelo tiene 7.615.616.512 parametros, se distribuye en safetensors con licencia Apache 2.0 y esta orientado exclusivamente al idioma ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajustado con SFT + RLVR/GRPO |
-| Parametros totales | 7.615.616.512 |
+| Arquitectura | Transformer (Qwen2, decodificador causal), ajustado sobre Qwen/Qwen2.5-7B-Instruct |
+| Parametros totales | 7.615.616.512 (7,6 B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-7B-Instruct, un transformer decoder-only de 7.615.616.512 parámetros. El ajuste se realiza en dos fases: primero un calentamiento SFT sobre 500 trayectorias, y después RLVR (reinforcement learning with verifiable rewards) mediante GRPO sobre el reward de resultado de WebShop más un bonus por nodo del árbol X-Tree. Ese bonus combina compuertas de novedad, progreso, recall de opciones y disponibilidad, con peso por grupo GRPO, lambda0 0.75 y w_ref 0.85.
+El modelo parte de Qwen2.5-7B-Instruct, un transformer causal de tipo Qwen2 con 7,6 mil millones de parametros. Sobre esa base se aplica un arranque en frio por SFT con 500 trayectorias del entorno WebShop. A continuacion se entrena con RLVR mediante GRPO: la recompensa combina el exito final del episodio (que la compra cumpla todos los requisitos del objetivo) con un bonus por cada nodo de X-Tree ejecutado durante el episodio.
 
-La innovación principal es el árbol X-Tree: un mecanismo que mina las rutinas recurrentes de las trayectorias del agente y las tokeniza en una jerarquía de habilidades reutilizables, sin invocar a un LLM durante la construcción del árbol. El entrenamiento RL usa 150 pasos GRPO, 16 tareas × 8 rollouts por paso, un máximo de 15 acciones por episodio, tasa de aprendizaje 1e-6 y pérdida KL de 0.01, sobre el harness verl-agent WebShop. La receta completa está en `webshop/scripts/run_rlvr.sh` del repositorio de código (`SCALE=7b`).
+El bonus del nodo depende de la tasa de exito del nodo en el corpus y del numero de sus pasos que contribuyen al objetivo, normalizado por la longitud del episodio. El peso del bonus se fija por grupo de GRPO y decrece a medida que el grupo gana con mas frecuencia (lambda0 = 0.75, w_ref = 0.85). El entrenamiento realiza 150 pasos de GRPO, con 16 tareas x 8 rollouts por paso, un maximo de 15 acciones por episodio, tasa de aprendizaje 1e-6, perdida KL de 0.01 y el framework verl-agent. La receta completa esta en `webshop/scripts/run_rlvr.sh` del repositorio de codigo (SCALE=7b).
 
 ## Capacidades
 
-- Generación de texto y razonamiento orientado a tareas de agente en entornos WebShop.
-- Ejecución de acciones multi-paso: hasta 15 acciones por episodio en la evaluación.
-- Navegación de catálogo y selección de productos a partir de instrucciones en lenguaje natural.
-- Soporte de tool calling / function calling: no disponible explícitamente en la información; el formato de interacción es el del harness WebShop.
-- Soporte de agentes y razonamiento multi-paso: sí, es la capacidad principal del modelo.
-- Capacidades multilingües: limitadas a inglés según la etiqueta de idioma.
-- Capacidades especiales: no se documentan modos de pensamiento, visión ni audio.
+- Generacion de texto conversacional con etiquetas de chat, heredadas de Qwen2.5-7B-Instruct (pipeline text-generation, conversational).
+- Razonamiento de agente multi-paso: ejecucion de hasta 15 acciones por episodio en el entorno WebShop.
+- Planificacion y toma de decisiones secuenciales guiadas por una politica entrenada con refuerzo (GRPO) y un bonus basado en rutinas reutilizables.
+- Ejecucion de skills o rutinas estructuradas en forma de nodos de X-Tree dentro de las trayectorias.
+- Capacidad de evaluacion especifica sobre el benchmark WebShop (512 episodios de test retenidos).
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada; su uso como agente se orienta al entorno WebShop.
+- Capacidad multilingue: no disponible (solo ingles declarado).
+- Modos especiales (thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Automatización de compra en entornos simulados: el modelo ejecuta búsquedas, filtros y selección de productos en WebShop siguiendo instrucciones en inglés, con hasta 15 acciones por episodio, lo que lo hace adecuado para evaluar y entrenar agentes de comercio electrónico.
-- Investigación en RL para agentes: sirve como referencia reproducible para probar el método X-Tree y comparar curvas de éxito frente a GRPO estándar sobre el mismo harness verl-agent.
-- Generación de trayectorias de entrenamiento: al estar especializado en WebShop, puede usarse para producir rollouts que alimenten pipelines de SFT o RL posteriores.
-- Benchmarking de agentes de navegación web: permite medir tasas de éxito en el conjunto de test de WebShop (512 episodios por ejecución, promediado sobre 3 ejecuciones) con temperatura 0.4.
-- Prototipado de asistentes de compra conversacionales: el modelo mantiene el formato conversacional de Qwen2.5-7B-Instruct y puede integrarse en demos de atención al cliente en inglés.
-- Evaluación de métodos de bonus por recompensa: útil para estudiar el efecto de pesos como lambda0 0.75 y w_ref 0.85 en el rendimiento del agente.
+- Investigacion en aprendizaje por refuerzo para agentes: el modelo sirve como punto de partida para reproducir el setup de X-Tree y comparar el efecto del bonus por nodo sobre GRPO puro.
+- Evaluacion de agentes en WebShop: permite ejecutar `webshop/scripts/run_eval.sh` sobre los 512 episodios de test y medir la tasa de exito con la metrica exacta del autor.
+- Estudio de generalizacion por reutilizacion de experiencia: se puede analizar como la ejecucion de nodos del X-Tree correlaciona con el exito de la compra, aislando el efecto del bonus.
+- Desarrollo de politicas de compra automatizada en entornos simulados: el modelo actua como agente que interpreta el objetivo y emite acciones dentro de un entorno de comercio electronico sintetico, sin exponer datos reales.
+- Linea base para investigacion de agentes sobre Qwen2.5: al derivar de Qwen2.5-7B-Instruct, permite comparar directamente el ajuste RLVR con el modelo base Instruct.
+- Reentrenamiento con nuevas tasas de exito de nodo: el script de entrenamiento permite recalibrar lambda0 y w_ref para estudiar como variaciones del bonus afectan a la politica final.
+- Prototipado de agentes con razonamiento de horizonte corto (<=15 acciones): util para validar pipelines de decision secuencial en dominios con pasos acotados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card describe el protocolo de evaluación (temperatura 0.4, máximo 15 acciones, éxito = puntuación completa de la tarea, media de 3 ejecuciones de 512 episodios de test) y el comando `run_eval.sh`, pero no incluye cifras de rendimiento.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card menciona una evaluacion sobre 512 episodios de test retenidos (muestreo a temperatura 0.4, maximo 15 acciones), pero no incluye cifras de tasa de exito ni comparaciones publicadas en los metadatos disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 7.615.616.512 parámetros, en fp16 se sitúa en torno a 15 GB de pesos, y en cuantizaciones de 8 y 4 bits aproximadamente 8 GB y 4-5 GB respectivamente (estimación orientativa, no publicada por el autor).
-- GPU recomendadas: no disponible; por tamaño, cabría en GPU consumer de gama alta (RTX 4090, 24 GB) en fp16 y en GPUs de datacenter (A100, H100) para mayor throughput.
-- Cabe en consumer GPU: sí, previsiblemente en RTX 4090 en fp16 y en GPUs de 8-12 GB con cuantización, aunque no hay datos oficiales.
-- Opciones de despliegue: transformers, text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`); llama.cpp, Ollama y vLLM no se mencionan en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. A modo orientativo, por el tamano de 7,6 B y el repo de 15,2 GB, cabria esperar requisitos en el orden de 15-16 GB en BF16 y menos en cuantizaciones de 8 o 4 bits, pero estos valores no estan declarados por el autor.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU consumer: no disponible (no declarado).
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag mentions text-generation-inference) y endpoints compatibles (tag endpoints_compatible). El script de evaluacion usa verl-agent y requiere definir VERL_ROOT, DATA_DIR y OUTPUT_DIR.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dominio / tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| X-Tree-WebShop-RLVR-7B | 7.615.616.512 | no disponible | Agente WebShop (SFT + RLVR/GRPO) | Apache 2.0 | Hugging Face (36 descargas, 0 likes) |
-| Qwen/Qwen2.5-7B-Instruct | 7.615.616.512 | no disponible en esta ficha | Modelo generalista de instrucciones | Apache 2.0 | Hugging Face |
-| Otros agentes WebShop de 7B | no disponible | no disponible | Agentes WebShop | no disponible | no disponible |
+| X-Tree-WebShop-RLVR-7B | 7,6 B | no disponible | Agente WebShop, RLVR con GRPO | apache-2.0 | Hugging Face (sitao) |
+| Qwen/Qwen2.5-7B-Instruct | 7,6 B | no disponible en la informacion | Modelo base Instruct generalista | no disponible en la informacion | Hugging Face |
+| Otros agentes WebShop de tamano similar | no disponible | no disponible | Agentes de compra simulada | no disponible | no disponible |
 
-La comparativa directa con otros agentes WebShop de 7B no está disponible en la información proporcionada. El modelo base Qwen2.5-7B-Instruct comparte arquitectura y número de parámetros, pero carece del ajuste específico para WebShop y del bonus X-Tree.
+El modelo base Qwen2.5-7B-Instruct es la referencia directa mas comparable: comparte parametros y arquitectura, mientras que X-Tree-WebShop-RLVR-7B anade SFT sobre 500 trayectorias y 150 pasos de GRPO con bonus por nodo. No se dispone de otros modelos comparables en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de Qwen2.5-7B-Instruct hereda los del modelo base.
-- Riesgo de alucinación: no evaluado en la model card; en tareas de agente el riesgo se manifiesta como acciones inválidas o selección de productos inexistentes.
-- Limitaciones de contexto o idioma: el modelo está etiquetado solo para inglés; la longitud de contexto no se especifica.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft; no se indican restricciones adicionales.
-- Caveats para producción: el modelo está especializado en WebShop y no se ha validado en otros entornos; el número de descargas (36) y likes (0) sugiere un uso muy limitado; el rendimiento en benchmarks no está publicado; la evaluación se limita a 512 episodios de test por ejecución.
+- Sesgos: al derivar de Qwen2.5-7B-Instruct, hereda los sesgos del modelo base, que no estan documentados en la informacion disponible.
+- Riesgo de alucinacion: no cuantificado en la informacion; se trata de un agente que opera en entornos simulados, por lo que no debe desplegarse en sistemas reales de compra sin validacion adicional.
+- Limitaciones de contexto y idioma: solo se declara ingles; la longitud de contexto no esta disponible en los metadatos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen2.5-7B-Instruct, no incluida en esta ficha.
+- Caveat de produccion: el modelo ha sido entrenado y evaluado exclusivamente en WebShop, con horizonte maximo de 15 acciones; no hay evidencia de transferencia a otros dominios.
+- Entrenamiento con 500 trayectorias de SFT y 150 pasos de GRPO: el volumen de datos y pasos es modesto, lo que puede limitar la robustez fuera del benchmark.
+- Advertencia sobre etiquetas: la model card no detalla el formato de prompt para WebShop; es necesario consultar el codigo (`webshop/scripts/`) para reproducir el formato de entrada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sitao/X-Tree-WebShop-RLVR-7B
 - Paper (arXiv): https://arxiv.org/abs/2609.32993
-- Código: https://github.com/sitaocheng/X-Tree
-- Project page: https://sitaocheng.github.io/xtree/
 - Hugging Face paper page: https://huggingface.co/papers/2609.32993
+- Repositorio de codigo (GitHub): https://github.com/sitaocheng/X-Tree
+- Project page: https://sitaocheng.github.io/xtree/
 - Dataset X-Tree: https://huggingface.co/datasets/sitao/X-Tree
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

@@ -2,98 +2,100 @@
 
 ## Resumen
 
-clairic-flash-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de lenguaje Cloudflare/clairic-flash sobre aceleradores Tenstorrent Blackhole, en concreto en una unica tarjeta P150 o en configuraciones multi-chip p300 y p300x2 de QuietBox 2. No se trata de un modelo entrenado desde cero, sino de un adaptador de inferencia que incluye manifiesto, scripts y pesos cuantizados en formato bfp8-packed (11,44 GB) cargados desde Xylolabs/clairic-flash-Tenstorrent-Tensix.
+Clairic-flash-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo Cloudflare/clairic-flash sobre hardware Tenstorrent Blackhole, concretamente en una unica chip P150 (o escalando hasta cuatro chips p300c en una QuietBox 2). No es un modelo nuevo, sino un artefacto de integracion: combina scripts de instalacion, un manifiesto y pesos preempaquetados en formato bfp8 (empaquetado, 11,44 GB) para lanzar un servidor HTTP compatible con la API de OpenAI mediante ttnn 0.83.0, tensix-runner y tensix-kernels.
 
-El paquete se apoya en los proyectos tensix-runner y tensix-kernels de Xylolabs sobre ttnn 0.83.0, y expone un servidor HTTP compatible con la API de OpenAI gestionado mediante tt-model-manager. La propuesta resulta relevante porque traslada un modelo base con licencia Apache 2.0 a hardware alternativo a GPU, con cifras de rendimiento medidas en QuietBox 2: hasta 101,97 tokens por segundo en generacion y 98,9 ms de tiempo hasta el primer token en la configuracion de cuatro chips.
+El objetivo es llevar la inferencia de un modelo de generacion de texto de la familia clairic-flash a aceleradores de Tenstorrent sin requerir una GPU convencional, con un flujo gestionado por tt-model-manager (pull, serve, check, stop). El modelo soporta modo de razonamiento opcional activable con la clave `enable_thinking` en `chat_template_kwargs` y tool calling, segun el propio README.
 
-El modelo base Cloudflare/clairic-flash no publica en esta ficha datos de parametros, contexto nativo ni corpus de entrenamiento; la informacion disponible se centra en el empaquetado para Tenstorrent, la cuantizacion bfp8 y el rendimiento en Blackhole.
+Es relevante en el contexto actual de busqueda de alternativas a NVIDIA para inferencia de IA open source: demuestra un camino reproducible (Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0) para servir modelos en Blackhole con metricas publicadas de TTFT, throughput y consumo energetico. La informacion disponible no incluye la arquitectura, el numero de parametros ni la longitud de contexto del modelo base mas alla del limite operativo del servidor (max_model_len = 4224).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Cloudflare/clairic-flash; inferencia sobre Tenstorrent Blackhole/Tensix con ttnn 0.83.0) |
+| Arquitectura | no disponible (hereda la de Cloudflare/clairic-flash) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4.224 tokens como maximo configurado en el servidor (max_model_len = 4224) |
-| Tipos de cuantizacion | bfp8-packed (formato bfp8 de Tenstorrent); pesos empaquetados de 11,44 GB |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4224 tokens (max_model_len del servidor); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | bfp8 empaquetado (bfp8-packed) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (scripts, manifiesto y pesos heredados de Cloudflare/clairic-flash) |
-| Formato de pesos | bfp8-packed, cargados desde Xylolabs/clairic-flash-Tenstorrent-Tensix (revision 97da6934864f) |
+| Licencia | Apache-2.0 (scripts y manifiesto); pesos segun Cloudflare/clairic-flash, Apache-2.0 |
+| Formato de pesos | bfp8-packed (11,44 GB), publicado en Xylolabs/clairic-flash-Tenstorrent-Tensix (revision 97da6934864f) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo base Cloudflare/clairic-flash ni su proceso de entrenamiento, numero de tokens, composicion del dataset o uso de RLHF/DPO. Lo que si se documenta es la capa de despliegue: los pesos se cuantizan a bfp8-packed y se ejecutan mediante tensix-runner y tensix-kernels (commits fijados en install.sh) sobre ttnn 0.83.0, con un servidor HTTP compatible con OpenAI.
+La informacion disponible no describe la arquitectura interna ni el proceso de entrenamiento de clairic-flash-tt-model. Se trata de un bundle de despliegue: el modelo base es Cloudflare/clairic-flash y este repositorio proporciona la integracion para ejecutarlo sobre Tenstorrent Blackhole con el runtime ttnn 0.83.0, los kernels de Xylolabs (tensix-kernels, con commits fijados en install.sh) y el runner tensix-runner.
 
-El paquete incorpora un instalador que aprovisiona SFPI 7.96.0 en el entorno virtual del bundle si es necesario, y requiere Linux x86_64, una tarjeta Blackhole P150 y TT-KMD 2.11 o superior. La primera ejecucion compila los kernels TT-NN por longitud de prompt en el directorio .tt-cache, lo que introduce una latencia inicial que despues no se repite.
+Los pesos se cargan desde Xylolabs/clairic-flash-Tenstorrent-Tensix en formato bfp8-packed (11,44 GB). El servidor expone una interfaz HTTP compatible con OpenAI y soporta tool calling. El modo de razonamiento (thinking) esta desactivado por defecto y se activa por peticion mediante `"chat_template_kwargs": {"enable_thinking": true}`. El registro de cambios del 27 de diciembre de 2026 indica que los resultados de herramientas se devuelven en el formato propio del modelo, se mantienen las etiquetas de herramienta en las respuestas y se emiten errores claros para peticiones invalidas.
 
 ## Capacidades
 
-- Generacion de texto en modo autoregresivo mediante un endpoint HTTP compatible con OpenAI.
-- Soporte de tool calling: el bundle incluye una comprobacion especifica (tt-model check --tools) para verificar el funcionamiento de llamadas a herramientas.
-- Ejecucion local en aceleradores Tenstorrent Blackhole (P150, p300 y p300x2), sin GPU tradicional.
-- Servicio gestionado con tt-model-manager: descarga, arranque, comprobacion y parada del modelo con comandos dedicados (pull, serve, check, stop).
-- Contexto de hasta 4.224 tokens por peticion, con un unico flujo simultaneo.
-- Capacidades multilingues, vision, audio, razonamiento extendido o modo think: no disponibles en la informacion proporcionada.
+- Generacion de texto en ingles y otros idiomas no especificados (idiomas no disponibles).
+- Razonamiento opcional mediante modo thinking activable por peticion.
+- Tool calling / function calling, verificado mediante `tt-model check --tools`.
+- Servidor HTTP compatible con la API de OpenAI, integrable con clientes existentes.
+- Ejecucion sobre aceleradores Tenstorrent Blackhole (1 chip P150, o 2 y 4 chips p300/p300c).
+- Gestion del ciclo de vida del modelo mediante TT-Model Manager (pull, serve, check, stop).
+- No se documentan capacidades de vision, audio ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado en hardware Tenstorrent: un equipo que disponga de una P150 o una QuietBox 2 puede levantar un endpoint compatible con OpenAI en minutos con tt-model serve y validar prompts y tool calling antes de invertir en GPU.
-- Sustitucion de GPU en inferencia de baja concurrencia: con max_num_seqs = 1 y una ventana de 4.224 tokens, el modelo encaja en tareas internas de un solo usuario, como asistentes de documentacion o generacion de borradores.
-- Evaluacion comparativa de cuantizacion: al cargar pesos bfp8-packed y publicar metricas de divergencia KL y precision de respuesta en el repositorio de pesos, sirve para medir la perdida de calidad frente al modelo base.
-- Demostraciones y entornos de investigacion: el servidor HTTP compatible con OpenAI permite conectar clientes existentes sin escribir adaptadores, util en laboratorios que ya usan la API de OpenAI.
-- Automatizacion de tareas con herramientas: la comprobacion de tool calling habilita flujos de tipo agente simple en los que el modelo decide llamar a una funcion y devolver el resultado.
-- Benchmarking de TT-NN: las metricas de TTFT, pp, tg y J/tok por perfil (p150, p300, p300x2) permiten comparar configuraciones de chips y ajustar el escalado de forma empirica.
-- Servicio de generacion en entornos con requisitos termicos o de consumo: las mediciones se realizan con un TDP de 180 W por Blackhole p300c, lo que interesa en despliegues con restricciones energeticas.
+- Servicio de inferencia local en hardware Tenstorrent: desplegar un endpoint compatible con OpenAI sobre una QuietBox 2 con cuatro Blackhole p300c, con 101,97 tokens/s de generacion agregada y 5.178,3 tokens/s de prefill (perfil p300x2, ISL 512 / OSL 128).
+- Evaluacion comparativa de eficiencia energetica: medir joules por token (1,637 J/tok en P150, 2,273 J/tok en p300x2) para estudiar alternativas de silicio frente a GPU.
+- Integracion en pipelines de herramientas (tool calling) en entornos de desarrollo que ya consumen la API de OpenAI y solo necesitan cambiar la URL base del servidor.
+- Experimentacion con modos de razonamiento bajo demanda: activar `enable_thinking` solo en peticiones que lo requieran para mantener el rendimiento por defecto.
+- Investigacion en compilacion y despliegue de kernels TT-NN: el bundle fija versiones de ttnn, tensix-runner y tensix-kernels, lo que permite reproducir resultados de forma determinista.
+- Automatizacion del provisionado de modelos mediante agentes de codigo: el README incluye un prompt para que un agente ejecute el despliegue y la verificacion (`tt-model check`).
+- Evaluacion de calidad del modelo base en hardware alternativo: consultar las metricas de divergencia KL y precision de respuestas publicadas en el repositorio de pesos Tensix.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Si se publican metricas de rendimiento del servidor sobre QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0) para un prompt de entrada de 512 tokens y 128 tokens de salida con un usuario:
-
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Vatios | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 183,8 | 2.786,3 | 45,31 | 74,6 | 1,637 | 1 chip bfp8-packed (d4096: 44,41) |
-| p300 | 512 | 128 | 1 | 128,5 | 3.985,2 | 68,81 | 138,8 | 1,907 | 2 chips bfp8-packed (d4096: 66,67) |
-| p300x2 | 512 | 128 | 1 | 98,9 | 5.178,3 | 101,97 | 247,9 | 2,273 | 4 chips bfp8-packed (d4096: 100,40) |
+| p150 | 512 | 128 | 1 | 183,8 | 2.786,3 | 45,31 | 74,6 | 1,637 | 1 chip, bfp8-packed (d4096: 44,41) |
+| p300 | 512 | 128 | 1 | 128,5 | 3.985,2 | 68,81 | 138,8 | 1,907 | 2 chips, bfp8-packed (d4096: 66,67) |
+| p300x2 | 512 | 128 | 1 | 98,9 | 5.178,3 | 101,97 | 247,9 | 2,273 | 4 chips, bfp8-packed (d4096: 100,40) |
 
-Las metricas de divergencia KL y de precision de respuesta (answer-check accuracy) se remiten al repositorio Xylolabs/clairic-flash-Tenstorrent-Tensix.
+Mediciones realizadas en una QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Acelerador: tarjeta Tenstorrent Blackhole P150 como minimo; configuraciones documentadas con p300 (2 chips) y p300x2 (4 chips) en QuietBox 2, con 180 W TDP por p300c.
-- Memoria: los pesos bfp8-packed ocupan 11,44 GB; no se publica la VRAM ni la memoria HBM recomendada mas alla de ese dato.
-- Entorno: Linux x86_64, TT-KMD 2.11 o superior, ttnn 0.83.0 y tt-model-manager (tt-model).
-- Compilacion de kernels: la primera ejecucion compila kernels TT-NN por longitud de prompt en .tt-cache.
-- Despliegue: servidor HTTP compatible con OpenAI empaquetado en el bundle, gestionado con tt-model pull/serve/check/stop; no se mencionan otras opciones como vLLM en GPU, llama.cpp, Ollama o TGI.
-- Rendimiento estimado: entre 45,31 y 101,97 tokens por segundo de generacion segun el numero de chips, con TTFT de 183,8 ms (p150), 128,5 ms (p300) y 98,9 ms (p300x2) para ISL 512/OSL 128 y un unico usuario.
+- Un unico chip Tenstorrent Blackhole P150 para el perfil p150 (74,6 W medidos en la carga de referencia); dos chips p300 o cuatro chips p300c en una QuietBox 2 para los perfiles superiores.
+- Memoria de peso en bfp8-packed: 11,44 GB, por lo que la capacidad de memoria del chip debe cubrir esa huella.
+- Requisitos de software: Linux x86_64, TT-KMD >= 2.11 y tt-model-manager; SFPI 7.96.0 se instala automaticamente en el entorno virtual del bundle si es necesario.
+- No es compatible con GPU convencionales (NVIDIA/AMD): la ejecucion depende del stack ttnn 0.83.0 y de los kernels de Tenstorrent.
+- Despliegue: TT-Model Manager (`tt-model pull`, `tt-model serve --port 20000`), con servidor HTTP compatible con OpenAI.
+- Limitaciones de servicio: `max_num_seqs = 1` (una peticion simultanea) y `max_model_len = 4224`.
+- Latencia y throughput: TTFT desde 98,9 ms (p300x2) hasta 183,8 ms (p150); generacion de 45,31 a 101,97 tok/s; prefill de 2.786,3 a 5.178,3 tok/s para ISL 512.
+- La primera ejecucion compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que anade latencia inicial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Hardware objetivo | Formato de pesos | Contexto operativo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clairic-flash-tt-model (Xylolabs) | no disponible | 4.224 tokens (limite del servidor) | 45,31 a 101,97 tok/s en Blackhole P150/p300/p300x2 | Apache 2.0 | Hugging Face y bundle tt-model |
-| Cloudflare/clairic-flash | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Xylolabs/clairic-flash-Tenstorrent-Tensix | no disponible | no disponible | metricas KL y answer-check en su model card | Apache 2.0 | Hugging Face |
+| Xylolabs/clairic-flash-tt-model | Tenstorrent Blackhole P150 / p300 / p300c | bfp8-packed (11,44 GB) | 4224 tokens | Apache-2.0 | Hugging Face, via tt-model-manager |
+| Cloudflare/clairic-flash | no disponible (modelo base) | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Xylolabs/clairic-flash-Tenstorrent-Tensix | Tenstorrent Blackhole | bfp8-packed | no disponible | Apache-2.0 (pesos del modelo base) | Hugging Face |
 
-No disponible la comparacion con modelos de terceros de la misma categoria, porque la informacion proporcionada no incluye alternativas comparables en cuanto a parametros o tarea.
+No se dispone de datos sobre modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El servidor soporta una sola peticion simultanea (max_num_seqs = 1), por lo que no es adecuado para cargas con concurrencia.
-- La longitud maxima por peticion esta fijada en 4.224 tokens.
-- La primera ejecucion es lenta porque compila kernels TT-NN por longitud de prompt en .tt-cache.
-- La dependencia de hardware es estricta: Linux x86_64, Blackhole P150 y TT-KMD 2.11 o superior.
-- No se publican datos sobre sesgos, riesgo de alucinacion, idiomas soportados ni evaluaciones de calidad del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero es obligatorio conservar los avisos de licencia (LICENSE, NOTICE) de los scripts y del manifiesto.
-- Es un proyecto comunitario independiente, no afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- El modelo no registra descargas ni valoraciones al publicarse (0 descargas, 0 likes), lo que indica un nivel de validacion externa muy bajo.
+- Servidor monorreplicado: `max_num_seqs = 1` impide atender peticiones concurrentes, lo que limita su uso en produccion con trafico elevado.
+- Ventana operativa reducida: `max_model_len = 4224` tokens, muy por debajo de los modelos de contexto extendido actuales.
+- La primera peticion por longitud de prompt provoca compilacion de kernels TT-NN en `.tt-cache`, con latencia adicional.
+- Dependencia fuerte de versiones exactas (ttnn 0.83.0, commits fijados de tensix-runner y tensix-kernels, TT-KMD >= 2.11, SFPI 7.96.0): cualquier desviacion puede romper el despliegue.
+- Requiere hardware Tenstorrent Blackhole especifico; no se puede ejecutar en GPU de consumo.
+- No hay informacion sobre sesgos, idiomas soportados ni calidad del modelo base en esta ficha; el riesgo de alucinacion no esta cuantificado en la informacion disponible.
+- Licencia Apache-2.0 en scripts y manifiesto, y Apache-2.0 en los pesos segun la model card del modelo base; no obstante, conviene revisar los avisos (NOTICE) y terminos de Tenstorrent para el uso de marcas y software asociado.
+- Proyecto comunitario independiente: no esta afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El paquete no anade capacidades nuevas al modelo base: las limitaciones del modelo Cloudflare/clairic-flash (no documentadas aqui) se heredan integramente.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/Xylolabs/clairic-flash-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/clairic-flash-tt-model
 - Modelo base: https://huggingface.co/Cloudflare/clairic-flash
-- Pesos: https://huggingface.co/Xylolabs/clairic-flash-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Pesos en formato Tensix: https://huggingface.co/Xylolabs/clairic-flash-Tenstorrent-Tensix
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq (activos e imagenes): https://github.com/XylolabsInc/tensix-bfp-gptq
+- TT-Model Manager: https://github.com/tenstorrent/tt-model-manager

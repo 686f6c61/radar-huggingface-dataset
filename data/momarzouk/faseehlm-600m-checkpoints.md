@@ -2,86 +2,94 @@
 
 ## Resumen
 
-FaseehLM-600M-Checkpoints es un repositorio de Hugging Face publicado por el usuario MoMarzouk que contiene puntos de control intermedios del entrenamiento de un modelo de lenguaje denominado FaseehLM-600M (experimento `faseehlm_600m_v1`). El nombre indica un modelo de aproximadamente 600 millones de parametros, aunque la model card no detalla arquitectura ni configuracion. El repositorio no es un modelo final: aloja checkpoints parciales de un entrenamiento en curso.
+FaseehLM-600M es un modelo de lenguaje en desarrollo publicado por el usuario MoMarzouk en Hugging Face bajo el identificador `MoMarzouk/FaseehLM-600M-Checkpoints`. El repositorio no contiene un modelo final, sino una coleccion de checkpoints intermedios del entrenamiento de un modelo de aproximadamente 600 millones de parametros, segun indica su nombre, dentro del experimento `faseehlm_600m_v1`.
 
-El estado del entrenamiento registrado en la model card es muy temprano: paso 174 de 76.294 (0,23 % del total previsto) y 0,091 mil millones de tokens procesados de un objetivo de 40.000 millones. La mejor perdida de validacion es `inf`, lo que indica que aun no se ha registrado una evaluacion valida o que el entrenamiento no ha alcanzado una fase util. El repositorio ocupa 7,2 GB, coherente con multiples checkpoints de un modelo de ese tamano en formato de precision habitual.
+Segun la model card, el entrenamiento se encuentra en el paso 5.685 de un total previsto de 76.294, lo que equivale al 7,45% del plan. El objetivo declarado es entrenar sobre 40.000 millones de tokens, de los cuales se han procesado hasta ahora 2.977 millones, con una mejor perdida de validacion de 3,5795. El repositorio ocupa 263,1 GB, un tamano coherente con almacenar multiples checkpoints completos.
 
-Su relevancia actual es limitada para uso en produccion: no es un modelo entrenado, no tiene licencia declarada, no especifica idiomas ni arquitectura, y no se ha publicado ninguna evaluacion de capacidades. Resulta de interes unicamente como registro del proceso de entrenamiento o para quien quiera seguir su evolucion.
+El modelo no ha sido evaluado en benchmarks, no tiene ficha de pipeline asignada, no declara licencia ni idiomas, y no cuenta con descargas ni likes en el momento de redactar esta ficha. Su interes es acotado: sirve como referencia para quien quiera seguir un entrenamiento en curso o retomar checkpoints, pero no constituye un artefacto listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer de ~600M) |
-| Parametros totales | no disponible (aproximadamente 600M segun el nombre) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (sin descripcion en la model card; el nombre sugiere un transformer de 600M de parametros) |
+| Parametros totales | aproximadamente 600M (segun el nombre del modelo; cifra no confirmada en la ficha) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 7,2 GB de checkpoints; formato concreto no indicado) |
+| Formato de pesos | no disponible (el repositorio almacena checkpoints de entrenamiento, sin detalle del formato de serializacion) |
+| Estado del entrenamiento | paso 5.685 de 76.294 (7,45%); 2,977B de 40B tokens vistos |
+| Mejor perdida de validacion | 3,5795 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo. El unico dato tecnico es el identificador del experimento (`faseehlm_600m_v1`), que apunta a un modelo de unos 600 millones de parametros, y el estado del entrenamiento: 174 pasos completados sobre 76.294 planificados, con 0,091B de tokens vistos de un objetivo de 40B.
+La model card no describe la arquitectura: no indica si es un transformer denso, MoE o un modelo hibrido, ni detalla la composicion del dataset, el numero de capas, la dimension del estado oculto o la longitud de secuencia de entrenamiento. El unico dato estructural disponible proviene del nombre del modelo, que apunta a una escala de 600 millones de parametros, coherente con modelos de tipo transformer pequeno-mediano.
 
-No se indica la composicion del dataset, si hay fases de ajuste (RLHF, DPO u otras), ni innovaciones tecnicas como attention lineal, decodificacion especulativa o arquitecturas hibridas. La mejor perdida de validacion (`inf`) sugiere que el proceso de evaluacion aun no produce valores utiles.
+El estado del entrenamiento si esta documentado con precision: el experimento `faseehlm_600m_v1` ha consumido 2.977 millones de los 40.000 millones de tokens previstos tras 5.685 pasos de 76.294, con una mejor perdida de validacion de 3,5795 registrada el 25 de diciembre de 2026. No hay informacion sobre el regimen de preentrenamiento (tokens por parametro, regimen de aprendizaje, tipo de tokenizador), sobre tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto: no verificable; el modelo no ha completado ni el 1 % de su entrenamiento previsto y no hay evaluaciones publicadas.
-- Razonamiento, codigo, matematicas o vision: no disponible.
-- Soporte de tool calling o function calling: no disponible.
+- Generacion de texto: no hay evidencia publicada de calidad; con un 7,45% del entrenamiento completado y una perdida de validacion de 3,5795, la generacion probablemente sea incoherente en la mayoria de las tareas.
+- Razonamiento, matematicas y codigo: no disponible; no se han publicado evaluaciones.
+- Tool calling o function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; la model card no declara idiomas.
-- Modos especiales (thinking mode, audio, vision): no disponible.
+- Capacidades multilingues: no disponible; no se declaran idiomas.
+- Modo de razonamiento extendido, vision o audio: no disponible.
+- Trazabilidad del entrenamiento: dispone de checkpoints intermedios con metadatos de paso, tokens consumidos y perdida de validacion.
 
 ## Casos de uso
 
-- Seguimiento de experimentos de entrenamiento: el repositorio permite observar la evolucion de un modelo de 600M paso a paso, verificando la curva de perdida y el consumo de tokens; es el unico uso directamente respaldado por los datos.
-- Investigacion sobre reintentos y reanudacion: los checkpoints intermedios pueden servir para probar estrategias de reanudacion de entrenamiento o comparar estados a distintos pasos.
-- Pruebas de carga y dimensionamiento de infraestructura: el tamano de los archivos (7,2 GB) permite estimar requisitos de almacenamiento y de transferencia para modelos de esta escala.
-- Educacion sobre pipelines de entrenamiento: util como ejemplo practico de como se estructura un repositorio de checkpoints y que metadatos conviene registrar (paso, tokens vistos, perdida de validacion).
-- Experimentos de cuantizacion temprana: si los checkpoints estan en un formato legible, se podrian hacer pruebas preliminares de conversion a GGUF, aunque el modelo resultante no seria funcional por falta de entrenamiento.
-- Evaluacion de riesgos de publicacion: sirve como caso para discutir buenas practicas al subir checkpoints sin licencia declarada ni evaluaciones.
-
-No se recomienda ningun uso en produccion, atencion al cliente, generacion de codigo o tareas de razonamiento mientras no exista un modelo entrenado y evaluado.
+- Seguimiento de curvas de entrenamiento: analizar la evolucion de la perdida de validacion entre checkpoints (3,5795 en el paso 5.685) para diagnosticar inestabilidad o sobreajuste temprano en un experimento propio.
+- Reanudacion de entrenamientos: los checkpoints permiten retomar el entrenamiento de 600M en otro hardware o con un regimen de aprendizaje ajustado, ya que se conserva el estado en el paso 5.685.
+- Docencia e investigacion sobre preentrenamiento: material practico para estudiar como evoluciona un modelo pequeno entre el 0% y el 7,45% del presupuesto de tokens.
+- Experimentos comparativos de optimizacion: usar checkpoints intermedios como linea base para medir el impacto de cambios en el tokenizador, el dataset o el optimizador.
+- Pruebas de infraestructura de inferencia: validar pipelines con un modelo de 600M antes de escalar a modelos de mayor tamano, aunque la calidad del texto generado no sea util.
+- Almacenamiento y gestion de artefactos: el repositorio de 263 GB sirve como caso de estudio para estrategias de versionado y retencion de checkpoints en el hub.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K u otras evaluaciones para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable, ya que no hay pesos entrenados ni formato declarado. Como referencia general, un transformer denso de 600M en precision fp16 ocuparia del orden de 1,2 GB solo en pesos.
-- GPU recomendadas: no disponibles por ausencia de datos de arquitectura y despliegue.
-- Viabilidad en GPU de consumo: teoricamente posible para un modelo de 600M en fp16, pero no verificable con la informacion actual.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; la model card no confirma el formato de pesos ni la compatibilidad con estos motores.
-- Latencia y throughput estimados: no disponibles; el modelo no esta entrenado y no se han medido prestaciones.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en bf16 para 600M de parametros, y alrededor de 0,6 GB en cuantizacion de 8 bits; estas cifras son estimaciones por tamano y no provienen de la model card, que no proporciona datos de cuantizacion.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para inferencia en precision media; para entrenamiento continuado haria falta una GPU como minimo de 24-40 GB (A100, L40S, RTX 4090) segun el regimen de activaciones y longitud de secuencia, que no se especifican.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 4 GB o mas, incluida una GTX 1650 o RTX 3060, segun el calculo de 1,2 GB en bf16.
+- Opciones de despliegue: no disponibles en la informacion; no se confirma la existencia de pesos en GGUF, safetensors o formatos compatibles con llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput estimados: no disponible.
+- Almacenamiento: el repositorio requiere 263,1 GB por la cantidad de checkpoints almacenados, lo que es relevante si se pretende clonar completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FaseehLM-600M-Checkpoints | ~600M (segun nombre) | no disponible | ninguno; perdida val `inf` | no disponible | repo de checkpoints |
-| Qwen2.5-0.5B | ~500M | 32.768 tokens | amplia bateria de benchmarks publicada | Apache 2.0 | modelo final en HF |
-| Llama-3.2-1B | ~1.200M | 128.000 tokens | amplia bateria de benchmarks publicada | licencia de comunidad de Llama | modelo final en HF |
-| SmolLM2-360M | ~360M | 8.192 tokens | benchmarks publicados | Apache 2.0 | modelo final en HF |
+La ausencia de datos de arquitectura, licencia, contexto y benchmarks impide una comparativa tecnica fiable. A modo orientativo, se mencionan modelos de escala parecida, pero sin datos de FaseehLM para contrastar:
 
-La comparativa es informativa: los modelos alternativos son modelos finales y entrenados, mientras que este repositorio solo contiene checkpoints de un entrenamiento que lleva el 0,23 % de los pasos previstos. Los datos de contexto y rendimiento de las alternativas corresponden a sus model cards publicas y no a la informacion proporcionada en esta ficha.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| FaseehLM-600M | aproximadamente 600M | no disponible | no disponible | entrenamiento al 7,45% |
+| Qwen2.5-0.5B | 0,5B | 32K | Apache 2.0 | finalizado y publicado |
+| SmolLM2-360M | 360M | 8K | Apache 2.0 | finalizado y publicado |
+| Qwen2.5-1.5B | 1,5B | 32K | Apache 2.0 | finalizado y publicado |
+
+Cualquier comparacion de rendimiento con los modelos citados seria especulativa, ya que FaseehLM-600M no ha completado su entrenamiento ni dispone de evaluaciones publicadas.
 
 ## Limitaciones y advertencias
 
-- El modelo no esta entrenado: 0,091B tokens vistos de un objetivo de 40B y 174 pasos de 76.294. Cualquier generacion que produzca sera de baja calidad o incoherente.
-- La mejor perdida de validacion es `inf`, lo que sugiere que no existe una evaluacion valida registrada durante el entrenamiento.
-- No hay licencia declarada: el uso comercial o la redistribucion no estan autorizados de forma explicita.
-- No se declaran idiomas, arquitectura, tokenizador ni longitud de contexto; estimarlos a partir del nombre del modelo es especulativo.
-- Sesgos conocidos: no disponibles, aunque un modelo no entrenado no presenta sesgos evaluables de forma util.
-- Riesgo de alucinacion: irrelevante en el estado actual, porque el modelo no produce texto fiable.
-- No hay pruebas de integracion con motores de inferencia, lo que impide confirmar si los checkpoints son directamente cargables.
-- Para produccion: no usar. Tratarlo como un artefacto de entrenamiento, no como un modelo servible.
+- Estado incompleto: solo el 7,45% del presupuesto de entrenamiento ha sido consumido (2.977B de 40B tokens); el modelo no debe usarse para generacion en produccion.
+- Perdida de validacion elevada: 3,5795 indica un modelo lejos de converger, con alta probabilidad de texto incoherente o repetitivo.
+- Riesgo de alucinacion: no cuantificado, pero probablemente alto dado el estado del entrenamiento.
+- Licencia: no disponible; no se puede asumir uso comercial ni redistribucion sin autorizacion expresa del autor.
+- Idiomas: no declarados; no hay garantias sobre el soporte de castellano ni de ningun otro idioma.
+- Contexto y tokenizador: no documentados, lo que impide planificar cargas de inferencia con seguridad.
+- Tamano del repositorio: 263,1 GB es un consumo considerable de disco y ancho de banda para descargar checkpoints intermedios.
+- Sesgos: no evaluados; el dataset de entrenamiento no se describe.
+- Pipeline: no asignado en Hugging Face, por lo que la carga automatica del modelo puede no funcionar sin especificar configuracion manual.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MoMarzouk/FaseehLM-600M-Checkpoints
-- No se han encontrado otros enlaces (paper, repositorio, demo) en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/MoMarzouk/FaseehLM-600M-Checkpoints
+- Paper: no disponible
+- Blog o anuncio del autor: no disponible
+- Repositorio de codigo: no disponible
+- Demo: no disponible

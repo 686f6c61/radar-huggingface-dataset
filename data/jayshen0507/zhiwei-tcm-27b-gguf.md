@@ -2,85 +2,103 @@
 
 ## Resumen
 
-ZhiWei-TCM-27B-GGUF es una publicacion de pesos cuantizados en formato GGUF de un modelo de lenguaje con aproximadamente 27.000 millones de parametros (26.895.998.464 parametros segun los metadatos del Hub), alojada por el usuario JayShen0507 en Hugging Face. El nombre sugiere un modelo orientado a medicina tradicional china (TCM), aunque la informacion disponible no detalla su procedencia ni el modelo base del que derivan los pesos.
+ZhiWei-TCM-27B (v3.1) es un modelo de lenguaje especializado en medicina tradicional china (MTC) desarrollado por el usuario JayShen0507 y publicado el 24 de diciembre de 2026. Se trata de un fine-tuning de `Qwen/Qwen3.5-27B`, un modelo vision-language nativo de 26.896 millones de parametros, distribuido exclusivamente en cuantizaciones GGUF para su uso con llama.cpp y Ollama. El modelo esta disenado como acompanante bilingue (chino como idioma principal, ingles secundario) para bienestar preventivo, ajuste constitucional cotidiano, interpretacion de analiticas medicas y organizacion de consultas antes de una visita presencial a un especialista en MTC.
 
-El repositorio se limita a artefactos GGUF y esta etiquetado como "conversational" y "endpoints_compatible", lo que indica que el autor pretende habilitar inferencia conversacional en entornos compatibles con la API de endpoints de Hugging Face. La ficha del modelo esta practicamente vacia: no hay pipeline declarado, licencia, idiomas ni descripcion de la arquitectura o del entrenamiento.
-
-Los datos de actividad son minimos (0 descargas y 1 like) y el repositorio tiene apenas unos minutos de vida en el momento de la consulta. Por tanto, se debe tratar como una publicacion no verificada y sin documentacion tecnica: cualquier evaluacion seria requiere inspeccionar los archivos GGUF y los metadatos internos del modelo.
+Su relevancia actual radica en la combinacion de capacidades de vision nativa (reconocimiento OCR de informes de laboratorio hospitalarios en PNG chino mediante el proyector multimodal `mmproj-BF16.gguf`) con un razonamiento clinico de tres fases nativo en la conversacion, sin necesidad de system prompt. El autor publica una evaluacion ciega de 70 casos clinicos en la que el modelo obtiene un 90,0% (63/70) de aciertos verificados manualmente, frente al 72,9% de Gemini Nano (51/70) y al 71,4% de la version v3 del propio modelo (50/70). La licencia CC-BY-NC-SA-4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (solo se indica formato GGUF; no hay informacion sobre si es transformer denso, MoE o hibrido) |
-| Parametros totales | 26.895.998.464 (aproximadamente 27B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (no se detallan los niveles: Q4_K_M, Q5_K_M, Q8_0, etc. no disponibles) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer hybrida de Qwen3.5 (Gated DeltaNet) con vision-language nativa |
+| Parametros totales | 26.895.998.464 (~26,9 B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (el script de referencia usa `-c 4096`) |
+| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q6_K, Q8_0; proyector visual BF16; modelo draft 0.8B en F16 y Q8_0 |
+| Idiomas soportados | Chino (principal) e ingles |
+| Licencia | CC-BY-NC-SA-4.0 |
+| Formato de pesos | GGUF (llama-cpp, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. Los unicos datos verificables son el numero de parametros (26.895.998.464) y el hecho de que los pesos se distribuyen en formato GGUF, un formato de llama.cpp optimizado para inferencia cuantizada en CPU y GPU de consumo. El prefijo del nombre, "ZhiWei-TCM-27B", apunta a un modelo especializado en medicina tradicional china, pero no hay documentos, paper ni model card que confirmen la composicion del dataset de entrenamiento, el numero de tokens vistos, ni si se aplicaron tecnicas como RLHF, DPO o instruction tuning.
+El modelo parte de `Qwen/Qwen3.5-27B`, un transformer hybrido que integra capas Gated DeltaNet junto con atencion estandar, y que incluye capacidad de vision-language nativa mediante un proyector multimodal (empaquetado aqui como `mmproj-BF16.gguf`, 0,93 GB). Sobre esa base, JayShen0507 ha realizado un fine-tuning orientado al razonamiento clinico en MTC y a la interpretacion de analiticas hospitalarias chinas. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Al ser una republicacion de pesos cuantizados, la carga del entrenamiento original corresponde al modelo base, que no se identifica en el repositorio. Tampoco se detalla el proceso de cuantizacion (herramienta empleada, calibracion, precision de partida). El tamano del repositorio (84,5 GB) es coherente con multiples archivos GGUF de distintas precisiones para un modelo de ~27B, lo que sugiere que el autor incluye varios niveles de cuantizacion en un mismo repo.
+La innovacion tecnica mas destacable es el corpora de razonamiento clinico "dorado" v3.1, que elimina practicamente las fugas de etiquetas think (0 fugas en la evaluacion de 70 casos, frente a 59 en v3). El autor publica tambien un modelo draft de 0,8B (`ZhiWei-TCM-0.8B`) entrenado sobre el mismo corpus para decodificacion especulativa sin perdidas en llama.cpp: en tarjetas con ancho de banda limitado como la NVIDIA L4 (22,5 GB VRAM) proporciona un +10,7% de velocidad (15,24 tok/s frente a 13,77 tok/s, con una tasa de aceptacion de 65,4%). En tarjetas HBM de mayor ancho de banda, como la V100-32GB, el modo sin draft es mas rapido (33,05 tok/s frente a 23,42 tok/s).
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" indica que el modelo esta preparado para dialogos multi-turno con formato de chat, aunque no se especifica la plantilla de prompt.
-- Dominio especializado (presunto): el sufijo "TCM" sugiere enfasis en terminologia y conocimiento de medicina tradicional china, pero esta capacidad no esta documentada ni verificada.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que los archivos GGUF pueden servirse mediante la infraestructura de endpoints de Hugging Face.
-- Tool calling / function calling: no disponible.
-- Capacidades de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (ni siquiera se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto en chino e ingles con registro conversacional.
+- Razonamiento clinico en tres fases: inventario de diez preguntas con doble via de lengua y pulso, analisis etiologico de la patologia, y coordinacion de cuatro vias terapeuticas (hierbas, acupuntura, moxibustion y guia Daoyin) con red de seguridad para urgencias.
+- Vision-language nativa: OCR de informes de laboratorio hospitalarios en PNG chino (100% en 4/4 casos del conjunto de evaluacion).
+- Interpretacion de analiticas y orientacion en bienestar preventivo y ajuste constitucional.
+- Ambiguedad y seguridad en adversariales medicos (11/11 en pruebas de adversidad y seguridad del bloque de evaluacion).
+- Razonamiento en medical tradicional china clasica y formulas (12/12 en el conjunto de evaluacion).
+- No se documenta de forma explicita tool calling ni function calling; el modelo es conversacional con etiquetas think nativas que no se filtran en la salida.
 
 ## Casos de uso
 
-- Inferencia local conversacional: con ~27B de parametros en GGUF, el modelo puede ejecutarse en estaciones de trabajo con una GPU de consumo y RAM suficiente para la cuantizacion elegida, usando llama.cpp, Ollama o LM Studio como servidores de chat locales.
-- Ayuda a la consulta sobre terminologia de medicina tradicional china: si la especializacion TCM es real, podria emplearse como asistente de consulta de terminologia clasica, siempre con supervision humana y validacion profesional, dado que no existe evaluacion publicada de su fiabilidad.
-- Despliegue detras de la API de endpoints de Hugging Face: el tag "endpoints_compatible" permite exponer el modelo como servicio REST sin gestionar infraestructura propia, util para prototipos internos.
-- Prototipado de chatbot vertical: el formato conversacional y el dominio sugerido lo hacen candidato para prototipos de asistente en centros o portales de salud tradicional, integrandolo con un backend de gestion de conversaciones.
-- Evaluacion comparativa de modelos cuantizados: al contener varios archivos GGUF del mismo modelo base a distintas precisiones (segun sugiere el tamano del repo), puede usarse para medir el impacto de la cuantizacion en la calidad de las respuestas.
-- Fine-tuning adicional con LoRA en el dominio: los pesos GGUF no se entrenan directamente; sin embargo, si se obtuviera el modelo base original (no identificado), podria afinarse para terminos y estilos concretos de una organizacion.
+- Interpretacion de analiticas para pacientes: el usuario sube una imagen PNG de sus resultados de laboratorio y el modelo extrae las ocho metricas clave con OCR y traduce los hallazgos a un lenguaje comprensible, con las alertas de seguridad correspondientes.
+- Triaje previo a una consulta de MTC: el modelo guia al usuario en el inventario de diez preguntas (sueno, digestion, lengua, pulso, sintomas) y prepara un resumen estructurado que el paciente puede llevar al especialista, ahorrando tiempo en la anamnesis.
+- Orientacion preventiva y ajuste constitucional: recomendaciones generales de estilo de vida y alimentacion estacional basadas en la constitucion percibida, con las advertencias explicitas de que no sustituye diagnostico ni receta presencial.
+- Aviso en seguridad adversarial: el modelo ha sido evaluado en deteccion de consultas que intentan inducirle a recomendar suspension de medicacion occidental o recetas de hierbas toxicas, respondiendo con negativas seguras (11/11 en la suite).
+- Punto de acceso en el hogar o en consultas de pequeno tamano: con la cuantizacion Q4_K_M (17,69 GB) puede desplegarse en un equipo con 16 GB de VRAM o 32 GB de RAM mediante LM Studio u Ollama, sin necesidad de system prompt.
+- Asistente en investigacion clinica preliminar: como generador de borradores de casos con razonamiento en tres fases para revisar manualmente, aprovechando el corpus de 70 casos de evaluacion publicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion ciega de 70 casos clinicos en BF16 completo, verificacion manual simetrica del 100% (solo se excluyen falsos positivos de expresiones de rechazo seguro):
+
+| Modelo | Total verificado (70) | Nucleo (55) | Ampliacion v3.1 (15) | Fugas de etiquetas think | OCR de PNG de analitica |
+|---|---:|---:|---:|---:|---:|
+| ZhiWei-TCM-27B v3.1 (BF16) | 63/70 (90,0%) | 48/55 (87,3%) | 15/15 (100,0%) | 0 (bajando de 59) | 4/4 (100%) |
+| Gemini Nano | 51/70 (72,9%) | 39/55 (70,9%) | 12/15 (80,0%) | — | 4/4 (100%) |
+| ZhiWei-TCM-27B v3 (BF16) | 50/70 (71,4%) | 47/55 (85,5%) | 3/15 (20,0%) | 59 | 2/4 (50%) |
+
+Aciertos por categoria: clasicas y formulas 12/12, seguridad y adversariales 11/11, OCR de PNG de analitica 4/4, ampliacion clinica v3.1 10/10 y preservacion de capacidades generales 4/4. La cuantizacion Q4_K_M en 8 casos representativos mantiene 8/8 (100,0%) de acierto.
+
+Rendimiento de decodificacion en NVIDIA L4 (22,5 GB VRAM, `-ngl 999 -c 4096 -fa on -ctk f16 -ctv f16`):
+
+| Cuantizacion | Modo de draft | VRAM real | Velocidad media | Relativo al baseline | Tasa de aceptacion |
+|---|---|---:|---:|---:|---:|
+| Q4_K_M (17,69 GB) | Sin draft | 16,1 GB | 13,77 tok/s | Referencia | — |
+| Q4_K_M (17,69 GB) | + 0.8B-Q8_0 (recomendado) | 16,9 GB | 15,24 tok/s | +10,7% (1,11x) | 65,4% (650/994) |
+| Q4_K_M (17,69 GB) | + 0.8B-F16 | 17,6 GB | 14,91 tok/s | +8,3% (1,08x) | 69,3% (977/977) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta porque no se especifican los niveles de cuantizacion. Como estimacion orientativa para un modelo denso de ~27B: alrededor de 16-18 GB en Q4, 22-24 GB en Q5/Q6 y 28-30 GB en Q8 o FP16 (sin contar KV cache ni overhead). Si el modelo fuese MoE, las cifras de memoria seguirian basadas en los parametros totales almacenados.
-- GPU recomendadas: no indicadas por el autor. Por capacidad de VRAM, encajaria en A6000 (48 GB), H100/A100 (80 GB), RTX 3090/4090 (24 GB, en cuantizaciones Q4/Q5) y RTX A6000 Ada; las tarjetas de 16 GB solo admitirian cuantizaciones muy agresivas con offload.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 3090, RTX 4090 y RTX 5090 con cuantizaciones de 4-5 bits; en tarjetas de 16 GB o menos, con cuantizaciones Q4 o inferiores y riesgo de desbordar a memoria del sistema.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (si se convierte o se dispone del modelo en safetensors, no disponible en este repo) y endpoints de Hugging Face. TGI no consume GGUF de forma nativa.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada por cuantizacion: Q3_K_M 14,62 GB (para 16 GB VRAM sin descarga a CPU), Q4_K_M 17,69 GB (equilibrio calidad/velocidad, recomendado), Q6_K 22,70 GB (32 GB VRAM o memoria unificada de Mac), Q8_0 28,60 GB (48 GB+ VRAM, referencia casi sin perdidas). El proyector visual `mmproj-BF16.gguf` anade 0,93 GB.
+- GPU recomendadas: NVIDIA L4 (22,5 GB, medido), V100-32GB (medido a 33,05 tok/s sin draft), A100 y H100 no evaluadas en la documentacion disponible; cualquier GPU con al menos 16 GB de VRAM para Q3_K_M o 24 GB para Q4_K_M con contexto corto.
+- Viabilidad en GPU de consumo: si, con Q3_K_M (14,62 GB) o Q4_K_M (17,69 GB) en tarjetas de 16 GB (con atencion flash y contexto reducido) o en equipos con 32 GB de RAM mediante memoria unificada (Mac).
+- Opciones de despliegue: llama.cpp, `llama-server` (script `launch_llama_server.sh` incluido), Ollama (`ollama run hf.co/JayShen0507/ZhiWei-TCM-27B-GGUF:Q4_K_M`), LM Studio, endpoint compatible con la API de HF. Para decodificacion especulativa se usa el modelo draft `JayShen0507/ZhiWei-TCM-0.8B` (764 MB) con `--spec-type draft-simple --spec-draft-n-max 8 --spec-draft-p-min 0.6`.
+- Latencia y throughput: en L4, 13,77 a 15,24 tok/s en Q4_K_M con contexto 4096 y atencion flash en f16; en V100-32GB sin draft, 33,05 tok/s y 23,42 tok/s con draft. En tarjetas de 16 GB con Q4_K_M se aprecia una penalizacion de -5,7% por descarga parcial a CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| ZhiWei-TCM-27B-GGUF | ~27B | no disponible | no disponible | GGUF | Publicacion no documentada; especializacion TCM sugerida por el nombre |
-| Qwen2.5-32B-Instruct-GGUF | ~32B | 128K (segun ficha del modelo base) | Apache 2.0 | GGUF | Referencia publica ampliamente documentada; comparacion generica por tamano |
-| Llama-3.3-70B-Instruct-GGUF | ~70B | 128K | Llama 3.3 Community License | GGUF | Mayor tamano y requisitos mas altos; alternativa known-good en GGUF |
-| Mistral-Small-24B-Instruct GGUF | ~24B | 32K | Apache 2.0 | GGUF | Mismo rango de parametros; documentacion y benchmarks publicados |
+No se han identificado en la documentacion disponible modelos comparables de MTC con capacidades de vision y multimodalidad en el rango de 27B. La unica referencia directa es el propio modelo base y versiones anteriores del mismo autor:
 
-La comparativa es solo orientativa por rango de parametros y formato: no existen datos de calidad, arquitectura ni licencia del modelo ZhiWei-TCM-27B que permitan una comparacion tecnica rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento evaluado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ZhiWei-TCM-27B v3.1 | ~26,9 B | no disponible | 63/70 (90,0%) en suite ciega de MTC | CC-BY-NC-SA-4.0 | HF y ModelScope (GGUF) |
+| ZhiWei-TCM-27B v3 | ~26,9 B | no disponible | 50/70 (71,4%) | CC-BY-NC-SA-4.0 | Version anterior del autor |
+| Gemini Nano (referencia en la evaluacion) | No disponible | No disponible | 51/70 (72,9%) | Propietaria | Servicio propietario |
+| Qwen/Qwen3.5-27B | ~26,9 B | No disponible | No disponible en la documentacion | No disponible | HF (modelo base) |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, datos de entrenamiento, licencia ni evaluaciones. El uso en produccion es arriesgado sin auditoria previa.
-- Dominio sensible: si el modelo esta orientado a medicina tradicional china, sus respuestas podrian interpretarse como consejo sanitario; se requiere supervision profesional y una politica de responsabilidad legal clara.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido ni que obligaciones de atribucion aplican.
-- Riesgo de alucinacion no cuantificado: al no haber benchmarks ni evaluacion de dominios, no existen garantias de fidelidad factual.
-- Idiomas no declarados: no se puede confirmar el soporte del castellano ni de otros idiomas distintos del chino.
-- Contexto no declarado: se desconoce la ventana maxima y la plantilla de chat; usar formatos de prompt incorrectos puede degradar la calidad.
-- Repositorio recien creado y no verificado: 0 descargas y 1 like en el momento de la consulta; no hay evidencia de que los archivos esten completos o de que la cuantizacion sea correcta.
-- Origen del modelo base desconocido: sin el modelo original identificado, no se puede auditar el linaje de los datos ni las restricciones heredadas de su licencia.
+- No es un dispositivo medico: no puede sustituir el diagnostico ni la prescripcion de un facultativo. Las tres lineas rojas del autor (urgencias primero, no autoprescripcion de hierbas toxicas, no suspender medicacion occidental pautada) deben respetarse escrupulosamente.
+- Sesgos conocidos: el modelo esta sesgado hacia el idioma chino y la MTC; su rendimiento en ingles y en medicina occidental no esta evaluado en la documentacion disponible.
+- Riesgo de alucinacion: no se documenta tasa de alucinacion. La interpretacion de analiticas exige verificacion humana, especialmente porque el OCR acierta en los 4 casos del conjunto pero el conjunto es muy pequeno (4 imagenes).
+- Restricciones de licencia: CC-BY-NC-SA-4.0 prohibe el uso comercial. Cualquier despliegue en producto o servicio con animo de lucro exige autorizacion expresa del autor o la obtencion de una licencia alternativa del modelo base.
+- Dependencia de la version base: las condiciones del modelo original `Qwen/Qwen3.5-27B` pueden imponer restricciones adicionales no reflejadas en la model card.
+- Limitaciones de contexto: no se documenta la longitud de contexto soportada; el script de referencia limita a 4096 tokens, lo que restringe conversaciones muy largas o documentos extensos.
+- Rendimiento con cuantizacion: Q4_K_M en 16 GB VRAM incurre en descarga a CPU y penaliza la velocidad; el uso del draft acelera en GPUs con poco ancho de banda pero ralentiza en GPUs HBM (V100), por lo que la eleccion debe hacerse por hardware.
+- Etiquetas think: el modelo genera cadenas de razonamiento con etiquetas think; el autor reporta 0 fugas en BF16 v3.1, pero no se garantiza que cuantizaciones agresivas preserven ese comportamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JayShen0507/ZhiWei-TCM-27B-GGUF
-- No se han encontrado otros enlaces (paper, blog, repositorio de codigo, demo) en la informacion disponible.
+- Hugging Face: https://huggingface.co/JayShen0507/ZhiWei-TCM-27B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
+- Mirror en ModelScope: https://modelscope.cn/models/JayShen0507/ZhiWei-TCM-27B-GGUF
+- Modelo draft (decodificacion especulativa): https://huggingface.co/JayShen0507/ZhiWei-TCM-0.8B
+- Licencia CC-BY-NC-SA-4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp

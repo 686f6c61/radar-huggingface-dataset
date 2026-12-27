@@ -2,100 +2,100 @@
 
 ## Resumen
 
-`m92/tableformer-fast-onnx` es una exportación a ONNX Runtime del modelo TableFormer en su variante `FAST` (identificador upstream `TableModel04_rs`), originalmente publicado por IBM/Docling dentro de `docling-project/docling-models`. El modelo realiza reconocimiento de estructura de tablas a partir de una imagen recortada de la tabla, devolviendo una secuencia de tokens OTSL (13 etiquetas) que codifica celdas, cabeceras de fila/columna, celdas combinadas y saltos de línea, junto con las cajas delimitadoras y clases de cada celda. Es una pieza clave en pipelines de parsing de documentos donde hace falta extraer tablas de PDFs sin depender de PyTorch en tiempo de inferencia.
+TableFormer Fast ONNX es una conversión a ONNX Runtime del modelo TableFormer en su variante FAST, desarrollada originalmente por IBM dentro del proyecto Docling (`docling-project/docling-models`, revisión `fc0f2d4`) y exportada por el usuario m92. El modelo resuelve el reconocimiento de estructura de tablas en documentos: recibe una imagen recortada de una tabla de 448 × 448 píxeles y produce la secuencia de tokens OTSL que describe la estructura de celdas, junto con las cajas delimitadoras normalizadas y su clase.
 
-La contribución de esta ficha no es un modelo nuevo, sino una conversión de terceros optimizada para CPU: FP32, opset 17, sin cuantización, con separación del decoder en dos grafos (`decoder_init` y `decoder_step`) y precomputación de las claves/valores de cross-attention en el encoder. El resultado son unos 161 MB totales repartidos en cuatro grafos ONNX y una mejora medida de 2,53× en CPU frente a la implementación PyTorch de referencia (1.184,9 ms frente a 2.999,7 ms por tabla), con paridad exacta del 100 % en secuencia OTSL sobre 36 tablas de 11 PDFs del conjunto de pruebas de Docling.
+La relevancia de esta ficha radica en que elimina por completo la dependencia de PyTorch y de la librería `docling` para la inferencia: los grafos ONNX son FP32 sin cuantizar, con un decodificador de solo 2 capas (22,1 MB por grafo) y un total de unos 161 MB en disco. Según la verificación del autor, reproduce el 100 % de los resultados del predictor PyTorch original (36/36 tablas con coincidencia exacta de secuencia OTSL y diferencia máxima de bbox de 8e-6) y lo hace 2,53 veces más rápido en CPU.
 
-Es relevante ahora porque permite desplegar extracción de tablas en servicios con CPU únicamente, sin instalar `docling` ni PyTorch, y con bindings para Python, Rust, C#, Go y Node.js vía ONNX Runtime. El repo ocupa 0,2 GB, tiene licencia Apache-2.0 en los pesos subyacentes y scripts de conversión bajo MIT.
+El paquete está pensado para servicios de extracción de tablas con recursos limitados o de alto rendimiento, y puede consumirse desde Python, Rust, C#, Go o Node.js mediante cualquier enlace de ONNX Runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para reconocimiento de estructura de tablas (TableFormer, variante FAST); vision backbone con parches de 448×448 y decoder autorregresivo de 2 capas |
-| Parametros totales | 145.453.276 bytes en el safetensors upstream (`tableformer_fast.safetensors`); el recuento exacto de parametros no esta disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible como ventana de texto; el decoder autorregresivo tiene `max_steps = 1024` tokens OTSL y el encoder procesa 784 parches (`enc_image_size = 28`) |
-| Tipos de cuantizacion | Solo FP32 (exportacion sin cuantizacion); no se publican variantes INT8/INT4 en este repo |
-| Idiomas soportados | No disponible (modelo de vision sobre imagen; el vocabulario es de 13 tokens OTSL independientes del idioma) |
-| Licencia | Apache-2.0 en los pesos subyacentes (IBM/Docling); scripts de conversion y wrapper bajo MIT |
-| Formato de pesos | ONNX (opset 17): `encoder.onnx`, `decoder_init.onnx`, `decoder_step.onnx`, `bbox_decoder.onnx`; configuracion en `tm_config.json` y `word_map.json` |
-
-Otras especificaciones relevantes: `hidden_dim = 512`, `nheads = 8`, `head_dim = 64`, `dec_layers = 2`, vocabulario OTSL `V = 13`, 3 logits de clase de bbox (fondo + 2 clases segun `tm_config.json`), entrada de imagen 448×448.
+| Arquitectura | Transformer encoder-decoder con backbone visual, imágenes de 448 × 448 (enc_image_size = 28, 784 parches) |
+| Parametros totales | No disponible en la información proporcionada; el safetensors upstream ocupa 145.453.276 bytes |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; `max_steps = 1024` para la decodificación autorregresiva |
+| Tipos de cuantizacion | FP32 sin cuantizar, exportado a ONNX Opset 17 |
+| Idiomas soportados | No disponible (modelo de visión, sin componente textual multilingüe) |
+| Licencia | Apache 2.0 para los pesos subyacentes (IBM/Docling); MIT para los scripts de conversión, wrapper y verificación de este repositorio |
+| Formato de pesos | ONNX (`encoder.onnx`, `decoder_init.onnx`, `decoder_step.onnx`, `bbox_decoder.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-TableFormer es un transformer encoder-decoder especializado en estructura de tablas. El encoder procesa la imagen de la tabla a 448×448 (784 parches) con un backbone de vision y un transformer encoder que produce las características visuales; sobre ellas se precomputan las claves y valores de cross-attention (`mem_k` / `mem_v`), de modo que el decoder autorregresivo no repite esas proyecciones en cada paso. El decoder tiene 2 capas (`dec_layers = 2`), 8 cabezas y dimensión oculta 512, y genera la secuencia de tokens OTSL hasta un máximo de 1024 pasos. Un cuarto grafo (`bbox_decoder.onnx`, 5,8 MB) decodifica de forma vectorizada las cajas delimitadoras y clases de todas las celdas a partir de los estados ocultos recogidos durante la decodificación.
+El modelo sigue la arquitectura TableFormer en modo FAST: un backbone visual de visión que procesa la imagen a 448 × 448 y genera 784 parches, seguido de un encoder Transformer con `hidden_dim = 512`, 8 cabezas de atención y `head_dim = 64`. El decodificador es autorregresivo y cuenta con solo 2 capas (`dec_layers = 2`), lo que supone 22,1 MB por grafo frente a los 62,3 MB de la variante ACCURATE. El vocabulario de etiquetas OTSL tiene 13 tokens (`<pad>`, `<unk>`, `<start>`, `<end>`, `ecel`, `fcel`, `lcel`, `ucel`, `xcel`, `nl`, `ched`, `rhed`, `srow`) y el decodificador de cajas produce 3 clases de logits (las 2 clases de `bbox_classes` más la clase de fondo).
 
-La exportación se hizo con `torch.onnx.export(..., opset_version=17, dynamo=False)` usando entradas dummy sintéticas, sin cuantización, calibración ni ajuste fino. La conversión separa explícitamente el paso 0 (`decoder_init.onnx`, token de inicio sin caché) de los pasos ≥ 1 (`decoder_step.onnx`, que consume y amplía la caché de self-attention). El repo incluye `manifest.json`, `checksums.sha256`, `export_tableformer_onnx.py` y `verify_parity.py` para reproducir y verificar la conversión bit a bit. No se detallan en la información disponible los datos de entrenamiento originales (número de tokens, composición del dataset, uso de RLHF/DPO), que corresponden al modelo upstream de IBM/Docling y no a esta conversión.
+La exportación se realizó con `torch.onnx.export(..., opset_version=17, dynamo=False)` sobre entradas dummy sintéticas, sin cuantización, calibración ni reentrenamiento. La innovación técnica principal es la precomputación de las claves y valores de la atención cruzada (`mem_k` / `mem_v`), calculados una sola vez por imagen de tabla en lugar de recalcularse en cada paso de decodificación. No hay información sobre los datos de entrenamiento originales (número de tokens, composición del dataset, uso de RLHF o DPO) en la documentación proporcionada.
 
 ## Capacidades
 
-- Reconocimiento de estructura de tablas a partir de imagen: genera secuencias OTSL con tokens `ecel`, `fcel`, `lcel`, `ucel`, `xcel`, `nl`, `ched`, `rhed` y `srow`, más tokens especiales `<pad>`, `<unk>`, `<start>`, `<end>`.
-- Localización de celdas: devuelve cajas delimitadoras normalizadas en formato xyxy (`bboxes`) y clases (`classes`) para cada celda detectada.
-- Manejo de celdas combinadas (rowspan/colspan), cabeceras de fila y columna, y tablas de varias secciones.
-- Decodificación completamente autorregresiva con caché de self-attention por paso, hasta 1024 tokens OTSL.
-- Inferencia en CPU sin PyTorch ni dependencia de `docling`, usando únicamente `onnxruntime`, `numpy` y OpenCV.
-- Multiplataforma: ONNX Runtime ofrece bindings para Python, Rust, C#, Go y Node.js.
-- No incluye capacidades de texto generativo, razonamiento, código, matemáticas, tool calling ni agentes; es un modelo puramente de visión-a-estructura.
+- Reconocimiento de estructura de tablas: genera la secuencia de tokens OTSL que describe celdas, cabeceras de fila y columna, y fusiones.
+- Decodificación de cajas: devuelve cajas delimitadoras normalizadas en formato xyxy para cada celda detectada.
+- Clasificación de celdas: asigna una clase a cada caja según los 3 logits del decodificador de bbox.
+- Inferencia sobre CPU sin dependencias de PyTorch ni de `docling`.
+- Decodificación autorregresiva con caché de autoatención por capa entre pasos.
+- Soporte multimodal en el sentido estricto de imagen a texto estructurado (pipeline `image-to-text`).
+- Integración vía ONNX Runtime desde Python, Rust, C#, Go y Node.js.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades de audio.
 
 ## Casos de uso
 
-- Digitalización de estados financieros y balances en PDF: se recorta la región de la tabla de cada página y el modelo devuelve la estructura OTSL que después se convierte en CSV/HTML o directamente en filas y columnas. Es adecuado porque el decoder de 2 capas y la exportación FP32 funcionan en CPU con latencias sub-segundo por tabla.
-- Pipeline de ingestión de facturas y albaranes: extracción de la tabla de líneas en servicios backend que ya usan OCR para el texto pero necesitan reconstruir la rejilla de celdas; al no requerir PyTorch se reduce el tamaño de la imagen de contenedor y la superficie de dependencias.
-- Indexación para RAG sobre documentos técnicos con tablas: convertir tablas a Markdown o HTML estructurado antes de chunkear, de modo que el retriever conserve relaciones fila/columna; el formato OTSL mapea directamente a Markdown.
-- Servicios de extracción de tablas en Rust, Go o Node.js: reutilizar los mismos grafos ONNX desde backends no Python mediante ONNX Runtime, sin reimplementar el modelo, gracias a la separación en `encoder`, `decoder_init`, `decoder_step` y `bbox_decoder`.
-- Procesamiento por lotes en máquinas sin GPU: con 2,53× de mejora respecto a la implementación PyTorch y 1,18 s por tabla con 4 hilos, un servidor CPU de gama media puede procesar miles de tablas al día sin acelerador.
-- Validación y auditoría de extracciones: usar `verify_parity.py` y `checksums.sha256` para comprobar que los grafos ONNX reproducen exactamente la salida del predictor PyTorch (`rs_seq` idéntico en 36/36 tablas) antes de desplegar en producción.
-- Integración en herramientas de document parsing (por ejemplo, pipelines compatibles con Docling) que quieran sustituir el backend PyTorch por un backend ONNX para inferencia en entornos restringidos.
+- Digitalización de facturas y albaranes: procesar tablas recortadas de PDF escaneados para extraer filas, columnas y cabeceras en formato OTSL, con un coste de 1,18 s por tabla en CPU de 4 hilos.
+- Enriquecimiento de pipelines RAG documental: usar las cajas y la estructura devueltas para trocear tablas complejas en unidades semánticas antes de la indexación vectorial.
+- Servicios de extracción de alto rendimiento en contenedores sin GPU: la ausencia de PyTorch y el tamaño de 161 MB permiten desplegar en entornos con memoria muy ajustada y arranques rápidos.
+- Procesamiento por lotes de documentos en Windows x86_64: el paquete está verificado en ese entorno con `num_threads=4`, lo que lo hace adecuado para pipelines de escritorio o servidores Windows.
+- Sistemas de microservicios en Rust o Go: al ser ONNX estándar con Opset 17, puede integrarse mediante bindings de ONNX Runtime sin reinterpretar pesos ni configuraciones.
+- Validación de calidad de tablas: comparar las secuencias OTSL generadas entre dos modos (FAST y ACCURATE) o entre versiones para detectar regresiones estructurales, dado el 100 % de paridad medida frente a PyTorch.
+- Aplicaciones de captura de datos de bajo presupuesto: al ser Apache 2.0 (y MIT los scripts del wrapper), puede embeberse en productos comerciales de extracción documental.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento en la información disponible son los de paridad y velocidad frente a la implementación PyTorch de referencia (`TFPredictor` de `docling-ibm-models`), medidos en CPU Windows x86_64 con `num_threads=4` sobre 29 PDFs de `docling/tests/data/pdf` (11 con tablas, 36 tablas en total):
+Resultados de paridad y latencia medidos por el autor con `verify_parity.py` frente a `TFPredictor` de `docling-ibm-models`, sobre los 29 PDFs de `docling/tests/data/pdf` (11 con tablas, 36 tablas totales), CPU con `num_threads=4` en Windows x86_64:
 
-| Dataset | Modo | Tablas | Coincidencia exacta `rs_seq` | Coincidencia de número de bboxes | Diferencia máxima de bbox | PyTorch medio (ms/tabla) | ONNX medio (ms/tabla) | Aceleración |
+| Dataset | Modo | Tablas | Coincidencia exacta OTSL | Coincidencia de número de bbox | Diferencia máxima de bbox | PyTorch (ms/tabla) | ONNX (ms/tabla) | Aceleración |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| `docling/tests/data/pdf` (29 PDFs; 11 con tablas) | FAST | 36 | 100,0 % (36/36) | 100,0 % (36/36) | 0,000008 | 2.999,7 | 1.184,9 | 2,53× |
+| `docling/tests/data/pdf` (29 PDFs) | FAST | 36 | 100,0 % (36/36) | 100,0 % (36/36) | 0,000008 | 2.999,7 ms | 1.184,9 ms | 2,53× |
 
-No se han publicado resultados de benchmarks de calidad intrínseca (por ejemplo, TEDS, mAP de detección o precisión en PubTabNet) en la información disponible.
+No se han publicado resultados de benchmarks de precisión (mAP, F1, exact match en conjuntos como PubTabNet) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: al ejecutarse en CPU, no requiere VRAM; el peso total de los grafos ONNX es de unos 161 MB, y el consumo de RAM vendrá dominado por el grafo `encoder.onnx` (110,8 MB) y los tensores intermedios de 784 parches a 448×448.
-- GPU: no se documenta uso en GPU en este repo. Al ser grafos ONNX opset 17 estándar, pueden ejecutarse sobre `CUDAExecutionProvider` o `TensorRTExecutionProvider` si el entorno los soporta, pero el autor solo aporta resultados con `CPUExecutionProvider`.
-- Consumer GPU: no aplica para el caso de uso publicado; con 161 MB los grafos caben con holgura en cualquier GPU, aunque no hay números de latencia GPU.
-- Despliegue: ONNX Runtime con `CPUExecutionProvider` (ejemplo incluido), y opcionalmente otros execution providers. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de visión de este tipo).
-- Latencia y throughput: 1.184,9 ms por tabla de media en CPU con `num_threads=4` (2.999,7 ms en PyTorch). No se publican cifras de throughput agregado ni de latencia por página completa.
-- Dependencias mínimas del runtime: `onnxruntime`, `numpy`, `opencv-python-headless`, `huggingface-hub`.
+- VRAM/CPU: solo inferencia en CPU en los benchmarks; no se indica requisito de GPU. El paquete total pesa unos 161 MB (encoder 110,8 MB, decoder_init 22,1 MB, decoder_step 22,1 MB, bbox_decoder 5,8 MB).
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no aplica; el diseño apunta a inferencia CPU.
+- Despliegue: ONNX Runtime con `CPUExecutionProvider`; se mencionan Python, Rust, C#, Go y Node.js como lenguajes soportados. No se proporcionan instrucciones para vLLM, llama.cpp, Ollama o TGI porque no son aplicables a este modelo.
+- Latencia: 1.184,9 ms por tabla en CPU de 4 hilos en Windows x86_64; throughput no publicado.
+- Hilos: configurable con `num_threads`, probado con 4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Decoder | Tamaño | Paridad / rendimiento | Licencia | Disponibilidad |
+| Modelo | Modo | Tamaño | Backend | Licencia | Aceleración vs PyTorch | Precisión de paridad |
 |---|---|---|---|---|---|---|
-| `m92/tableformer-fast-onnx` (este) | ONNX FP32, CPU | 2 capas | ~161 MB totales (encoder 110,8 MB + decoder init/step 22,1 MB cada uno + bbox 5,8 MB) | 100 % exact match OTSL, 2,53× más rápido que PyTorch en CPU | Apache-2.0 (pesos) / MIT (scripts) | Hugging Face, inferencia sin PyTorch |
-| `m92/tableformer-accurate-onnx` | ONNX del modo ACCURATE | Decoder más grande (62,3 MB por grafo según la model card) | Mayor que FAST | Pensado para ataques más precisos en tablas complejas/anidadas; cifras de paridad y velocidad no disponibles en esta información | Apache-2.0 (pesos) / MIT (scripts) | Hugging Face |
-| `docling-project/docling-models` (upstream, `TableModel04_rs`) | PyTorch + safetensors | Igual que TableFormer FAST/ACCURATE | `tableformer_fast.safetensors` 145,45 MB | Referencia de paridad; 2.999,7 ms/tabla en CPU con 4 hilos | Apache-2.0 | Hugging Face; usado por `docling-ibm-models` |
-| Detectores de layout genéricos (por ejemplo, modelos de detección de tablas) | Detección de cajas | No aplica (no generan secuencia OTSL) | Variable | No extraen estructura de celdas ni tokens OTSL; no comparables en métricas | Variable | Variable |
+| `m92/tableformer-fast-onnx` (este modelo) | FAST | ~161 MB | ONNX Runtime | Apache 2.0 (pesos) / MIT (scripts) | 2,53× | 100,0 % (36/36 tablas) |
+| `m92/tableformer-accurate-onnx` | ACCURATE | No disponible | ONNX Runtime | Apache 2.0 / MIT | No disponible | No disponible; el autor indica mayor precisión en tablas complejas o anidadas |
+| `docling-project/docling-models` (TableFormer original) | FAST / ACCURATE | 145,5 MB (safetensors FAST) | PyTorch + `docling-ibm-models` | Apache 2.0 | 1,0× (referencia) | Referencia |
 
-No se dispone en la información proporcionada de comparativas frente a otros reconocedores de estructura de tablas (por ejemplo, PubTablesTransformer o Table-Transformer) con métricas comunes como TEDS.
+La comparativa con otros modelos de reconocimiento de estructura de tablas (como PubTabNet con arquitecturas basadas en Detectron2 o Models With Attention) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversión de terceros: no son pesos oficiales de IBM/Docling, sino una exportación de `docling-project/docling-models` en su revisión `fc0f2d4`. Para producción conviene verificar los checksums y, si procede, reproducir la exportación con `export_tableformer_onnx.py`.
-- Modo FAST: pensado para tablas más sencillas; el propio autor recomienda el modelo `m92/tableformer-accurate-onnx` para tablas complejas o anidadas. No se aportan métricas de calidad (TEDS, exact match con el ground truth) en la información disponible, solo paridad frente a PyTorch.
-- El modelo espera una imagen ya recortada de la tabla a 448×448; la detección previa de la región de tabla y la normalización indicada en `tm_config.json` son responsabilidad del pipeline que lo integra.
-- Formato de salida OTSL específico de Docling: hace falta un conversor a Markdown, HTML o CSV; el token `xcel` cubre celdas combinadas y la interpretación debe respetar esa semántica.
-- No maneja contenido textual sustituido (OCR de texto dentro de celdas): solo estructura y cajas; el texto debe extraerse aparte.
-- No se publican sesgos lingüísticos, riesgos de alucinación en texto ni evaluaciones multilingües; el vocabulario (13 tokens OTSL) es fijo.
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha, creado y actualizado el mismo día (2026-12-24): no hay evidencia de adopción en producción.
-- Licencia: pesos Apache-2.0 según la model card; los scripts de conversión y wrapper MIT. Debe conservarse la atribución a IBM/Docling y a la revisión upstream.
-- Tamaño de entrada fijo a 448×448 y `max_steps` de 1024 tokens OTSL: tablas muy largas o densas pueden truncarse.
+- Es una conversión de terceros, no oficial de IBM o Docling. Los pesos subyacentes pertenecen a `docling-project/docling-models`; ante dudas sobre integridad es recomendable verificar `checksums.sha256`.
+- El modo FAST prioriza velocidad frente a precisión: el propio autor recomienda usar `tableformer-accurate-onnx` para tablas complejas o anidadas.
+- La entrada está restringida a imágenes de 448 × 448 (784 parches); no se documenta cómo se redimensionan tablas muy grandes o con relaciones de aspecto extremas.
+- Idiomas no disponibles: al ser un modelo de visión-estructura, no hay componente de lenguaje que permita validar capacidades multilingües de texto dentro de la tabla.
+- Riesgo de alucinación estructural: los tokens OTSL son generados; pueden aparecer celdas espurias o fusiones incorrectas en tablas con bordes ausentes o manuscritos. No se proporcionan métricas de precisión estructural más allá de la paridad con PyTorch.
+- La verificación de paridad se realizó sobre 36 tablas de un conjunto interno de tests (docling/tests/data/pdf), lo que limita la extrapolación a dominios distintos.
+- Compatibilidad con Opset 17: requiere un runtime de ONNX Runtime actualizado; versiones muy antiguas pueden no soportar algún operador.
+- Licencias: los pesos subyacentes son Apache 2.0 y los scripts de conversión MIT, pero el modelo upstream mantiene sus propios términos (`license_link` apunta a `docling-project/docling-models`); revisar antes de uso comercial en productos cerrados.
+- Repositorio con solo 18 descargas y creado el 24 de diciembre de 2026: el soporte de mantenimiento no está garantizado pese a incluir scripts de reproducibilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/m92/tableformer-fast-onnx
-- Modelo upstream de Docling/IBM: https://huggingface.co/docling-project/docling-models
-- Alternativa en modo ACCURATE: https://huggingface.co/m92/tableformer-accurate-onnx
-- Licencia upstream: https://huggingface.co/docling-project/docling-models (enlace de licencia en la model card)
-- Scripts incluidos en el repo: `inference_example.py`, `export_tableformer_onnx.py`, `verify_parity.py`, `manifest.json`, `checksums.sha256`, `parity_report_fast.json`, `tm_config.json`, `word_map.json`
-- No se han encontrado en la información disponible enlaces a artículo, paper, demo o repositorio independiente.
+- Repositorio en Hugging Face: https://huggingface.co/m92/tableformer-fast-onnx
+- Modelo base upstream: https://huggingface.co/docling-project/docling-models
+- Variante ACCURATE ONNX: https://huggingface.co/m92/tableformer-accurate-onnx
+- Repositorio de Docling (IBM): https://github.com/docling-project/docling
+- Librería de modelos ONNX de Docling: `docling-ibm-models`
+- Licencia de los pesos: https://huggingface.co/docling-project/docling-models
+- Archivos de reproducibilidad en el repositorio: `manifest.json`, `checksums.sha256`, `export_tableformer_onnx.py`, `verify_parity.py`, `parity_report_fast.json`
+- Script de ejemplo de inferencia: `inference_example.py`

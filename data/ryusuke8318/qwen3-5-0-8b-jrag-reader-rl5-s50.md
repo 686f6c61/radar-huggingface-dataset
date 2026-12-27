@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-JRAG-Reader-rl5-s50 es un ajuste fino de tipo LoRA del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario ryusuke8318. El modelo está especializado en tareas de lectura dentro de pipelines de generación aumentada por recuperación (RAG) sobre Wikipedia en japonés: recibe una pregunta y un conjunto de fragmentos (chunks) recuperados, y devuelve un JSON con la respuesta y el identificador del chunk que la respalda. No es un modelo de propósito general, sino un componente de "lector" (reader) dentro de una arquitectura RAG de dos etapas (retrieval + reading).
+El modelo Qwen3.5-0.8B-JRAG-Reader-rl5-s50 es un modelo de lectura para tareas de generación aumentada por recuperación (RAG) en japonés, desarrollado por el usuario ryusuke8318 a partir de Qwen/Qwen3.5-0.8B (Apache-2.0). Su propósito concreto es responder preguntas en japonés devolviendo un JSON con la respuesta y el identificador del fragmento (`chunk_id`) que la respalda, facilitando así la trazabilidad de la evidencia en sistemas RAG sobre Wikipedia en japonés.
 
-El modelo parte de un checkpoint intermedio denominado s3r8, que a su vez es un model soup: la media elemento a elemento de tres ajustes LoRA previos (r6, r11, r8) entrenados sobre Qwen3.5-0.8B. Sobre esa base se aplicó un entrenamiento de refuerzo con GRPO durante 50 pasos, con una recompensa compuesta al 50 % por coincidencia exacta de la respuesta y al 50 % por coincidencia del chunk_id de evidencia. El resultado es un modelo de 873 millones de parámetros con licencia Apache-2.0 y pesos en safetensors.
+El modelo parte de s3r8, un conjunto obtenido promediando elemento a elemento las ponderaciones de tres modelos previamente entrenados con LoRA (r6, r11 y r8) sobre el modelo base, y sobre ese punto de partida se aplicó un ajuste adicional de 50 pasos con aprendizaje por refuerzo (GRPO, con recompensa 0,5 × coincidencia exacta de respuesta + 0,5 × coincidencia del `chunk_id`), usando LoRA. El resultado tiene 873.438.784 parámetros de pesos y un tamaño de repositorio de 1,8 GB, en un tamaño compacto apto para entornos con recursos limitados.
 
-La relevancia de este modelo es acotada pero clara: demuestra cómo un modelo pequeño (sub-1B) puede especializarse mediante RL con recompensas verificables en una tarea concreta de extracción de respuestas y atribución de fuentes, un patrón cada vez más común para construir componentes RAG ligeros y desplegables en hardware modesto.
+Es relevante porque combina una arquitectura pequeña con una tarea de lectura fiel y verificable, orientada a benchmarks de RAG en japonés (como el descrito en el bloque "ATENCIÓN" de la model card), y su licencia Apache-2.0 permite uso comercial sin restricciones adicionales impuestas por el autor, aunque los datos de entrenamiento provienen de fuentes con licencias CC BY-SA.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5), ajuste fino con LoRA + GRPO |
-| Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer (Qwen3.5, modelos pequeños de la familia Qwen); detalles de la arquitectura no disponibles |
+| Parámetros totales | 873.438.784 (según metadatos del Hub) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras) |
-| Idiomas soportados | japones (ja) |
+| Tipos de cuantización | no disponible (se distribuyen safetensors; no se listan cuantizaciones GGUF/GPTQ) |
+| Idiomas soportados | japonés (ja) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 1,8 GB |
-| Modelo base | Qwen/Qwen3.5-0.8B |
 | Pipeline | text-generation |
-| Fecha de creacion | 2026-11-24 |
-| Ultima actualizacion | 2026-12-02 |
-| Descargas | 379 |
+| Tipo de tarea | conversational |
+| Modelo base | Qwen/Qwen3.5-0.8B |
+| Tamaño del repositorio | 1,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.5-0.8B (transformer decoder-only). Sobre esa base se aplicaron sucesivos ajustes LoRA que después se integraron en los pesos. El checkpoint de partida, s3r8, es un model soup: la media aritmética, elemento a elemento, de los pesos de tres modelos previos (r6, r11 y r8), cada uno entrenado con LoRA sobre Qwen3.5-0.8B y luego fusionado. El model soup no añade entrenamiento adicional; combina los pesos ya entrenados.
+El modelo se basa en Qwen/Qwen3.5-0.8B (Apache-2.0). El proceso de construcción consta de dos fases documentadas. En primer lugar, se entrenaron por separado tres modelos (r6, r11 y r8) mediante LoRA, integrándose los pesos. r6 se entrenó con datos JSQuAD train y JEMHopQA train, junto con 7.048 preguntas de dos pasos construidas mecánicamente a partir de preguntas de JSQuAD, JaQuAD y auto-wiki-qa vinculadas al título del artículo. r11 añadió a los datos de r6 3.090 preguntas encadenadas de dos pasos con negativos que incluían fragmentos distintos del mismo artículo. r8 añadió a los datos de r6 preguntas encadenadas de dos pasos con documentos confusos. Los pesos de los tres modelos se promediaron elemento a elemento (1/3 cada uno) para obtener s3r8, sin entrenamiento adicional.
 
-Los datos de entrenamiento de esos tres modelos provienen de JSQuAD (JGLUE), JEMHopQA, JaQuAD y auto-wiki-qa, todos con licencias CC BY-SA (3.0 o 4.0). r6 se entrenó con JSQuAD train y JEMHopQA train más 7.048 preguntas de dos etapas construidas mecánicamente uniendo preguntas de JSQuAD, JaQuAD y auto-wiki-qa con nombres de artículos. r11 añadió 3.090 preguntas de dos etapas en serie con negativos del mismo artículo, y r8 añadió preguntas de dos etapas con material confuso. Ninguno de los conjuntos incluye las preguntas ni los chunks de evidencia del conjunto de evaluación propio, y no se usaron los ficheros de preguntas de la competición.
-
-Sobre s3r8 se aplicó un entrenamiento de refuerzo con GRPO durante 50 pasos, usando LoRA. La función de recompensa combina dos componentes a partes iguales: 0,5 × coincidencia exacta de la respuesta y 0,5 × coincidencia del chunk_id de evidencia. El formato de entrada es el mismo `answer_prompt` del notebook de entrega, y la salida es un JSON con las claves `answer` y `chunk_id`. No se documentan innovaciones arquitectónicas adicionales (atención lineal, decodificación especulativa, etc.).
+Sobre s3r8 se aplicó un ajuste con aprendizaje por refuerzo basado en GRPO durante 50 pasos, usando LoRA, con una recompensa compuesta: 0,5 × coincidencia exacta de la respuesta y 0,5 × coincidencia del `chunk_id` de evidencia. La entrada sigue el formato `answer_prompt` del notebook de envío y la salida esperada es un JSON con las claves `{"answer", "chunk_id"}`. La conversión de los datos de entrenamiento fue mecánica, combinando las preguntas y respuestas con el contexto de los resultados de búsqueda, sin correcciones manuales del contenido. Se declara que el conjunto de evaluación propio no se incluyó ni en las preguntas ni en los fragmentos de evidencia.
 
 ## Capacidades
 
-- Extracción de respuestas en japonés a partir de contexto recuperado: dado un prompt con pregunta y chunks, devuelve la respuesta y el chunk_id que la sustenta.
-- Salida estructurada en JSON con las claves `answer` y `chunk_id`.
-- Atribución de evidencia: identifica el fragmento concreto del contexto que respalda la respuesta.
-- Manejo de preguntas de dos etapas (preguntas en serie que requieren encadenar información de varios fragmentos), capacidad reforzada en los datos de entrenamiento.
-- Robustez ante material confuso o negativos del mismo artículo, según la composición de los datos de r8 y r11.
-- Generación de texto conversacional (pipeline text-generation, tag conversational), aunque su uso previsto es la tarea de lectura RAG.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generación de texto en japonés en formato conversacional (`conversational`) y de generación de texto (`text-generation`).
+- Respuesta a preguntas de lectura extractiva: devuelve un JSON con la respuesta y el `chunk_id` del fragmento que la sustenta.
+- Integración en pipelines RAG: la entrada esperada es el formato `answer_prompt` del notebook de envío, con el contexto presentado y las preguntas.
+- Manejo de preguntas en dos pasos o encadenadas, tal como se refleja en los datos de entrenamiento (r6, r11, r8).
+- Capacidad de identificar fragmentos negativos o confusos gracias al entrenamiento con negativos del mismo artículo y documentos confusos en r11 y r8.
+- Capacidad de ajuste fino posterior: el autor proporciona la receta con LoRA + GRPO y una recompensa concreta que puede reproducirse.
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Lectura en pipelines RAG sobre Wikipedia en japonés: el modelo recibe la pregunta del usuario y los chunks recuperados por un retriever y devuelve la respuesta junto con el chunk_id de evidencia, lo que permite citar la fuente en la interfaz.
-- Sistemas de pregunta-respuesta con atribución verificable: al devolver el chunk_id, se puede construir una capa de verificación que muestre al usuario el fragmento exacto que respalda cada respuesta, reduciendo el riesgo de respuestas sin fundamento.
-- Preguntas de dos etapas o multi-salto: para consultas que requieren combinar información de varios fragmentos (por ejemplo, identificar una entidad y luego un atributo de esa entidad), el modelo fue entrenado específicamente con datos de este tipo.
-- Desambiguación con material confuso: en dominios donde varios chunks del mismo artículo compiten por ser la evidencia correcta, el entrenamiento con negativos del mismo artículo ayuda a seleccionar el fragmento adecuado.
-- Componente de bajo coste en producción: con 873 millones de parámetros y pesos en safetensors de 1,8 GB, puede desplegarse en infraestructura modesta como lector especializado, reservando modelos mayores para otras etapas del pipeline.
-- Evaluación y experimentación en investigación RAG: sirve como referencia para estudiar el efecto del RL con recompensas verificables (coincidencia de respuesta y de evidencia) en modelos sub-1B.
-- Procesamiento por lotes de corpus japonés: al ser una tarea de extracción con salida JSON acotada, se presta a ejecución batch sobre grandes conjuntos de pares pregunta-contexto.
+- Búsqueda de respuestas verificable en Wikipedia en japonés: dado un conjunto de fragmentos recuperados, el modelo devuelve la respuesta y el `chunk_id` de la evidencia, lo que permite auditar la procedencia de cada respuesta en un sistema RAG desplegado sobre corpus japonés.
+- Evaluación de sistemas de recuperación: el `chunk_id` devuelto actúa como señal para medir si el retriever ha recuperado el fragmento correcto, sirviendo de componente en la evaluación de la calidad de los recuperadores en japonés.
+- Respuesta a preguntas multi-hop en japonés: los datos de entrenamiento incluyen preguntas encadenadas de dos pasos, por lo que el modelo puede seguir cadenas de dos saltos sobre el contexto proporcionado cuando el retriever aporta los fragmentos en el orden adecuado.
+- Sistemas de preguntas y respuestas para documentación interna en japonés: al devolver la respuesta junto con el identificador del fragmento, es adecuado para asistentes internos donde se exige citar la fuente (por ejemplo, manuales o wikis corporativas convertidas a chunks).
+- Clasificación de fragmentos confusos o negativos: al haberse entrenado con negativos del mismo artículo y documentos confusos, puede usarse para distinguir fragmentos relevantes de fragmentos similares pero incorrectos en conjuntos de recuperación de alta similitud.
+- Punto de partida para ajuste fino con RL: dado que la receta GRPO y la función de recompensa están descritas, el modelo sirve como base para otros equipos que quieran aplicar RL con recompensas verificables sobre preguntas de lectura en japonés.
+- Extracción de evidencia en pipelines de moderación o fact-checking en japonés: el `chunk_id` permite mostrar al revisor el fragmento exacto que respalda la afirmación generada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de resultados (ni MMLU, ni JSQuAD, ni JEMHopQA, ni métricas del conjunto de evaluación propio). El autor solo describe la metodología de entrenamiento y la recompensa usada en GRPO.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 873 millones de parámetros en safetensors (fp16/bf16), los pesos ocupan aproximadamente 1,7-1,8 GB; en fp32, unos 3,5 GB.
-- GPU recomendadas: no documentadas por el autor. Por tamaño, el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores; también en A100, H100 y L4 para despliegue por lotes.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM en precisión reducida, aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: no documentadas. Al publicarse solo en safetensors, el despliegue requeriría frameworks que carguen pesos de Hugging Face (transformers, vLLM, TGI); no se ofrecen pesos GGUF para llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 873.438.784 parámetros, en fp16 el modelo supone aproximadamente 1,7 GB de pesos; en cuantización de 8 bits, unos 0,9 GB; en 4 bits, unos 0,45 GB (bajo la hipótesis de cuantización no verificada, ya que no se listan formatos de cuantización).
+- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre es suficiente para fp16; una RTX 4090, A100 o H100 no son necesarias para el modelo, pero son válidas en despliegue.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo con al menos 2-3 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4060, RTX 4090); es posible ejecutar en CPU con llama.cpp si se convierte a GGUF (no se distribuye GGUF en el repositorio).
+- Opciones de despliegue: el repositorio contiene safetensors en el formato Qwen3.5, por lo que puede servirse con librerías compatibles con ese formato (transformers, vLLM o TGI, aunque este último no se menciona en la model card). Las opciones llama.cpp u Ollama requerirían una cuantización externa; no se documentan en el autor.
+- Latencia y throughput: no disponibles. No se describen mediciones de tok/s ni latencias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-0.8B-JRAG-Reader-rl5-s50 | 873 M | no disponible | Lector RAG en japones con salida JSON y chunk_id | Apache-2.0 | Hugging Face (safetensors) |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | Proposito general, multilingue | Apache-2.0 | Hugging Face |
-| Qwen3.5-0.8B-JRAG-Reader-s3r8 (checkpoint de partida) | ~0,8 B | no disponible | Lector RAG en japones (sin RL) | Apache-2.0 (heredada) | Referenciado en la model card |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Tarea | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.5-0.8B-JRAG-Reader-rl5-s50 (este modelo) | 873.438.784 | no disponible | japonés | Apache-2.0 | Lectura RAG con respuesta + `chunk_id` | Hub: ryusuke8318/… |
+| Qwen/Qwen3.5-0.8B (modelo base) | ~0,8B (según base) | no disponible | multilingüe (según base) | Apache-2.0 | Generación de texto general | Hub: Qwen/Qwen3.5-0.8B |
+| Qwen3.5-0.8B-JRAG-Reader-s3r8 (punto de partida) | mismo orden de magnitud, no disponible | no disponible | japonés | Apache-2.0 (según autor) | Lectura RAG, sin RL | referenciado en la model card |
+| Otros lectores RAG en japonés de 1B | no disponible | no disponible | japonés | no disponible | lectura / QA | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+La comparativa con alternativas de terceros no está disponible en la información proporcionada: no se listan otros modelos con los que se haya medido este modelo ni resultados de evaluación comparativa.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el modelo está entrenado como lector RAG en japonés; su uso fuera de ese formato de prompt y salida (JSON con `answer` y `chunk_id`) no está garantizado.
-- Idioma: solo se declara soporte de japonés (ja); el rendimiento en otros idiomas no está documentado.
-- Longitud de contexto: no disponible; no se puede garantizar el comportamiento con contextos largos o muchos chunks.
-- Alucinación: aunque la recompensa del RL premia la coincidencia con la evidencia, el modelo puede producir respuestas o chunk_id incorrectos, especialmente ante preguntas ambiguas o contextos incompletos.
-- Sesgos: no se documentan análisis de sesgo; al entrenarse sobre Wikipedia en japonés y datasets derivados, puede heredar sesgos de esas fuentes.
-- Licencia: Apache-2.0 para los pesos, pero los datos de entrenamiento tienen licencias CC BY-SA (3.0 y 4.0) con obligaciones de atribución y compartición; conviene revisar el cumplimiento si se redistribuye o se usa comercialmente el modelo junto con datos derivados.
-- Sin datos de benchmarks ni de requisitos de hardware publicados por el autor; las estimaciones de VRAM son cálculos a partir del tamaño de los pesos, no cifras oficiales.
-- Sin garantías de mantenimiento: 0 likes y un autor individual; la fecha de actualización es reciente pero no hay historial de soporte.
-- El modelo no documenta soporte de tool calling, agentes ni modo de razonamiento, por lo que no debe asumirse en producción.
+- Ámbito de idioma restringido: la model card declara `language: ja`; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Riesgo de alucinación: al ser un modelo de lectura, podrá devolver una respuesta y un `chunk_id` que no corresponda a la evidencia real si el contexto no contiene la respuesta; el `chunk_id` devuelto debe validarse contra el contexto antes de usarlo en producción.
+- Entrenamiento con datos de Wikipedia y benchmarks de QA en japonés: los datos (JSQuAD, JEMHopQA, JaQuAD, auto-wiki-qa) son de dominio Wikipedia; el rendimiento fuera de ese dominio no está documentado.
+- Sesgos: no se documentan análisis de sesgos. Los datos de entrenamiento provienen de Wikipedia en japonés, por lo que puede heredar los sesgos de cobertura y redacción de esa fuente.
+- Licencia y datos de entrenamiento: aunque la licencia del modelo es Apache-2.0, los datos de entrenamiento son CC BY-SA 4.0 (JSQuAD, JEMHopQA, auto-wiki-qa, chunks derivados de Wikipedia) y CC BY-SA 3.0 (JaQuAD). Conviene revisar las obligaciones de atribución y compartición si se redistribuyen los datos o modelos derivados que los contengan.
+- Formato de salida rígido: el modelo se entrenó para devolver JSON con `answer` y `chunk_id` según el formato `answer_prompt` del notebook de envío; entradas fuera de ese formato pueden producir salidas no JSON o malformadas.
+- No hay formatos cuantizados publicados ni mediciones de latencia; los requisitos de VRAM y throughput son estimaciones no verificadas experimentalmente por el autor.
+- Modelo de 0,8B: la capacidad de razonamiento complejo, código y matemáticas no está documentada y es previsiblemente limitada en comparación con modelos de varios miles de millones de parámetros.
+- El repositorio se actualizó el 2026-12-27 y tiene 400 descargas y 0 likes en el Hub; la validación por la comunidad es escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ryusuke8318/Qwen3.5-0.8B-JRAG-Reader-rl5-s50
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio en Hugging Face: https://huggingface.co/ryusuke8318/Qwen3.5-0.8B-JRAG-Reader-rl5-s50
 - JSQuAD (JGLUE): https://github.com/yahoojapan/JGLUE
 - JEMHopQA: https://github.com/aiishii/JEMHopQA
 - JaQuAD: https://github.com/SkelterLabsInc/JaQuAD
 - auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
 - Licencia CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/
+- Modelo base (referenciado): https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

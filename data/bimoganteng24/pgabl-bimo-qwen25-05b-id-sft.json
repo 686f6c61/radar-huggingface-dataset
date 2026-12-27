@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "BimoGanteng24/pgabl-bimo-qwen25-05b-id-sft",
+  "slug": "bimoganteng24-pgabl-bimo-qwen25-05b-id-sft",
+  "author": "BimoGanteng24",
+  "url": "https://huggingface.co/BimoGanteng24/pgabl-bimo-qwen25-05b-id-sft",
+  "created_at": "2026-12-27T16:18:09.000Z",
+  "updated_at": "2026-12-27T16:19:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "conversational",
+    "id",
+    "dataset:Ichsan2895/alpaca-gpt4-indonesian",
+    "base_model:Qwen/Qwen2.5-0.5B",
+    "base_model:finetune:Qwen/Qwen2.5-0.5B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 494032768,
+  "parameters_human": "494.0M",
+  "storage_bytes": 999519990,
+  "storage_human": "1000 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,77 +2,85 @@
 
 ## Resumen
 
-Stanza-uk es el paquete de modelos de procesamiento del lenguaje natural para ucraniano desarrollado por el Stanford NLP Group dentro del proyecto Stanza. No es un unico modelo, sino una coleccion de modelos especializados que cubren el pipeline linguistico completo: tokenizacion, analisis morfologico, lematizacion, etiquetado de partes de la oracion, analisis de dependencias y reconocimiento de entidades nombradas. Se distribuye como un repositorio de la libreria Stanza con pesos entrenados especificamente para el ucraniano.
+Stanza-uk es el paquete de modelos lingüísticos de Stanza para el ucraniano (`uk`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización y el etiquetado morfosintáctico (POS, morfología, lemas) hasta el análisis sintáctico de dependencias y el reconocimiento de entidades nombradas (NER), todo ello sobre texto en bruto.
 
-El modelo se publica bajo licencia Apache 2.0 y esta etiquetado en Hugging Face como `token-classification`, aunque su alcance real abarca todo el analisis sintactico y morfologico. La version actual del paquete es la 1.16.0. El repositorio ocupa 12.2 GB, lo que refleja que contiene multiples componentes y checkpoints para las distintas tareas del pipeline.
+El repositorio, publicado con licencia Apache 2.0 y versión 1.16.0.2, se distribuye bajo la etiqueta de pipeline `token-classification` y la librería `stanza`. No es un modelo generativo ni un modelo de lenguaje: es un conjunto de modelos supervisados de etiquetado de secuencias que alimentan el pipeline de procesamiento de lenguaje natural de Stanza para ucraniano.
 
-Su relevancia radica en que proporciona un pipeline linguistico completo y listo para usar en ucraniano, un idioma con menos recursos que el ingles, con modelos entrenados por un grupo de referencia en NLP. Es util para investigadores y desarrolladores que necesitan analisis gramatical profundo, extraccion de entidades o preprocesamiento linguistico en ucraniano sin entrenar modelos propios.
+Su relevancia radica en que ofrece análisis lingüístico de alta precisión para una lengua eslava con recursos comparativamente limitados, con un único punto de descarga (12,4 GB de repositorio) que integra todos los componentes del pipeline y se actualiza de forma periódica. Es una pieza estándar en investigaciones de PLN multilingüe y en pipelines de procesamiento de corpus en ucraniano.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (coleccion de modelos neuronales del pipeline Stanza; la model card no detalla arquitecturas por componente) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ucraniano (uk) |
+| Arquitectura | No disponible (modelos de etiquetado de secuencias de Stanza; arquitectura de red neuronal del pipeline) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (modelos por oración, no de contexto extendido) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Ucraniano (`uk`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos de la libreria Stanza (no se especifica safetensors ni GGUF) |
+| Formato de pesos | No disponible (modelos `.pt` de Stanza alojados en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna de los componentes ni sobre los datos de entrenamiento. Stanza, como framework, combina tradicionalmente modelos neuronales basados en BiLSTM y transformers para las distintas tareas del pipeline linguistico (tokenizacion, POS tagging, lematizacion, parsing de dependencias y NER), pero la informacion disponible no confirma que arquitecturas concretas se usan en esta version para ucraniano.
+Stanza emplea un pipeline de modelos neuronales supervisados de etiquetado de secuencias (tokenización, POS/morfología, lematización, dependencias y NER) entrenados sobre corpus anotados del ucraniano. La model card no detalla la arquitectura interna concreta, el número de parámetros ni el volumen de tokens de entrenamiento.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El paquete se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la version 1.16.0 esta etiquetada como `v1.16.0` en el repositorio.
+No se dispone de información sobre el conjunto de datos de entrenamiento, el uso de RLHF/DPO (no aplica a un modelo discriminativo) ni innovaciones técnicas específicas más allá del pipeline estándar de Stanza. El repositorio corresponde a la versión 1.16.0.2 del pipeline, actualizada el 26 de diciembre de 2026.
 
 ## Capacidades
 
-- Tokenizacion de texto en ucraniano.
-- Analisis morfologico y etiquetado de partes de la oracion (POS tagging).
-- Lematizacion de palabras ucranianas.
-- Analisis de dependencias sintacticas (dependency parsing).
+- Segmentación de oraciones y tokenización en ucraniano.
+- Etiquetado morfosintáctico (POS) y análisis morfológico.
+- Lematización.
+- Análisis sintáctico de dependencias.
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto crudo hasta analisis sintactico y reconocimiento de entidades, segun la descripcion del proyecto Stanza.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni modo de razonamiento explicito.
+- Procesamiento de texto en bruto de extremo a extremo mediante la librería Stanza.
+- No soporta generación de texto, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso; es un modelo de análisis lingüístico, no generativo.
 
 ## Casos de uso
 
-- Preprocesamiento linguistico para investigacion en NLP en ucraniano: el pipeline permite obtener tokens, lemas y etiquetas morfologicas de corpus ucranianos como paso previo a tareas de clasificacion o analisis estadistico.
-- Extraccion de entidades nombradas en documentos ucranianos: el componente NER permite identificar personas, organizaciones y lugares en textos para tareas de indexacion o analisis de informacion.
-- Analisis sintactico para construccion de bases de datos gramaticales: el dependency parsing facilita la extraccion de relaciones entre palabras en corpus linguisticos.
-- Normalizacion y lematizacion en motores de busqueda en ucraniano: la lematizacion permite reducir formas flexionadas a su lema para mejorar la recuperacion de documentos.
-- Etiquetado morfologico para anotacion de corpus: el POS tagging sirve para generar anotaciones automaticas que luego se revisan manualmente en proyectos de linguistica computacional.
-- Analisis de sentimiento o clasificacion de textos ucranianos: las representaciones linguisticas del pipeline pueden alimentar modelos posteriores de clasificacion.
+- Análisis de corpus en ucraniano: extracción de POS, lemas y árboles de dependencias para investigación lingüística o construcción de corpus anotados.
+- Reconocimiento de entidades nombradas en noticias ucranianas: detección de personas, organizaciones y lugares en artículos para indexación o monitorización.
+- Preprocesado para pipelines de NLP: tokenización, segmentación y lematización antes de tareas descendentes como búsqueda o clasificación.
+- Normalización y limpieza de datos: lematización de vocabulario para sistemas de búsqueda o de recomendación.
+- Análisis sintáctico para extracción de relaciones: árboles de dependencias para identificación de sujeto-verbo-objeto en textos legales o administrativos.
+- Procesamiento por lotes offline: análisis de grandes volúmenes de documentos ucranianos en entornos sin requisitos de generación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 12.2 GB, por lo que el almacenamiento necesario para descargar todos los componentes es de al menos ese tamano.
-- No se dispone de datos sobre VRAM estimada para inferencia ni sobre GPU recomendadas.
-- No se indica si el modelo cabe en GPU de consumo.
-- Opciones de despliegue: la libreria Stanza (integracion nativa via `stanza` en Python); no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- No se dispone de datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible. Los modelos de etiquetado de secuencias de Stanza son ligeros por componente, aunque el repositorio completo ocupa 12,4 GB en disco.
+- GPU recomendadas: no disponible en la información proporcionada; modelos de esta categoría suelen ejecutarse en GPU de gama media o incluso en CPU.
+- Cabe en consumer GPU: no disponible de forma explícita; por la naturaleza del modelo (etiquetado de secuencias, sin generación) no requiere VRAM elevada, pero no se aportan cifras.
+- Opciones de despliegue: librería Stanza (Python); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la informacion proporcionada. Como referencia del ecosistema, Stanza compite con otras librerias de analisis linguistico multilingue (como spaCy o UDPipe), pero no se aportan datos cuantitativos para una comparativa rigurosa.
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-uk | Pipeline de análisis lingüístico (token-classification) | Ucraniano (`uk`) | Apache 2.0 | Hugging Face, librería Stanza |
+| Otros pipelines de Stanza (p. ej. stanza-ru, stanza-pl) | Pipeline de análisis lingüístico | Ruso, polaco, etc. | Apache 2.0 | Hugging Face, librería Stanza |
+| Otros pipelines de PLN para ucraniano (spaCy, UDPipe) | Análisis lingüístico | Ucraniano | Variable | No disponible en la información proporcionada |
+
+Nota: no se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluaciones de sesgo para el ucraniano.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero los modelos de etiquetado y parsing pueden producir anotaciones erroneas en textos fuera de dominio.
-- Limitacion de idioma: el modelo esta entrenado exclusivamente para ucraniano (uk); no debe usarse con otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; conviene revisar las obligaciones de la licencia en produccion.
-- La model card no detalla el rendimiento por tarea ni la cobertura de dominios (formal, informal, redes sociales), por lo que se recomienda validar en el dominio concreto de uso.
-- El repositorio es grande (12.2 GB) y contiene multiples componentes; el despliegue en entornos con almacenamiento limitado requiere seleccionar solo los componentes necesarios.
+- Es un modelo discriminativo de análisis lingüístico, no un modelo de lenguaje: no genera texto, código ni respuestas.
+- Idioma restringido exclusivamente al ucraniano; no procesa otros idiomas.
+- Longitud máxima de contexto no especificada; los modelos por oración no están diseñados para secuencias muy largas.
+- Sesgos: no se documentan sesgos conocidos en la model card, pero dependen de los corpus de entrenamiento (no disponibles).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí puede haber errores de etiquetado en dominios o registros fuera del dominio de entrenamiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia.
+- El repositorio se prepara automáticamente mediante `hugging_stanza.py`, por lo que la documentación técnica detallada puede ser limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-uk
-- Web del proyecto Stanza: https://stanfordnlp.github.io/stanza
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

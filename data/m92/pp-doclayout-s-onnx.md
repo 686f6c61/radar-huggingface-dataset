@@ -2,94 +2,99 @@
 
 ## Resumen
 
-`m92/pp-doclayout-s-onnx` es una conversión no oficial a ONNX FP32 del modelo de detección de layout de documentos `PaddlePaddle/PP-DocLayout-S`, publicado por el usuario m92. Se distribuye como un grafo ONNX de 4,69 MB ejecutable con ONNX Runtime sin dependencia alguna de PaddlePaddle, lo que permite realizar análisis de layout en CPU con una latencia reportada de aproximadamente 47,6 ms por página en un Intel Core i3-1215U. El modelo detecta 23 clases de elementos de página (títulos, párrafos, tablas, figuras, fórmulas, encabezados, pies, sellos, etc.) en documentos e imágenes.
+m92/pp-doclayout-s-onnx es la conversión no oficial a ONNX en precisión FP32 de PP-DocLayout-S, un detector de maquetación de documentos desarrollado originalmente por PaddlePaddle (modelo base PaddlePaddle/PP-DocLayout-S). Resuelve la detección de bloques estructurales en páginas de documentos escaneados o digitales (títulos, párrafos, tablas, fórmulas, imágenes, pies de página, etc.) con 23 clases de maquetación, y lo hace en un grafo ONNX de 4,69 MB ejecutable con ONNX Runtime en CPU sin dependencia alguna de PaddlePaddle.
 
-La relevancia principal reside en su tamaño reducido y su orientación a inferencia en CPU, lo que lo hace apto para pipelines de extracción documental y parseo de PDF en entornos sin GPU, como el motor ParseExtract o PaddleOCR/PaddleX. Al ser una conversión de terceros, no constituye una publicación oficial de PaddlePaddle, aunque hereda la licencia Apache 2.0 del modelo base.
+La relevancia de esta conversión reside en su eficiencia y portabilidad: el autor reporta una latencia media de 52,89 ms por página en un Intel Core i3-1215U (14,57 veces más rápido que Paddle CPU sin MKLDNN, que tarda 770,65 ms), con una paridad prácticamente exacta frente al modelo original (29/29 coincidencias de etiqueta y un IoU medio de 0,9999995 sobre 29 PDFs de Docling). Al estar en formato ONNX, se integra en Python, Rust, C#, Go y Node.js, y es compatible con el motor de LayoutDetection de PaddleOCR/PaddleX.
 
-## Especificaciones técnicas
+Se trata de un modelo ligerísimo pensado para pipelines de extracción y análisis documental (parse/extract), con soporte declarado para inglés y chino, y publicación bajo licencia Apache 2.0. Los pesos subyacentes pertenecen a PaddlePaddle; el repositorio solo distribuye el grafo convertido, los metadatos y sumas de verificación.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | PicoDet-S / GFL (detección de objetos, 23 clases de layout) |
-| Parámetros totales | no disponible (tamaño del archivo ONNX: 4,69 MB / 4 917 852 bytes) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada fija de 480x480 píxeles) |
-| Tipos de cuantización | FP32 (precisión completa); no se distribuyen variantes cuantizadas en este repositorio |
+| Arquitectura | PicoDet-S / GFL (object detection), 23 clases de layout documental |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 480x480) |
+| Tipos de cuantizacion | FP32 (ONNX opset 14, IR version 7) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (FP32, opset 14, IR version 7) |
+| Formato de pesos | ONNX (inference.onnx, 4,69 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `PaddlePaddle/PP-DocLayout-S`, un detector de objetos de la familia PicoDet-S con cabeza/anotación Generalizado Focal Loss (GFL), especializado en detección de regiones de layout documental. La conversión a ONNX se realizó con `paddle2onnx==2.1.0` sobre `paddlepaddle==3.1.0` y `onnx==1.17.0`, generando un grafo con dos entradas (`image` de forma `[1, 3, 480, 480]` en RGB normalizado ImageNet y `scale_factor` de forma `[1, 2]` para reescalar las cajas a la imagen original) y salidas con cajas, puntuaciones y clase. Por el operador `multiclass_nms3`, se recomienda usar `batch_size=1`.
+El modelo es un detector de objetos PicoDet-S con cabeza GFL (Generalized Focal Loss), orientado a la detección de regiones de maquetación documental. Recibe una imagen RGB redimensionada a 480x480 con normalización ImageNet (media [0,485, 0,456, 0,406], desviación [0,229, 0,224, 0,225]) en formato CHW y devuelve cajas delimitadoras con clase, puntuación y coordenadas en píxeles de la imagen original, junto con un factor de escala (`scale_factor`) que permite proyectar las detecciones. La salida incluye una operación `multiclass_nms3`, lo que restringe la inferencia a `batch_size=1`.
 
-El autor reporta un mAP(0.5) de 70,9 % en el benchmark upstream de PaddlePaddle de 500 imágenes. No se dispone de información sobre el número de tokens, composición del dataset de entrenamiento, ni si hubo ajuste por RLHF/DPO (no aplica al tratarse de un detector de visión). Tampoco se detalla el esquema de augmentación ni el procedimiento de destilación del modelo original.
+El entrenamiento y los datos originales corresponden al modelo de PaddlePaddle, y esta ficha no dispone de detalles sobre el volumen de tokens, la composición del dataset ni si se empleó RLHF o DPO (no aplicable en un detector de objetos). La conversión se realizó con `paddle2onnx==2.1.0`, `paddlepaddle==3.1.0` y `onnx==1.17.0`. El autor reporta una precisión upstream de mAP(0.5) de 70,9 % sobre el benchmark de 500 imágenes de PaddlePaddle, y una verificación de paridad frente al modelo nativo con 29/29 coincidencias de etiqueta y conteo, IoU medio de 0,9999995 y diferencia máxima de puntuación de 1,85e-6.
+
+Clases detectadas (23): `paragraph_title`, `image`, `text`, `number`, `abstract`, `content`, `figure_title`, `formula`, `table`, `table_title`, `reference`, `doc_title`, `footnote`, `header`, `algorithm`, `footer`, `seal`, `chart_title`, `chart`, `formula_number`, `header_image`, `footer_image`, `aside_text`.
 
 ## Capacidades
 
-- Detección de layout documental en 23 clases: `paragraph_title`, `image`, `text`, `number`, `abstract`, `content`, `figure_title`, `formula`, `table`, `table_title`, `reference`, `doc_title`, `footnote`, `header`, `algorithm`, `footer`, `seal`, `chart_title`, `chart`, `formula_number`, `header_image`, `footer_image`, `aside_text`.
-- Salida de cajas delimitadoras con clase y puntuación de confianza.
-- Inferencia en CPU mediante ONNX Runtime (`CPUExecutionProvider`) sin dependencia de PaddlePaddle.
-- Integración con PaddleOCR/PaddleX (`LayoutDetection` con `engine="onnxruntime"`) y con el motor ParseExtract (Python + Rust).
-- Consumible desde Python, Rust, C#, Go y Node.js a través de ONNX Runtime.
-- No dispone de generación de texto, razonamiento, tool calling ni capacidades de chat; es exclusivamente un detector de objetos.
+- Detección de 23 clases de bloques de maquetación documental (texto, títulos, tablas, fórmulas, imágenes, cabeceras, pies, sellos, gráficos, etc.).
+- Inferencia en CPU mediante ONNX Runtime, sin dependencias de PaddlePaddle.
+- Integración con el motor `LayoutDetection` de PaddleOCR/PaddleX usando `engine="onnxruntime"`.
+- Ejecutable en Python, Rust, C#, Go y Node.js gracias al formato ONNX estándar.
+- Soporte declarado de inglés y chino.
+- Pensado para pipelines de parseo y extracción documental (parse/extract).
+- Salida con NMS integrado (`multiclass_nms3`) y coordenadas en píxeles de la imagen original.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multilingüe: es un modelo puramente de visión/detección.
 
 ## Casos de uso
 
-- Parseo de PDF nativos y escaneados en CPU: el modelo detecta encabezados, párrafos, tablas y figuras y permite a ParseExtract reconstruir un documento en Markdown o JSON sin GPU, con ~48 ms/página.
-- Extracción estructurada de tablas y figuras en informes financieros o científicos: las clases `table`, `table_title`, `figure_title`, `chart` y `chart_title` permiten recortar regiones para OCR o reconocimiento específico posterior.
-- Digitalización de documentos administrativos (facturas, formularios, expedientes): la identificación de `header`, `footer`, `seal`, `reference` y `footnote` facilita la separación fiable de zonas antes de aplicar OCR o extracción de campos.
-- Indexación de corpus documental para búsqueda semántica y RAG: se obtienen regiones limpias por tipo de contenido, lo que mejora la calidad de los fragmentos indexados sin exigir hardware acelerado.
-- Preprocesado en pipelines de OCR con PaddleOCR/PaddleX: la integración directa mediante `LayoutDetection` permite sustituir el motor de inferencia por ONNX Runtime en entornos restringidos.
-- Procesado embebido en entornos Edge y servidores sin GPU: el tamaño de 4,69 MB y la latencia sub-100 ms en un portátil permiten ejecutar el detector en microservicios de bajo coste o en contenedores pequeños.
---Arranque y pruebas rápidas de prototipos de análisis documental: el repositorio incluye `inference.yml`, `config.json` y sumas SHA-256 para verificar integridad (`sha256sum -c checksums.sha256`).
+- Digitalización de archivos administrativos: usar el modelo para segmentar cada página escaneada en bloques (encabezados, párrafos, tablas, sellos) antes de aplicar OCR selectivo; los 52,89 ms por página en CPU lo hacen viable en lotes masivos sin GPU.
+- Extracción de tablas y formularios: localizar las regiones `table`, `formula` y `formula_number` para enrutar cada bloque a un extractor especializado (por ejemplo, un modelo de table structure recognition) y reducir costes de OCR.
+- Análisis de literatura científica: identificar `abstract`, `reference`, `figure_title` y `chart` en PDFs de artículos para construir índices estructurados y resúmenes por sección.
+- Procesamiento de contratos y documentos legales: detectar `doc_title`, `header`, `footer` y `seal` para clasificar y validar páginas en pipelines de compliance o gestión documental.
+- Pipeline de OCR con PaddleOCR/PaddleX: sustituir el motor nativo de Paddle por ONNX Runtime para acelerar el layout detection 14,57 veces en CPU y desplegar en entornos sin PaddlePaddle instalado.
+- Servicio de extracción en el borde (edge): el peso de 4,69 MB y la inferencia en CPU permiten ejecutar el modelo en dispositivos con poca memoria, como mini-PCs o portátiles, para digitalizar documentos localmente sin enviar datos a la nube.
+- Preprocesado para búsqueda e indexado: combinar las detecciones con OCR para generar representaciones estructuradas por bloque y alimentar un motor de búsqueda o un RAG sobre documentación corporativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible salvo el mAP(0.5) reportado por el modelo upstream y la medición de latencia en CPU:
+Datos publicados por el autor en la model card (no se dispone de comparativa con otros modelos de layout detection en la información proporcionada):
 
-| Benchmark | Modelo | Tamaño | Latencia media / página |
-|---|---|---:|---:|
-| Página PDF de póliza única (16 cajas detectadas) | `m92/pp-doclayout-s-onnx` | 4,69 MB | 47,6 ms |
-| mAP(0.5) benchmark PaddlePaddle (500 imágenes) | `PP-DocLayout-S` (upstream) | n/a | 70,9 % |
-
-Condiciones de la medición de latencia: Intel Core i3-1215U (12ª generación), Windows, `onnxruntime 1.32.0`, `intra_op_num_threads=4`, `batch_size=1`, `layout_nms=True`, media de 3 ejecuciones tras warmup.
+| Benchmark | Modelo | Resultado |
+|---|---|---|
+| mAP(0.5) benchmark 500 imágenes (reportado por PaddlePaddle) | PP-DocLayout-S | 70,9 % |
+| Latencia media CPU por página, 29 PDFs Docling (i3-1215U, ORT 1.32, 4 hilos) | m92/pp-doclayout-s-onnx | 52,89 ms (14,57× vs Paddle sin MKLDNN: 770,65 ms) |
+| Latencia CPU página individual de póliza | m92/pp-doclayout-s-onnx | 47,6 ms (16 cajas detectadas) |
+| Paridad vs Paddle nativo (29 PDFs Docling) | m92/pp-doclayout-s-onnx | 29/29 coincidencias, IoU medio 0,9999995, diff máx. score 1,85e-6 |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo se ejecuta en CPU con ONNX Runtime (`CPUExecutionProvider`). En caso de usarse aceleración, el grafo ONNX puede ejecutarse en proveedores CUDA, DirectML o TensorRT, aunque no se reportan mediciones.
-- GPU recomendadas: no aplica por diseño; el foco es inferencia en CPU. Un portátil con Intel Core i3-1215U y 4 hilos es suficiente para ~48 ms/página.
-- Consumo: archivo de 4,69 MB; huella de memoria en inferencia no reportada.
-- Despliegue: ONNX Runtime (Python, Rust, C#, Go, Node.js), PaddleOCR/PaddleX con `engine="onnxruntime"`, y ParseExtract (Python + Rust, con opciones de CLI, Docker, FastAPI y servidor MCP).
-- Latencia y throughput: ~47,6 ms por página en CPU; throughput no reportado de forma explícita, pero coherente con ~20 páginas/segundo teóricas en un solo hilo de proceso continuo con esas condiciones.
+- VRAM estimada: no aplica; el modelo está pensado para CPU (FP32, 4,69 MB de pesos, entrada 480x480).
+- GPU recomendadas: no especificadas; al ser un grafo ONNX es ejecutable en CPU y, en principio, en GPU mediante proveedores de ONNX Runtime (no reportado por el autor).
+- Cabe holgadamente en cualquier CPU consumer; el benchmark se realizó en un Intel Core i3-1215U de 12ª generación.
+- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider`), PaddleOCR/PaddleX con `engine="onnxruntime"`, y bindings de ONNX Runtime en Python, Rust, C#, Go y Node.js.
+- Latencia estimada: ~52,89 ms por página en CPU (i3-1215U, 4 hilos, batch_size=1); ~47,6 ms en página individual. Throughput no reportado explícitamente, aunque implicaría del orden de 18–19 páginas por segundo en ese hardware.
+- Restricción: `batch_size=1` obligatorio por la operación `multiclass_nms3`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Repositorio | Tamaño | Arquitectura | Contexto | Licencia | Notas |
-|---|---|---:|---|---|---|---|
-| `m92/pp-doclayout-s-onnx` | Hugging Face | 4,69 MB | PicoDet-S / GFL ONNX | Entrada 480x480 | Apache 2.0 | Conversión ONNX FP32 no oficial; ~48 ms/página en CPU |
-| `m92/pp-doclayout-m-onnx` | Hugging Face | 22,41 MB | PicoDet-S/M ONNX (ONNX Runtime) | Entrada no disponible | Apache 2.0 | Recomendado por el autor como opción equilibrada de mayor precisión |
-| `PaddlePaddle/PP-DocLayout-S` | Hugging Face | no disponible | PicoDet-S / GFL | Entrada 480x480 | Apache 2.0 | Modelo upstream oficial, requiere PaddlePaddle/PaddleX |
+| Modelo | Parametros | Contexto/Entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| m92/pp-doclayout-s-onnx | no disponible (4,69 MB ONNX) | 480x480 | 52,89 ms/página CPU; 29/29 paridad vs Paddle | Apache 2.0 | HF (ONNX) |
+| m92/pp-doclayout-m-onnx | no disponible (22,41 MB ONNX) | no disponible | no disponible (el autor lo señala como opción de mayor precisión/equilibrada) | Apache 2.0 | HF (ONNX) |
+| PaddlePaddle/PP-DocLayout-S (nativo) | no disponible | 480x480 | 770,65 ms/página CPU sin MKLDNN; mAP(0.5) 70,9 % | Apache 2.0 | HF / PaddlePaddle |
 
-No se han encontrado en la información proporcionada otros detectores directamente comparables con métricas en esta ficha.
+No se dispone de datos de benchmarks de otros detectores de layout (por ejemplo, Docling, YOLO-DocLayout o LayoutLMv3) en la información proporcionada, por lo que no se incluyen comparaciones con ellos.
 
 ## Limitaciones y advertencias
 
-- Es una conversión de terceros, no oficial de PaddlePaddle; el autor no garantiza paridad numérica exacta con el modelo upstream.
-- El uso de `multiclass_nms3` obliga a `batch_size=1`; no se garantiza funcionamiento estable con lotes mayores.
-- La entrada es fija a 480x480 píxeles; cajas en documentos muy grandes o con texto muy pequeño pueden perder precisión tras el reescalado.
-- El modelo no adaúnde texto; cualquier extracción textual requiere OCR posterior proveyendo regiones al motor correspondiente.
-- La lista de idiomas declarada es `en` y `zh`; el rendimiento en otros idiomas (como castellano) no está documentado en la información proporcionada.
-- Riesgo de falsos positivos/negativos en layouts no estándar (revistas, formularios manuscritos, documentos históricos); el umbral por defecto es 0,5 y puede requerir ajuste.
-- No dispone de benchmark público de uso comercial; la licencia Apache 2.0 del modelo base se cumple, pero conviene revisar las dependencias (ONNX Runtime, OpenCV, PaddleOCR/PaddleX) y sus respectivas licencias si se redistribuye.
-- No hay evidencias de auditoría de sesgos documentada; al ser un detector visual, los sesgos provienen del dataset de entrenamiento del modelo upstream, cuya composición no se detalla.
+- Es una conversión de terceros: no son los pesos oficiales de PaddlePaddle, aunque derivan de un modelo Apache 2.0 y el repositorio incluye `checksums.sha256` para verificar integridad.
+- Restricción de batch: `batch_size=1` obligatorio por `multiclass_nms3`; no permite lotes mayores sin rehacer el grafo.
+- Solo inglés y chino declarados; el rendimiento en otros idiomas no está documentado.
+- Solo detecta maquetación: no realiza OCR ni comprensión semántica del contenido; requiere un modelo adicional para texto.
+- mAP(0.5) reportado de 70,9 % implica errores de detección en documentos atípicos; el umbral (`draw_threshold`, por defecto 0,5) debe ajustarse por caso de uso.
+- La paridad reportada frente a Paddle se verificó sobre 29 PDFs de Docling, un conjunto pequeño; no hay garantía de paridad en dominios muy distintos.
+- No se han publicado análisis de sesgos ni de robustez frente a documentos manuscritos, sellos degradados o escaneos de baja calidad.
+- Licencia Apache 2.0: permite uso comercial con atribución y conservación del aviso de licencia; no se han documentado restricciones adicionales.
+- La conversión se realizó con versiones concretas de `paddle2onnx`/`onnx`; conviene fijar las versiones de ONNX Runtime (probado con 1.32.0) para reproducir los resultados.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta conversión): https://huggingface.co/m92/pp-doclayout-s-onnx
-- Modelo upstream oficial: https://huggingface.co/PaddlePaddle/PP-DocLayout-S
-- Modelo hermano de mayor tamaño: https://huggingface.co/m92/pp-doclayout-m-onnx
-- Repositorio ParseExtract: https://github.com/parseextract/parseextract
-- Documentación ParseExtract: https://parseextract.com/docs
-- Ejemplos ParseExtract: https://parseextract.com/examples
+- Repositorio Hugging Face: https://huggingface.co/m92/pp-doclayout-s-onnx
+- Modelo base en Hugging Face: https://huggingface.co/PaddlePaddle/PP-DocLayout-S
 - Licencia del modelo base: https://huggingface.co/PaddlePaddle/PP-DocLayout-S
+- Alternativa de mayor tamaño: https://huggingface.co/m92/pp-doclayout-m-onnx

@@ -1,73 +1,93 @@
 # brevitech/neutts-mini-1-web
 
 ## Resumen
-NeuTTS Mini 1 (copia no oficial para navegador, `brevitech/neutts-mini-1-web`) es un modelo de síntesis de voz (text-to-speech) derivado de `neuphonic/neutts-mini-1`, desarrollado originalmente por Neuphonic Limited. El repositorio redistribuye los pesos en formato GGUF sin modificar junto con las voces integradas del proyecto oficial y datos de pronunciación para chino, con el objetivo de facilitar su uso en entornos web y de navegador.
 
-El modelo resuelve la generación de audio hablado a partir de texto en ocho idiomas (inglés, alemán, español, francés, italiano, portugués, coreano y chino) con un tamaño reducido de aproximadamente 37 millones de parámetros, lo que permite despliegues ligeros en cliente o en servidores modestos. Su relevancia actual radica en la combinación de un modelo compacto, licencia abierta con condiciones de ingresos y paquetes listos para consumo desde el navegador.
+NeuTTS Mini 1 Web es una copia no oficial del modelo de sintesis de voz NeuTTS Mini 1 de Neuphonic Limited, redistribuida por brevitech en formato GGUF y preparada para ejecutarse directamente en el navegador mediante una build WebAssembly del motor NeuTTS. El objetivo es ofrecer text-to-speech con clonacion de voz sin servidor: los datos nunca salen del dispositivo del usuario, ya que tanto los pesos como la inferencia se ejecutan en cliente.
 
-Esta ficha documenta exclusivamente la información disponible del repositorio y de la model card; no se dispone de detalles sobre arquitectura interna, datos de entrenamiento ni resultados de benchmarks.
+El modelo base cuenta con 37.043.409 parametros de pesos completos repartidos en dos GGUF: un backbone (`neutts-backbone-q8_0.gguf`) y un decoder (`neutts-decoder-q8_0.gguf`), ambos cuantizados en q8_0. La salida de audio es PCM Float32 mono a 24 kHz. El repositorio ocupa 0,1 GB e incluye voces integradas en formato `.mtv` y datos de pronunciacion de chino (`zh_g2p.bin.gz`).
+
+Es relevante porque demuestra una via practica de TTS privado y sin backend: la primera ejecucion descarga unos 80 MB desde Hugging Face y a partir de ahi toda la sintesis ocurre en cliente, con soporte para ocho idiomas o variantes (en, en-GB, de, es, fr, it, pt, ko y zh). La licencia NeuTTS Open License 1.1 permite uso gratuito, pero restringe el uso comercial a organizaciones con ingresos anuales inferiores a 1 millon de dolares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 37.043.409 (según metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (archivos `*.gguf`; niveles concretos no disponibles) |
-| Idiomas soportados | en, de, es, fr, it, pt, ko, zh |
-| Licencia | neutts-open-license-1.1 (licencia abierta de NeuTTS) |
-| Formato de pesos | GGUF; incluye directorio `voices/` y `zh_g2p.bin.gz` |
+| Arquitectura | No disponible (motor NeuTTS con backbone y decoder separados; no se detalla la arquitectura interna) |
+| Parametros totales | 37.043.409 (metadatos del Hub, pesos completos) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | q8_0 (GGUF) |
+| Idiomas soportados | en, en-GB, de, es, fr, it, pt, ko, zh |
+| Licencia | neutts-open-license-1.1 (Otro: uso comercial solo si ingresos anuales < 1M USD) |
+| Formato de pesos | GGUF (backbone y decoder); voces en `.mtv`; datos G2P `zh_g2p.bin.gz` |
 
 ## Arquitectura y entrenamiento
-No se han publicado detalles de arquitectura en la información disponible. Se trata de un modelo de text-to-speech con 37.043.409 parámetros totales según los metadatos del Hub, y los archivos GGUF redistribuidos son idénticos a los del modelo base `neuphonic/neutts-mini-1`.
 
-Tampoco se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset, técnicas de alineación (RLHF/DPO) ni innovaciones técnicas específicas. El repositorio añade las voces integradas del proyecto oficial `github.com/neuphonic/neutts` sin cambios y recompone con gzip los datos de pronunciación para chino (`zh_g2p.bin.gz`) del mismo repositorio.
+No se ha publicado en la informacion disponible la arquitectura interna del modelo NeuTTS Mini 1 (tipo de red, capas, atencion, etc.). Lo que si se conoce es su descomposicion en dos componentes GGUF: un backbone y un decoder, ambos cuantizados en q8_0, y un generador de audio cuya salida es PCM Float32 mono a 24 kHz. El engine se distribuye como build WebAssembly (`neutts-web.mjs` y `neutts-web.wasm`).
+
+Tampoco hay datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset, ni si se aplico RLHF o DPO. La model card de esta copia solo documenta los ficheros incluidos (GGUF sin modificar respecto al original, voces integradas del repositorio `neuphonic/neutts`, y `zh_g2p.bin.gz` recomprimido con gzip) y remite a los avisos de terceros en `THIRD_PARTY_NOTICES.txt`. La voz se elige con un fichero `.mtv` junto con la frase exacta que contiene y el idioma; para chino se requiere ademas el fichero `zh_g2p.bin`. Los textos largos deben dividirse en fragmentos de unos 220 caracteres (90 para coreano y 50 para chino) y sintetizarse por separado.
 
 ## Capacidades
-- Síntesis de voz (text-to-speech) a partir de texto en ocho idiomas: inglés, alemán, español, francés, italiano, portugués, coreano y chino.
-- Uso de voces integradas incluidas en el directorio `voices/` del repositorio.
-- Soporte de pronunciación para chino mediante los datos G2P (`zh_g2p.bin.gz`).
-- Ejecución en navegador mediante formato GGUF.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de visión, audio de entrada o modo de pensamiento: no disponible.
+
+- Sintesis de voz (text-to-speech) en cliente, sin servidor ni subida de datos.
+- Clonacion de voz mediante ficheros `.mtv` y su transcripcion exacta asociada.
+- Multilingue: en, en-GB, de, es, fr, it, pt, ko y zh.
+- Salida de audio PCM Float32 mono a 24 kHz.
+- Ejecucion en navegador con WebAssembly, sin dependencias de backend.
+- Funcionamiento offline tras la primera carga (descarga inicial de unos 80 MB).
+- Procesado por fragmentos para textos largos (220 caracteres en general, 90 en coreano, 50 en chino).
+- No disponible: soporte de tool calling, function calling, agentes, vision, audio de entrada o modo de razonamiento.
 
 ## Casos de uso
-- Lectura de artículos en navegador: el modelo puede integrarse en una aplicación web para leer en voz alta contenido textual en cualquiera de los ocho idiomas soportados, aprovechando los pesos GGUF para ejecución local en cliente.
-- Asistentes de accesibilidad: permite convertir respuestas de interfaces web o aplicaciones en audio para usuarios con discapacidad visual, con despliegue ligero gracias a sus ~37 millones de parámetros.
-- Narración de contenidos multilingües: puede generar locuciones en inglés, alemán, español, francés, italiano, portugués, coreano o chino para blogs, tutoriales o documentación.
-- Avisos y notificaciones por voz: en aplicaciones web o paneles internos, el modelo puede sintetizar mensajes cortos en el navegador sin depender de servicios en la nube.
-- Prototipado de interfaces conversacionales: permite añadir salida de voz a demos y pruebas de concepto con las voces integradas incluidas en `voices/`.
-- Procesamiento de texto en chino con pronunciación específica: el paquete `zh_g2p.bin.gz` facilita la conversión de texto a fonemas para síntesis en chino.
-- Generación de audio para contenidos educativos o de documentación técnica: útil para producir locuciones de apoyo en varios idiomas sin infraestructura pesada.
+
+- Asistentes web sin backend: integracion del engine WASM en una pagina para leer respuestas al usuario sin enviar el texto a ningun servidor, gracias a que la inferencia y los datos permanecen en cliente.
+- Lectura de articulos o documentacion: division del texto en bloques de 220 caracteres y sintesis secuencial, con descarga inicial unica de 80 MB y funcionamiento posterior offline.
+- Privacidad en aplicaciones sanitarias o legales: la ausencia de subida de datos permite sintetizar texto sensible en el propio dispositivo, siempre que los ingresos anuales del emisor no superen 1M USD.
+- Prototipos de voz para E-learning o audiolibros: generacion de narraciones en varios idiomas con voces predefinidas, usando `.mtv` y la frase de referencia correspondiente.
+- Accesibilidad en paginas estaticas: boton "Speak" que convierte contenido seleccionado en audio en navegador sin infraestructura, replicando el ejemplo oficial `index.html`.
+- Internacionalizacion de mensajes: lectura de avisos o mensajes en en, de, es, fr, it, pt, ko o zh con una sola build y cambio de idioma por parametro.
+- Demos offline en entornos sin red o con conectividad limitada, una vez cacheados los pesos GGUF y el motor en el navegador.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con 37.043.409 parámetros y pesos GGUF, el modelo es adecuado para entornos ligeros, pero no se especifican cifras por cuantización.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño reducido y el formato GGUF sugieren viabilidad en hardware modesto, aunque no se confirma en la documentación.
-- Opciones de despliegue: ejecución en navegador mediante GGUF; no se indican integraciones específicas con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+
+- Inferencia en navegador con WebAssembly: no requiere GPU dedicada, se ejecuta en CPU del cliente.
+- Descarga inicial: aproximadamente 80 MB (pesos GGUF q8_0 y motor WASM).
+- Repositorio y ficheros asociados: 0,1 GB de tamano total del repo.
+- Almacenamiento en cliente: los ficheros se escriben en el sistema de ficheros virtual del engine (`FS.writeFile`).
+- Opciones de despliegue: WebAssembly en navegador (motor `neutts-web.mjs` y `neutts-web.wasm` autoalojados); el ejemplo oficial usa `npx serve`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM: no aplica al modo navegador; no disponible para despliegue con GPU.
 
 ## Comparativa con modelos similares
-No se dispone de información sobre modelos comparables en la documentación proporcionada; la comparativa con alternativas de text-to-speech queda como no disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| brevitech/neutts-mini-1-web | 37.043.409 (pesos completos) | No disponible | No disponible | neutts-open-license-1.1 | Hugging Face (copia no oficial, GGUF) |
+| neuphonic/neutts-mini-1 | No disponible en esta informacion | No disponible | No disponible | neutts-open-license-1.1 | Hugging Face (original) |
+| Otras alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- Es una copia no oficial del modelo base `neuphonic/neutts-mini-1`; para usos distintos al navegador se recomienda acudir al repositorio original.
-- Licencia `neutts-open-license-1.1`: el uso comercial está permitido solo si los ingresos anuales son inferiores a 1 millón de dólares estadounidenses; para otros casos debe usarse el modelo original bajo sus términos.
-- Las voces integradas deben clonarse únicamente con el permiso del hablante, según la model card.
-- No se detallan sesgos conocidos ni riesgos de alucinación específicos del modelo.
-- No se especifican limitaciones de contexto o de calidad por idioma.
-- Los avisos de terceros están recogidos en `THIRD_PARTY_NOTICES.txt`.
-- No se han publicado benchmarks ni métricas de calidad objetiva.
+
+- Es una copia no oficial: el autor de esta ficha no es Neuphonic Limited; para usos no cubiertos se recomienda el modelo original `neuphonic/neutts-mini-1`.
+- Licencia: el uso comercial solo se permite con ingresos anuales inferiores a 1 millon de dolares; por encima, hay que negociar con el titular.
+- La clonacion de voz requiere permiso explicito del hablante del fichero `.mtv`.
+- Los ficheros `neutts-web.mjs` y `neutts-web.wasm` del demo pueden cambiar de direccion; en produccion hay que autoalojarlos.
+- Riesgo de alucinacion no aplica como en modelos de texto, pero la sintesis puede no reproducir fielmente el texto en entrada mal formada; no hay evidencia publicada de calidad.
+- El chino requiere un paso adicional de descompresion de `zh_g2p.bin.gz` a `/data/zh_g2p.bin`.
+- Los textos largos deben fragmentarse (220 caracteres general, 90 en coreano y 50 en chino) para limitar errores de sintesis.
+- No disponible: datos sobre sesgos, evaluacion, rendimiento o robustez del modelo base en la informacion proporcionada.
+- Los avisos de terceros de los voces y datos G2P estan en `THIRD_PARTY_NOTICES.txt`; hay que revisarlos antes de redistribuir.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/brevitech/neutts-mini-1-web
-- Modelo base original: https://huggingface.co/neuphonic/neutts-mini-1
-- Repositorio oficial de voces y datos G2P: https://github.com/neuphonic/neutts
-- Licencia (archivo en el repositorio): LICENSE
-- Avisos de terceros: THIRD_PARTY_NOTICES.txt
+
+- Repositorio de Hugging Face: https://huggingface.co/brevitech/neutts-mini-1-web
+- Modelo base: https://huggingface.co/neuphonic/neutts-mini-1
+- Demo en vivo: https://brevitech-tools.static.hf.space/voice-cloning
+- Repositorio del motor: https://github.com/neuphonic/neutts
+- Motor WASM: https://brevitech-tools.static.hf.space/vendor/neutts/neutts-web.mjs
+- Licencia: https://huggingface.co/brevitech/neutts-mini-1-web/blob/main/LICENSE
+- Avisos de terceros: https://huggingface.co/brevitech/neutts-mini-1-web/blob/main/THIRD_PARTY_NOTICES.txt

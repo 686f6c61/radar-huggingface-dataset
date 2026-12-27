@@ -2,87 +2,88 @@
 
 ## Resumen
 
-SYNAXIM (Symbiotic Native Axim Architecture) es una arquitectura de modelos de lenguaje desarrollada por Cognitus Lab que propone un paradigma alternativo al Transformer clasico: en lugar de un KV-cache que crece de forma cuadratica con la longitud de la secuencia, mantiene un estado recurrente persistente de tamano fijo O(1). El repositorio en Hugging Face no contiene pesos entrenados de un modelo concreto, sino la especificacion canonica de la arquitectura y la implementacion `auto_map` (`configuration_synaxim.py`, `modeling_synaxim.py`, `config.json`) junto con el motor de inferencia `grrn_inference`, de modo que `AutoConfig`, `AutoModel` y `AutoModelForCausalLM` resuelvan `model_type: "synaxim"` en modelos construidos sobre ella, como `CognitusLab/Adam`.
+SYNAXIM es un modelo de generación de texto publicado por CognitusLab bajo el identificador `CognitusLab/SYNAXIM` en Hugging Face. Se distribuye en la librería `transformers` con código personalizado (`custom_code`), un repositorio de 0,7 GB y licencia Apache 2.0, con acceso restringido (gated) que exige aceptar las condiciones del autor antes de la descarga. El pipeline declarado es `text-generation`.
 
-La arquitectura combina capas lineales-recurrentes (`synaxim_linear`) con capas `dual_fluid_attn` (DualFluidM) y una memoria de superposicion `R-C-R Superposition (PLS)` que, segun el autor, escala hasta 2,5 millones de tokens con memoria constante. El motor se presenta como independiente de PyTorch y de Transformers, con formato de pesos propio `.symb` en INT4, FP16 y FP32, y con un ejecutor que usa NumPy, Numba LLVM y despacho BLAS. El repo ocupa 0,7 GB y se publica bajo licencia Apache 2.0.
+Las etiquetas del repositorio apuntan a una arquitectura propietaria bautizada como «attention-equals-memory», con variantes o componentes denominados «dual-fluid-m», «rcr-superposition», «zero-kv-cache» y «axim-os»/«axim-turbo», además de cuantización `int4`. Se trata, por tanto, de un diseño experimental que afirma eliminar la caché KV clásica y operar en precisión de 4 bits, algo poco habitual frente a los transformers decoder-only convencionales.
 
-Es relevante ahora porque plantea un mecanismo concreto para eliminar el cuello de botella de memoria del KV-cache en contextos largos y porque su `auto_map` permite reutilizar la arquitectura desde otros repositorios de modelos. No obstante, no hay informacion publicada sobre parametros, datos de entrenamiento ni evaluaciones de rendimiento del modelo en si.
+Su relevancia actual es limitada pero potencialmente interesante para quien investigue arquitecturas alternativas de atención y despliegue de bajo consumo de memoria. No obstante, la model card no publica especificaciones numéricas de parámetros, contexto ni idiomas, por lo que cualquier evaluación debe hacerse con cautela y verificando el código personalizado incluido en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Synaxim: capas `synaxim_linear` (conv1d depthwise causal k=4, estado recurrente gated delta L2-normalizado, RMSNorm con compuerta SiLU) y `dual_fluid_attn` (HeadDualFluidM con rango acotado 256) |
-| Parametros totales | No disponible (el repositorio contiene la especificacion de arquitectura, no pesos entrenados) |
+| Arquitectura | Transformer con atención propietaria («attention-equals-memory», «dual-fluid-m», «rcr-superposition», «zero-kv-cache»); detalles no disponibles |
+| Parametros totales | No disponible |
 | Parametros activos | No disponible |
-| Longitud de contexto | Hasta 2,5M tokens segun el autor, mediante R-C-R Superposition (PLS) con memoria O(1) |
-| Tipos de cuantizacion | INT4 (INT4-g128), FP16 y FP32 |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int4 (etiqueta del repositorio); no se detallan otros formatos |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.symb` v3 (formato propietario del autor) y `.safetensors` de PyTorch |
+| Formato de pesos | No disponible (repositorio de 0,7 GB en formato `transformers` con `custom_code`; no se confirma safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-SYNAXIM se describe como una "Continuous Associative State Machine" que sustituye el mecanismo de atencion clasico por una memoria persistente de bajo rango `M = U@V^T` con r = 256 y estado de tamano fijo independiente de la longitud de la secuencia. Las capas lineales-recurrentes usan una convolucion depthwise causal de kernel k=4 seguida de un estado recurrente gated delta normalizado en L2 y una RMSNorm con compuerta SiLU. Las capas `dual_fluid_attn` implementan un HeadDualFluidM calibrado con MATT-AIM, con terminos `aim_temp_h` y `aim_log_decay_h` y rango acotado por cabeza. La memoria de contexto largo se gestiona con R-C-R Superposition (PLS).
+El modelo emplea una arquitectura de tipo transformer con mecanismos de atención propietarios identificados en las etiquetas del repositorio: «attention-equals-memory», «dual-fluid-m», «rcr-superposition» y «zero-kv-cache». La denominación «zero-kv-cache» sugiere un esquema de atención que evita almacenar la caché de claves y valores durante la decodificación, lo que reduciría el consumo de memoria en contextos largos; «dual-fluid-m» y «rcr-superposition» apuntan a componentes internos adicionales cuyo funcionamiento no se documenta en la información disponible. La carga requiere `custom_code`, es decir, código Python propio que debe habilitarse con `trust_remote_code=True`.
 
-El motor de inferencia (`AXIM-OS` y `grrn_inference`) se presenta sin dependencias de PyTorch ni de Transformers: usa NumPy, Numba LLVM con despacho BLAS, y un "Dual Engine" para CUDA, MPS y multi-GPU. La version 0.2.0 anade una matriz M de bajo rango, kernels booleanos fusionados en INT4, SmoothQuant con cache y eliminacion de sincronizaciones de GPU. No se proporcionan datos sobre corpus de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO. Tampoco hay informacion sobre el proceso de entrenamiento en el motor `AXIM-Turbo`.
+No se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del corpus, ni si se aplicaron fases de ajuste como RLHF, DPO o instrucción supervisada. Tampoco hay información sobre innovaciones verificadas más allá de las etiquetas mencionadas, ni sobre el esquema de decodificación o el soporte de cuantización más allá de la referencia a `int4`.
 
 ## Capacidades
 
-- Generacion de texto autorregresiva mediante `SynaximForCausalLM`.
-- Memoria de contexto largo con coste de memoria constante O(1), orientada a secuencias de hasta 2,5M tokens.
-- Soporte declarado de modelos multimodales de extremo a extremo (mencionado en la model card, sin detalles tecnicos disponibles).
-- Inferencia en CPU, CUDA, MPS y configuraciones multi-GPU mediante el Dual Engine.
-- Carga compatible con `AutoConfig`, `AutoModel` y `AutoModelForCausalLM` de Hugging Face a traves de `auto_map`.
-- Soporte de cuantizacion INT4 con proyecciones booleanas fusionadas.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- Generación de texto autoregresiva mediante el pipeline `text-generation` de `transformers`.
+- Ejecución con código personalizado (`custom_code`), lo que implica que el comportamiento exacto del modelo depende del script incluido en el repositorio.
+- Cuantización declarada en `int4`, orientada a reducir el uso de memoria.
+- Etiquetas que mencionan «zero-kv-cache» y «axim-os»/«axim-turbo», que sugieren objetivos de eficiencia en memoria y latencia, sin documentación que los respalde.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo de razonamiento, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Analisis de documentos muy largos: la memoria O(1) permite procesar repositorios de codigo, expedientes o libros completos sin el crecimiento cuadratico del KV-cache, siempre que se disponga de pesos del modelo.
-- Procesamiento de series temporales o registros extensos: el estado recurrente de tamano fijo encaja con flujos continuos donde no es posible almacenar todo el historial en cache.
-- Despliegue en entornos con memoria limitada: segun el autor, un modelo de 7B en INT4 ocupa en torno a 1,3 GB de RAM y la instalacion del runtime menos de 5 MB, lo que abre la puerta a dispositivos de borde.
-- Definicion de arquitectura para nuevos modelos: el `auto_map` permite que repositorios como `CognitusLab/Adam` resuelvan la arquitectura sin duplicar el codigo en cada modelo.
-- Investigacion sobre mecanismos alternativos de memoria: el codigo de `configuration_synaxim.py` y `modeling_synaxim.py` es el punto de entrada para reproducir y comparar con transformers clasicos y con SSM como Mamba.
-- Ejecucion en CPU sin PyTorch: el motor `grrn_inference` con Numba LLVM y BLAS permite probar la arquitectura en entornos donde no se puede instalar el stack CUDA.
-- Prototipado multimodal: la model card menciona soporte multimodal de extremo a extremo, aunque no se aportan detalles ni ejemplos verificables.
+- Experimentación en investigación sobre atención sin caché KV: el modelo puede emplearse como banco de pruebas para medir consumo de memoria y calidad de generación frente a transformers convencionales, dado su etiquetado «zero-kv-cache».
+- Generación de texto en entornos con memoria limitada: la cuantización `int4` y el repositorio de 0,7 GB permiten probar inferencia en GPUs de gama media, siempre que el código personalizado sea compatible.
+- Evaluación comparativa de arquitecturas propietarias: útil para investigadores que quieran contrastar diseños alternativos («dual-fluid-m», «rcr-superposition») con modelos estándar en tareas de generación.
+- Prototipado de asistentes conversacionales de bajo coste: el pipeline `text-generation` facilita integrarlo en scripts de prueba para validar respuestas en dominios acotados antes de invertir en modelos mayores.
+- Integración en flujos de trabajo con `transformers`: al cargarse con `AutoModelForCausalLM` o equivalente y `trust_remote_code=True`, puede incorporarse a pipelines existentes de generación para pruebas internas.
+- Docencia y formación técnica: sirve como ejemplo práctico de modelo con código personalizado y cuantización int4 para explicar el ciclo de carga, ejecución y evaluación de modelos en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente cifra reducciones internas de memoria y velocidad (matriz M de 268 MB frente a 2,1 GB anteriores, atencion 12x mas rapida y 8x de ahorro de ancho de banda en kernels INT4), sin comparaciones con modelos evaluados en MMLU, HumanEval, GSM8K u otros.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificable. El autor afirma que un modelo de 7B en INT4 ocupa aproximadamente 1,3 GB de RAM, aunque esa cifra corresponde a un modelo hipotetico construido sobre la arquitectura, no a pesos publicados en este repositorio.
-- GPU recomendadas: no disponible. El motor Dual Engine declara soporte de CUDA, MPS y multi-GPU.
-- Compatibilidad con GPU de consumo: no confirmada; no hay pesos ni pruebas publicadas.
-- Opciones de despliegue: `grrn_inference` desde GitHub, `axim-os` (inferencia) y `axim-turbo` (entrenamiento). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; solo se citan mejoras relativas de 12x en atencion y 8x en ancho de banda para los kernels INT4.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0,7 GB y el modelo declara cuantización `int4`, lo que sugiere un consumo de memoria reducido, pero no se especifica el número de parámetros ni el tamaño real en inferencia.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: probablemente sí en GPUs con varios GB de VRAM, pero no confirmado; depende del código personalizado y del esquema de atención propietario.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía documentada; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, y la ausencia de formato GGUF en la información disponible hace dudosa la compatibilidad con llama.cpp/Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque de memoria | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SYNAXIM (Cognitus Lab) | Estado recurrente O(1) con M de bajo rango | Hasta 2,5M declarados | Apache 2.0 | Arquitectura y motor, sin pesos |
-| Transformer clasico (p. ej. Llama) | KV-cache O(T) | 8K-128K tipico | Variable | Pesos y ecosistema amplios |
-| Mamba / SSM | Recurrencia selectiva O(1) | Contexto largo | Apache 2.0 en variantes | Pesos y kernels publicados |
-| RWKV | Recurrencia lineal | Contexto largo | Apache 2.0 | Pesos y runtime publicados |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| CognitusLab/SYNAXIM | No disponible | No disponible | Apache 2.0 | Hugging Face (gated) | Arquitectura propietaria con `custom_code` |
+| Modelos comparables | No disponible | No disponible | No disponible | No disponible | No se identifican alternativas equivalentes en la información proporcionada |
 
-La comparativa es estructural, ya que no existe informacion para comparar rendimiento, parametros ni evaluaciones. La diferencia principal de SYNAXIM es su motor independiente de PyTorch y su formato `.symb`, que reduce dependencias pero limita la interoperabilidad con el ecosistema (vLLM, llama.cpp, Ollama).
+No se dispone de información suficiente para establecer una comparativa con modelos de la misma categoría, ya que no se conocen los parámetros, el contexto ni los resultados de evaluación de SYNAXIM.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos entrenados de un modelo: es una especificacion de arquitectura y un runtime. No puede evaluarse su calidad generativa con los datos disponibles.
-- No se han publicado datos sobre corpus de entrenamiento, tokens vistos ni alineamiento (RLHF, DPO); no hay forma de comprobar el rango de idiomas soportados.
-- La carga requiere `trust_remote_code=True`, lo que ejecuta codigo del autor en el entorno del usuario; conviene auditar `configuration_synaxim.py` y `modeling_synaxim.py` antes de usarlo en produccion.
-- El formato `.symb` y el motor `AXIM-OS` son propietarios y no interoperan con vLLM, llama.cpp, Ollama ni las herramientas estandar de cuantizacion (bitsandbytes, GPTQ, AWQ), lo que limita el despliegue y la migracion.
-- Las cifras de contexto (2,5M tokens), memoria (1,3 GB para 7B INT4) y velocidad (12x) son afirmaciones del autor sin benchmark publicado que las respalde.
-- Riesgo de alucinacion y sesgos no evaluables sin pesos ni evaluaciones; la ausencia de informacion sobre el corpus impide caracterizarlos.
-- La licencia Apache 2.0 permite uso comercial, pero el codigo de runtime y el formato de pesos tienen un mantenimiento y soporte dependientes de un unico autor.
-- El proyecto tiene 0 descargas y 1 like en Hugging Face, por lo que no existe validacion comunitaria de la arquitectura.
+- Ausencia total de especificaciones numéricas: no se publican parámetros, longitud de contexto, idiomas ni formato de pesos, lo que impide dimensionar el modelo con rigor.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede limitar su uso en entornos automatizados.
+- Dependencia de `custom_code`: la ejecución exige `trust_remote_code=True`, con el riesgo de seguridad asociado a ejecutar código de terceros no auditado.
+- Riesgo de alucinación: no evaluado; sin benchmarks ni model card detallada no puede estimarse su fiabilidad factual.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de idioma y contexto: no disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero las condiciones específicas del acceso gated deben revisarse antes de desplegar en producción.
+- Madurez del proyecto: el repositorio tiene pocas descargas (224) y un único «like», lo que indica una adopción muy limitada y poca validación comunitaria.
+- Nombres de componentes («axim-os», «axim-turbo», «dual-fluid-m») sin documentación técnica que permita verificar sus afirmaciones de rendimiento.
 
 ## Enlaces
 
-- [Hugging Face: CognitusLab/SYNAXIM](https://huggingface.co/CognitusLab/SYNAXIM)
-- [Repositorio GitHub: Cognitus-Lab/SYNAXIM](https://github.com/Cognitus-Lab/SYNAXIM)
-- [Modelo relacionado: CognitusLab/Adam](https://huggingface.co/CognitusLab/Adam)
+- Hugging Face: https://huggingface.co/CognitusLab/SYNAXIM
+- Paper: no disponible
+- Blog: no disponible
+- Repositorio de código: no disponible
+- Demo: no disponible

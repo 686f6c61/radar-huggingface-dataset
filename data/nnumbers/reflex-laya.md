@@ -2,87 +2,85 @@
 
 ## Resumen
 
-Reflex-Laya es un checkpoint de investigacion desarrollado por nnumbers, afinado sobre el modelo base convaiinnovations/laya, orientado a la clasificacion de texto para la toma de decisiones en agentes y el uso de herramientas (tool use). Se distribuye en formato safetensors con 321.908.998 parametros de pesos completos segun los metadatos del Hub, en un repositorio de 0,7 GB. El pipeline declarado es text-classification y la libreria asociada es laya. Los idiomas indicados en la model card son en, es y pt. La etiqueta mmbert sugiere una base de tipo encoder multilingual (familia mBERT/mmBERT), si bien la informacion disponible no detalla la arquitectura exacta del backbone.
+Reflex-Laya es un checkpoint de clasificación de texto especializado en toma de decisiones para agentes y uso de herramientas (tool use), desarrollado por el usuario nnumbers y publicado en Hugging Face. Se trata de un ajuste fino (fine-tune) del modelo base `convaiinnovations/laya`, con 321.908.998 parámetros totales y un repositorio de 0,7 GB en formato safetensors.
 
-El modelo se plantea como un componente de decisiones para sistemas agente: clasificar el resultado de un paso (por ejemplo, si invocar una herramienta, si continuar el razonamiento o si finalizar) dentro de un bucle de agente. La referencia al paper arXiv:2509.06888 y a arXiv:2203.05482 apunta a trabajo relacionado sobre agentes y modelos multilinguales, respectivamente, aunque la informacion disponible no explicita cual corresponde al checkpoint.
+El modelo se enmarca en la categoría de "decision-model" dentro de arquitecturas de agentes: evalúa y clasifica decisiones o llamadas a herramientas en pipelines automatizados. Su relevancia radica en su propósito investigador (etiqueta `research-checkpoint`) y en que combina las arquitecturas referenciadas en sus tags —MMBERT y Reflex— para tareas de clasificación multilingüe en inglés, español y portugués.
 
-Su relevancia inmediata es acotada: se trata de un research-checkpoint con acceso restringido (gated), cero descargas y cero likes en el momento de la consulta, y con una licencia propia (nnumbers-open-model-license) que no es estandar. Resulta util para investigadores que quieran reproducir o extender el enfoque de clasificacion de decisiones en agentes, no como modelo de proposito general.
+El acceso al modelo está restringido (gated): requiere aceptar las condiciones de la licencia `nnumbers-open-model-license` en Hugging Face antes de descargar los pesos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; etiqueta mmbert y modelo base convaiinnovations/laya |
-| Parametros totales | 321.908.998 (metadatos del Hub) |
-| Parametros activos | No disponible (no consta que sea MoE) |
+| Arquitectura | Basada en MMBERT/Reflex (transformers encoder-only para clasificación); detalles exactos no disponibles |
+| Parámetros totales | 321.908.998 |
+| Parámetros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors sin cuantizacion declarada) |
-| Idiomas soportados | Ingles (en), espanol (es), portugues (pt) |
-| Licencia | nnumbers-open-model-license (licencia "other" en el Hub) |
+| Tipos de cuantización | No disponible (pesos publicados en safetensors; no se documentan versiones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (en), español (es), portugués (pt) |
+| Licencia | nnumbers-open-model-license |
 | Formato de pesos | safetensors |
-
-Otros datos utiles: pipeline text-classification, libreria laya, tamano del repositorio 0,7 GB, acceso restringido (gated, requiere aceptar condiciones), creado y actualizado el 2026-12-24.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe en detalle la arquitectura interna. El identificador base (convaiinnovations/laya), la etiqueta mmbert y la tarea declarada (text-classification) apuntan a un modelo de tipo encoder para clasificacion, afinado sobre un checkpoint previo mediante una etapa de finetune (la metadata indica base_model:finetune:convaiinnovations/laya). No se especifican el numero de capas, la dimension oculta, el mecanismo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa.
+Reflex-Laya deriva del modelo base `convaiinnovations/laya` mediante ajuste fino. Las etiquetas del repositorio apuntan a componentes MMBERT (encoder multilingüe tipo BERT) y Reflex (mecanismo orientado a clasificación de decisiones en agentes), si bien la model card no proporciona detalles sobre la arquitectura interna exacta, la composición del dataset de entrenamiento ni el número de tokens utilizados.
 
-Tampoco se detallan los datos de entrenamiento: numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o instruccion supervisada. Las etiquetas agents y tool-use indican que el finetune esta orientado a tareas de decision en entornos de agente, pero no se aportan cifras de entrenamiento o evaluacion. El paper arXiv:2509.06888 aparece citado y probablemente describe el metodo de reflex/decision, aunque no se dispone del contenido para confirmarlo.
+No se dispone de información sobre si el ajuste fino empleó RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas concretas como decodificación especulativa o atención lineal. Las dos referencias arXiv asociadas (2509.06888 y 2203.05482) figuran en los metadatos del repositorio, pero la información disponible no detalla su relación exacta con el entrenamiento del modelo.
 
 ## Capacidades
 
-- Clasificacion de texto (pipeline text-classification): asignacion de etiquetas o categorias a una entrada dada.
-- Toma de decisiones para agentes: discriminacion de acciones o estados dentro de un bucle de agente (etiqueta decision-model).
-- Soporte conceptual de tool use: el modelo esta etiquetado para uso de herramientas, orientado a decidir invocaciones.
-- Multilingue limitado: en, es y pt segun la model card.
-- Uso como checkpoint de investigacion: pensado para reproducir o extender un metodo, no como asistente general.
-- No consta generacion de texto abierta, vision, audio, razonamiento multi-paso autonomo ni thinking mode; si aplica, la informacion no esta disponible.
+- Clasificación de texto orientada a toma de decisiones en contextos de agentes.
+- Evaluación de llamadas a herramientas (tool use) dentro de flujos de razonamiento multi-paso.
+- Soporte multilingüe en inglés, español y portugués.
+- Integración en pipelines de agentes como módulo de decisión o filtrado.
+- Pensado como checkpoint de investigación (research-checkpoint), no como modelo generativo de propósito general.
+- No se documentan capacidades de generación libre de texto, visión, audio ni function calling nativo más allá de la clasificación mencionada.
 
 ## Casos de uso
 
-- Enrutado de acciones en agentes: clasificar en cada paso si el agente debe invocar una herramienta, pedir datos al usuario o responder; el modelo actuar como cabezal de decision dentro de un orquestador.
-- Validacion de salidas de herramientas: clasificar el resultado devuelto por una API o funcion para decidir si es exito, fallo recuperable o fallo fatal antes de continuar el bucle del agente.
-- Filtrado de peticiones en pipelines de soporte: clasificar tickets o mensajes en categorias de intencion en en/es/pt para enrutar a la accion correspondiente.
-- Moderacion y clasificacion previa a tool use: decidir si una peticion requiere acceso a herramientas sensibles o debe rechazarse, como capa de control adicional.
-- Investigacion academica y reproducibilidad: servir como checkpoint de referencia para comparar metodos de decision en agentes frente al modelo base convaiinnovations/laya.
-- Clasificacion multilingue en apps de mercados hispanohablante y lusofono: aprovechar el soporte es/pt junto con en en un unico cabezal.
+- Enrutamiento de herramientas en agentes: el modelo clasifica qué herramienta o acción corresponde a una petición del usuario, actuando como router dentro de un sistema de agentes multi-herramienta.
+- Validación de decisiones en cadenas de razonamiento: filtrar o priorizar pasos intermedios en pipelines de razonamiento multi-paso antes de ejecutar acciones.
+- Moderación y triaje multilingüe: clasificar contenido en inglés, español y portugués en flujos de atención al usuario donde se requiere decidir la acción siguiente.
+- Investigación sobre modelos de decisión: servir como checkpoint base para experimentos académicos sobre planificación y uso de herramientas en agentes.
+- Automatización de soporte técnico: decidir si una consulta debe escalarse a un humano, resolverse con una herramienta concreta o etiquetarse para revisión posterior.
+- Pipelines de clasificación en producción: integrar el modelo vía la librería `laya` en servicios de clasificación con requisitos de idioma europeo (español y portugués) e inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Parametros: 321,9 M en safetensors, repo de 0,7 GB (compatible con precision completa/FP16 o BF16). En FP16 el modelo ronda los 0,64 GB de pesos, con overhead adicional de activaciones.
-- VRAM estimada: no disponible de forma aportada; por tamano, es apto para GPU con 2-4 GB de VRAM en inferencia (estimacion orientativa basada en el numero de parametros, no en datos del modelo), y ejecutable en CPU.
-- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060, RTX 4090) o GPU de datacenter (A100, H100) es sobredimensionada; tambien en GPU integrada/CPU para inferencia de baja latencia.
-- Opciones de despliegue: no se confirman integraciones con vLLM, llama.cpp, Ollama o TGI; el Hub indica libreria laya, por lo que el despliegue depende de esa libreria y de aceptar las condiciones de acceso.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 1,3 GB para 321,9 M de parámetros; en fp16/bf16, en torno a 0,65 GB más overhead de activaciones.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; GPU de clase consumer como RTX 3060, RTX 4060 o superiores son más que adecuadas.
+- Cabe en GPU consumer y también en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: la librería `laya` indicada en el repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no hay pesos GGUF publicados).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Reflex-Laya (nnumbers) | 321,9 M | No disponible | Text-classification / decision en agentes | nnumbers-open-model-license | Gated en Hugging Face, 0 descargas |
-| convaiinnovations/laya (modelo base) | No disponible | No disponible | Base del finetune | No disponible | En Hugging Face |
-| mBERT/mmBERT (encoder multilingue de referencia) | ~110-180 M | 512 tokens tipico (referencia de familia) | Clasificacion/representacion | Open (segun variante) | Dispone de versiones abiertas |
+| Reflex-Laya | 321,9 M | No disponible | Clasificación para agentes / tool use | nnumbers-open-model-license | Gated en Hugging Face |
+| convaiinnovations/laya (base) | No disponible | No disponible | Modelo base de Laya | No disponible | Hugging Face |
+| MMBERT (familia) | No disponible | No disponible | Clasificación multilingüe | No disponible | Hugging Face / arXiv:2203.05482 |
 
-La comparativa con mBERT/mmBERT es por familia (la etiqueta mmbert), no por rendimiento verificado; no se han publicado datos de benchmarks para Reflex-Laya.
+No se dispone de modelos comparables adicionales con datos suficientes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, con lo que no es un paquete distribuible sin friccion.
-- Licencia no estandar: nnumbers-open-model-license ("other" en el Hub); es necesario revisar las condiciones de uso comercial, caso por caso, antes de produccion.
-- Cero uso social observado: 0 descargas y 0 likes en el momento de la consulta, lo que limita la evidencia comunitaria de calidad y robustez.
-- Research-checkpoint: disenado para investigacion; no se garantizan estabilidad, seguridad ni soporte en produccion.
-- Riesgo de alucinacion: al ser un modelo de clasificacion la salida es discreta, pero pueden producirse clasificaciones erroneas en entradas fuera de dominio.
-- Idiomas: solo en, es y pt; no consta soporte para otros idiomas, incluido el castellano de Espana frente a variantes latinoamericanas.
-- Contexto y arquitectura no documentados: no puedo garantizar el tamano de ventana ni el comportamiento con secuencias largas.
-- Etiquetas think: no aplica/no consta su uso en este checkpoint.
+- Acceso restringido: el modelo está gated y requiere aceptar la licencia `nnumbers-open-model-license`; las condiciones exactas de uso comercial no están detalladas en la información disponible.
+- Licencia "other": conviene revisar los términos completos antes de cualquier despliegue en producción.
+- Checkpoint de investigación: el propio autor lo etiqueta como `research-checkpoint`, por lo que su robustez en producción no está garantizada.
+- Riesgo de alucinación y sesgos: no hay documentación sobre evaluación de sesgos ni sobre tasas de error en clasificación.
+- Cobertura lingüística limitada a inglés, español y portugués; otros idiomas no están soportados.
+- Longitud de contexto desconocida: no se puede garantizar el comportamiento con entradas largas.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo y poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/nnumbers/Reflex-Laya
+- Hugging Face: https://huggingface.co/nnumbers/Reflex-Laya
 - Modelo base: https://huggingface.co/convaiinnovations/laya
-- Paper arXiv:2509.06888 (referencia citada en tags): https://arxiv.org/abs/2509.06888
-- Paper arXiv:2203.05482 (referencia citada en tags): https://arxiv.org/abs/2203.05482
+- Referencia arXiv 2509.06888: https://arxiv.org/abs/2509.06888
+- Referencia arXiv 2203.05482: https://arxiv.org/abs/2203.05482

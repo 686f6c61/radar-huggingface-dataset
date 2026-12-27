@@ -2,103 +2,98 @@
 
 ## Resumen
 
-`qmmughal/urdu-bpe-tokenizer` es un tokenizador Byte-Level BPE de vocabulario 48.000 entrenado desde cero especificamente para urdu (اردو) por el autor qmmughal. No es un modelo de lenguaje, sino el componente de tokenizacion que se acopla a un LLM para procesar texto en urdu de forma eficiente. Resuelve un problema concreto y medible: los tokenizadores multilingues genericos (XLM-RoBERTa, mBERT, Qwen2.5, GPT-2) presentan una fertilidad de tokens muy alta en urdu, consumiendo entre 1,15 y 4,89 veces mas tokens por palabra que este tokenizador dedicado.
+`qmmughal/urdu-bpe-tokenizer` es un tokenizador Byte-Level BPE con un vocabulario de 48.000 tokens disenado especificamente para urdu. Lo desarrolla el autor qmmughal como parte de su coleccion Urdu Open NLP Suite, y se publica en Hugging Face bajo licencia CC BY-SA 4.0. No es un modelo de lenguaje, sino la pieza de tokenizacion que alimenta a un LLM; su funcion es reducir la fertilitud de tokens que los tokenizadores multilingues genericos producen sobre texto en urdu.
 
-El entrenamiento se realizo sobre 61,84 millones de palabras de texto urdu normalizado en Unicode, procedente de dos corpus: 177.483 articulos de Wikipedia en urdu (55,36M palabras) y 12.929 obras de literatura clasica urdu (6,48M palabras). Con 48.000 entradas de vocabulario, alcanza 1,221 tokens por palabra (3,98 caracteres por token) en Wikipedia y 1,269 tokens por palabra en literatura clasica, con decodificacion byte-level sin perdidas (round-trip exacto).
+El problema que resuelve es concreto: los vocabularios multilingues amplios (XLM-RoBERTa, mBERT, Qwen2.5) y los heredados (GPT-2) fragmentan el urdu de forma agresiva, de modo que cada palabra se convierte en 1,4 a 6 tokens. Eso encoge la ventana de contexto efectiva y multiplica el coste de entrenamiento e inferencia. Este tokenizador se entrena desde cero sobre 61,84 millones de palabras de texto urdu normalizado en Unicode y alcanza 1,221 tokens por palabra con un vocabulario compacto de 48.000 entradas.
 
-Su relevancia actual radica en que reduce el coste computacional de entrenar y servir LLMs en urdu: al necesitar menos tokens por palabra, amplia la ventana de contexto efectiva y reduce el gasto de inferencia. Es compatible directamente con `AutoTokenizer.from_pretrained` de Hugging Face y con la libreria `tokenizers`.
+Su relevancia es practica para cualquiera que entrene, ajuste o sirva modelos en urdu: permite ampliar el contexto efectivo sin aumentar la longitud de secuencia, con decodificacion byte-level sin perdida (preserva ZWNJ, diacriticos y codificacion mixta Latin/numeros). Es un componente de infraestructura, no un modelo evaluado con benchmarks generativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Byte-Level BPE (tokenizador, no modelo de lenguaje) |
-| Parametros totales | no disponible (no aplica: es un tokenizador) |
+| Arquitectura | Byte-level BPE (tokenizador; no es un modelo neuronal con pesos de red) |
+| Parametros totales | no disponible (vocabulario de 48.000 tokens) |
 | Parametros activos | no aplica |
-| Longitud de contexto | no disponible (no aplica a un tokenizador) |
+| Longitud de contexto | no aplica (el contexto lo fija el modelo que use el tokenizador) |
 | Tipos de cuantizacion | no aplica |
-| Idiomas soportados | urdu (ur); round-trip lossless para latin y numeros mezclados |
-| Licencia | CC BY-SA 4.0 (script de entrenamiento `train_tokenizer.py` bajo MIT) |
-| Formato de pesos | ficheros de tokenizer de Hugging Face (`tokenizer.json`, `tokenizer_config.json`) |
-| Vocabulario | 48.000 tokens |
-| Tokens especiales | `<|endoftext|>` (0), `<|pad|>` (1), `<|bos|>` (2), `<|eos|>` (3), `<|unk|>` (4) |
-| Datos de entrenamiento | 61,84M palabras (Wikipedia urdu 55,36M + literatura clasica 6,48M) |
-| Libreria | transformers, tokenizers |
+| Idiomas soportados | urdu (`ur`); codificacion byte-level sin perdida para cualquier byte UTF-8 |
+| Licencia | CC BY-SA 4.0 (script de entrenamiento `train_tokenizer.py` adicionalmente MIT) |
+| Formato de pesos | ficheros de tokenizador de Hugging Face `tokenizers`/`transformers`; no disponible el detalle de ficheros concretos |
+
+Tokens especiales: `<|endoftext|>` (0), `<|pad|>` (1), `<|bos|>` (2), `<|eos|>` (3), `<|unk|>` (4).
 
 ## Arquitectura y entrenamiento
 
-El tokenizador emplea Byte-Level BPE, un esquema de segmentacion subword que opera sobre bytes en lugar de caracteres Unicode, lo que garantiza cobertura completa de cualquier secuencia de entrada sin tokens desconocidos. El vocabulario final tiene 48.000 entradas, un tamano compacto comparado con tokenizadores multilingues como XLM-RoBERTa (250.002) o mBERT (119.547), lo que reduce el coste de la capa de embeddings en un LLM.
+El tokenizador usa byte-level BPE: en lugar de partir de caracteres Unicode, parte de bytes, por lo que cualquier secuencia de bytes tiene una representacion reversible y no aparecen tokens desconocidos en la practica. El vocabulario cerrado de 48.000 tokens se obtiene mediante fusiones BPE aprendidas sobre el corpus de entrenamiento.
 
-El corpus de entrenamiento combina dos fuentes curadas por el mismo autor: `qmmughal/urdu-wikipedia-2026-rag-sum` (177.483 articulos limpios, 55,36M palabras) y `qmmughal/urdu-open-literature` (12.929 obras clasicas, 6,48M palabras). El texto se normalizo en Unicode antes del entrenamiento. El autor destaca que la decodificacion es 100% lossless mediante round-trip byte-level, preservando ZWNJ urdu, diacriticos (Aerab), puntuacion y texto mixto con latin y numeros. No se menciona el uso de tecnicas como BPE con dropout, unigram o SentencePiece; el unico detalle de entrenamiento disponible es que el script `train_tokenizer.py` se publica bajo licencia MIT.
+Los datos de entrenamiento son dos conjuntos publicados por el mismo autor: `qmmughal/urdu-wikipedia-2026-rag-sum` (177.483 articulos limpios, 55,36 millones de palabras) y `qmmughal/urdu-open-literature` (12.929 obras clasicas, 6,48 millones de palabras), sumando 61,84 millones de palabras de texto urdu normalizado en Unicode. Segun la model card, las fuentes son corpus de Wikimedia en dominio publico o CC BY-SA 4.0. No se menciona entrenamiento con RLHF, DPO ni ninguna etapa de aprendizaje neuronal: es un procedimiento puramente estadistico sobre el corpus. La innovacion destacable es la combinacion de un vocabulario reducido (48.000) con una fertilitud muy baja frente a tokenizadores de 119.000 a 250.000 entradas.
 
 ## Capacidades
 
-- Tokenizacion y detokenizacion de texto urdu con round-trip exacto (lossless).
-- Manejo de caracteres especiales del urdu: ZWNJ (zero-width non-joiner), diacriticos/Aerab y puntuacion.
-- Procesamiento de texto mixto con caracteres latin y numeros dentro de cadenas urdu.
-- Vocabulario compacto de 48.000 tokens, adecuado para reducir el tamano de la capa de embeddings de un LLM.
-- Integracion directa con `AutoTokenizer.from_pretrained("qmmughal/urdu-bpe-tokenizer")`.
-- Compatibilidad con la libreria `tokenizers`.
-- No es un modelo generativo: no realiza generacion de texto, razonamiento, codigo, tool calling ni vision.
+- Segmentacion y decodificacion reversible de texto urdu a nivel de byte (round-trip sin perdida), incluyendo ZWNJ, diacriticos (Aerab), puntuacion y texto mixto con Latin y numeros.
+- Integracion directa con `transformers`: `AutoTokenizer.from_pretrained("qmmughal/urdu-bpe-tokenizer")` y con la libreria `tokenizers`.
+- Vocabulario compacto (48.000) con fertilitud baja: 1,221 tokens/palabra en texto tipo Wikipedia 2026 y 1,269 en literatura clasica.
+- No incluye capacidades de generacion, razonamiento, codigo, vision, audio, tool calling ni agentes: es solo un componente de tokenizacion.
+- No dispone de plantilla de chat ni de modo de razonamiento.
+- Etiquetas think: no aplica; la model card no las menciona.
 
 ## Casos de uso
 
-- Entrenamiento de LLMs en urdu desde cero: usar este tokenizador como capa de tokenizacion de un transformer propio reduce el numero de tokens por palabra a 1,221 frente a 3,121 de Qwen2.5-7B, lo que disminuye el coste de preentrenamiento y permite secuencias mas largas con la misma ventana de contexto.
-- Fine-tuning de modelos existentes para urdu: al sustituir el tokenizador multilingue por este, se reduce la longitud media de las secuencias de entrenamiento, acelerando las epocas y bajando el consumo de memoria.
-- Sistemas RAG sobre Wikipedia en urdu: el tokenizador encaja con el corpus `urdu-wikipedia-2026-rag-sum` del mismo autor; al consumir menos tokens por fragmento, caben mas documentos recuperados en el contexto del generador.
-- Procesamiento de literatura clasica urdu: con 1,269 tokens por palabra en obras clasicas, es adecuado para indexar y analizar corpus como `urdu-open-literature` sin la inflacion de tokens de tokenizadores genericos.
-- Reduccion de costes de inferencia en produccion: en servicios que atienden consultas en urdu, la menor fertilidad de tokens se traduce directamente en menos tokens de entrada y salida facturados por API.
-- Pipeline de normalizacion y analisis linguistico: el round-trip lossless con ZWNJ y diacriticos permite tokenizar texto urdu para tareas de conteo, clasificacion o busqueda sin perder informacion ortografica.
-- Construccion de datasets tokenizados: generar versiones pre-tokenizadas de corpus urdu para entrenamiento reproducible, aprovechando que los tokens especiales BOS/EOS/PAD/UNK estan definidos de forma estandar.
+- Entrenamiento de LLMs en urdu desde cero: usar este tokenizador reduce la longitud media de secuencia entre 2,5 y 4,9 veces respecto a Qwen2.5 o GPT-2, lo que se traduce directamente en menos pasos de entrenamiento y coste de GPU.
+- Ampliacion de vocabulario de un modelo multilingue: si se dispone de un modelo base con soporte deficiente de urdu, se puede sustituir el tokenizador por este y reanudar el preentrenamiento, ganando contexto efectivo sin cambiar la arquitectura.
+- RAG sobre Wikipedia en urdu: 1,221 tokens/palabra permite introducir mas documentos en la ventana de contexto del modelo auxiliar; el tokenizador es adecuado para indexar y trocear chunks de forma consistente.
+- Procesamiento de literatura clasica urdu: la preservacion sin perdida de diacriticos y ZWNJ es relevante en obras clasicas, donde estos caracteres son semanticamente significativos y suelen perderse con tokenizadores multilingues.
+- Servicio de inferencia con presupuesto de contexto ajustado: al reducir el numero de tokens por palabra, permite mayor contenido util en ventanas de 4K u 8K sin reentrenar el modelo.
+- Analisis lexico y estadisticas de corpus urdu: contar tokens y segmentar palabras para estudios de frecuencia, vocabularizacion o analisis morfologico preliminar.
+- Pipelines de normalizacion y limpieza: el round-trip byte-level permite verificar que un proceso de normalizacion no ha alterado caracteres no evidentes en texto urdu.
 
 ## Benchmarks y rendimiento
 
-El autor publica un benchmark de fertilidad de tokens (menos tokens por palabra es mejor) evaluado sobre 1.000 resumenes de test de Wikipedia urdu 2026 y 500 obras de test de literatura clasica urdu:
+Evaluacion de fertilitud de tokens declarada en la model card, sobre 1.000 resumenes de prueba de Urdu Wikipedia 2026 y 500 obras de prueba de literatura urdu clasica. Menos tokens por palabra es mejor.
 
-| Tokenizador | Vocabulario | Wikipedia 2026 (tok/palabra) | Caracteres/token | Literatura clasica (tok/palabra) | Reduccion frente al nuestro |
+| Tokenizador | Vocabulario | Wikipedia 2026 (tok/palabra) | Caracteres/token | Literatura clasica (tok/palabra) | Reduccion frente al propio |
 |---|---:|---:|---:|---:|---|
 | `qmmughal/urdu-bpe-tokenizer` | 48.000 | 1,221 | 3,98 | 1,269 | 1,00x (base) |
-| `xlm-roberta-base` | 250.002 | 1,399 | 3,47 | 1,347 | 1,15x mas tokens (vocabulario 5,2x mayor) |
+| `xlm-roberta-base` | 250.002 | 1,399 | 3,47 | 1,347 | 1,15x mas tokens |
 | `bert-base-multilingual-cased` | 119.547 | 1,750 | 2,77 | 1,685 | 1,43x mas tokens |
 | `Qwen/Qwen2.5-7B` | 151.643 | 3,121 | 1,56 | 2,939 | 2,56x mas tokens |
 | `gpt2` | 50.257 | 5,976 | 0,81 | 5,519 | 4,89x mas tokens |
 
-El ejemplo de la model card muestra 20 palabras urdu convertidas en 21 tokens. No se han publicado resultados de benchmarks de tareas downstream (MMLU, HumanEval, GSM8K u otros); los unicos datos disponibles son los de fertilidad de tokens.
+Advertencia del autor: los textos de evaluacion solapan con el corpus de entrenamiento, por lo que no constituyen un conjunto de prueba independiente y las cifras pueden ser algo optimistas. No se han publicado resultados de benchmarks generativos (MMLU, HumanEval, GSM8K) en la informacion disponible, al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica como modelo autonomo; al ser un tokenizador, su ejecucion es en CPU y el consumo de memoria es minimo (del orden de unos pocos MB para el vocabulario de 48.000 entradas).
-- GPU recomendadas: no requiere GPU; funciona en CPU en cualquier maquina.
-- GPU de consumo: cabe en cualquier equipo, incluido hardware sin GPU.
-- Opciones de despliegue: `transformers` (`AutoTokenizer`), libreria `tokenizers` de Hugging Face; puede integrarse en cualquier pipeline de entrenamiento o inferencia que use tokenizadores de Hugging Face (por ejemplo, junto con vLLM, TGI o llama.cpp cuando el LLM asociado lo soporte).
-- Latencia y throughput: no se han publicado mediciones; por la naturaleza del componente, la tokenizacion es de orden de microsegundos por frase en CPU, pero no hay cifras oficiales.
+- VRAM para inferencia: despreciable. El tokenizador es un componente CPU; el consumo de memoria corresponde solo al modelo que lo utilice.
+- GPU recomendadas: no aplica al tokenizador en si; cualquier modelo que lo use se dimensiona segun sus propios parametros.
+- Cabe en consumer GPU: si, el tokenizador no requiere GPU.
+- Despliegue: compatible con `transformers` (`AutoTokenizer`), la libreria `tokenizers` y cualquier servidor que use Hugging Face Tokenizers (por ejemplo, servidores de inferencia que carguen el tokenizador del modelo). No aplica vLLM, llama.cpp u Ollama como tales para el tokenizador, aunque los pipelines que lo usen pueden desplegarse con esas herramientas.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un tokenizador BPE de 48.000 entradas, el coste es el habitual de un tokenizador byte-level orientado a CPU.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Tokens/palabra Wikipedia urdu | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| `qmmughal/urdu-bpe-tokenizer` | 48.000 | 1,221 | CC BY-SA 4.0 | Hugging Face (`qmmughal/urdu-bpe-tokenizer`) |
-| `xlm-roberta-base` | 250.002 | 1,399 | MIT | Hugging Face (`FacebookAI/xlm-roberta-base`) |
-| `bert-base-multilingual-cased` | 119.547 | 1,750 | Apache 2.0 | Hugging Face (`google-bert/bert-base-multilingual-cased`) |
-| `Qwen/Qwen2.5-7B` (tokenizador) | 151.643 | 3,121 | Apache 2.0 | Hugging Face (`Qwen/Qwen2.5-7B`) |
-| `gpt2` | 50.257 | 5,976 | MIT | Hugging Face (`openai-community/gpt2`) |
-
-La ventaja de `qmmughal/urdu-bpe-tokenizer` es la combinacion de vocabulario pequeno (48.000) y baja fertilidad (1,221 tok/palabra), frente a tokenizadores multilingues con vocabularios 2,5 a 5,2 veces mayores que aun asi consumen mas tokens. La contrapartida es que solo cubre urdu, mientras que los multilingues cubren decenas o cientos de idiomas. No se dispone de comparacion con otros tokenizadores especificos de urdu en la informacion proporcionada.
+| Tokenizador | Vocabulario | Tokens/palabra (Wikipedia 2026) | Licencia | Disponibilidad | Notas |
+|---|---:|---:|---|---|---|
+| `qmmughal/urdu-bpe-tokenizer` | 48.000 | 1,221 | CC BY-SA 4.0 | Hugging Face, `transformers` | Especifico para urdu, sin perdida |
+| `xlm-roberta-base` | 250.002 | 1,399 | MIT | Hugging Face | Multilingue, vocabulario 5,2 veces mayor |
+| `bert-base-multilingual-cased` | 119.547 | 1,750 | Apache 2.0 | Hugging Face | Multilingue, peor fertilitud en urdu |
+| `Qwen/Qwen2.5-7B` | 151.643 | 3,121 | Apache 2.0 | Hugging Face | Tokenizador de LLM generalista |
+| `gpt2` | 50.257 | 5,976 | MIT | Hugging Face | Referencia historica, muy deficiente en urdu |
 
 ## Limitaciones y advertencias
 
-- Es un tokenizador, no un modelo de lenguaje: no genera texto ni resuelve tareas; debe combinarse con un LLM.
-- Cobertura limitada al urdu: no esta disenado para otros idiomas; el rendimiento en texto no urdu no esta documentado.
-- Sesgos del corpus: entrenado sobre Wikipedia y literatura clasica, puede representar peor vocabulario de dominios como jerga tecnica, redes sociales o urdu coloquial contemporaneo.
-- Licencia CC BY-SA 4.0: impone atribucion y compartir-igual en obras derivadas; conviene revisar las obligaciones antes de uso comercial. El script de entrenamiento es MIT, pero los datos de entrenamiento provienen de Wikimedia (CC BY-SA 4.0 / dominio publico), lo que refuerza las obligaciones de atribucion.
-- Sin validacion externa: 0 descargas y 0 likes en el momento de la consulta; no hay evaluaciones independientes ni uso en produccion documentado.
-- Sin datos de benchmarks downstream: solo existe el benchmark de fertilidad del propio autor, no resultados en tareas de LLM.
-- Fecha de creacion y actualizacion (diciembre de 2026) muy reciente, sin historial de versiones ni mantenimiento comprobable.
-- No se documenta el tratamiento de texto no normalizado en Unicode ni de errores de codificacion; el autor indica que el entrenamiento se hizo sobre texto normalizado.
+- Los resultados de fertilitud se han medido sobre texto que solapa con el corpus de entrenamiento; no hay una evaluacion independiente publicada.
+- Es un tokenizador, no un modelo: no genera texto ni resuelve tareas por si mismo. Cualquier expectativa de rendimiento en tareas depende del modelo que lo use.
+- La licencia CC BY-SA 4.0 es copyleft y exige atribucion y compartir bajo la misma licencia las obras derivadas; puede ser restrictiva para productos cerrados. El script de entrenamiento se ofrece ademas bajo MIT, pero el tokenizador publicado mantiene CC BY-SA 4.0.
+- Solo esta orientado al urdu; su comportamiento en otras lenguas del subcontinente o en romanizaciones del urdu no esta documentado en la informacion disponible.
+- Vocabulario de 48.000 tokens: para algunos LLM puede ser pequeno si se espera cubrir codigo, otras lenguas o terminologia tecnica, lo que puede aumentar la longitud de esos segmentos.
+- El repositorio tiene muy pocas descargas y 2 likes, con creacion el 22 de diciembre de 2026; no hay evidencia publica de uso en produccion ni de validacion por terceros.
+- No tiene plantilla de chat ni tokens de turno, por lo que no sirve por si solo para definir un formato conversacional.
+- La integracion con modelos existentes puede requerir reentrenamiento de las capas de embeddings, ya que el vocabulario no coincide con el de los modelos preentrenados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qmmughal/urdu-bpe-tokenizer
-- Dataset de Wikipedia urdu: https://huggingface.co/datasets/qmmughal/urdu-wikipedia-2026-rag-sum
-- Dataset de literatura urdu: https://huggingface.co/datasets/qmmughal/urdu-open-literature
-- Otros enlaces (paper, blog, repositorio de codigo, demo): no disponibles en la informacion proporcionada.
+- Tokenizador en Hugging Face: https://huggingface.co/qmmughal/urdu-bpe-tokenizer
+- Coleccion Urdu Open NLP Suite: https://huggingface.co/collections/qmmughal/urdu-open-nlp-suite-6b29fd1ddb19b86952673e0f
+- Dataset de entrenamiento Urdu Wikipedia 2026: https://huggingface.co/datasets/qmmughal/urdu-wikipedia-2026-rag-sum
+- Dataset de entrenamiento Urdu Open Literature: https://huggingface.co/datasets/qmmughal/urdu-open-literature

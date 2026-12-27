@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "drac007/unfair-tos-qwen3-1.7b-GGUF",
+  "slug": "drac007-unfair-tos-qwen3-1-7b-gguf",
+  "author": "drac007",
+  "url": "https://huggingface.co/drac007/unfair-tos-qwen3-1.7b-GGUF",
+  "created_at": "2026-12-25T15:26:22.000Z",
+  "updated_at": "2026-12-25T16:30:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "en",
+    "dataset:coastalcph/lex_glue",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:quantized:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 2941847808,
+  "storage_human": "2.9 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

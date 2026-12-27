@@ -1,85 +1,75 @@
 # Aniiii73828/industrial-predictive-maintenance
 
 ## Resumen
+`Aniiii73828/industrial-predictive-maintenance` no es un modelo de lenguaje, sino un conjunto de artefactos de machine learning tabular para mantenimiento predictivo industrial, entrenados con scikit-learn y distribuidos en formato `joblib`. Lo publica el usuario Aniiii73828 y contiene una pipeline de preprocesado, un clasificador de fallos, un regresor de RUL (vida util restante) y un detector de anomalias basado en Isolation Forest. El entrenamiento se realizo sobre el dataset sintetico Industrial Machine Predictive Maintenance (syn) de Tatheer Abbas, disponible en Kaggle.
 
-`industrial-predictive-maintenance` es un repositorio publicado en Hugging Face por el usuario Aniiii73828 bajo licencia Apache 2.0. El identificador y el nombre sugieren un proposito de mantenimiento predictivo industrial (deteccion temprana de fallos, estimacion de vida util de componentes o clasificacion de estados de maquinaria), aunque la model card publicada no incluye descripcion funcional, arquitectura ni detalles de entrenamiento.
-
-En el momento de la consulta el repositorio registra 0 descargas y 0 likes, fue creado y actualizado el 24 de diciembre de 2026 y no declara pipeline, idiomas ni etiquetas de tarea. La unica metadata relevante es la licencia Apache 2.0 y la region `us`. No hay informacion publica sobre parametros, contexto, formato de pesos ni datos de entrenamiento.
-
-Su relevancia actual es limitada: se trata de un artefacto sin documentacion tecnica verificable. Cualquier evaluacion seria requiere inspeccionar los archivos del repositorio (pesos, configuracion, tokenizer) antes de considerarlo para un caso de uso real.
+El repositorio tiene un tamano declarado de 0.0 GB y 1 like, con 0 descargas, y su uso previsto es exclusivamente demostrativo y educativo: el propio autor advierte de que los artefactos no deben emplearse para decisiones reales de mantenimiento, seguridad u operaciones. La relevancia actual es limitada: sirve como ejemplo de pipeline de mantenimiento predictivo y como caso de estudio de discrepancias entre etiquetas en datasets sinteticos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Pipeline de scikit-learn con modelos tabulares: clasificador de fallos, regresor de RUL e Isolation Forest |
+| Parametros totales | No disponible (artefactos `joblib`; el README no reporta numero de parametros ni tamano de los modelos) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (datos tabulares) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | `joblib` (`preprocessor.joblib`, `failure_model.joblib`, `rul_model.joblib`, `anomaly_model.joblib`) |
 
 ## Arquitectura y entrenamiento
+El paquete incluye cuatro artefactos principales: `preprocessor.joblib` (pipeline de preprocesado ajustado), `failure_model.joblib` (clasificador de fallos), `rul_model.joblib` (regresor de vida util restante) y `anomaly_model.joblib` (Isolation Forest). Se acompanan de `feature_schema.json` con los nombres de features de entrada y transformadas, `thresholds.json` con el umbral de clasificacion y bandas de puntuacion provisionales, `metrics.json` con metricas de validacion y test, y `requirements.txt` con las versiones de dependencias. La libreria declarada es `scikit-learn`.
 
-No se ha publicado informacion sobre la arquitectura en la model card: no se especifica si se trata de un transformer, un modelo tabular, un clasificador de series temporales, un modelo MoE o un SSM. Tampoco consta el numero de parametros ni la longitud de contexto.
-
-No hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, dominio industrial concreto, sensores o variables objetivo), ni sobre tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+El entrenamiento se realizo sobre el dataset sintetico Industrial Machine Predictive Maintenance (syn) de Tatheer Abbas publicado en Kaggle. El autor indica que los artefactos deben usarse junto con el codigo de ingenieria de features del proyecto y que no constituyen una pipeline autonoma de prediccion a partir de sensores en bruto. El README no detalla hiperparametros, tamano del conjunto de entrenamiento, particiones ni tecnicas de regularizacion.
 
 ## Capacidades
-
-- No hay capacidades documentadas en la model card.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes ni razonamiento multi-paso.
-- No consta capacidad multilingue.
-- No consta ningun modo especial (thinking, audio, vision u otros).
-- Por el nombre del repositorio, es plausible que el artefacto este orientado a mantenimiento predictivo, pero esta hipotesis no esta respaldada por documentacion tecnica.
+- Clasificacion binaria de fallo en ventana de 24 horas mediante `failure_model.joblib`, con un umbral de decision documentado en `thresholds.json`.
+- Regresion de RUL (vida util restante) en horas mediante `rul_model.joblib`.
+- Deteccion de anomalias no supervisada mediante Isolation Forest (`anomaly_model.joblib`), marcada como experimental.
+- Preprocesado reproducible con `preprocessor.joblib` y esquema de features versionado en `feature_schema.json`.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues: es un paquete de modelos tabulares, no un LLM.
+- Requiere lecturas historicas ordenadas y el codigo de ingenieria de features del proyecto para reproducir la inferencia.
 
 ## Casos de uso
-
-Dado que no hay capacidades verificables, los siguientes escenarios son orientativos y requieren validacion previa contra los archivos reales del repositorio:
-
-- Clasificacion de estados de maquinaria: si el artefacto incluye un clasificador entrenado sobre variables de sensores (vibracion, temperatura, corriente), podria usarse para etiquetar registros como operacion normal, degradacion o fallo inminente.
-- Deteccion de anomalias en series temporales: si se trata de un modelo de reconstruccion o autoencoder, permitiria puntuar desviaciones respecto al comportamiento nominal de un equipo.
-- Estimacion de vida util remanente (RUL): si el repositorio contiene un regresor sobre historicos de mantenimiento, podria alimentar alertas de planificacion de intervenciones.
-- Priorizacion de ordenes de mantenimiento: combinado con reglas de negocio, un score de riesgo por activo permitiria ordenar la cola de trabajo de planta.
-- Monitorizacion en edge: solo seria viable si los pesos son ligeros y se confirma compatibilidad con formatos de despliegue en dispositivos industriales; este dato no esta disponible.
-- Integracion en pipelines de datos: el artefacto podria cargarse en un job programado que lea telemetria historica y emita predicciones, siempre que se documenten entradas, salidas y versionado.
-- Prototipado de investigacion: como punto de partida para comparar enfoques de mantenimiento predictivo, aunque sin model card apenas es reproducible.
+- Docencia y formacion en mantenimiento predictivo: el paquete permite ilustrar un flujo completo (preprocesado, clasificacion de fallos, regresion de RUL y deteccion de anomalias) con artefactos ya ajustados.
+- Prototipado de interfaces de monitorizacion: usar `metrics.json` y `thresholds.json` para construir dashboards de demostracion con bandas de puntuacion provisionales.
+- Pruebas de integracion de pipelines de serving: validar como se cargan artefactos `joblib` y se aplica un `preprocessor` ajustado en un entorno controlado.
+- Estudio de calidad de etiquetas: el caso documentado de 8.800 registros con RUL de 24 horas o menos y etiqueta de fallo en 24 horas igual a 0 sirve como ejemplo de auditoria de etiquetas en datasets sinteticos.
+- Comparacion de estrategias de deteccion de anomalias: contrastar las salidas del Isolation Forest con las etiquetas de fallo del clasificador para analizar su desacuerdo.
+- Referencia de gestion de riesgos en artefactos serializados: el README advierte de que `joblib` puede ejecutar codigo arbitrario al cargarse, lo que permite ilustrar politicas de confianza en repositorios y revisiones.
 
 ## Benchmarks y rendimiento
+Datos reportados en el README (sobre el conjunto de test del dataset sintetico):
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Modelo | Referencia | Observacion |
+|---|---|---|---|
+| Average precision (clasificador de fallos) | ~0.987 | No disponible | Test; puntuaciones sin calibrar |
+| Falsos positivos al umbral de validacion | 137 | No disponible | Sobre este test concreto |
+| Falsos negativos al umbral de validacion | 0 | No disponible | Sobre este test concreto |
+| MAE de RUL | ~27,21 horas | 24,94 horas (mediana de entrenamiento) | El modelo empeora respecto a la linea base |
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible, al desconocerse la arquitectura y el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no confirmadas; dependen del formato de pesos, que no se indica.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica; los modelos tabulares de scikit-learn se ejecutan en CPU.
+- GPU: no se requiere GPU; cualquier CPU moderna es suficiente para inferencia por lotes.
+- GPU de consumo: irrelevante para este paquete.
+- Despliegue: carga directa con `joblib` en Python usando las versiones de `requirements.txt`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que son entornos de LLM.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Requisito operativo: disponer del codigo de ingenieria de features del proyecto y de lecturas historicas ordenadas para reproducir la inferencia.
 
 ## Comparativa con modelos similares
-
-No es posible establecer una comparativa fiable porque no se conoce la arquitectura, la tarea ni los resultados del modelo. Como categoria generica de mantenimiento predictivo se suelen usar bibliotecas y modelos de series temporales o tabulares, pero ninguno de ellos es directamente comparable sin confirmar la naturaleza del artefacto.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| industrial-predictive-maintenance | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. El autor no referencia modelos comparables y la informacion proporcionada no incluye alternativas de la misma categoria ni datos de terceros para contrastar.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de model card tecnica: no se describe el objetivo, las entradas esperadas, las salidas ni las metricas de evaluacion.
-- Sin datos de entrenamiento: no se puede evaluar sesgo, cobertura de dominios industriales ni riesgo de sobreajuste a un entorno concreto.
-- Riesgo de alucinacion no evaluable: al no conocerse la tarea, no se puede determinar si el modelo genera texto o solo predicciones numericas.
-- Sin idiomas declarados: no consta soporte multilingue ni idioma principal.
-- Licencia Apache 2.0: permite uso comercial y modificaciones con atribucion y aviso de cambios; conviene revisar si el repositorio incluye archivos adicionales con terminos distintos.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Para produccion, es imprescindible inspeccionar los archivos del repositorio (pesos, config, preprocesado) y reproducir una evaluacion propia antes de adoptarlo.
+- Uso previsto exclusivamente demostrativo y educativo; el autor prohibe explicitamente su uso en decisiones reales de mantenimiento, seguridad u operaciones.
+- Dataset sintetico: el rendimiento no es extrapolable a datos industriales reales.
+- Discrepancia sin resolver en las etiquetas: 8.800 registros tienen RUL de 24 horas o menos mientras la etiqueta de fallo en 24 horas es 0.
+- El regresor de RUL es peor que la mediana de entrenamiento en test (MAE ~27,21 h frente a 24,94 h); sus predicciones no son fiables.
+- Las puntuaciones del clasificador no estan calibradas; el umbral se selecciono en validacion y los 137 falsos positivos y 0 falsos negativos corresponden a un test concreto.
+- Las marcas de anomalia son experimentales y las etiquetas de fallo no se han verificado como verdad de referencia de anomalias.
+- Riesgo de seguridad: los artefactos `joblib` pueden ejecutar codigo arbitrario al cargarse; solo deben descargarse de un repositorio y revision de confianza.
+- Sin informacion sobre sesgos, cobertura idiomatica ni dominios de sensores mas alla de lo indicado.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero el uso previsto declarado sigue siendo demostrativo.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Aniiii73828/industrial-predictive-maintenance
+- Dataset de origen: Industrial Machine Predictive Maintenance (syn), Tatheer Abbas, Kaggle (enlace directo no disponible en la informacion proporcionada)

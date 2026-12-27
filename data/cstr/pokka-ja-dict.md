@@ -2,85 +2,92 @@
 
 ## Resumen
 
-`cstr/pokka-ja-dict` es un diccionario compilado de Open JTalk / MeCab empaquetado en formato GGUF por el usuario cstr. No es un modelo neuronal de generación de texto, sino un artefacto de datos (107,5 millones de parámetros registrados por los metadatos del Hub, 0,1 GB de repositorio) que contiene, byte a byte, el diccionario que distribuye `pyopenjtalk-plus` 0.4.1.post11, basado en NAIST-JDIC.
+`cstr/pokka-ja-dict` no es un modelo neuronal de pesos entrenados, sino un paquete de diccionarios GGUF (107.531.176 parámetros equivalentes al total de pesos en el repositorio, 0,3 GB) que acompaña al backend de síntesis de voz Pokka TTS de CrispASR. Lo publica el usuario `cstr` (repositorio CrispStrobe/CrispASR) el 24 de diciembre de 2026 y su función es exclusivamente proporcionar el análisis morfológico y la lectura de kanji en japonés necesarios para generar habla.
 
-Su función es complementaria: el backend Pokka TTS de CrispASR (modelos `cstr/pokka-mini-GGUF` y `cstr/pokka-GGUF`) lo necesita únicamente para entrada en japonés, ya que su port en C++ de pyopenjtalk-plus reproduce las lecturas y acentos de tono del motor original. Sin este diccionario, la síntesis de voz en japonés no puede generar la lectura fonética y el pitch accent que espera el modelo TTS.
+El paquete incluye dos artefactos: `pokka-ja-dict.gguf`, que reproduce byte a byte el diccionario Open JTalk / MeCab compilado que distribuye pyopenjtalk-plus 0.4.1.post11 (basado en NAIST-JDIC), y `pokka-ja-sudachi.gguf`, que contiene SudachiDict core 20261015 junto con los ficheros `char.def`, `unk.def`, `rewrite.def` y `sudachi.json` de SudachiPy 0.7.0. Su relevancia radica en que el port a C++ de pyopenjtalk-plus incluido en CrispASR replica exactamente las lecturas y acentos de tono del motor Pokka original, con una validación de error de carácter 0,000 en 60 muestras.
 
-Es relevante para desarrolladores que despliegan TTS japonés en local con CrispASR: el CLI lo descarga automáticamente bajo petición (`--auto-download` o confirmación interactiva), lo extrae una sola vez en un directorio contiguo y verifica el sha256 de cada fichero almacenado en los metadatos GGUF y fijado en `tools/make_pokka_ja_dict.py`. La licencia es BSD de 3 cláusulas, con componentes NAIST-JDIC (BSD modificada), pyopenjtalk-plus (MIT) y Open JTalk (BSD modificada).
+Es un recurso auxiliar para quien despliegue Pokka Mini (`cstr/pokka-mini-GGUF`) o Pokka 421M (`cstr/pokka-GGUF`) en japonés desde CrispASR, no un modelo autónomo de generación de texto ni de audio.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica: diccionario compilado Open JTalk / MeCab (artefacto de datos, no red neuronal) |
-| Parámetros totales | 107.531.176 (según metadatos del Hub) |
-| Parámetros activos | No aplica |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No aplica (el diccionario se almacena sin cuantizar; los modelos TTS asociados usan Q8_0 y F16) |
-| Idiomas soportados | Japonés (ja) |
-| Licencia | BSD-3-Clause (componentes: NAIST-JDIC BSD modificada, pyopenjtalk-plus MIT, Open JTalk BSD modificada) |
-| Formato de pesos | GGUF (`pokka-ja-dict.gguf`) |
+| Arquitectura | No aplica: diccionarios léxicos compilados (Open JTalk/MeCab y SudachiDict) en contenedor GGUF; no es una red neuronal |
+| Parámetros totales | 107.531.176 (contabilidad de pesos del Hub; corresponde a entradas de diccionario, no a pesos entrenados) |
+| Parámetros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica |
+| Tipos de cuantización | No disponible; el formato GGUF se usa como contenedor, no se documentan cuantizaciones del diccionario |
+| Idiomas soportados | Japonés (`ja`) |
+| Licencia | BSD-3-Clause y Apache-2.0 (`other`), con componentes adicionales MIT y BSD modificado |
+| Formato de pesos | GGUF (`pokka-ja-dict.gguf`, `pokka-ja-sudachi.gguf`); tamaño del repositorio 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento ni arquitectura neuronal. El fichero GGUF encapsula el diccionario compilado de Open JTalk / MeCab que incluye `pyopenjtalk-plus` 0.4.1.post11 en su ruta `pyopenjtalk/dictionary`, derivado de NAIST-JDIC. Los metadatos GGUF almacenan el sha256 de cada fichero del diccionario para permitir la verificación íntegra tras la extracción.
+No hay entrenamiento en el sentido habitual: el repositorio empaqueta datos léxicos ya existentes. `pokka-ja-dict.gguf` contiene el diccionario compilado de Open JTalk / MeCab de pyopenjtalk-plus 0.4.1.post11 (NAIST-JDIC), y `pokka-ja-sudachi.gguf` contiene SudachiDict core 20261015 (`system.dic`) más los ficheros de definición y configuración de SudachiPy 0.7.0. Ambos se copian byte a byte desde sus proyectos de origen y se almacenan en GGUF con metadatos de sha256 para verificación de integridad.
 
-La innovación práctica está en el empaquetado y la verificación: en lugar de depender de una instalación completa de pyopenjtalk-plus en Python, CrispASR extrae el diccionario una sola vez junto al fichero GGUF y comprueba los hashes. El port en C++ de pyopenjtalk-plus en CrispASR reproduce exactamente las lecturas y acentos de tono del motor upstream Pokka. Como validación, los token ids coinciden con la ruta del motor upstream en 5145 frases japonesas, y en pruebas de Kaggle sobre CPU con `whisper-large-v3-turbo` (idioma forzado) se obtuvo una tasa de error de caracteres de 0,000 en las 60 muestras evaluadas (Pokka Mini y Pokka 421M, dos frases por cinco semillas, en CrispASR Q8_0 / F16 y en el motor upstream).
+La innovación técnica relevante está en el consumidor, CrispASR: porta a C++ tanto pyopenjtalk-plus como el tokenizador en modo C de SudachiPy. Por defecto se usa Sudachi para resolver lecturas homógrafas (por ejemplo 風 como カゼ o フウ) y lecturas de kanji ausentes en Open JTalk; si el fichero de Sudachi no está presente, las lecturas siguen el comportamiento de pyopenjtalk-plus con `use_sudachi_kanji_yomi=False`. La validación reportada por el autor indica error de carácter 0,000 en 60 muestras (dos frases × cinco semillas × dos tamaños de modelo × Q8_0/F16/upstream) y coincidencia de identificadores de token con el motor original en 5.145 frases japonesas, además de coincidencia del port de Sudachi con SudachiPy en 34.881 líneas de prueba.
 
 ## Capacidades
 
-- Proporciona lectura fonética y pitch accent en japonés para los modelos TTS Pokka (`cstr/pokka-mini-GGUF` y `cstr/pokka-GGUF`) dentro de CrispASR.
-- Extracción automática y verificación de integridad mediante sha256 por fichero.
-- Descarga bajo demanda desde el CLI de CrispASR (`--auto-download`) o configuración manual mediante la variable de entorno `CRISPASR_POKKA_JA_DICT`.
-- No realiza generación de texto, razonamiento, código, visión, tool calling ni funciones de agente: es exclusivamente un recurso de datos para TTS.
-- Sin capacidades multilingües: solo japonés (ja).
+- Proporcionar análisis morfológico y lecturas en japonés (`kana`/`kanji`) para el backend Pokka TTS de CrispASR.
+- Resolución de homógrafos y lecturas de kanji mediante SudachiDict core 20261015 en modo C de SudachiPy.
+- Reproducción exacta de lecturas y acentos de tono del motor Pokka upstream (pokka 1.0.5, pyopenjtalk-plus 0.4.1.post11, SudachiPy 0.7.0).
+- Verificación de integridad mediante sha256 almacenado en metadatos GGUF y fijado en `tools/make_pokka_ja_dict.py`.
+- Descarga automática desde la CLI de CrispASR (`--auto-download` o confirmación interactiva) o carga manual mediante las variables de entorno `CRISPASR_POKKA_JA_DICT` y `CRISPASR_POKKA_JA_SUDACHI`.
+- No genera texto, ni audio, ni realiza razonamiento, tool calling ni capacidades multimodales por sí mismo.
 
 ## Casos de uso
 
-- Síntesis de voz en japonés en local con CrispASR: el backend `pokka-tts` usa este diccionario para convertir texto japonés en lecturas y acentos antes de la síntesis; por ejemplo, `crispasr --backend pokka-tts -m auto -l ja --auto-download --tts "今日はいい天気ですね。" --tts-output ja.wav`.
-- Reproducción fiel del motor upstream: equipos que necesitan que el TTS en japonés coincida con la salida de pyopenjtalk-plus upstream pueden usar este diccionario, ya que los token ids coinciden en 5145 frases de validación.
-- Despliegue aislado sin Python: al estar en un único GGUF extraíble, permite ejecutar TTS japonés en entornos C++ sin instalar pyopenjtalk-plus ni MeCab.
-- Pipelines de audio reproducibles: los hashes sha256 almacenados en metadatos y fijados en `tools/make_pokka_ja_dict.py` permiten verificar la integridad del diccionario en CI o en despliegues reproducibles.
-- Generación de datasets de voz sintética en japonés: sirve como componente de lectura para producir audio de entrenamiento o evaluación con consistencia fonética.
-- Verificación de calidad de TTS: el diccionario permite evaluar modelos Pokka contra la referencia upstream con métricas como la tasa de error de caracteres sobre transcripción ASR.
+- Síntesis de voz en japonés con Pokka Mini o Pokka 421M: el diccionario aporta las lecturas de kanji y los acentos que el backend necesita para convertir texto japonés en fonemas; sin él el motor no puede procesar entrada `ja`.
+- Lectura de topónimos y nombres propios japoneses en sistemas de atención al cliente: SudachiDict core resuelve lecturas que Open JTalk no cubre, evitando errores de pronunciación en nombres de usuario o direcciones.
+- Audiolibros y locuciones en japonés: la coincidencia de identificadores de token con el motor upstream en 5.145 frases permite migrar de pyopenjtalk-plus a CrispASR sin cambiar la pronunciación de salida.
+- Integración en pipelines de TTS en C++ sin dependencia de Python: al ser un port a C++ con los diccionarios en GGUF, evita desplegar Python, MeCab y SudachiPy en producción.
+- Evaluación y pruebas de regresión de TTS: los 34.881 casos de validación del tokenizador Sudachi y las 5.145 frases de paridad sirven como banco de pruebas para verificar cambios en el backend.
+- Reproducción de investigaciones sobre TTS japonés: permite reconstruir el comportamiento exacto de pokka 1.0.5 en entornos sin GPU y con instalación reproducible (validación hecha en Kaggle CPU con whisper-large-v3-turbo como evaluador).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de modelo en la información disponible. La model card incluye una validación funcional: tasa de error de caracteres de 0,000 en 60 muestras (Pokka Mini y Pokka de 421M, dos frases × cinco semillas, CrispASR Q8_0 / F16 y motor upstream) y coincidencia de token ids con el motor upstream en 5145 frases japonesas.
+No se han publicado resultados de benchmarks de modelos en la información disponible. Sí se documentan métricas de validación del propio diccionario:
+
+| Prueba | Resultado |
+|---|---|
+| Error de carácter (Pokka Mini y Pokka 421M, 2 frases × 5 semillas, Q8_0/F16/upstream) | 0,000 en las 60 muestras |
+| Paridad de identificadores de token frente al motor upstream (pokka 1.0.5, pyopenjtalk-plus 0.4.1.post11, SudachiPy 0.7.0) | Igual en 5.145 frases japonesas |
+| Paridad del port de Sudachi con SudachiPy | Igual en 34.881 líneas de prueba |
 
 ## Requisitos de hardware
 
-- No requiere GPU: es un diccionario de datos de 0,1 GB; la validación publicada se ejecutó en CPU de Kaggle.
-- Espacio en disco: 0,1 GB para el repositorio; tras la extracción se crea un directorio adicional junto al fichero GGUF (tamaño exacto no disponible).
-- VRAM: 0 GB para el propio diccionario; la VRAM depende del modelo TTS Pokka asociado (Mini o 421M), cuyo requisito no está detallado en la información disponible.
-- GPU recomendadas: no aplica al diccionario; para los modelos TTS asociados no se indican GPUs concretas.
-- Despliegue: CLI de CrispASR con backend `pokka-tts`; integración mediante la variable de entorno `CRISPASR_POKKA_JA_DICT` o colocación junto al modelo. No hay soporte declarado de vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles; la extracción se realiza una única vez en el primer uso.
+- VRAM: no aplica; es un recurso léxico. El peso del repositorio es de 0,3 GB en disco y se carga en memoria RAM/CPU.
+- GPU: no se requiere GPU; la validación reportada se ejecutó en CPU de Kaggle.
+- Encaja en cualquier equipo: el tamaño de 0,3 GB es compatible con portátiles, Raspberry Pi y contenedores de baja memoria.
+- Despliegue: CLI de CrispASR (`crispasr --backend pokka-tts`), con descarga automática o carga manual por variables de entorno; no se documentan otros servidores de inferencia (vLLM, llama.cpp, Ollama, TGI) para este fichero.
+- Latencia y throughput: no disponible; el coste dominante será el del modelo TTS que consume los diccionarios, no el de los propios diccionarios.
 
 ## Comparativa con modelos similares
 
-| Recurso | Tipo | Tamaño | Idioma | Licencia | Uso |
-|---|---|---|---|---|---|
-| `cstr/pokka-ja-dict` | Diccionario Open JTalk / MeCab en GGUF | 0,1 GB (107.531.176 parámetros en metadatos) | Japonés | BSD-3-Clause | Backend Pokka TTS de CrispASR |
-| `pyopenjtalk-plus` 0.4.1.post11 | Paquete Python con diccionario NAIST-JDIC | No disponible | Japonés | MIT (diccionario NAIST-JDIC BSD modificada) | Referencia upstream del diccionario |
-| Open JTalk | Motor TTS basado en HTS | No disponible | Japonés | BSD modificada | TTS completo en japonés |
-
-No se dispone de otros diccionarios GGUF equivalentes en la información proporcionada.
+| Recurso | Contenido | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `cstr/pokka-ja-dict` (este) | Open JTalk/MeCab NAIST-JDIC + SudachiDict core 20261015 y ficheros de SudachiPy 0.7.0 | GGUF | BSD-3-Clause / Apache-2.0 (con MIT y BSD modificado) | Hugging Face |
+| pyopenjtalk-plus 0.4.1.post11 | Diccionario pyopenjtalk y dependencia SudachiPy | Paquete Python | MIT | GitHub / PyPI |
+| SudachiPy 0.7.0 + SudachiDict core 20261015 | Tokenizador y diccionario | Python / binario `system.dic` | Apache-2.0 | GitHub / PyPI |
+| Open JTalk | Diccionario y motor de conversión texto-fonema | C | BSD modificado | Web del proyecto |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, código ni respuestas; solo contiene datos léxicos y fonéticos para japonés.
-- Uso restringido a japonés (ja); no cubre otros idiomas.
-- Depende del ecosistema CrispASR y del formato esperado por su port en C++ de pyopenjtalk-plus; fuera de ese contexto requiere extracción manual y gestión de rutas.
-- Riesgo de alucinación no aplica, pero sí de desajuste de versión: la model card fija la correspondencia con pyopenjtalk-plus 0.4.1.post11 y NAIST-JDIC; cambiar de versión puede alterar lecturas o acentos.
-- Licencias combinadas: BSD-3-Clause para el empaquetado, BSD modificada para NAIST-JDIC y Open JTalk, y MIT para pyopenjtalk-plus; conviene revisar los ficheros `COPYING-NAIST-JDIC`, `COPYING-Open-JTalk` y `LICENSE-pyopenjtalk-plus.md` antes de redistribuir.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: poca validación comunitaria externa.
-- El tamaño de 107.531.176 parámetros es un dato de metadatos del Hub aplicado a un artefacto de datos; no debe interpretarse como un modelo con esa capacidad de cómputo.
-- No se indican requisitos de VRAM ni latencias para los modelos TTS Pokka que consumen este diccionario.
+- Solo cubre japonés (`ja`); no contiene recursos para otros idiomas.
+- No es un modelo: no debe evaluarse ni desplegarse como si generase texto, audio o embeddings.
+- Depende del backend Pokka TTS de CrispASR; fuera de ese contexto el fichero GGUF no tiene utilidad práctica.
+- La licencia efectiva es una combinación de BSD-3-Clause y Apache-2.0 con componentes bajo NAIST-JDIC (BSD modificado), MIT (pyopenjtalk-plus) y BSD modificado (Open JTalk); hay que revisar `COPYING-NAIST-JDIC`, `LICENSE-Sudachi-Apache-2.0.txt`, `LICENSE-pyopenjtalk-plus.md` y `COPYING-Open-JTalk` antes de redistribuir o integrar en producción.
+- La licencia declarada en el Hub es `other`, lo que puede complicar su aceptación automática en pipelines de cumplimiento; conviene documentar las licencias de cada componente por separado.
+- Si el fichero de Sudachi falta o no se carga, las lecturas cambian: se pierde la resolución de homógrafos y las lecturas de kanji que Open JTalk no incluye.
+- Los diccionarios son instantáneas fijas de versiones concretas (pyopenjtalk-plus 0.4.1.post11, SudachiDict core 20261015, SudachiPy 0.7.0); actualizar el motor sin actualizar el diccionario puede romper la paridad de tokenización.
+- El histograma de descargas del repositorio es muy bajo (110 descargas, 0 likes en el momento de la consulta), por lo que la base de usuarios y el soporte de la comunidad son limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cstr/pokka-ja-dict
+- Repositorio en Hugging Face: https://huggingface.co/cstr/pokka-ja-dict
 - CrispASR: https://github.com/CrispStrobe/CrispASR
+- Pokka Mini GGUF: https://huggingface.co/cstr/pokka-mini-GGUF
+- Pokka GGUF (421M): https://huggingface.co/cstr/pokka-GGUF
 - pyopenjtalk-plus: https://github.com/tsukumijima/pyopenjtalk-plus
-- Modelos TTS asociados: `cstr/pokka-mini-GGUF` y `cstr/pokka-GGUF` (referenciados en la model card; sin URL directa en la información disponible)
+- SudachiPy: https://github.com/WorksApplications/SudachiPy

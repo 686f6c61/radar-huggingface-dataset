@@ -2,88 +2,96 @@
 
 ## Resumen
 
-NextGen Scripter (MLX 4-bit) es un ajuste fino del modelo Qwen2.5-Coder-1.5B-Instruct desarrollado por el usuario nonosthings, orientado a tareas de asistencia en programación. El modelo se distribuye en formato MLX cuantizado a 4 bits, lo que lo hace específicamente adecuado para su ejecución en hardware de Apple Silicon mediante el framework MLX.
+NextGen Scripter (MLX 4-bit) es un asistente de programación especializado de la familia NextGen, desarrollado por el usuario nonosthings y distribuido en Hugging Face. Deriva de Qwen/Qwen2.5-Coder-1.5B-Instruct mediante fine-tuning con LoRA y destilación desde mlx-community/Qwen2.5-Coder-7B-Instruct-4bit, y está pensado para generar, depurar y explicar código en lenguajes de programación convencionales además de un lenguaje propietario llamado NonoScript v1 (archivos `.nnw` de widgets y `.nnmm` de estados de ánimo musicales).
 
-El problema que aborda es disponer de un asistente de código compacto y ligero que, además de lenguajes convencionales (Python, JavaScript, Rust, Go, etc.), soporta NonoScript v1, un lenguaje propietario del autor para widgets (`.nnw`) y archivos de estado de ánimo musical (`.nnmm`). Su relevancia es limitada: se trata de un modelo derivado con 0 descargas y 0 likes en el momento de la ficha, sin benchmarks publicados, por lo que debe evaluarse con cautela antes de considerarlo para producción.
+El modelo se distribuye cuantizado a 4 bits en formato MLX (pesos safetensors), con una ventana de contexto heredada de Qwen2.5-Coder-1.5B-Instruct y licencia Apache 2.0. Su relevancia radica en ser un ejemplo de destilación y adaptación ligera para un dominio muy concreto: la generación fiable de widgets NonoScript sobre una base de 1,5 mil millones de parámetros que puede ejecutarse en Apple Silicon sin necesidad de GPUs dedicadas.
 
-La arquitectura subyacente es la del Qwen2.5-Coder-1.5B-Instruct (transformer denso de 1.500 millones de parámetros), ajustado mediante LoRA en MLX con pérdida enmascarada de prompt y fusión posterior en pesos standalone. El repositorio ocupa 0,9 GB.
+La versión 2, publicada el 24 de diciembre de 2026, mejora notablemente la tasa de acierto en peticiones de widgets respecto a la versión 1 (38 de 60 frente a 2 de 60 en las pruebas del propio autor), manteniendo el rendimiento en preguntas de programación general (95 de 102 en ambas versiones).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1.500 millones (base Qwen2.5-Coder-1.5B-Instruct); no se especifica el recuento exacto tras el ajuste |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit (MLX) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer (Qwen2, decoder-only), base Qwen2.5-Coder-1.5B-Instruct |
+| Parámetros totales | 1,5B (base declarada; el recuento del repo no está verificado) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen2.5-Coder-1.5B-Instruct) |
+| Tipos de cuantización | 4 bits (MLX) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer denso de 1.500 millones de parámetros especializado en código. Sobre esa base se realizó un ajuste fino con LoRA en el framework MLX, empleando la opción `--mask-prompt` para aplicar la pérdida únicamente a los tokens de respuesta. Los adaptadores LoRA se fusionaron posteriormente en pesos standalone y el resultado se cuantizó a 4 bits.
+El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1,5B parámetros. Sobre esa base se aplicó fine-tuning con LoRA usando pérdida enmascarada por prompt (prompt-masked loss), de modo que el modelo aprende únicamente a predecir las respuestas del asistente. La destilación se realizó tomando como profesor el modelo mlx-community/Qwen2.5-Coder-7B-Instruct-4bit. La versión 2 promedia los cambios LoRA de dos ejecuciones de entrenamiento, los fusiona en el modelo base y cuantiza el resultado a 4 bits.
 
-El conjunto de datos de entrenamiento es nonosthings/NextGen-Scripter-Data, filtrado mediante comprobaciones automáticas: verificación de sintaxis para algunos lenguajes, pruebas unitarias para ejemplos de Python y JavaScript y un validador de NonoScript v1. La model card menciona además un "distillation teacher" identificado como mlx-community/Qwen2.5-Coder-7B-Instruct-4bit, aunque no detalla el procedimiento exacto de destilación. No se especifica el número de tokens de entrenamiento ni si se aplicó RLHF o DPO.
+El conjunto de datos de la versión 1 es nonosthings/NextGen-Scripter-Data, filtrado mediante comprobaciones automáticas: validación sintáctica para algunos lenguajes, tests unitarios para ejemplos de Python y JavaScript y un validador específico de NonoScript v1. La versión 2 añadió más ejemplos de widgets NonoScript, código y conversación cotidiana que no forman parte del dataset público. No se especifica en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
 - Generación de código en Python, Swift/SwiftUI, JavaScript, TypeScript, Rust, Go, C/C++, Java, Kotlin, SQL, Bash, HTML/CSS, Ruby, C#, PHP y Lua.
-- Soporte de NonoScript v1, incluyendo archivos `.nnw` (widgets) y `.nnmm` (music mood).
-- Diagnóstico y corrección de errores con explicaciones.
-- Explicación concisa de algoritmos, características de lenguaje y arquitectura.
-- Generación de texto y modo conversacional (pipeline text-generation).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada al inglés como idioma declarado.
+- Generación y validación de NonoScript v1: widgets (`.nnw`) y archivos de estado de ánimo musical (`.nnmm`).
+- Diagnóstico y corrección de errores con explicación clara.
+- Explicación concisa de algoritmos, características de lenguajes y arquitectura de software.
+- Conversación en inglés con instrucciones de sistema recomendadas por el autor.
+- No se ha documentado soporte de tool calling, function calling ni razonamiento multi-paso con agentes en la información disponible.
+- No se ha documentado capacidad de visión ni audio.
+- No dispone de modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Asistencia de programación en el editor sobre macOS: al estar empaquetado en MLX 4-bit, puede ejecutarse localmente en un Mac con Apple Silicon para autocompletar y sugerir fragmentos de código sin conexión.
-- Corrección de errores en scripts: el modelo diagnostica fallos y propone parches con explicación, útil en sesiones interactivas de depuración de scripts cortos.
-- Generación de widgets NonoScript: es el caso diferencial del modelo; permite crear y editar archivos `.nnw` y `.nnmm` gracias al ajuste específico y al validador incluido en el dataset.
-- Explicación de conceptos y algoritmos: adecuado para consultas puntuales sobre características de lenguajes o estructuras algorítmicas en un asistente de documentación.
-- Prototipado rápido de scripts en Bash, SQL o Python: útil para generar borradores de scripts de automatización o consultas SQL que luego se revisan manualmente.
-- Integración en herramientas de desarrollo locales en Apple Silicon: al usar MLX, se puede incrustar en aplicaciones nativas de macOS sin depender de CUDA ni de servicios en la nube.
-- Traducción entre lenguajes de programación: el soporte de múltiples lenguajes permite reescribir fragmentos pequeños entre, por ejemplo, Python y JavaScript, aunque sin garantías de corrección.
+- Asistente de desarrollo para NonoScript: el modelo puede generar widgets `.nnw` y archivos `.nnmm` a partir de descripciones en inglés, usando el prompt de sistema recomendado por el autor para fijar el rol.
+- Autocompletado y generación de código en editores locales sobre macOS: al estar cuantizado a 4 bits en formato MLX, se puede ejecutar con los paquetes de MLX en Apple Silicon sin GPU dedicada y ofrecer respuestas de baja latencia para sugerencias puntuales.
+- Explicación de fragmentos de código en revisiones: el modelo responde a preguntas sobre algoritmos o características de un lenguaje con explicaciones breves, útil como apoyo dentro de un flujo de revisión de pull requests.
+- Depuración asistida en scripting cotidiano: identificar errores de sintaxis o lógica en Python, JavaScript, Bash o SQL y sugerir correcciones, aprovechando que el training filtró ejemplos con comprobaciones sintácticas y tests unitarios.
+- Generación de plantillas de código en pipelines de documentación: crear ejemplos de código en múltiples lenguajes para guías o tutoriales internos, con la advertencia de verificar cada fragmento por tratarse de un modelo de 1,5B.
+- Experimentación en investigación sobre destilación ligera: el modelo sirve como caso de estudio reproducible de LoRA con pérdida enmascarada y agregación de dos ejecuciones para mejorar un dominio muy restringido.
+- Clasificación y detección de peticiones fuera de dominio no está documentada, por lo que no es apto para moderación ni tareas sensibles sin capas de filtrado adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica resultados de pruebas propias con el modelo de 4 bits, comparando la versión 1 y la versión 2:
+
+| Prueba | Versión 1 | Versión 2 |
+|---|---|---|
+| Peticiones de widget respondidas completamente correctas | 2 de 60 | 38 de 60 |
+| Preguntas de programación | 95 de 102 | 95 de 102 |
+| Mensajes ordinarios respondidos con un widget no deseado | 0 de 75 | 2 de 75 |
+
+El autor advierte que estas pruebas se usaron para elegir la versión, por lo que los resultados en peticiones nuevas pueden ser inferiores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,9 GB en 4-bit, lo que sugiere un consumo de memoria del orden de 1 GB para los pesos, sin contar el contexto ni el overhead del runtime.
-- GPU recomendadas: hardware de Apple Silicon (chips M1, M2, M3 o superiores), dado que el formato es MLX.
-- Compatibilidad con GPU consumer: sí, en equipos Apple Silicon con memoria unificada; no está pensado para GPUs NVIDIA o AMD al distribuirse en MLX.
-- Opciones de despliegue: framework MLX (librería `mlx`), según la model card. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, aunque podría ser necesario convertirlo a GGUF para ello.
+- VRAM estimada para inferencia: el repositorio ocupa 1,7 GB en disco, consistente con pesos a 4 bits de un modelo de 1,5B. La huella en memoria durante la inferencia depende de la longitud de contexto y de la implementación; no se proporciona cifra oficial.
+- GPU recomendadas: el formato MLX está orientado a Apple Silicon (series M1/M2/M3/M4). Para otras GPUs sería necesario convertir los pesos a otro formato, algo no documentado por el autor.
+- Cabe en equipos de consumo: sí, en Macs con Apple Silicon con memoria unificada suficiente (orden de magnitud de pocos GB), según el tamaño del repo.
+- Opciones de despliegue: la librería declarada es `mlx`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NextGen Scripter MLX 4-bit | 1.5B (base) | No disponible | Apache 2.0 | Hugging Face (0 descargas) | Ajuste específico con NonoScript |
-| Qwen2.5-Coder-1.5B-Instruct | 1.5B | No disponible en esta ficha | Apache 2.0 | Hugging Face (modelo base oficial) | Modelo base sin ajuste |
-| Qwen2.5-Coder-7B-Instruct | 7B | No disponible en esta ficha | Apache 2.0 | Hugging Face (usado como teacher) | Mayor tamaño, potencialmente más capaz |
-| Modelos de código 1.5B en MLX (otros) | Variable | No disponible | Variable | Hugging Face | No se dispone de datos concretos en la información proporcionada |
+| NextGen Scripter MLX 4-bit (este modelo) | 1,5B (base) | no disponible | Pruebas propias del autor: 38/60 en peticiones de widget, 95/102 en preguntas de código | Apache 2.0 | MLX, 4 bits |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct (base) | 1,5B | no disponible en esta búsqueda | no disponible | Apache 2.0 | safetensors |
+| mlx-community/Qwen2.5-Coder-7B-Instruct-4bit (profesor) | 7B | no disponible en esta búsqueda | no disponible | Apache 2.0 | MLX, 4 bits |
 
 ## Limitaciones y advertencias
 
-- Modelo con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia pública de uso ni validación por la comunidad.
-- No se han publicado benchmarks, por lo que no es posible verificar la calidad del ajuste frente al modelo base.
-- El conjunto de datos de entrenamiento es propio del autor, con filtrado automático parcial (solo algunos lenguajes tienen comprobación de sintaxis); pueden persistir ejemplos erróneos.
-- Idioma declarado únicamente inglés; no se garantiza un rendimiento correcto en castellano ni en otros idiomas.
-- La longitud de contexto no está documentada; el ajuste con LoRA y prompt masking no garantiza que se conserve el contexto nativo del modelo base.
-- Formato MLX: requiere Apple Silicon; para otros entornos habría que convertir los pesos.
-- Riesgo de alucinación en APIs, librerías y sintaxis, especialmente en NonoScript y lenguajes con menos ejemplos filtrados.
-- No se documenta soporte de tool calling ni de agentes; no debe asumirse su disponibilidad.
-- La licencia Apache 2.0 permite uso comercial, pero la base Qwen2.5-Coder-1.5B-Instruct también es Apache 2.0; aun así, el autor no ofrece garantías sobre el rendimiento del ajuste en producción.
+- Modelo pequeño (1,5B): puede equivocarse en hechos, código y widgets; el autor recomienda verificar las respuestas.
+- Riesgo de alucinación evidente en datos factuales y en APIs poco comunes.
+- No es seguro como sistema de apoyo en crisis: puede dar respuestas dañinas ante mensajes sobre suicidio o autolesión. Las aplicaciones que lo integren deben detectar esos mensajes y mostrar recursos de ayuda.
+- Idiomas: solo inglés; no se documenta soporte para castellano ni otros idiomas.
+- En mensajes conversacionales ordinarios puede activar una respuesta de tipo widget en aproximadamente 2 de cada 75 casos (según las pruebas del autor).
+- Licencia Apache 2.0: permite uso comercial con las condiciones habituales de atribución y avisos.
+- La cuantización a 4 bits puede introducir degradación de calidad frente al modelo base sin cuantizar; no se proporciona una comparación publicada.
+- El recuento de parámetros del repositorio no está verificado por Hugging Face; no debe inferirse el tamaño exacto de los pesos a partir de él.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso; los flujos que dependan de ello deberán implementarse a nivel de aplicación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nonosthings/NextGen-Scripter-MLX-4bit
+- Hugging Face (modelo): https://huggingface.co/nonosthings/NextGen-Scripter-MLX-4bit
 - Perfil del autor: https://huggingface.co/nonosthings
-- Dataset de entrenamiento: https://huggingface.co/datasets/nonosthings/NextGen-Scripter-Data
+- Dataset: https://huggingface.co/datasets/nonosthings/NextGen-Scripter-Data
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Teacher de destilación: https://huggingface.co/mlx-community/Qwen2.5-Coder-7B-Instruct-4bit
+- Modelo profesor: https://huggingface.co/mlx-community/Qwen2.5-Coder-7B-Instruct-4bit

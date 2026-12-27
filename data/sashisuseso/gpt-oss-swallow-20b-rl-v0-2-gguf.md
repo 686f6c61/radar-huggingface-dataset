@@ -1,77 +1,100 @@
 # sashisuseso/GPT-OSS-Swallow-20B-RL-v0.2-GGUF
 
 ## Resumen
-GPT-OSS-Swallow-20B-RL-v0.2-GGUF es la cuantizacion en formato GGUF del modelo base tokyotech-llm/GPT-OSS-Swallow-20B-RL-v0.2, publicada por el usuario sashisuseso en el Hub de Hugging Face. Con un total de aproximadamente 20.900 millones de parametros y una licencia Apache 2.0, el modelo esta pensado unicamente para conversacion y atiende a los idiomas ingles y japones. Su relevancia inmediata radica en que ofrece una version cuantizada compatible con motores de inferencia ligeros (llama.cpp, Ollama y similares), lo que facilita ejecutarlo en hardware mas modesto y con menor huella de memoria que el checkpoint original en precision completa.
+GPT-OSS-Swallow-20B-RL-v0.2-GGUF es una conversión no oficial a formato GGUF del modelo tokyotech-llm/GPT-OSS-Swallow-20B-RL-v0.2, publicada por el usuario sashisuseso en Hugging Face. El modelo base procede de Tokyo Tech LLM, apunta a un público bilingüe inglés-japonés y se distribuye con licencia Apache 2.0. La ficha se centra en la versión cuantizada, que arrastra los pesos originales a formatos compatibles con motores de inferencia locales (llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF).
 
-El repositorio ocupa 12,1 GB y contiene pesos en formato GGUF, por lo que el modelo puede desplegarse sin necesitar un framework de pesos de gran precision. El nombre sugiere una herencia de arquitectura GPT-OSS con afinado por refuerzo (RL), aunque la model card del autor no aporta detalle sobre el procedimiento de entrenamiento, el contexto maximo ni la composicion del dataset. Dada la ausencia de informacion tecnica detallada, esta ficha se limita a los datos verificables en el Hub y advierte explicitamente de los huecos.
+El interés práctico de esta release está en la disponibilidad de artefactos cuantizados con métricas de degradación explícitas: el autor publica PPL, KLD y porcentaje de coincidencia top-1 frente a la referencia BF16 para las variantes Q8_0, MXFP4_MOE y Q4_K_M. Con 20.914.757.184 parámetros en los tensores del Hub, el modelo se mueve en la franja de ~21B parámetros y la variante MXFP4_MOE ocupa 11,28 GiB, lo que lo hace viable en GPU de consumo con 16 GB de VRAM o incluso menos si se offloadea parcialmente a RAM.
 
-Si bien el modelo se publica bajo Apache 2.0, la falta de documentacion sobre sesgos, alucinacion y evaluacion lo hace adecuado para prototipado y experimentacion controlada, no para despliegues criticos sin validacion previa.
+La relevancia ahora es doble: por un lado, es un modelo bilingüe inglés-japonés que cubre un nicho poco atendido en la familia de pesos abiertos; por otro, la versión MXFP4_MOE mantiene un 90,28 % de coincidencia top-1 frente al original, un compromiso entre huella de memoria y fidelidad que sirve para desplegar asistentes conversacionales locales sin infraestructura de centro de datos.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 20.914.757.184 (~20,9 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no especificadas) |
-| Idiomas soportados | en, ja |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | No disponible (los metadatos no detallan arquitectura; el nombre del modelo apunta a la familia GPT-OSS) |
+| Parametros totales | 20.914.757.184 (~20,9B) según los metadatos de pesos del Hub |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: Q8_0, MXFP4_MOE y Q4_K_M |
+| Idiomas soportados | Inglés (en) y japonés (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors no incluido en este repo; los pesos originales vienen del modelo base) |
+
+Compresión y precisión declaradas por el autor:
+
+| Cuantizacion | Tamano | BPW | PPL | Delta PPL | Mean KLD | Coincidencia top-1 |
+|---|---|---|---|---|---|---|
+| BF16 (referencia) | 38,99 GiB | 16,01 | 5,6282 ± 0,0867 | — | — | 100 % |
+| Q8_0 | 20,72 GiB | 8,51 | 5,6546 ± 0,0873 | +0,0265 (+0,47 %) | 0,00978 ± 0,00022 | 96,17 % ± 0,12 % |
+| MXFP4_MOE | 11,28 GiB | 4,63 | 5,8850 ± 0,0928 | +0,2568 (+4,56 %) | 0,05016 ± 0,00074 | 90,28 % ± 0,19 % |
+| Q4_K_M | 14,71 GiB | 6,04 | 7,3426 ± 0,1158 | +1,7144 (+30,46 %) | 0,30772 ± 0,00365 | 78,66 % ± 0,26 % |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura en la documentacion disponible del repositorio. El nombre del modelo ("GPT-OSS-Swallow-20B-RL-v0.2") apunta a una base GPT-OSS afinada con tecnicas de reinforcement learning, pero no se detallan el numero de capas, el mecanismo de atencion, si es un transformer denso o hibrido, ni la composicion del dataset de entrenamiento o del proceso de RLHF/DPO. Tampoco se especifica el numero de tokens de entrenamiento.
+No se ha publicado información sobre la arquitectura en los datos disponibles. El identificador del modelo base (tokyotech-llm/GPT-OSS-Swallow-20B-RL-v0.2) sugiere que parte de la familia GPT-OSS y que el sufijo RL indica un ajuste por aprendizaje por refuerzo, pero la model card de esta conversión no aporta detalles sobre el número de capas, tipo de atención, mecanismo de mezcla de expertos o tokenizador. Tampoco se documentan los datos de entrenamiento, el número de tokens, la composición del corpus ni si se emplearon técnicas como RLHF o DPO. No hay datos sobre innovaciones técnicas (decodificación especulativa, atención lineal, ventanas deslizantes, etc.) atribuibles a esta publicación.
 
-La model card del autor es minimalista y solo declara la licencia (apache-2.0), los idiomas (en, ja), el modelo base (tokyotech-llm/GPT-OSS-Swallow-20B-RL-v0.2) y su relacion con el (quantized). No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento. La unica transformacion documentada respecto al modelo base es la cuantizacion a GGUF.
+La única información verificable con relación al proceso es la conversión a GGUF y la medición de degradación que el autor presenta frente al checkpoint BF16. Esa comparación, con intervalos de confianza y KLD, documenta el impacto del proceso de cuantización, no el del entrenamiento.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles y japones, segun la declaracion de idiomas del repositorio.
-- Interfaz de chat multi-turno (tag "conversational").
-- Compatibilidad con endpoints de inferencia (tag "endpoints_compatible").
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues distintas de en/ja: no disponible.
-- Capacidades especiales (vision, audio, modo razonamiento): no disponibles.
+- Generación de texto conversacional en inglés y japonés.
+- Razonamiento multi-turno ligado al formato de chat, tal y como indican los tags `conversational` y `endpoints_compatible`.
+- Compatibilidad con endpoints de inferencia que consumen GGUF (llamadas con formato de chat compatible con OpenAI).
+- Uso con la configuración de muestreo recomendada por el autor: temperature=1.0, top_p=1.0, top_k=0, min_p=0.0 y repetition_penalty=1.0.
+- Soporte de etiquetas think: no consta en la información disponible.
+- Tool calling, function calling, modo agente ni capacidades multimodales (visión, audio): no consta información en la model card.
 
 ## Casos de uso
-- Asistentes conversacionales en ingles y japones: el modelo puede gestionar dialogos multi-turno basicos para entornos de atencion al cliente o chatbots internos, siempre que se valide la calidad de respuesta dada la falta de benchmarks publicados.
-- Prototipado rapido en estaciones de trabajo: gracias al formato GGUF y a la licencia Apache 2.0, se puede ejecutar localmente con llama.cpp u Ollama para probar ideas sin coste de API.
-- Experimentacion academica o de desarrollo: util como modelo de referencia en estudios comparativos con otros modelos afinados por RL de tamano similar en el rango de 20B.
-- Generacion de contenido en japones: puede emplearse para redaccion asistida o borradores en japones, con revision humana obligatoria por la ausencia de evaluacion publica.
-- Integracion en pipelines de CI/CD como mock de servicios de chat: su compatibilidad con endpoints y el bajo coste de despliegue lo hacen apto para pruebas de integracion de aplicaciones conversacionales.
-- Educacion y formacion: permite a investigadores y estudiantes inspeccionar el comportamiento de un modelo afinado por RL de ~20B en un entorno local sin depender de servicios en la nube.
-- Filtrado o clasificacion de texto en ingles/japones en lote: via llama.cpp con batches puede usarse para etiquetado exploratorio, supeditado a validacion empirica.
+- Asistente conversacional local bilingüe inglés-japonés: con la variante Q8_0 (20,72 GiB) o MXFP4_MOE (11,28 GiB) el modelo se despliega en llama.cpp u Ollama y atiende conversaciones en los dos idiomas cubiertos sin depender de servicios en la nube.
+- Atención al cliente en japonés: al ser uno de los pocos pesos abiertos con competencia declarada en japonés, encaja en mesas de ayuda o soporte técnico donde el cliente alterna inglés y japonés en una misma sesión.
+- Generación de documentación interna en japonés para equipos internacionales: tareas de resumen, reescritura y traducción inglés-japonés apoyadas en la configuración de muestreo recomendada.
+- Prototipado de endpoints compatibles con OpenAI: el tag `endpoints_compatible` permite levantar un servidor local (por ejemplo con llama.cpp server o vLLM con soporte GGUF, si procede) y probar gating y electrónica de cliente contra una API estándar antes de pasar a producción.
+- Investigación sobre cuantización y degradación: el dataset de PPL, KLD y coincidencia top-1 entre cuantizaciones sirve para estudiar qué niveles de compresión toleran los modelos de ~21B en aplicaciones reales, especialmente en el lenguaje japonés.
+- Experimentos de ajuste fino ligero (LoRA) sobre el modelo base: usar el GPT-OSS-Swallow-20B-RL original en safetensors para entrenar y cuantizar a GGUF después con el pipeline aqui documentado para la evaluación.
+- Despliegue en equipos de laboratorio con una única RTX 4090 o A5000: la variante MXFP4_MOE de 11,28 GiB entra con holgura en 16 GB de VRAM si el contexto es moderado.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única evaluación cuantitativa es la de fidelidad de cuantización frente al checkpoint BF16:
+
+| Cuantizacion | PPL | Delta PPL | Mean KLD | Top-1 |
+|---|---|---|---|---|
+| BF16 (referencia) | 5,6282 ± 0,0867 | — | — | 100 % |
+| Q8_0 | 5,6546 ± 0,0873 | +0,0265 (+0,47 %) | 0,00978 ± 0,00022 | 96,17 % ± 0,12 % |
+| MXFP4_MOE | 5,8850 ± 0,0928 | +0,2568 (+4,56 %) | 0,05016 ± 0,00074 | 90,28 % ± 0,19 % |
+| Q4_K_M | 7,3426 ± 0,1158 | +1,7144 (+30,46 %) | 0,30772 ± 0,00365 | 78,66 % ± 0,26 % |
+
+Lectura rápida: Q8_0 es prácticamente indistinguible de BF16 (delta PPL de 0,47 % y coincidencia top-1 del 96,17 %), MXFP4_MOE presenta una degradación modesta (delta PPL del 4,56 %) y Q4_K_M degrada seriamente la distribución de salida (delta PPL del 30,46 %, coincidencia top-1 del 78,66 %). Para tareas de generación abierta se recomienda Q8_0 o MXFP4_MOE; Q4_K_M con los datos declarados no parece una opción segura para tareas de precisión.
 
 ## Requisitos de hardware
-- VRAM estimada (inferencia): el repo GGUF ocupa 12,1 GB, por lo que cargar la cuantizacion publicada requiere aproximadamente 12-14 GB de VRAM o memoria unificada, dependiendo de la variante concreta y del contexto utilizado.
-- GPU recomendadas: para la cuantizacion publicada, tarjetas con 16 GB o mas (RTX 4080/4090, RTX A4000) permiten inferencia con contexto moderado; para mayor contexto o rendimiento, A100 40/80 GB o H100.
-- GPU de consumo: si, cabe en GPUs de consumo con 16 GB o mas de VRAM. En tarjetas de 12 GB seria necesario usar cuantizaciones mas agresivas que no estan documentadas en esta ficha.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF. Compatible con endpoints de inferencia segun los tags del repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: Q8_0 requiere ~20,7 GiB de pesos; MXFP4_MOE ~11,3 GiB; Q4_K_M ~14,7 GiB. Hay que sumar la caché KV y el contexto; no se le ha documentado el tamaño de contexto, así que no es posible calcular la VRAM adicional con precisión.
+- GPU de centro de datos: A100 40/80 GB, H100 80 GB o L40S 48 GB acomodan Q8_0 con contexto amplio. Una A6000 (48 GB) o RTX 6000 Ada también sirven.
+- GPU de consumo: MXFP4_MOE (11,28 GiB) cabe en RTX 4090, RTX 4080 Super, RTX 4070 Ti Super, RTX 3090 (24 GB) y RX 7900 XTX. Q8_0 solo cabe en tarjetas de 24 GB si se reduce contexto o se hace offload parcial.
+- Offload y despliegue: llama.cpp, Ollama, LM Studio, text-generation-inference (con soporte GGUF en versiones recientes) y servidores GGUF compatibles con la API de OpenAI. El tag `endpoints_compatible` de los metadatos del Hub apunta a este uso.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Tamaño del repo: 92,0 GiB en total, lo que implica que la descarga completa incluye las tres cuantizaciones; para un despliegue típico conviene descargar solo el archivo de pesos deseado.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sashisuseso/GPT-OSS-Swallow-20B-RL-v0.2-GGUF | ~20,9B | no disponible | no publicados | Apache 2.0 | GGUF en HF |
-| tokyotech-llm/GPT-OSS-Swallow-20B-RL-v0.2 (base) | ~20,9B | no disponible | no publicados en esta ficha | no disponible en esta ficha | checkpoint original |
-| Otros modelos GGUF de ~20B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La informacion disponible no permite comparar con alternativas concretas en terminos de rendimiento o contexto; las filas se dejan explicitamente como no disponibles.
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Formato | Notas |
+|---|---|---|---|---|---|---|
+| GPT-OSS-Swallow-20B-RL-v0.2-GGUF (este repo) | ~20,9B | No disponible | Apache 2.0 | en, ja | GGUF (Q8_0, MXFP4_MOE, Q4_K_M) | Cuantización no oficial con métricas de degradación publicadas |
+| tokyotech-llm/GPT-OSS-Swallow-20B-RL-v0.2 (base) | ~20,9B | No disponible | Apache 2.0 | en, ja | Safetensors | Modelo original, referencia de la cuantización |
+| Modelos OpenAI GPT-OSS (familia) | No disponible | No disponible | No disponible | No disponible | No disponible | No se dispone de datos concretos en esta búsqueda |
+
+No se dispone de modelos comparables de 20B bilingües inglés-japonés con cuantizaciones documentadas al nivel de detalle de esta release en la información disponible.
 
 ## Limitaciones y advertencias
-- No hay informacion sobre sesgos del modelo, ni sobre el dataset o el procedimiento de RL, por lo que no se puede evaluar su comportamiento en dominios sensibles.
-- Riesgo de alucinacion: intrínseco a los modelos de lenguaje de este tamano y agravado por la ausencia de benchmarks o evaluaciones publicadas.
-- Cobertura idiomatica declarada limitada a ingles y japones; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
-- Longitud de contexto no disponible: no es posible planificar aplicaciones que requieran ventanas largas sin verificarlo empiricamente.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no documenta condiciones adicionales, atribuciones ni garantias.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no existe validacion comunitaria que respalde su calidad.
-- Es una cuantizacion: puede haber degradacion de calidad frente al modelo base, no medida en la informacion disponible.
-- No se especifican variantes de cuantizacion (Q4_K_M, Q5, Q8, etc.) por lo que el usuario debe inspeccionar los archivos del repo antes de desplegar.
+- Conversión no oficial: la release la publica el usuario sashisuseso, no Tokyo Tech LLM; no es la versión elegida por el desarrollador del modelo base. Hay que asumir la ausencia de garantías del autor original sobre el resultado de la cuantización.
+- Evaluación restringida a fidelidad de cuantización: no hay benchmarks de tareas (MMLU, HumanEval, GSM8K) que permitan juzgar la calidad absoluta del modelo, solo la distancia respecto al BF16.
+- Limitaciones del modelo base: no se documentan sesgos conocidos, riesgos de alucinación ni el tamaño de contexto; conviene asumir alucinación conversacional estándar en un modelo de ~21B sin evidencias de mitigación.
+- Idiomas: cobertura oficial solo en inglés y japonés; cualquier otro idioma (incluido el español) queda fuera de las especificaciones y su calidad no está verificada.
+- Q4_K_M desaconsejado: la propia tabla del autor muestra un delta de perplejidad del 30,46 % y un 78,66 % de coincidencia top-1; usar Q4_K_M en producción con la configuración recomendada (temperature=1.0) tendería a amplificar los errores sobre tareas de precisión.
+- Licencia Apache 2.0: uso comercial permitido, pero sin garantía implícita. Conviene mantener la notificación de licencia y citar el modelo base al redistribuir.
+- Repo muy grande: 92,0 GiB totales por la coexistencia de tres cuantizaciones; descargar la ficha completa consume el triple del espacio necesario para un solo artefacto.
+- Sin datos de parámetros activos: no se puede confirmar si el modelo es de mezcla de expertos o denso; la etiqueta MXFP4_MOE en la cuantización sugiere configuración de MoE, pero no está confirmado en la model card.
+- Configuración de muestreo recomendada por el autor (temperature=1.0, top_p=1.0, top_k=0, min_p=0.0, repetition_penalty=1.0): desviarse de ella puede producir salidas degeneradas y dificulta reproducir los resultados de la tabla de PPL.
+- No hay información sobre tool calling, modo agente ni capacidades multimodales; si se requieren, hay que validarlas antes de integrar el modelo en pipelines de producción.
 
 ## Enlaces
-- Repositorio GGUF: https://huggingface.co/sashisuseso/GPT-OSS-Swallow-20B-RL-v0.2-GGUF
+- Repo de la cuantización: https://huggingface.co/sashisuseso/GPT-OSS-Swallow-20B-RL-v0.2-GGUF
 - Modelo base: https://huggingface.co/tokyotech-llm/GPT-OSS-Swallow-20B-RL-v0.2
-- Paper, blog, demo o repositorio adicional: no disponibles en la informacion proporcionada.
+- Página raíz del modelo en Hugging Face (consulta general): https://huggingface.co/sashisuseso
+- No se han encontrado papers, blogs, repositorios de código, demos ni páginas adicionales proporcionados en la búsqueda web para esta ficha.

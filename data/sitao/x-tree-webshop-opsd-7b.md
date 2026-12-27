@@ -2,87 +2,103 @@
 
 ## Resumen
 
-X-Tree-WebShop-OPSD-7B es un modelo de lenguaje de 7.615.616.512 parámetros publicado por el usuario sitao, ajustado a partir de Qwen/Qwen2.5-7B-Instruct para actuar como agente en el entorno WebShop. Forma parte del trabajo *X-Tree: Tokenizing Reusable Experience for Efficient Agent Generalization* (ICLR 2027), cuyo objetivo es mejorar la generalización de agentes mediante la reutilización de rutinas extraídas de trayectorias previas.
+X-Tree-WebShop-OPSD-7B es un modelo de lenguaje de 7.615.616.512 parametros, ajustado a partir de Qwen/Qwen2.5-7B-Instruct, especializado en actuacion como agente de compras web (WebShop). Lo publica el usuario sitao como artefacto de acompanamiento del articulo ICLR 2027 titulado *X-Tree: Tokenizing Reusable Experience for Efficient Agent Generalization*, que propone extraer rutinas recurrentes de trayectorias de agente en un arbol de habilidades reutilizables sin invocar llamadas a un LLM.
 
-El modelo aplica un arranque en caliente con supervisión (SFT) sobre 500 trayectorias y, a continuación, destilación auto-supervisada on-policy (OPSD) combinada con GRPO, guiando al estudiante con un banco de habilidades X-Tree inyectado en el prompt del profesor. La relevancia actual radica en que propone una receta de entrenamiento por refuerzo para agentes que reduce la dependencia de llamadas a LLM durante la construcción de experiencia reutilizable.
+El modelo emplea un esquema de destilacion autogenerada en politica (OPSD, on-policy self-distillation): un profesor que lee el banco de habilidades X-Tree en su prompt guia la politica del estudiante, que solo ve la tarea, combinando recompensa por resultado con GRPO y un termino de destilacion por token condicionado. El resultado es un agente que planifica y ejecuta secuencias de hasta 15 acciones sobre entornos WebShop.
 
-La licencia es Apache 2.0, el modelo está orientado únicamente al inglés y se distribuye en formato safetensors compatible con transformers y text-generation-inference.
+Su interes practico es doble: por un lado, es un punto de partida reproducible para investigacion en agentes basados en RL; por otro, la combinacion de GRPO, destilacion con banco de habilidades y un pipeline concreto (500 trayectorias de SFT, 150 pasos de GRPO) ofrece una receta abierta y de bajo coste en una ventana de contexto de 32.768 tokens, licencia Apache-2.0 y pesos en safetensors compatibles con transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2), ajuste de Qwen/Qwen2.5-7B-Instruct |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-7B-Instruct), ajustado con SFT y RL (GRPO + OPSD) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 15.2 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (heredada de la base Qwen2.5-7B-Instruct: 32.768 tokens; no confirmado en la ficha) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 15,2 GB en transformers); no se menciona GGUF |
+| Modelo base | Qwen/Qwen2.5-7B-Instruct |
+| Dataset asociado | sitao/X-Tree |
+| Repositorio y papers | github.com/sitaocheng/X-Tree, arxiv.org/abs/2609.32993 |
+| Descargas y likes | 61 descargas, 0 likes |
+| Fecha de creacion / ultima actualizacion | 2026-12-21 / 2026-12-27 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer densa de Qwen2.5-7B-Instruct, con 7.615.616.512 parámetros. El entrenamiento consta de dos fases: un arranque en caliente mediante SFT sobre 500 trayectorias y, posteriormente, destilación auto-supervisada on-policy (OPSD) con el banco de habilidades X-Tree. La pérdida combina GRPO con un término de destilación de 0.01 × mean_t g_t (log π_teacher − log π_student), donde g_t = sigmoid(5 δ_t) y δ_t es el mismo cociente logarítmico mantenido fijo.
+Arquitectura Qwen2.5-7B-Instruct (transformer decoder-only con atencion de tipo GQA y RoPE, segun la base). Sobre ella se aplica un ajuste especifico para tareas de agente WebShop: primero un calentamiento de SFT sobre 500 trayectorias y despues 150 pasos de GRPO con 16 tareas y 8 rollouts por paso (esto es, 128 rollouts por paso), un maximo de 15 acciones por episodio, learning rate 1e-6 y perdida KL de 0,01.
 
-El profesor es la política actual sin gradiente, que lee el banco de habilidades X-Tree en su prompt (AgentOPSD 0c478b2), mientras que el estudiante solo ve la tarea. Se ejecutaron 150 pasos de GRPO, con 16 tareas × 8 rollouts por paso, como máximo 15 acciones por episodio, tasa de aprendizaje 1e-6 y pérdida KL de 0.01, sobre el harness verl-agent WebShop. La innovación destacable es la extracción de rutinas recurrentes en forma de árbol de habilidades reutilizables sin llamadas a LLM, usada para guiar la destilación.
+La contribucion principal es la destilacion autogenerada en politica con banco de habilidades X-Tree: un profesor, cuyo prompt incluye el árbol de habilidades minado de trayectorias existentes, distila por token en el estudiante; el termino de destilacion se condiciona con una puerta de sharpness beta = 5 y coeficiente c = 0,01, y se suma a la recompensa por resultado que optimiza GRPO. El estudiante ve solo la tarea, no el árbol. Segun la descripcion del autor, el minado de rutinas recurrentes se realiza sin llamadas a LLM. Los scripts de reproduccion estan en `webshop/scripts/run_opsd.sh` del repositorio de codigo y el articulo detalla la configuracion completa en la seccion 4 y apendices.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a la interacción conversacional y de agente.
-- Ejecución de tareas en el entorno WebShop con un máximo de 15 acciones por episodio.
-- Razonamiento multi-paso dentro de episodios de agente.
-- Aprendizaje por refuerzo con GRPO y destilación auto-supervisada on-policy.
-- No se documenta soporte de tool calling, function calling, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
-- Capacidad multilingüe limitada al inglés según los metadatos.
+- Generacion de texto y razonamiento paso a paso orientado a tareas de agente (decision de accion en cada turno de entorno).
+- Interaccion con entornos tipo WebShop: recibir observaciones textuales, seleccionar acciones y emitir respuestas en conversaciones de multiples turnos.
+- Planificacion multi-paso con un maximo de 15 acciones por episodio en la configuracion de entrenamiento y evaluacion.
+- Cierre de episodios con verificacion de requisitos de compra en el entorno WebShop (la metrica `success` exige que la compra cumpla todos los requisitos del goal).
+- Capacidad de generalizacion a tareas de compra no vistas: la evaluacion se realiza sobre 512 episodios de test retenidos.
+- No hay evidencia en la informacion disponible de vision, audio, tool calling declarativo ni function calling estructurado.
+- Modelo solo en ingles.
 
 ## Casos de uso
 
-- Agentes de compra en entornos simulados: el modelo está entrenado específicamente para WebShop, por lo que puede resolver episodios de búsqueda y selección de productos con hasta 15 acciones, evaluado con éxito por puntuación completa de tarea.
-- Investigación en aprendizaje por refuerzo para agentes: sirve como referencia reproducible de la receta OPSD con banco de habilidades X-Tree, ejecutable mediante `webshop/scripts/run_opsd.sh` con `SCALE=7b`.
-- Evaluación comparativa de agentes: el script `webshop/scripts/run_eval.sh` permite medir éxito sobre 512 episodios de test promediados en 3 ejecuciones, útil como baseline en estudios de generalización.
-- Destilación de políticas: el modelo puede actuar como profesor (política sin gradiente con banco de habilidades en el prompt) para entrenar estudiantes más pequeños en tareas de agente.
-- Generación de trayectorias sintéticas: al estar ajustado con SFT sobre trayectorias y RL posterior, puede producir rollouts de agente para ampliar datasets de entrenamiento.
-- Integración en pipelines de text-generation-inference: los metadatos indican compatibilidad con endpoints, lo que permite desplegarlo como servicio de generación de texto para experimentos de agente.
+- Investigacion en aprendizaje por refuerzo para agentes: el modelo sirve como reproducibilidad de la receta GRPO + OPSD en tareas de compras, con scripts `run_opsd.sh` y `run_eval.sh` del repositorio X-Tree; util para iterar sobre el uso de bancos de habilidades.
+- Benchmark de agentes en entornos de comercio electronico: evaluar la tasa de exito sobre los 512 episodios de test retenidos, con sampling a temperatura 0,4 y maximo de 15 acciones, para comparar tecnicas de SFT y RL.
+- Automatizacion de asistentes de compra acotados: un asistente que recibe una descripcion de producto con atributos y debe navegar un catalogo, filtrar resultados y cerrar una compra que satisfaga requisitos verificables; el modelo esta entrenado especificamente para ese bucle accion-observacion.
+- Prototipado de agentes web con bucle corto: casos donde la tarea se resuelve en menos de 15 acciones y el entorno devuelve observaciones textuales, como seleccion de variantes, filtrado por talla o color y confirmacion de carrito.
+- Generacion de trayectorias de entrenamiento y datos sinteticos: usar el modelo como politica para recolectar rollouts y despues pedirle a los scripts de X-Tree que minen habilidades reutilizables, cerrando el bucle de destilacion.
+- Estudio del efecto del termino de destilacion por token en la generalizacion hacia tareas fuera de distribucion: comparar OPSD-7B frente al base Qwen2.5-7B-Instruct con el mismo presupuesto de rollouts.
+- Evaluacion comparativa de agentes de compras en entornos simulados antes de migrar a entornos web reales: el modelo es adecuado por su alto numero de interacciones cortas y la metrica de exito verificable, que permite medir regresiones de forma objetiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numéricos de benchmarks en la información disponible. La model card describe el protocolo de evaluación (muestreo con temperatura 0.4, máximo 15 acciones, éxito = puntuación completa de tarea, promedio sobre 3 ejecuciones de 512 episodios de test), pero no incluye las cifras obtenidas.
+| Modelo | Conjunto de evaluacion | Configuracion | Metrica | Resultado |
+|---|---|---|---|---|
+| X-Tree-WebShop-OPSD-7B | 512 episodios de test retenidos de WebShop | Temperatura 0,4, max. 15 acciones | `success` (compra que cumple el objetivo) | No disponible (la model card describe el protocolo, no publica cifras) |
+
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card indica unicamente el procedimiento de evaluacion, la recomendacion de temperatura 0,4 y el limite de 15 acciones, pero no reporta tasas de exito ni comparaciones cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (bf16/fp16): aproximadamente 15-16 GB para los 7.615.616.512 parámetros, más overhead de activaciones y caché KV.
-- En cuantización de 8 bits: alrededor de 8 GB; en 4 bits: alrededor de 4-5 GB (estimaciones basadas en el tamaño de parámetros, no publicadas por el autor).
-- GPU recomendadas: A100, H100 o L40S para inferencia en bf16 con margen; RTX 4090 (24 GB) puede alojar el modelo en bf16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090 en bf16 y en GPUs de 8-12 GB con cuantización de 4-8 bits.
-- Opciones de despliegue: transformers, text-generation-inference (endpoints_compatible según metadatos); no se documentan recetas para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- Pesos en safetensors (formato FP16/BF16): 7.615.616.512 parametros, lo que implica aproximadamente 15,2 GB solo de pesos, mas overhead de activaciones y cache KV.
+- Inferencia en BF16/FP16: unos 16-18 GB de VRAM como minimo. Cabe en una RTX 4090 (24 GB) con margen para contextos moderados; con contexto de 32.768 tokens conviene vigilar el coste de cache KV.
+- Inferencia en consumer GPU: cabe en RTX 4090, RTX 3090 (24 GB) y en A10G (24 GB). Una RTX 4080 (16 GB) puede funcionar solo con cuantizacion o con contexto reducido; una RTX 4060 Ti (16 GB) en el mismo limite.
+- Datacenter: A100 (40/80 GB), H100 (80 GB), L40S (48 GB) son opciones sobradas para servir en BF16; en los casos de un solo modelo por GPU con alto throughput.
+- El repositorio no publica cuantizaciones GGUF ni formatos de menor precision; la cuantizacion a 8 bits o 4 bits requeriria generarla a partir de los safetensors (por ejemplo con llama.cpp o AWQ/GPTQ) y no esta validada por el autor.
+- Opciones de despliegue: la model card menciona `text-generation-inference` y `endpoints_compatible` entre sus tags, por lo que TGI y endpoints compatibles con la API OpenAI son los caminos soportados. vLLM y llama.cpp no estan declarados; vLLM es compatible con la arquitectura Qwen2.5-7B pero el uso con este checkpoint no esta documentado.
+- Latencia y throughput: no disponible. No hay mediciones publicadas. Con 15 acciones por episodio como maximo, cada episodio requiere como minimo 15 llamadas al modelo, lo que hace que la latencia por episodio dependa directamente del throughput de generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| X-Tree-WebShop-OPSD-7B | 7.615.616.512 | no disponible | Agente WebShop con OPSD + GRPO | Apache 2.0 | Hugging Face (sitao) |
-| Qwen/Qwen2.5-7B-Instruct (base) | 7.615.616.512 | no disponible en la informacion | Instrucciones generales | Apache 2.0 | Hugging Face |
-| Otros agentes WebShop de 7B | no disponible | no disponible | Agentes RL para WebShop | no disponible | no disponible |
+| X-Tree-WebShop-OPSD-7B | 7.615.616.512 | No disponible (base Qwen2.5-7B) | Apache-2.0 | Agente WebShop con GRPO y OPSD | Hugging Face, 61 descargas |
+| Qwen2.5-7B-Instruct (base) | 7.615.616.512 | 32.768 tokens | Apache-2.0 | Instrucciones generales | Hugging Face, disponibilidad amplia |
+| Agentes WebShop de 7B publicados | No disponible | No disponible | No disponible | Agente WebShop con RL | No disponible en la informacion recogida |
 
-El modelo se diferencia de su base Qwen2.5-7B-Instruct por el ajuste específico para WebShop con SFT, GRPO y destilación OPSD; no se dispone de datos de rendimiento comparativos en la información proporcionada.
+Los modelos mas comparables del mismo rango (LLaMA-3.1-8B-Instruct, Mistral-7B-Instruct, Gemma-2-9B) no aparecen en la informacion proporcionada con datos de rendimiento de WebShop; no se puede establecer comparacion cuantitativa. Frente a su base Qwen2.5-7B-Instruct, la diferencia funcional es un ajuste especializado en un entorno concreto (WebShop) y un esquema de aprendizaje por refuerzo mas destilacion, a costa de una generalizacion presumiblemente menor fuera de ese dominio.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al derivar de Qwen2.5-7B-Instruct hereda los sesgos del modelo base.
-- Riesgo de alucinación: no evaluado en la información disponible; en tareas de agente puede producir acciones inválidas dentro del entorno WebShop.
-- Limitaciones de contexto e idioma: solo inglés; la longitud de contexto no está especificada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y avisos de licencia.
-- Caveats para producción: el modelo está especializado en WebShop y no se ha validado en otros entornos de agente; las evaluaciones se limitan a 512 episodios de test con 3 ejecuciones y temperatura 0.4; el repositorio pesa 15.2 GB y tiene 35 descargas y 0 likes en el momento de la consulta, lo que indica poca validación comunitaria.
-- No se documentan cuantizaciones oficiales ni recetas de despliegue fuera de transformers y TGI.
+- Dominio muy restringido: el modelo esta ajustado para WebShop. No hay evidencia de rendimiento en tareas abiertas de codigo, matematicas, conversacion general o agentes sobre web real.
+- Solo ingles: la model card declara `language: en`. No hay garantias de comportamiento en castellano ni en otras lenguas.
+- Metrica de evaluacion limitada: el exito se define de forma estrecha (compra que cumple todos los requisitos del goal), y no se reportan cifras de acierto; no se puede estimar su calidad real sin ejecutar la evaluacion.
+- Recompensa por resultado y cardinalidad de acciones: episodios con maximo de 15 acciones implican tareas fuera de ese presupuesto no cubiertas; tareas mas largas pueden fallar sin informar adecuadamente.
+- Riesgo de alucinacion en observaciones del entorno: el modelo puede generar acciones o respuestas que no corresponden al estado del entorno; depende del entorno para verificar el resultado.
+- Sesgos heredados del modelo base Qwen2.5-7B-Instruct, incluido el sesgo de distribucion de datos de entrenamiento del LLM base.
+- Licencia Apache-2.0: permite uso comercial y modificaciones, pero las condiciones de atribucion deberian revisarse antes de redistribuir; el codigo del repositorio X-Tree puede tener condiciones distintas de la licencia del modelo.
+- No hay cuantizaciones oficiales ni cartas de cuantizacion: cualquier despliegue en memoria reducida exige cuantizar y validar por cuenta propia.
+- No se publica temperatura, top-p ni longitud de generacion recomendada fuera del protocolo de evaluacion (temperatura 0,4, max. 15 acciones), ni la ventana de contexto efectiva del checkpoint; asumir la del base sin confirmacion es una precaucion recomendable.
+- Advertencia de versionado: el modelo se crea y actualiza muy cerca de la fecha de publicacion del articulo (ICLR 2027), por lo que resultados comparativos o del articulo pueden no coincidir con el checkpoint actual.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sitao/X-Tree-WebShop-OPSD-7B
-- Paper (arXiv): https://arxiv.org/abs/2609.32993
-- Código: https://github.com/sitaocheng/X-Tree
-- Página del proyecto: https://sitaocheng.github.io/xtree/
-- Página del paper en Hugging Face: https://huggingface.co/papers/2609.32993
+- Modelo en Hugging Face: https://huggingface.co/sitao/X-Tree-WebShop-OPSD-7B
+- Articulo: https://arxiv.org/abs/2609.32993
+- Pagina del articulo en Hugging Face: https://huggingface.co/papers/2609.32993
+- Codigo: https://github.com/sitaocheng/X-Tree
+- Pagina del proyecto: https://sitaocheng.github.io/xtree/
 - Dataset X-Tree: https://huggingface.co/datasets/sitao/X-Tree
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Llama-3.2-1B-SAM (Small Assistant Model) es un ajuste fino completo (FFT) de `meta-llama/Llama-3.2-1B-Instruct` desarrollado por el usuario sam-llm-dev. El objetivo declarado es ofrecer explicaciones educativas densas en hechos, rapidas y con un consumo de VRAM muy reducido, de modo que pueda ejecutarse en hardware de consumo modesto, dispositivos de borde y entornos móviles. Se distribuye en formato GGUF, lo que facilita su despliegue con llama.cpp y derivados.
+Llama-3.2-1B-SAM (Small Assistant Model) es un ajuste fino mediante FFT completo sobre `meta-llama/Llama-3.2-1B-Instruct`, desarrollado por el usuario `sam-llm-dev`. Su objetivo declarado es ofrecer explicaciones educativas densas en hechos, rapidas y con una huella de memoria muy reducida, de modo que pueda ejecutarse en hardware de consumo modesto, dispositivos de borde y entornos con poca VRAM.
 
-El modelo parte de la arquitectura Llama 3.2 de 1B parametros de Meta, con una ventana de contexto de 128.000 tokens segun la especificacion del modelo base, y ha sido entrenado sobre el dataset propio `sam-llm-dev/SAM-Family-Dataset`. La model card documenta varias iteraciones (v1.1 con dataset deduplicado, v1.2 con 4.500 lineas y v1.3 con dataset mas diverso y FFT completo).
+El modelo se distribuye en formato GGUF (con variantes cuantizadas F16, Q8_0 y Q4_K_M, ademas de una version posterior v1.3-Q4_K_M) y se apoya en un dataset propio denominado `SAM-Family-Dataset`. La model card lo presenta como un asistente conversacional en ingles, orientado a estudiantes y docentes, con una via de mejora prevista para la version 2.0 basada en RAG y en una herramienta de calculo en Python.
 
-Su relevancia actual radica en ser un ejemplo de ajuste fino educativo de bajo coste: el autor publica resultados de evaluacion propios (no estandarizados) y reconoce explicitamente que el modelo no debe usarse para matematicas. La ficha se basa unicamente en la informacion disponible en la model card y en los metadatos de Hugging Face.
+Es relevante para desarrolladores interesados en motores de inferencia local de muy bajo coste (del orden de 1 a 3 GB de VRAM/RAM segun cuantizacion) y para quienes quieran evaluar los limites reales de un modelo de 1B en tareas aritmeticas y de razonamiento factual. Los resultados publicados por el autor son bajos en matemáticas, y el propio autor advierte de que no debe confiarse en el modelo para ese tipo de tareas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Llama 3.2 1B Instruct) |
-| Parametros totales | 1B (modelo base; recuento sin verificar) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 128.000 tokens segun especificacion del modelo base (no confirmado en la model card del ajuste) |
-| Tipos de cuantizacion | FP16, Q8_0, Q4_K_M (GGUF) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Llama 3.2 Community License Agreement |
-| Formato de pesos | GGUF (tambien compatible con transformers segun tags) |
+| Arquitectura | Transformer decoder-only (derivado de Llama 3.2 1B; ajuste fino FFT completo) |
+| Parametros totales | No disponible de forma verificada (el modelo base es Llama-3.2-1B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: F16, Q8_0, Q4_K_M (y version v1.3-Q4_K_M) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Llama 3.2 Community License (`llama3.2`) |
+| Formato de pesos | GGUF (distribucion principal); biblioteca declarada `transformers` |
+| Repo en Hugging Face | 13,8 GB |
+| Descargas / likes | 3.867 descargas / 2 likes |
+| Fecha de creacion / actualizacion | 2026-11-22 / 2026-12-27 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Llama 3.2 1B Instruct, con atencion por grupos (GQA) y RoPE, tal como corresponde a la familia Llama 3.2. No se introducen modificaciones arquitectonicas propias; el trabajo del autor consiste en un ajuste fino supervisado completo (FFT, Full Fine Tuning) sobre el modelo instruct base.
+El modelo parte de `meta-llama/Llama-3.2-1B-Instruct`, un transformer decoder-only con atencion completa por capas y tokenizador de Llama 3. Sobre esa base se aplica un ajuste fino supervisado con fine-tuning completo (FFT, segun las etiquetas `fft` y la descripcion de la model card), es decir, actualizando todos los parametros en lugar de usar LoRA o adaptadores. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset (`SAM-Family-Dataset`), ni el uso de RLHF, DPO u otros metodos de alineacion posteriores.
 
-El entrenamiento se realizo sobre el dataset `sam-llm-dev/SAM-Family-Dataset`, con un historial de versiones documentado: la v1.1 empleo un conjunto deduplicado para aumentar la variedad; la v1.2 amplio el dataset a 4.500 lineas; y la v1.3 utilizo un dataset mas diverso junto con FFT completo. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales. El autor menciona en la hoja de ruta (v2.0) el desarrollo de un pipeline RAG combinado con una herramienta de calculo/ejecucion de codigo en Python para verificar hechos.
+La innovacion tecnica del proyecto no esta en la arquitectura, sino en el empaquetado operativo: se ofrecen cuantizaciones GGUF para minimizar el consumo de memoria y un script de ejemplo en la model card que levanta una interfaz Gradio con `llama_cpp`, acompañado de un calculador en Python basado en evaluacion de AST y de un mecanismo de recuperacion (RAG) sobre un indice propio (`sam-llm-dev/SAM_RAG`) organizado en 20 temas JSONL que abarcan desde matematicas y fisica hasta economia, medicina o historia. Este calibrador en Python externo busca compensar las carencias aritmeticas del modelo.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientada a explicaciones educativas concisas y densas en hechos.
-- Razonamiento basico y descomposicion de conceptos para estudiantes y docentes.
-- Capacidad matematica limitada: el propio autor advierte que el modelo no debe usarse para matematicas.
-- Soporte de tool calling / function calling: no disponible de forma explicita en la model card (heredado potencialmente del modelo instruct base, no confirmado).
-- Soporte de agentes y razonamiento multi-paso: no documentado; la hoja de ruta v2.0 contempla integracion con RAG y ejecucion de codigo.
-- Capacidades multilingues: solo ingles declarado.
-- Modo de pensamiento (thinking): no disponible.
-- Vision, audio u otras modalidades: no disponibles.
+- Generacion de texto conversacional en ingles, con estilo orientado a explicaciones educativas y concisas.
+- Razonamiento basico y descomposicion de conceptos para fines didacticos.
+- Ejecucion local en entornos de muy baja memoria mediante cuantizacion GGUF.
+- Integracion con un calibrador externo en Python (evaluacion de expresiones aritmeticas y funciones matematicas de la libreria `math`) a traves del script de la model card.
+- Soporte previsto de recuperacion aumentada (RAG) sobre el indice `sam-llm-dev/SAM_RAG` por temas (matematicas, fisica, biologia, astronomia, filosofia, derecho no aplica, etc. segun la lista de 20 ficheros JSONL).
+- Compatibilidad declarada con `endpoints_compatible` en los metadatos de Hugging Face.
+- No se documentan capacidades de vision, audio, tool calling nativo, modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Tutoria educativa en dispositivos de bajo consumo: el modelo puede ejecutarse en portatiles modestos o dispositivos de borde con cuantizacion Q4_K_M (~1,0-1,3 GB de VRAM/RAM) para ofrecer explicaciones breves de conceptos a estudiantes, aprovechando su ajuste especifico hacia contenido educativo.
-- Asistente de apoyo en el aula o en plataformas de e-learning: integrado como backend conversacional en aplicaciones web o moviles que requieran respuestas rapidas en ingles sobre temas curriculares, con la ventaja de un footprint minimo.
-- Prototipado rapido de chatbots conversacionales: gracias a su tamano de 1B y su disponibilidad en GGUF, sirve para validar flujos conversacionales en entornos de desarrollo antes de escalar a modelos mayores.
-- Generacion de resumenes y explicaciones de conceptos tecnicos: el ajuste hacia explicaciones densas en hechos lo hace adecuado para producir resumenes concisos de material didactico en ingles.
-- Despliegue en entornos con restricciones de memoria: en escenarios de inferencia local con llama.cpp u Ollama, el modelo cabe en GPUs de consumo (por ejemplo, GTX 1650, RTX 3050) o incluso en CPU con RAM limitada.
-- Base para experimentos de ajuste fino educativo: al ser un derivado abierto bajo licencia Llama 3.2, investigadores y desarrolladores pueden usarlo como punto de partida para sus propios ajustes en el dominio educativo.
-- Evaluacion comparativa de cuantizaciones: el autor publica resultados por cuantizacion (FP16, Q8_0, Q4_K_M), lo que permite estudiar el impacto de la cuantizacion en tareas de razonamiento en modelos de 1B.
+- Apoyo al estudio en local sin conexion: estudiantes que ejecutan el modelo cuantizado en Q4_K_M (en torno a 1,0-1,3 GB de RAM/VRAM) para obtener explicaciones breves de conceptos en portatiles sin GPU.
+- Tutoria escolar en dispositivos de borde: integracion en Raspberry Pi o mini-PC con llama.cpp para responder preguntas guiadas en ingles, aprovechando el estilo didactico del ajuste fino.
+- Prototipado rapido de asistentes conversacionales: validar un chatbot educativo embebido en una aplicacion web con Gradio, sin coste de API y con latencia baja, antes de invertir en un modelo mayor.
+- Enseñanza de tecnicas de cuantizacion y despliegue: el repositorio sirve como caso practico de FFT, empaquetado GGUF y comparativa F16 frente a Q8_0 y Q4_K_M en un contexto docente.
+- Complemento de calculo para entornos sin herramientas de ejecucion: con el script de la model card (calibrador AST), se pueden resolver expresiones matematicas de forma determinista y usar el modelo solo para explicar el resultado.
+- Experimentacion con RAG ligero: el indice SAM_RAG y el codigo de carga por temas permiten montar un sistema de recuperacion de bajo coste para practicar tecnicas de chunking y seleccion de contexto.
+- Base para ajustes especificos de nicho: al tratarse de una licencia Llama 3.2 permitida para uso comercial con condiciones, puede servir de punto de partida para derivados de dominio en ingles y con hardware restringido.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluacion propia sobre 20 preguntas (sin especificar el conjunto exacto ni la metrica detallada), comparando variantes de cuantizacion con y sin interprete de codigo Python:
+El autor publica una evaluacion interna de 20 preguntas con y sin calibrador de Python. No se identifican los benchmarks estandar (MMLU, HumanEval, GSM8K, etc.); los datos disponibles son los siguientes:
 
-| Variante | Sin Python (estandar) | Con Python (interprete de codigo) |
+| Variante | Sin Python (estandar) | Con Python (code interpreter) |
 |---|---|---|
 | Llama-3.2-1B-SAM-v1.0-F16.gguf | 35,0 % (7/20) | 40,0 % (8/20) |
 | Llama-3.2-1B-SAM-v1.0-Q8_0.gguf | 25,0 % (5/20) | 40,0 % (8/20) |
 | Llama-3.2-1B-SAM-v1.0-Q4_K_M.gguf | 20,0 % (4/20) | 20,0 % (4/20) |
 
-El autor reconoce que estos resultados no son optimos y advierte que el modelo no debe usarse para matematicas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El propio autor advierte de que estos resultados no son optimos y que el modelo no debe emplearse para matematicas sin herramientas externas. La version 2.0 anunciada en la hoja de ruta incorporara RAG y un calibrador/ejecutor en Python para mejorar la verificacion de hechos. No hay mas resultados de benchmarks publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (segun la model card):
-  - FP16: ~2,5-3,0 GB.
-  - Q8_0: ~1,5-2,0 GB.
-  - Q4_K_M: ~1,0-1,3 GB.
-- GPU recomendadas: no se especifican modelos concretos; por el tamano, cualquier GPU de consumo con al menos 2-3 GB de VRAM puede ejecutar las cuantizaciones mas ligeras.
-- Cabe en GPU de consumo: si, en tarjetas como GTX 1650, RTX 3050, RTX 3060 o superiores, y tambien en CPU con RAM suficiente.
-- Opciones de despliegue: llama.cpp, Ollama y otros runtimes compatibles con GGUF; tambien transformers segun los tags del repositorio. No se documenta soporte explicito de vLLM o TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada segun la model card: F16, 2,5-3,0 GB; Q8_0, 1,5-2,0 GB; Q4_K_M, 1,0-1,3 GB (incluye sobrecarga de la ventana de contexto).
+- GPU: no se especifican modelos concretos. La intencion declarada es que pueda ejecutarse con descarga parcial o total a GPU en tarjetas de gama baja (el perfil de VRAM indicado encaja con GPUs de consumo actuales y con iGPUs/SoC de 4 GB o mas, aunque no se cita ninguna por nombre).
+- Cabe en GPU de consumo: si, en tarjetas actuales con 4 GB o mas de VRAM en la version Q4_K_M; con F16 haria falta 4 GB o mas.
+- Despliegue: `llama_cpp` (script de Gradio incluido en la model card); al estar en formato GGUF, es compatible con llama.cpp, Ollama y otros runners basados en GGUF. La metadata indica `transformers` y `endpoints_compatible`, aunque no se proporcionan pesos safetensors en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento referencia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.2-1B-SAM (este modelo) | 1B | 128.000 (segun base) | Evaluacion propia: 20-40 % en 20 preguntas | Llama 3.2 Community License | GGUF en Hugging Face |
-| meta-llama/Llama-3.2-1B-Instruct | 1B | 128.000 | Benchmarks oficiales de Meta (no incluidos aqui) | Llama 3.2 Community License | Pesos originales en Hugging Face |
-| meta-llama/Llama-3.2-3B-Instruct | 3B | 128.000 | Benchmarks oficiales de Meta (no incluidos aqui) | Llama 3.2 Community License | Pesos originales en Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Benchmarks publicados por Alibaba (no incluidos aqui) | Apache 2.0 | Pesos en Hugging Face |
+| Llama-3.2-1B-SAM (este) | Base Llama-3.2-1B (no verificado) | No disponible | 35 % F16 / 40 % con Python en evaluacion propia de 20 preguntas | Llama 3.2 Community | Hugging Face (GGUF) |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24 B aprox. (segun ficha oficial) | 128 k aprox. (segun ficha oficial) | No disponible en la informacion proporcionada | Llama 3.2 Community | Hugging Face |
+| Gemma 3 1B Instruct | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | No disponible | Gemma Terms of Use | Hugging Face |
+| SmolLM2-1.7B-Instruct | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | No disponible | Apache 2.0 (segun distribucion habitual) | Hugging Face |
 
-La comparativa se limita a modelos de la misma categoria (1B-3B, orientados a instrucciones). No se dispone de datos de benchmarks estandar del modelo SAM que permitan una comparacion numerica directa con las alternativas.
+La comparativa debe interpretarse con cautela: los datos de los modelos alternativos no se han consultado durante la redaccion de esta ficha y no se dispone de benchmarks equivalentes bajo la misma metodologia que la evaluacion del autor.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: al ser un modelo de 1B ajustado con un dataset pequeno (4.500 lineas en v1.2), la probabilidad de generar informacion incorrecta es alta, especialmente en matematicas y datos factuales.
-- Capacidad matematica muy limitada: el autor advierte explicitamente que no debe usarse para matematicas; los resultados propios (20-40 %) son bajos.
-- Sesgos conocidos: no documentados en la model card; al heredar del modelo base Llama 3.2, es previsible que comparta sus sesgos, pero no se detallan.
-- Limitaciones de idioma: solo ingles declarado; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Limitaciones de contexto: aunque el modelo base soporta 128.000 tokens, no se ha verificado que el ajuste fino preserve ese rendimiento en contextos largos.
-- Restricciones de licencia: Llama 3.2 Community License Agreement y politica de uso aceptable de Meta; es necesario revisar las condiciones para uso comercial y las obligaciones de atribucion.
-- Caveats para produccion: el modelo es experimental y educativo; el autor lo desaconseja para tareas criticas o de precision. La evaluacion publicada es propia y no estandarizada, con solo 20 preguntas.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Rendimiento aritmetico pobre: el autor recomienda explicitamente no confiar en el modelo para matematicas; en Q4_K_M la puntuacion se mantuvo en 4/20 incluso con calibrador.
+- Solo ingles: la tarjeta declara `language: en`, sin soporte multilingue verificado.
+- Riesgo de alucinacion alto, inherente a un modelo de 1B ajustado sobre un dataset pequeño y propio; no hay datos de evaluacion de factualidad mas alla de la prueba interna de 20 preguntas.
+- No se documenta longitud de contexto soportada tras el ajuste fino; la ventana disonible en la model card debe tratarse como no verificada.
+- No hay evidencia publicada de tool calling nativo ni de un modo de razonamiento explicito; las capacidades de herramientas dependen del script externo.
+- Licencia Llama 3.2 Community: permite uso comercial con condiciones (atribucion, politica de uso aceptable y cumplimiento de umbrales para productos derivados). Debe revisarse el texto completo antes de desplegar.
+- El estado del recuento de parametros en Hugging Face esta sin verificar; el tamaño del repositorio (13,8 GB) refleja probablemente los distintos ficheros GGUF, no un unico modelo.
+- La hoja de ruta (v2.0 con RAG y calibrador) indica que el proyecto esta en evolucion y que las variantes actuales pueden quedar sustituidas; la evaluacion tecnica deberia basarse en la version concreta que se despliegue.
+- La model card contiene un aviso explicito del autor reconocido como limitacion: los resultados actuales se consideran insuficientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sam-llm-dev/Llama-3.2-1B-SAM-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/sam-llm-dev/Llama-3.2-1B-SAM-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
-- Dataset: https://huggingface.co/datasets/sam-llm-dev/SAM-Family-Dataset
-- Contacto del autor: samllmdev@gmail.com
+- Dataset de entrenamiento declarado: https://huggingface.co/datasets/sam-llm-dev/SAM-Family-Dataset
+- Dataset RAG referenciado: https://huggingface.co/datasets/sam-llm-dev/SAM_RAG
+- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/

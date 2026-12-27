@@ -2,99 +2,95 @@
 
 ## Resumen
 
-clef-2-tt-model es un paquete de despliegue que permite ejecutar el modelo Cloudflare/clef-2 sobre hardware Tenstorrent Blackhole, concretamente en la configuración P300x2 (cuatro chips Blackhole). Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent, y combina scripts, manifiesto y pesos cuantizados en formato bfp4 empaquetado (bfp4-packed) de 64,58 GB dentro del repositorio Xylolabs/clef-2-Tenstorrent-Tensix.
+`clef-2-tt-model` es un paquete de despliegue (bundle) publicado por Xylolabs que ejecuta el modelo de texto `Cloudflare/clef-2` sobre aceleradores Tenstorrent Blackhole `P300x2` (4 chips Blackhole, también denominado QuietBox 2). No es un modelo entrenado desde cero: es un adaptador de infraestructura que incluye scripts, manifiesto, pesos precompilados en formato `bfp4-packed` (64,58 GB) y un servidor HTTP compatible con la API de OpenAI, apoyado en `ttnn==0.83.0`, `tensix-runner` y `tensix-kernels`.
 
-El problema que resuelve es la falta de soporte listo para producción de este modelo en aceleradores Tenstorrent: el paquete integra tensix-runner y tensix-kernels sobre ttnn 0.83.0 y expone un servidor HTTP compatible con la API de OpenAI a través de tt-model-manager. Su relevancia ahora es que demuestra inferencia real, medida en un QuietBox 2 con cuatro Blackhole p300c a 180 W de TDP, de un modelo conversacional de texto generado por Cloudflare.
+El interés práctico reside en que permite servir un modelo de la familia Clef 2 de Cloudflare sobre hardware no NVIDIA, con cuantización de 4 bits en bloque (BFP4) y un flujo reproducible mediante `tt-model pull` / `tt-model serve`. La información pública disponible sobre arquitectura interna, número de parámetros y datos de entrenamiento del modelo base `Cloudflare/clef-2` no está incluida en la ficha del bundle, por lo que esos campos se marcan como no disponibles.
 
-Es un fino adaptador de despliegue y no un modelo nuevo: la arquitectura, el tamaño y el contexto efectivo vienen heredados de Cloudflare/clef-2, y en este bundle el contexto de servicio está limitado a 2.048 tokens con una sola secuencia concurrente.
+El bundle está pensado para Linux x86_64, requiere TT-KMD >= 2.11 y está limitado a una única petición concurrente (`max_num_seqs = 1`) y 2048 tokens de contexto en esta configuración de servicio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Heredada de Cloudflare/clef-2 (detalle no disponible en la informacion proporcionada) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible para el modelo base; 2.048 tokens de max_model_len en el servidor de este bundle |
-| Tipos de cuantizacion | bfp4 con empaquetado bfp4-packed (64,58 GB de pesos) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto del bundle; pesos bajo la licencia de Cloudflare/clef-2, apache-2.0) |
-| Formato de pesos | Pesos propios en bfp4-packed para Tenstorrent, cargados desde Xylolabs/clef-2-Tenstorrent-Tensix; safetensors/GGUF no disponibles |
+| Arquitectura | no disponible (modelo base `Cloudflare/clef-2`; el bundle solo describe el runtime TT-NN) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 2048 tokens en el servidor HTTP del bundle (`max_model_len = 2048`) |
+| Tipos de cuantizacion | BFP4 en bloque (`bfp4-packed`), pesos de 64,58 GB |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (scripts y manifiesto del bundle); pesos sujetos a la licencia de `Cloudflare/clef-2` (Apache-2.0) |
+| Formato de pesos | `bfp4-packed/` (formato propietario de Tenstorrent/Xylolabs), cargados desde `Xylolabs/clef-2-Tenstorrent-Tensix` (revisión `af7392d0b24f`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Cloudflare/clef-2, del que este repositorio es un ajuste fino según los metadatos de Hugging Face (base_model:finetune). La model card no describe la arquitectura del modelo base ni sus datos de entrenamiento, por lo que no hay información disponible sobre número de tokens, composición del dataset, RLHF/DPO o innovaciones de atención.
+No se dispone de información sobre la arquitectura interna, el número de parámetros ni el proceso de entrenamiento de `Cloudflare/clef-2`, más allá de que es un modelo de generación de texto con capacidades multimodales parciales (la model card menciona que las entradas de imagen y audio no se enrutan por el endpoint HTTP en este bundle). Tampoco hay datos sobre volumen de tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO.
 
-Lo específico de este paquete es la capa de inferencia: los pesos se cuantizan a bfp4 en formato empaquetado y se ejecutan con tensix-runner y tensix-kernels sobre ttnn 0.83.0, con commits fijados en install.sh. El servidor HTTP es compatible con OpenAI y se gestiona con tt-model-manager. En la primera ejecución se compilan kernels TT-NN por longitud de prompt en un directorio .tt-cache, y la documentación remite a la model card de Xylolabs/clef-2-Tenstorrent-Tensix para datos de divergencia KL y exactitud de verificación de respuestas.
+Lo que sí documenta el bundle es la capa de ejecución: los pesos se almacenan en `bfp4-packed` (cuantización en bloque a 4 bits) y se ejecutan con `ttnn==0.83.0` sobre 4 chips Blackhole `p300c` mediante los repositorios `tensix-runner` y `tensix-kernels`, con commits fijados en `install.sh`. La primera ejecución compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que introduce una latencia inicial no amortizada. El servidor expone una API HTTP compatible con OpenAI.
 
 ## Capacidades
 
-- Generación de texto en inglés y otros idiomas: no disponible; la model card no detalla idiomas y el bundle es solo de texto.
-- Razonamiento, código y matemáticas: no disponible en la información proporcionada.
-- Tool calling y function calling: no disponible explícitamente.
-- Uso como agente y razonamiento multi-paso: no disponible; el servidor es de una sola petición, con max_num_seqs = 1.
-- Capacidades multimodales: la model card indica que la imagen y el audio no se enrutan por el endpoint HTTP en este bundle, aunque el modelo base podría soportarlos.
-- Modo de pensamiento o razonamiento explícito: no disponible.
-- Servicio como API compatible con OpenAI sobre hardware Tenstorrent, con gestión de arranque, comprobación y parada mediante tt-model (pull, serve, check, stop).
-- Cuantización bfp4 con buen equilibrio de consumo: 189,4 W medidos en P300x2.
+- Generación de texto en servidor HTTP compatible con la API de OpenAI.
+- Capacidad multimodal en el modelo base (imagen y audio) no disponible a través del endpoint HTTP del bundle.
+- Se desconoce si soporta tool calling, function calling o razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades de código, matemáticas o razonamiento: no disponible en la información del bundle.
 
 ## Casos de uso
 
-- Despliegue de chat en on-premise con hardware Tenstorrent: el bundle expone un endpoint compatible con OpenAI y arranca con tt-model serve, por lo que se puede conectar un frontend o cliente estándar sin adaptaciones, y la potencia medida de 189,4 W lo hace viable en entornos con límite térmico o eléctrico.
-- Evaluación de rendimiento de Blackhole: el perfil p300x2 publica TTFT, pp y tg, por lo que sirve para medir latencias y throughput de aplicaciones en este acelerador y compararlas con despliegues en GPU.
-- Prototipos de generación de texto en cajas QuietBox 2: al venir con instalación reproducible (Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0) y compilación de kernels en .tt-cache, encaja para demos y pruebas de concepto de corta duración con prompts de hasta 2.048 tokens.
-- Pruebas de cuantización bfp4 frente a bfp8 o fp16: el paquete está en bfp4-packed y la model card remite a métricas de divergencia KL en la tarjeta de pesos, por lo que sirve para cuantificar la pérdida de calidad en producción.
-- Sustitución de un servidor local pequeño: con una petición simultánea y contexto corto, mayúsculas y respuestas de 128 tokens por petición, encaja en tareas de clasificación, resumen corto o generación en lote secuencial.
-- Integración en investigación de IA abierta: permite reproducir experimentos con un modelo Cloudflare/clef-2 en hardware no NVIDIA, útil para validar kernels o comparar precisión y latencias frente a despliegues alternativos con vLLM.
+- Inferencia en hardware Tenstorrent: servir `clef-2` sobre 4 chips Blackhole `P300x2` mediante `tt-model serve`, como alternativa a GPUs NVIDIA en entornos con aceleradores Tenstorrent.
+- Prototipado y evaluación en local: validar el comportamiento de `Cloudflare/clef-2` con la API compatible de OpenAI sin depender de infraestructura cloud.
+- Integración en pipelines de agentes de código: la model card sugiere un flujo de *slowstart* pensado para agentes de programación que ejecutan el bundle vía `tt-model`.
+- Generación de texto interactiva de baja concurrencia: coherente con `max_num_seqs = 1`, útil para demos y pruebas unitarias de prompts con contexto de hasta 2048 tokens.
+- Benchmarking de cuantización BFP4: medir TTFT, throughput y consumo energético (189,4 W medidos) frente a otras configuraciones de quantización del mismo modelo.
+- Evaluación de calidad post-cuantización: comparar divergencia KL y tasa de aciertos frente a la referencia, según los datos publicados en `Xylolabs/clef-2-Tenstorrent-Tensix`.
+- Reproducibilidad de despliegues: el manifiesto y `install.sh` fijan versiones de TT-NN, TT-KMD, SFPI y kernels, lo que facilita réplicas deterministas en CI interna.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí publica métricas de servicio medidas en QuietBox 2 (cuatro Blackhole p300c, 180 W de TDP, ttnn 0.83.0):
-
-| Perfil | ISL | OSL | Usuarios | TTFT | pp (tok/s?) | tg | W | J/tok | Notas |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p300x2 | 512 | 128 | 1 | 377,3 | 1.356,9 | 67,54 | 189,4 | 2,416 | bfp4-packed en 4 chips (sostenido: 78,40) |
+| p300x2 | 512 | 128 | 1 | 377,3 | 1.356,9 | 67,54 | 189,4 | 2,416 | 4 chips, bfp4-packed; tg sostenido: 78,40 |
 
-Las unidades de TTFT y pp no se detallan en la model card; se reproducen tal cual.
+Mediciones realizadas en QuietBox 2 (4x Blackhole `p300c`, 180 W TDP, `ttnn==0.83.0`). No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Blackhole P300x2, es decir, cuatro chips Blackhole. La prueba de rendimiento se realizó en un QuietBox 2 con cuatro Blackhole p300c de 180 W de TDP.
-- No cabe en GPU convencionales: los pesos bfp4-packed ocupan 64,58 GB y la ruta de ejecución es específica de Tensix (ttnn 0.83.0); no se documenta soporte en consumer GPU.
-- Software: Linux x86_64, TT-KMD >= 2.11, tt-model-manager, SFPI 7.96.0 (instalado por install.sh si falta) y ttnn 0.83.0.
-- Opciones de despliegue: tt-model pull/serve (servidor HTTP compatible con OpenAI, puerto 20000), con tensix-runner y tensix-kernels. Las etiquetas del repositorio incluyen también vllm como dependencia o integración del ecosistema. No se menciona llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos con ISL 512 y OSL 128, un usuario: TTFT de 377,3, pp de 1.356,9, tg de 67,54, 189,4 W y 2,416 J/tok (sostenido: 78,40).
-- Primera ejecución: los kernels TT-NN se compilan por longitud de prompt en .tt-cache, lo que añade latencia inicial.
-- Límites del servidor: max_num_seqs = 1 y max_model_len = 2048.
+- Acelerador: Tenstorrent Blackhole `P300x2`, es decir, 4 chips Blackhole `p300c` (QuietBox 2, 180 W TDP).
+- Sistema operativo: Linux x86_64.
+- Software: TT-KMD >= 2.11, `ttnn==0.83.0`, `tt-model` (tt-model-manager) y SFPI 7.96.0 (instalado automáticamente por `install.sh` en el venv del bundle si es necesario).
+- Almacenamiento: 64,58 GB de pesos en `bfp4-packed/` más la caché de compilación TT-NN en `.tt-cache`.
+- No es compatible con GPUs de consumo (RTX 4090, etc.) ni con CUDA: depende de la pila TT-NN y de los chips Blackhole.
+- Despliegue: `tt-model pull Xylolabs/clef-2-tt-model --with-weights`, `tt-model serve Xylolabs/clef-2-tt-model --port 20000`, `tt-model check ...` y `tt-model stop ...`.
+- Latencia y throughput medidos (perfil único p300x2): TTFT 377,3 ms, prefill 1.356,9 tok/s, decode 67,54 tok/s (sostenido 78,40 tok/s), 189,4 W, 2,416 J/token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| clef-2-tt-model | No disponible (base Cloudflare/clef-2) | 2.048 en el servidor del bundle | 67,54 tg, 377,3 TTFT con ISL 512 / OSL 128, 1 usuario, P300x2 | Apache-2.0 | Bundle específico para Tenstorrent Blackhole |
-| Cloudflare/clef-2 | No disponible en la información proporcionada | No disponible | No disponible | apache-2.0 | Modelo base, sin bundle Tenstorrent documentado aquí |
-| Xylolabs/clef-2-Tenstorrent-Tensix | No disponible | No disponible | Publica métricas de divergencia KL y accuracy | apache-2.0 | Pesos bfp4-packed para Tenstorrent |
+No se dispone de datos suficientes para comparar `clef-2-tt-model` con alternativas equivalentes en hardware Tenstorrent ni con el propio `Cloudflare/clef-2` en otras configuraciones. Los datos públicos del bundle no incluyen métricas de calidad del modelo base.
 
-No hay en la información proporcionada otros modelos comparables de la misma categoría con datos de parámetros o contexto; la comparación con alternativas en GPU no está disponible.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Xylolabs/clef-2-tt-model` | no disponible | 2048 | TTFT 377,3 ms, decode 67,54 tok/s (4 chips Blackhole) | Apache-2.0 | Hugging Face, requiere TT-KMD y Blackhole |
+| `Cloudflare/clef-2` | no disponible | no disponible | no disponible en la información proporcionada | Apache-2.0 | Hugging Face |
+| Otras configuraciones de `clef-2` (formato GGUF, safetensors, etc.) | no disponible | no disponible | no disponible | Apache-2.0 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Servidor de una sola petición (max_num_seqs = 1) y contexto limitado a 2.048 tokens: no sirve para concurrencia ni para conversaciones largas sin cambios.
-- En este bundle la atención es solo de texto: no se enrutan imagen ni audio por el endpoint HTTP.
-- La primera ejecución compila kernels TT-NN por longitud de prompt, con el coste de tiempo que implica.
-- El modelo es un ajuste fino del base; la calidad hereda los sesgos y el riesgo de alucinación de Cloudflare/clef-2, cuyos detalles no se han documentado aquí.
-- Idioma: no se especifican idiomas soportados; no se garantiza calidad fuera de los idiomas del base.
-- Licencia: los scripts y el manifiesto son Apache-2.0 (© 2026 Jiyong Youn y Xylolabs Inc.), pero los pesos siguen la licencia de Cloudflare/clef-2 (apache-2.0); conviene revisar ese repositorio para uso comercial.
-- Dependencias de hardware muy específicas: Blackhole P300x2, TT-KMD >= 2.11 y ttnn 0.83.0, con commits fijados en install.sh; no hay portabilidad a otras plataformas.
-- Proyecto comunitario independiente, sin afiliación ni patrocinio de Tenstorrent; «Tenstorrent», «Tensix», «Blackhole» y «Wormhole» son marcas de Tenstorrent Inc.
-- Repositorio con 0 descargas y 1 like en la fecha de consulta: ecosistema incipiente y soporte comunitario limitado.
+- Servidor HTTP de una sola petición concurrente (`max_num_seqs = 1`): no apto para producción con múltiples usuarios simultáneos.
+- Ventana de contexto limitada a 2048 tokens en el bundle de servicio, aunque el modelo base pueda soportar más en otras configuraciones.
+- Solo texto en el endpoint HTTP: las capacidades de imagen y audio del modelo base no están expuestas en esta configuración.
+- La primera ejecución compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que añade latencia no amortizada en el arranque.
+- Dependencia estricta de hardware Tenstorrent Blackhole (`P300x2`) y de versiones concretas de TT-KMD, TT-NN y SFPI; no ejecutable en GPUs NVIDIA/AMD ni en CPU.
+- Riesgo de alucinación y sesgos inherentes al modelo base: no evaluados en la información disponible.
+- Licencia: el bundle es Apache-2.0; los pesos siguen la licencia del modelo base (`Cloudflare/clef-2`, Apache-2.0). Debe revisarse la `NOTICE` del paquete para condiciones de redistribución.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- No se han publicado métricas de calidad (KL divergence, answer-check accuracy) en esta ficha; deben consultarse en `Xylolabs/clef-2-Tenstorrent-Tensix`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/clef-2-tt-model
-- Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Pesos bfp4-packed: https://huggingface.co/Xylolabs/clef-2-Tenstorrent-Tensix
-- Tensix runner: https://github.com/XylolabsInc/tensix-runner
-- Tensix kernels: https://github.com/XylolabsInc/tensix-kernels
-- Tensix bfp GPTQ (herramientas): https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Hugging Face del bundle: https://huggingface.co/Xylolabs/clef-2-tt-model
+- Hugging Face del modelo base: https://huggingface.co/Cloudflare/clef-2
+- Pesos BFP4: https://huggingface.co/Xylolabs/clef-2-Tenstorrent-Tensix
+- Repositorio `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- Repositorio `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio `tensix-bfp-gptq` (activos y código relacionado): https://github.com/XylolabsInc/tensix-bfp-gptq
+- `tt-model-manager`: https://github.com/tenstorrent/tt-model-manager

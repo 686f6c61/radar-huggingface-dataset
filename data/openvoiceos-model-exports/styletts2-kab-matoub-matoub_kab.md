@@ -2,103 +2,99 @@
 
 ## Resumen
 
-styletts2-kab-matoub-matoub_kab es una exportación a ONNX del modelo de síntesis de voz Matoub-82M, un fine-tune de Kokoro-82M (arquitectura StyleTTS2) especializado en la lengua cabilia (kab), hablada en Argelia. El modelo original fue entrenado por Abderahmane Ainouche (AƔBALU) y esta versión, publicada por OpenVoiceOS-Model-Exports, lo empaqueta para la librería phoonnx, una biblioteca de text-to-speech basada en ONNX.
+`styletts2-kab-matoub-matoub_kab` es una voz de sintesis de voz (text-to-speech) en cabilla (kabyle, codigo `kab`) publicada por OpenVoiceOS-Model-Exports. Consiste en la conversion a ONNX del modelo agbalu/Matoub-82M de AƔBALU, un fine-tune de Kokoro-82M con arquitectura StyleTTS2, preparada para la libreria phoonnx (TigreGotico). El modelo genera una unica voz masculina (identificador `kab_male`) a partir de fonemas IPA en el alfabeto `matoub_kab`, con salida a 24 kHz.
 
-El modelo resuelve la generación de voz sintética en cabilia, un idioma con pocos recursos tecnológicos, y lo hace con una única voz masculina (`kab_male`) a 24 kHz de frecuencia de muestreo. Al estar exportado a ONNX con las mismas ponderaciones pero sin reentrenamiento, permite inferencia sin PyTorch y con menor dependencia de framework.
+El problema que resuelve es la disponibilidad de TTS neuronal de calidad para una lengua minoritaria como el cabilla, en un formato ONNX autocontenido de aproximadamente 0.3 GB de repositorio que se puede cargar desde Python con `phoonnx` sin depender del stack completo de PyTorch. Es relevante ahora porque las voces abiertas y ligeras para lenguas de bajos recursos son escasas, y este pipeline permite integrarlas en asistentes de voz (ecosistema OpenVoiceOS) y aplicaciones offline en dispositivos con recursos limitados.
 
-Es relevante porque facilita la integración de TTS en cabilia dentro de asistentes de voz y sistemas de accesibilidad, y porque el tamaño del repositorio (0,3 GB) lo hace desplegable en entornos de consumo. La calidad, medida con un ASR cabilio, muestra un WER de 0,231 frente al 0,154 de las grabaciones humanas del mismo conjunto de prueba.
+No se ha reentrenado ni modificado los pesos: el modelo exporta los pesos originales como un unico grafo ONNX (`model.onnx`) y mantiene el vector de estilo en `style.bin`, que el grafo recibe como entrada. La arquitectura, los parametros (82M, ~82 millones) y la licencia Apache-2.0 se heredan del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | StyleTTS2 (fine-tune de Kokoro-82M) |
-| Parametros totales | 82 M (según el nombre y el modelo base Kokoro-82M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; TTS por fonemas) |
-| Tipos de cuantizacion | ONNX sin cuantizar (las ponderaciones son las de PyTorch en un único grafo) |
-| Idiomas soportados | cabilia (`kab`) |
+| Parametros totales | 82 millones (82M, segun tamano nominal del base Kokoro-82M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (TTS, sin ventana de contexto de texto autorregresiva) |
+| Tipos de cuantizacion | ONNX sin cuantizar (weights en un unico grafo; no se indica cuantizacion del export) |
+| Idiomas soportados | cabilla (`kab`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx`), estilo en `style.bin`, configuración en `config.json` |
-| Frecuencia de muestreo | 24 kHz |
-| Entrada de texto | fonemas `matoub_kab` (alfabeto IPA) |
-| Voz | una voz masculina (`kab_male`) |
-| Librería | phoonnx |
-| Tamaño del repo | 0.3 GB |
+| Formato de pesos | ONNX (`model.onnx`) + vector de estilo `style.bin` + `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura StyleTTS2, que combina la generación de estilo y prosodia con un decodificador de audio y un discriminador adversarial. Es un fine-tune de Kokoro-82M (hexgrad), que a su vez se apoya en StyleTTS2 (yl4579), con un total de 82 millones de parámetros. La exportación a ONNX coloca las ponderaciones en un único grafo `model.onnx`; el vector de estilo entra como entrada del grafo a través de `style.bin`, y `config.json` contiene la configuración propia de phoonnx. Las ponderaciones no se reentrenaron en el proceso de conversión.
+El modelo sigue la arquitectura StyleTTS2 (MIT, Copyright 2023 Aaron Yinghao Li), aplicada como fine-tune sobre Kokoro-82M de hexgrad (Apache-2.0). StyleTTS2 combina un codificador de fonemas con difusion de estilo para TTS, y en esta version concreta el vector de estilo se mantiene fijo y se pasa como entrada al grafo ONNX, lo que produce una voz determinista por defecto.
 
-El entrenamiento humano procede de grabaciones de Common Voice en cabilia; estas grabaciones son telefónicas y tienen poco contenido por encima de 7,9 kHz, por lo que la voz hereda esa limitación de ancho de banda. El text input esperado son fonemas IPA bajo el inventario `matoub_kab`. No se dispone en la información proporcionada de datos sobre número de tokens, composición del dataset ni si hubo RLHF o DPO.
+Los datos de entrenamiento no se detallan en la informacion disponible; la model card cita grabaciones de Common Voice en cabilla como origen de las grabaciones, y senala que son grabaciones telefonicas con poco contenido por encima de aproximadamente 7.9 kHz. No se indica numero de tokens, composicion del dataset ni si hubo RLHF/DPO. La exportacion no reentrena pesos: `model.onnx` contiene los pesos PyTorch originales y el script de exportacion es `export_matoub.py` en el repositorio phoonnx.
 
 ## Capacidades
 
-- Generación de voz sintética en cabilia (TTS) en formato WAV a 24 kHz.
-- Una única voz masculina (`kab_male`) con vector de estilo fijo integrado mediante `style.bin`.
-- Entrada por fonemas IPA `matoub_kab`, por lo que el front-end de fonemización debe producir ese inventario antes de invocar al modelo.
-- Integración con la librería phoonnx (`TTSVoice.load` y `synthesize_wav`).
-- Inferencia en ONNX sin PyTorch.
-- No dispone de tool calling, capacidades de agente, razonamiento multietapa, visión ni audio de entrada.
+- Sintesis de voz (text-to-speech) en cabilla a partir de texto escrito, con fonemizacion interna al alfabeto `matoub_kab` (IPA).
+- Generacion de una unica voz masculina (`kab_male`), con estilo fijo del modelo base.
+- Salida de audio WAV a 24 kHz mediante `TTSVoice.synthesize_wav` de phoonnx.
+- Inferencia en ONNX puro, apta para CPU y dispositivos con recursos limitados.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modo thinking: es un modelo de voz, no un LLM.
+- No soporta vision ni audio de entrada; la unica entrada es texto.
+- Capacidad multilingue: limitada al cabilla (`kab`).
 
 ## Casos de uso
 
-- Asistentes de voz en cabilia: el modelo permite sintetizar respuestas en cabilia desde un asistente doméstico o un sistema OpenVoiceOS, con una voz consistente a 24 kHz y sin depender de PyTorch.
-- Lectura de notificaciones y mensajes en entornos sin cobertura de lectores de pantalla en cabilia: se fonemiza el texto con `matoub_kab` y se obtiene audio listo para reproducir en dispositivos con ONNX Runtime.
-- Accesibilidad para personas con discapacidad visual en Argelia: la integración con phoonnx y ONNX permite embarcar el modelo en un dispositivo de consumo y leer contenido en cabilia a 82 M de parámetros.
-- Doblaje y locuciones de bajo coste en cabilia: para vídeos cortos, anuncios o material educativo, la voz `kab_male` ofrece audio sintético reproducible con un único vector de estilo.
-- Prototipos de podcast o audiolibros en cabilia: el pipeline es sintetizable por lotes con ONNX Runtime, y el tamaño de repositorio (0,3 GB) encaja en un servidor de inferencia modesto.
-- Evaluación y benchmark de ASR en cabilia: el modelo se usó para generar audio y medir WER/CER con un ASR cabilio (nvidia-kab-conformer-transducer-large-onnx), sirviendo como caso de prueba para sistemas de reconocimiento en esa lengua.
-- Aplicaciones educativas para aprendizaje de cabilia: la salida en fonemas IPA `matoub_kab` permite emparejar el audio con la transcripción fonética esperada.
+- Asistentes de voz offline en OpenVoiceOS: el modelo se carga con phoonnx y sirve respuestas habladas en cabilla sin conexion, aprovechando que el grafo ONNX de ~0.3 GB cabe en dispositivos modestos.
+- Aplicaciones de lectura de texto en cabilla: conversion de noticias, articulos o mensajes a audio para hablantes de la lengua, con salida a 24 kHz.
+- Sistemas de accesibilidad: lectura en voz alta de contenido en cabilla para personas con discapacidad visual o dificultades lectoras en entornos sin GPU.
+- Integracion en asistentes kiosco o domotica: respuestas habladas en cabilla en dispositivos Raspberry Pi o mini-PCs por la naturaleza ONNX del export.
+- Doblaje y locucion de bajo coste para contenido educativo en cabilla, generando audio locutado de forma reproducible con la voz `kab_male`.
+- Evaluacion y desarrollo de pipelines ASR/TTS para lenguas de bajos recursos: el propio exportador proporciona un benchmark con `nvidia-kab-conformer-transducer-large-onnx` sobre TutlaytAI/kabyle_asr que sirve como punto de partida para ciclos de evaluacion.
+- Prototipado rapido de productos de voz en cabilla sin infraestructura GPU, gracias al formato ONNX y la instalacion `pip install --pre phoonnx`.
 
 ## Benchmarks y rendimiento
 
-Evaluación con el ASR cabilio nvidia-kab-conformer-transducer-large-onnx (int8) sobre seis frases (26 palabras) del split de test del conjunto TutlaytAI/kabyle_asr, sin considerar mayúsculas ni puntuación:
+La model card publica una evaluacion de inteligibilidad usando `nvidia-kab-conformer-transducer-large-onnx` (int8) sobre seis frases (26 palabras) del split de test de TutlaytAI/kabyle_asr, ignorando mayusculas y puntuacion:
 
 | Audio | WER | CER |
 |---|---|---|
 | Esta voz | 0.231 | 0.052 |
 | Grabaciones humanas de las mismas frases | 0.154 | 0.044 |
 
-La muestra es pequeña, por lo que estos datos indican que la voz es inteligible pero no permiten ordenarla frente a otras voces.
+La muestra es pequena, por lo que los numeros indican que el habla es inteligible y no deben interpretarse como ranking frente a otras voces. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, dado que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 0,3 GB, por lo que el grafo ONNX cabe holgadamente en memoria de cualquier GPU de consumo actual.
-- GPU recomendadas: no hay recomendaciones publicadas por el autor; por tamaño, cualquier GPU con soporte ONNX Runtime (CudaExecutionProvider) es suficiente.
-- Cabe en GPU de consumo: sí, con 82 M de parámetros y 0,3 GB de repositorio, cabe en tarjetas con relativamente poca VRAM (por ejemplo, 4-8 GB) aunque el dato exacto no está publicado.
-- Opciones de despliegue: ONNX Runtime mediante la librería phoonnx; no se menciona compatibilidad con vLLM, Ollama, llama.cpp ni TGI (no aplicables a TTS de este tipo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; con 82M de parametros en ONNX sin cuantizar, el modelo ocupa del orden de 0.3 GB en disco y su inferencia en CPU es viable.
+- GPU recomendadas: no hay recomendaciones oficiales; cualquier GPU con soporte ONNX (por ejemplo RTX 3060/4060 o superiores) es mas que suficiente para un modelo de 82M.
+- Cabe en GPU consumer: si, incluida cualquier GPU integrada o discreta con soporte ONNX; tambien corre en CPU.
+- Opciones de despliegue: phoonnx (libreria oficial del export), ONNX Runtime; no se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
+- Latencia y throughput estimados: no disponibles. No se publican mediciones de RTF ni latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / audio | Idiomas | Licencia | Rendimiento |
+| Modelo | Parametros | Contexto | Rendimiento TTS | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| styletts2-kab-matoub-matoub_kab (este) | 82 M | No aplica; 24 kHz | kab | Apache-2.0 | WER 0.231 / CER 0.052 (ASR cabilio, muestra pequeña) |
-| agbalu/Matoub-82M (base PyTorch) | 82 M | No aplica; 24 kHz previsto | kab | Apache-2.0 | Mismo modelo antes de exportar a ONNX |
-| Kokoro-82M (hexgrad) | 82 M | No aplica | Multilingüe (no kab de forma específica) | Apache-2.0 | No disponible en la información proporcionada |
-| nvidia-kab-conformer-transducer-large-onnx | no disponible | No disponible | kab | no disponible | Es un ASR, no un TTS; se usó para evaluar este modelo |
+| styletts2-kab-matoub-matoub_kab (este) | 82M | no aplica | WER 0.231 / CER 0.052 en 6 frases | Apache-2.0 | Hugging Face (ONNX, phoonnx) |
+| agbalu/Matoub-82M (upstream) | 82M | no aplica | no disponible | Apache-2.0 | Hugging Face (PyTorch) |
+| Kokoro-82M (base) | 82M | no aplica | no disponible para cabilla | Apache-2.0 | Hugging Face (PyTorch) |
+| Otras voces Kokoro/StyleTTS2 para lenguas de bajos recursos | ~82M | no aplica | no disponible | Apache-2.0 (Kokoro) | Hugging Face, variadas |
 
-Los modelos comparables directos son el base Matoub-82M y Kokoro-82M, ambos Apache-2.0 y con 82 M de parámetros.
+No se conocen en la informacion disponible otras voces TTS en cabilla comparables; la comparativa principal se limita al modelo upstream y al base Kokoro-82M, ambos del mismo tamano y licencia.
 
 ## Limitaciones y advertencias
 
-- Las grabaciones de entrenamiento son telefónicas y tienen poco contenido por encima de aproximadamente 7,9 kHz; la voz sintética tiene esa misma limitación de ancho de banda.
-- El autor del modelo base indica que no debe usarse para clonar la voz de una persona sin consentimiento.
-- Solo hay una voz (`kab_male`) y un único idioma (`kab`); no hay soporte multilingüe.
-- La evaluación de calidad se hizo sobre seis frases (26 palabras); los números de WER y CER son orientativos y no permiten extraer conclusiones firmes de ranking.
-- La licencia Apache-2.0 permite uso comercial, pero debe respetarse la condición de no clonar voces sin consentimiento indicada por el autor del modelo base.
-- El modelo requiere un front-end de fonemización que produzca el inventario `matoub_kab` en IPA; un texto sin fonemizar no puede alimentar el grafo.
-- Al ser una exportación ONNX sin reentrenamiento, no aporta mejoras de calidad respecto al modelo base.
+- Sesgos conocidos: no se documentan sesgos especificos; la voz deriva de grabaciones de Common Voice en cabilla, por lo que hereda los sesgos de hablantes presentes en ese corpus.
+- Riesgo de alucinacion: propio de TTS, puede producir pronunciaciones incorrectas en palabras fuera del dominio de entrenamiento; la fonemizacion depende del alfabeto `matoub_kab`.
+- Limitacion de frecuencia: las grabaciones de entrenamiento son telefonicas con poco contenido por encima de ~7.9 kHz, por lo que la voz tiene esa misma limitacion espectral pese a la salida a 24 kHz.
+- Idioma: solo cabilla; no hay soporte multilingue ni cambio de idioma.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor del modelo original indica que no debe usarse para clonar la voz de una persona sin su consentimiento.
+- Caveat para produccion: la evaluacion de calidad se basa en seis frases (26 palabras), muestra demasiado pequena para garantizar rendimiento estable; conviene validar con un corpus propio antes de desplegar.
+- La libreria phoonnx se instala con `--pre` (pre-release), lo que implica riesgo de cambios de API.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenVoiceOS-Model-Exports/styletts2-kab-matoub-matoub_kab
-- Modelo base Matoub-82M: https://huggingface.co/agbalu/Matoub-82M/tree/3d00056f3663d4d1d364e9b12c21230685a0ba9a
-- Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Script de exportación: https://github.com/TigreGotico/phoonnx/blob/dev/scripts/conversion/styletts2/export_matoub.py
-- Arquitectura StyleTTS2: https://github.com/yl4579/StyleTTS2
-- Conjunto de datos kabyle_asr: https://huggingface.co/datasets/TutlaytAI/kabyle_asr
-- ASR usado en la evaluación: https://huggingface.co/OpenVoiceOS-Model-Exports/nvidia-kab-conformer-transducer-large-onnx
-- Common Voice cabilia: https://commonvoice.mozilla.org/kab
+- Hugging Face: https://huggingface.co/OpenVoiceOS-Model-Exports/styletts2-kab-matoub-matoub_kab
+- Modelo base upsteam: https://huggingface.co/agbalu/Matoub-82M (revision `3d00056f3663d4d1d364e9b12c21230685a0ba9a`)
+- Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- phoonnx: https://github.com/TigreGotico/phoonnx
+- Script de exportacion: https://github.com/TigreGotico/phoonnx/blob/dev/scripts/conversion/styletts2/export_matoub.py
+- StyleTTS2: https://github.com/yl4579/StyleTTS2
+- Dataset de ASR cabilla: https://huggingface.co/datasets/TutlaytAI/kabyle_asr
+- ASR de evaluacion: https://huggingface.co/OpenVoiceOS-Model-Exports/nvidia-kab-conformer-transducer-large-onnx
+- Common Voice cabilla: https://commonvoice.mozilla.org/kab

@@ -5,7 +5,7 @@
   "author": "sameerkharel",
   "url": "https://huggingface.co/sameerkharel/3D-RepairCritic-0.8B-RSI-GGUF",
   "created_at": "2026-12-26T15:42:15.000Z",
-  "updated_at": "2026-12-26T15:42:57.000Z",
+  "updated_at": "2026-12-26T15:47:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 885,
   "trending_score": 0,
   "parameters": 772845888,
   "parameters_human": "772.8M",

@@ -2,88 +2,94 @@
 
 ## Resumen
 
-AniMos-v1.0 es un ajuste fino completo en precisión BF16 del modelo de generación de imágenes OpenMOSS-Team/MOSS-Image-Base, un transformer de difusión (DiT) de 5,08 mil millones de parámetros. Lo publica el usuario kefallrain en Hugging Face y está especializado en ilustración anime de estilo dibujado a mano, manteniendo la capacidad de generar escenarios fotográficos realistas. El modelo se entrenó durante 600 pasos sobre un conjunto de ilustraciones anime y fotografías reales.
+AniMos v1.0 es un ajuste fino completo en BF16 del modelo de difusion texto-a-imagen MOSS-Image-Base (5,08 mil millones de parametros, arquitectura DiT) desarrollado por el usuario kefallrain sobre el modelo base de OpenMOSS-Team. El modelo especializa a la base en ilustracion anime dibujada a mano y fotografias reales, y esta pensado para generar imagenes en resolucion nativa 2K (hasta 2048x2048 y formatos como 1408x2048) dentro de ComfyUI.
 
-Su relevancia radica en que ofrece generación nativa a resolución 2K (por ejemplo, 1408x2048 o 1536x2048) sin reescalado ni inpainting, y funciona en tarjetas gráficas de consumo de 16 GB mediante una versión LoRA (rango 128) pensada para el modelo base cuantizado en INT8, o como checkpoint completo independiente para carga directa en ComfyUI.
+Su relevancia practica es doble: por un lado proporciona un checkpoint completo BF16 de 10,16 GB para el cargador `UNETLoader`, y por otro incluye un LoRA extraido por SVD de rango 128 (567,1 MiB) que permite aplicar la especializacion sobre el modelo base INT8 en tarjetas de 16 GB como la RTX 4060 Ti. La licencia Apache-2.0, heredada del modelo base, facilita su uso comercial sin restricciones de atribucion fuertes.
 
-El repositorio ocupa 10,8 GB e incluye el checkpoint completo en BF16 (10,16 GB), la LoRA SVD de rango 128 (567,1 MiB) y un flujo de trabajo de ComfyUI con nodos nativos para generación 2K en 35 pasos. La licencia Apache-2.0 se hereda del modelo base.
+El reparto se publica bajo licencia Apache-2.0 con pesos en formato safetensors (checkpoint completo y LoRA PEFT), flujo de trabajo JSON para ComfyUI y ejemplos renderizados nativamente a 2K sin reescalado ni inpainting.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer), ajuste fino completo de MOSS-Image-Base |
-| Parametros totales | 5,08 mil millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image) |
-| Tipos de cuantizacion | BF16 (checkpoint completo), INT8 con rotacion de convolucion (modelo base compatible), LoRA en BF16 (rango 128) |
-| Idiomas soportados | No disponible (prompts recomendados en inglés) |
-| Licencia | Apache-2.0 (heredada de OpenMOSS-Team/MOSS-Image-Base) |
-| Formato de pesos | Safetensors (checkpoint completo DiT BF16 y LoRA PEFT) |
+| Arquitectura | DiT (Diffusion Transformer), base MOSS-Image-Base |
+| Parametros totales | 5,08 B (backbone DiT) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion, sin contexto textual propio; el encoder de texto es Qwen3.5 9B en el flujo recomendado) |
+| Tipos de cuantizacion | BF16 (checkpoint completo); LoRA BF16 compatible con base INT8 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (checkpoint completo DiT BF16, 10,16 GB; LoRA PEFT rango 128 BF16, 567,1 MiB) |
+| Tamano del repositorio | 10,8 GB |
+| Pipeline | text-to-image |
+| Libreria | diffusion-single-file |
+| Modelo base | OpenMOSS-Team/MOSS-Image-Base |
+| Entrenamiento | 600 pasos sobre ilustraciones anime y fotografias reales |
+| Etiquetas de activacion | ninguna; se recomienda prosa natural en ingles |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un ajuste fino completo (full finetune) en BF16 sobre el DiT de 5,08 mil millones de parámetros OpenMOSS-Team/MOSS-Image-Base, entrenado durante 600 pasos. Los datos de entrenamiento combinan ilustraciones anime dibujadas por humanos y fotografías reales; no se detalla el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no disponible en la información proporcionada).
+AniMos v1.0 es un ajuste fino completo en punto flotante BF16 del backbone DiT de 5,08 B de parametros de `OpenMOSS-Team/MOSS-Image-Base`. El entrenamiento consistio en 600 pasos sobre un conjunto de ilustraciones anime hechas a mano y fotografias reales. No se documentan el numero total de tokens o imagenes, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles.
 
-El modelo se distribuye en dos variantes: un checkpoint completo independiente (`animos_v1_s600.safetensors`, 10,16 GB) para cargar directamente en `UNETLoader`, y una LoRA PEFT de rango 128 (`animos_v1_s600_svd_r128.safetensors`, 567,1 MiB) recomendada para aplicar sobre el modelo base INT8 o BF16 con intensidad entre 1,05 y 1,15. El flujo de trabajo de ComfyUI emplea `ModelSamplingAuraFlow(shift=5.5)` y `SkipLayerGuidanceDiTSimple(single_layers="22")`, además de un esquema de muestreo en dos etapas (0-25 pasos con CFG 3.0 y 25-35 pasos con CFG 1.0) que reduce el coste de 100 a 60 NFEs. El codificador de texto es `qwen3.5_9b_w4a8_gptq.safetensors` (tipo `moss_image`) y el VAE es `flux2-vae_small.safetensors`, con decodificación por teselas (`VAEDecodeTiled`, tesela 512 y solapamiento 64).
+Ademas del checkpoint completo, se publica un LoRA PEFT derivado por descomposicion SVD con rango 128 y precision BF16 (`animos_v1_s600_svd_r128.safetensors`, 567,1 MiB), pensado para inyectarse sobre el modelo base en precision INT8 o BF16 con fuerzas de 1,05 a 1,15. El flujo de ComfyUI recomendado usa el encoder de texto `qwen3.5_9b_w4a8_gptq.safetensors` (tipo `moss_image`) y el VAE `flux2-vae_small.safetensors`, con parches de muestreo `ModelSamplingAuraFlow(shift=5.5)` y `SkipLayerGuidanceDiTSimple(single_layers="22", end_percent=1.0)`. El autor documenta un esquema de muestreo en dos etapas (0 a 25 pasos con CFG 3,0 con SLG activo y 25 a 35 pasos con CFG 1,0 sin SLG) que reduce de 100 a 60 evaluaciones de funcion de red y baja el tiempo de 179,5 s a 108,1 s en una RTX 4060 Ti a 1408x2048.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image de temática anime e ilustración.
-- Generación nativa a resolución 2K (1408x2048, 1536x2048, 2048x1344) sin reescalado ni inpainting.
-- Capacidad de combinar sujetos anime 2D con entornos fotográficos realistas usando lenguaje de cámara y luz.
-- Integración con ComfyUI mediante nodos nativos (requiere ComfyUI >= 0.42).
-- Compatibilidad con el modelo base cuantizado INT8 (`moss_image_base_int8_convrot.safetensors`) para tarjetas de 16 GB.
-- No dispone de soporte de tool calling, agentes, vision, audio ni modo de razonamiento, por ser un modelo exclusivamente de generación de imágenes.
-- No requiere palabras de activación (trigger words): se recomiendan prompts en inglés en prosa natural estructurada en tres párrafos.
+- Generacion de imagenes texto-a-imagen en resolucion nativa 2K (1408x2048, 1536x2048, 2048x1344) sin reescalado ni inpainting.
+- Especializacion en ilustracion anime con lineas de tinta finas y sombras frias, combinada con entornos y lenguaje fotografico real (lentes 35 mm, 50 mm u 85 mm).
+- Generacion de retratos y escenas con control de pose, composicion de manos y direccion de luz mediante prompts estructurados en tres parrafos.
+- Integracion directa en ComfyUI con nodos nativos (ComfyUI >= 0.42), sin nodos personalizados.
+- Compatible con decodificacion en mosaico (`VAEDecodeTiled`, tile_size 512, overlap 64) para resoluciones grandes.
+- Soporte de LoRA de rango 128 para ajuste sobre modelos base INT8 o BF16.
+- Sin etiquetas de activacion obligatorias; se recomienda prosa natural en ingles.
+- No se documentan capacidades de vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Ilustración editorial y de portadas: el modelo genera composiciones anime verticales a resolución nativa 2K, adecuadas para portadas de libros, revistas o revistas digitales sin post-procesado de reescalado.
-- Creación de arte conceptual para videojuegos: permite explorar personajes anime en entornos fotográficos realistas mediante prompts con lenguaje de cámara (35mm, 50mm, 85mm) y luz direccional.
-- Generación de arte para fans y cómics independientes: con ajustes LoRA de 1,05 a 1,15 sobre el modelo base INT8, cualquier creador con una GPU de 16 GB puede producir ilustraciones de alta resolución localmente.
-- Prototipado rápido en ComfyUI: el flujo de trabajo incluido de 35 pasos en dos etapas reduce el tiempo de generación a unos 108 s en una RTX 4060 Ti 16 GB, lo que permite iterar sobre composiciones de forma ágil en un entorno de diseño.
-- Fondos de pantalla y arte decorativo: la generación nativa 2048x1344 facilita la producción directa de fondos panorámicos sin perder detalle en las zonas periféricas.
-- Exploración estilística para estudios de ilustración: la ausencia de trigger words permite describir estilo de línea, color y sombras en el prompt y comparar variantes de un mismo personaje con semillas controladas.
+- Generacion de ilustraciones anime en produccion editorial: el modelo permite renderizar portadas, ilustraciones de articulos o paneles de manga a 2K directamente, sin reescalado, lo que elimina la perdida de detalle en ojos, cabello y manos que suele aparecer con pipelines de upscaling.
+- Prototipado visual en ComfyUI: con el flujo JSON incluido y nodos nativos, un equipo puede montar un pipeline reproducible de 35 pasos en dos etapas sobre una RTX 4060 Ti de 16 GB sin instalaciones adicionales.
+- Generacion de arte conceptual para videojuegos y anime: el control de pose, vestuario y direccion de luz mediante prompts en tres parrafos permite iterar escenas coherentes con un estilo de linea y color definido.
+- Ajuste sobre infraestructura existente con base INT8: el LoRA de 567,1 MiB se aplica sobre `moss_image_base_int8_convrot.safetensors` con `LoraLoaderModelOnly` a fuerza 1,05-1,15, evitando reemplazar un pipeline ya desplegado.
+- Creacion de material promocional con estetica anime y fotografia real: el lenguaje de camara y luz en los prompts permite mezclar fondos fotograficos con personajes 2D para carteles, banners o thumbnails.
+- Investigacion en ajuste fino de difusion: al ser un ajuste BF16 completo sobre MOSS-Image-Base con LoRA SVD publicado, sirve como punto de partida para estudios de destilacion de LoRA, comparativas de rank o evaluacion de tecnicas de muestreo en dos etapas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento documentados son los tiempos de inferencia en una RTX 4060 Ti de 16 GB: 179,5 s con muestreo estándar de 50 pasos a 1408x2048 (CFG 3.0, SLG bloque 22) y 108,1 s con el esquema de dos etapas (60 NFEs en total) usando la LoRA r128.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta tiempos de inferencia en una RTX 4060 Ti de 16 GB: 179,5 s con muestreo estandar de 50 pasos (100 NFEs) y 108,1 s con el esquema en dos etapas (60 NFEs) a 1408x2048.
 
 ## Requisitos de hardware
 
-- Checkpoint completo BF16 (10,16 GB): requiere aproximadamente 20 GB de VRAM si se carga junto con el codificador de texto y el VAE; en tarjetas de 16 GB se recomienda la variante LoRA sobre el modelo base INT8.
-- Variante INT8 + LoRA r128: cabe en tarjetas de 16 GB, como la RTX 4060 Ti (configuración recomendada por el autor).
-- GPU recomendadas: RTX 4060 Ti 16 GB (verificado por el autor), tarjetas de 24 GB (RTX 4090, RTX 3090) para amortiguar el checkpoint completo BF16; no se documentan requisitos para A100 o H100.
-- Despliegue: ComfyUI con nodos nativos (versión >= 0.42), usando `UNETLoader` para el checkpoint completo y `LoraLoaderModelOnly` para la LoRA; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son motores orientados a LLM).
-- Latencia verificada: 108,1 s a 1408x2048 en RTX 4060 Ti 16 GB con el muestreo en dos etapas y decodificación teselada; no se disponen datos de throughput en otras GPU.
+- VRAM estimada: el checkpoint completo BF16 de 10,16 GB requiere al menos 16 GB de VRAM junto con el encoder de texto y el VAE; el LoRA de 567,1 MiB sobre base INT8 reduce el requisito a tarjetas de 16 GB.
+- GPU recomendadas: el autor ha validado en RTX 4060 Ti de 16 GB; tarjetas de 16 GB o mas como RTX 4080, RTX 4090, RTX A5000, A100 o H100 son adecuadas, aunque no se documentan mediciones en ellas.
+- Cabe en consumer GPU: si, en modelos de 16 GB o superiores usando la ruta INT8 + LoRA; en tarjetas de 8-12 GB no hay datos de viabilidad con este flujo.
+- Opciones de despliegue: ComfyUI (flujo JSON incluido, nodos nativos, ComfyUI >= 0.42); no se documentan soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: 179,5 s por imagen a 1408x2048 en RTX 4060 Ti con 50 pasos y 100 NFEs; 108,1 s con el esquema en dos etapas y 60 NFEs; decodificacion en mosaico con tile_size 512 y overlap 64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion nativa | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AniMos-v1.0 | 5,08 mil millones (DiT BF16) | 2K (hasta 2048x1344) | Apache-2.0 | Hugging Face y Civitai |
-| OpenMOSS-Team/MOSS-Image-Base | 5,08 mil millones (DiT) | No especificado en la información | Apache-2.0 (según el autor) | Hugging Face |
-| FLUX.1-dev | No disponible en la información | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| AniMos v1.0 | 5,08 B (DiT) | 2K nativo | Apache-2.0 | Hugging Face, Civitai | Finetune textual de MOSS-Image-Base |
+| OpenMOSS-Team/MOSS-Image-Base | 5,08 B (DiT) | 2K nativo | Apache-2.0 | Hugging Face | Modelo base sin especializacion anime |
+| AniMos v2 | no disponible | no disponible | no disponible | Hugging Face | Version posterior enlazada por el autor |
 
-No se dispone de comparativas cuantitativas con otros modelos de generación de imágenes anime en la información proporcionada.
+No se dispone de datos de benchmarks para ninguno de los modelos comparados, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El modelo base deriva hacia la fotografía si no se especifica un estilo de ilustración anime en el prompt; se recomienda describir explícitamente el estilo de línea y color.
-- Los prompts recomendados están en inglés; el rendimiento en otros idiomas no está documentado.
-- No se detalla la composición del dataset de entrenamiento, por lo que no pueden evaluarse sesgos de los datos de origen.
-- Riesgo de alucinación de geometría en manos y rostros similar al de modelos de difusión: el autor recomienda especificar la posición de ambas manos en el prompt.
-- El modelo requiere ajustes específicos de muestreo (ModelSamplingAuraFlow shift 5.5, SLG bloque 22, decodificación teselada) para obtener resultados correctos; sin ellos el rendimiento puede degradarse.
-- Se recomienda escribir `No visible text.` al final del prompt para evitar artefactos de texto.
-- La licencia Apache-2.0 es permisiva, pero se hereda del modelo base y debe verificarse en el repositorio original.
-- El autor indica que existe una versión v2 más reciente, por lo que v1.0 puede considerarse una versión anterior en mantenimiento.
-- El repositorio registra 0 descargas en el momento de la redacción, por lo que la validación comunitaria es todavía muy limitada.
+- Sesgos: al entrenarse sobre ilustraciones anime y fotografias reales, el modelo hereda los sesgos esteticos y demograficos de esos datasets, no documentados por el autor.
+- Riesgo de alucinacion: como modelo de difusion, puede generar anatomia incorrecta, manos con dedos de mas o menos y texto ilegible; el autor recomienda terminar los prompts con `No visible text.` para mitigarlo.
+- Limitaciones de idioma: no hay datos sobre idiomas soportados; el autor recomienda prompts en ingles, y la base tiende a derivar hacia fotografia si no se nombra explicitamente el estilo de ilustracion anime.
+- Comportamiento de la base: sin indicaciones de estilo, MOSS-Image-Base deriva hacia fotografia, por lo que el control estetico depende de la estructura del prompt en tres parrafos.
+- Dependencias del flujo: el flujo recomendado depende de versiones concretas de ComfyUI (>= 0.42), del encoder Qwen3.5 9B en formato W4A8 GPTQ y del VAE `flux2-vae_small`, lo que complica la reproducibilidad con otras versiones.
+- Entrenamiento corto: 600 pasos sobre el modelo base implican un ajuste limitado; puede no generalizar a estilos muy alejados del anime o a dominios fuera del dataset.
+- Licencia: Apache-2.0 permite uso comercial y modificaciones, pero conviene revisar las condiciones heredadas del modelo base y las politicas de las plataformas donde se distribuya (Civitai, Hugging Face).
+- Sin resultados de calidad: no hay benchmarks de FID, CLIP score ni evaluaciones humanas publicadas, por lo que la calidad debe validarse internamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kefallrain/AniMos-v1.0
-- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- Modelo en Hugging Face: https://huggingface.co/kefallrain/AniMos-v1.0
+- Modelo base en Hugging Face: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- Version v2 en Hugging Face: https://huggingface.co/kefallrain/AniMos-v2
 - Civitai (checkpoint completo BF16): https://civitai.com/models/3072903
-- Civitai (LoRA SVD r128 y galería): https://civitai.com/models/3072242
-- Versión v2: https://huggingface.co/kefallrain/AniMos-v2
+- Civitai (LoRA SVD-r128 y galeria comunitaria): https://civitai.com/models/3072242

@@ -2,106 +2,99 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B M4 Artifacts es un paquete de cuantizaciones GGUF personalizadas del modelo nokeepai/Muse-Glimmer-1.5-30B-Unbound, un modelo de lenguaje multimodal denso de aproximadamente 29,6 millones de parámetros (27.854.794.240 en los metadatos del Hub). Lo publica el usuario l1911l1 en Hugging Face con fecha del 24 de diciembre de 2026 y está orientado específicamente a la inferencia en Apple Silicon, en concreto Apple M4 con 16 GB de memoria unificada.
+Muse-Glimmer-1.5-30B-M4-Artifacts es un paquete de cuantizaciones GGUF personalizadas del modelo multimodal Muse-Glimmer-1.5-30B-Unbound, publicado por el usuario l1911l1 el 24 de diciembre de 2026. Se trata de un conjunto de artefactos derivados de nokeepai/Muse-Glimmer-1.5-30B-Unbound (a su vez basado en meta-models/Muse-Glimmer-1.5-30B), un modelo de visión y lenguaje (VLM) de razonamiento de 29,6B de parametros en arquitectura densa con 52 capas de texto y contexto nativo de 1M de tokens.
 
-El paquete resuelve un problema muy concreto: ejecutar un modelo de 30B con contexto largo (hasta 512K verificado) y capacidad de visión en un equipo con solo 16 GB de memoria unificada. Para ello se han generado múltiples builds GGUF con asignaciones de mezcla por tensores («back-loaded») optimizadas empíricamente mediante divergencia KL frente a los logits reales en BF16, cuantización de la matriz de importancia (imatrix) con 285 fragmentos y 6 dominios, y verificaciones exhaustivas de contexto y repetición.
+El valor anadido de este repositorio no es el modelo en si, sino la optimizacion empirica de las cuantizaciones para ejecutarse dentro de los 16 GB de memoria unificada de un Apple M4. El autor emplea una matriz de importancia fusionada de 285 fragmentos (1,17M de tokens) en seis dominios, asignacion back-loaded por tensor (418 overrides), medicion de divergencia KL contra logits BF16 de referencia y validacion con benchmarks publicos acreditados.
 
-Su relevancia radica en que demuestra una metodología reproducible de cuantización de precisión mixta con selección del loteo de bits basada en evidencia empírica, y en que reporta resultados medidos con benchmarks públicos (HumanEval, GSM8K, MMLU-Sec, ArabicMMLU) superando a la cuantización estándar IQ3_XXS de llama.cpp sobre el mismo modelo base. Los idiomas declarados son inglés y árabe, con énfasis en árabe estándar moderno y egipcio, y la licencia es Apache 2.0.
+Los tags del repositorio destacan usos orientados a programacion poliglota, ciberseguridad e ingenieria inversa, uso de herramientas y agentes web multi-turno, Computer Use (OCR y GUI) y arabe estandar moderno y egipcio, con flujos de contexto largo entre 128K y 512K. La licencia declarada es Apache-2.0 y los pesos se distribuyen en formato GGUF para llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (VLM), 52 capas de texto, GQA 32Q/2KV, hibrido 1:3 SWA/Global NoPE |
-| Parametros totales | 27.854.794.240 (metadatos del Hub; el autor indica ~29,6B en la model card) |
+| Arquitectura | Transformer denso multimodal (VLM) con atencion GQA 32Q/2KV y diseno hibrido 1:3 SWA/Global NoPE, 52 capas de texto |
+| Parametros totales | 29,6B (modelo base); 27.854.794.240 segun metadatos del Hub |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1M nativa declarada por el autor; verificado empiricamente hasta 512K en texto |
-| Tipos de cuantizacion | GGUF de precision mixta (dKL back-loaded): builds de 9,496, 9,849, 10,191 y 10,953 GiB; proyector visual en INT4 y Q8_0 |
-| Idiomas soportados | Ingles, arabe (arabe estandar moderno y egipcio) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp); el modelo base en BF16 |
+| Longitud de contexto | 1M nativo segun model card del base; cuantizaciones verificadas hasta 512K (texto) y 256K (texto/vision) en M4 16 GB |
+| Tipos de cuantizacion | GGUF personalizados con mezcla de tensor per-tensor: iq2_s, iq3_xxs, iq3_s, q4_k, q5_k, q6_k; las matematicas de dKL usan q8_0/q4_1 o q8_0/q8_0 para KV |
+| Idiomas soportados | Ingles y arabe (MSA y egipcio, segun el autor) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (4 builds en el repo, tamano total del repo: 43,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un VLM denso de aproximadamente 29,6B parámetros con 52 capas de texto, atención agrupada por consultas (32 cabezas de consulta y 2 de clave/valor) y una combinación híbrida de atención de ventana deslizante y atención global sin posición explícita (NoPE) en relación 1:3. El autor declara contexto nativo de 1M tokens y capacidad multimodal mediante un proyector visual independiente (mmproj).
+El modelo base es un VLM denso de 29,6B de parametros con 52 capas de texto y atencion grouped-query (32 cabezas de query y 2 de KV). Incorpora un esquema hibrido de atencion con proporcion 1:3 entre sliding window attention y atencion global sin positional encoding (NoPE), lo que facilita el manejo de contextos muy largos con un coste de memoria contenido. El contexto maximo nativo declarado en la model card es de 1M de tokens.
 
-Sobre el modelo base, el autor del paquete de cuantizaciones no lo ha reentrenado; ha producido cuantizaciones GGUF con `llama-quantize` (build b13681 de llama.cpp) en una sola pasada desde el BF16 activo. Utiliza una matriz de importancia combinada de 285 fragmentos (1,17M tokens) y 6 dominios, declarada sin fuga de conjuntos de evaluación, y mapas de asignación de bits «back-loaded» sobre 418 tensores. La verificación se realizó frente a logits BF16 reales: 30 fragmentos retenidos × 512 = 15.360 tokens de entrada y 7.650 tokens de predicción puntuados en KLD, con pico de memoria medido en NVIDIA A100-SXM4-80GB usando nvidia-smi como referencia. Los detalles de entrenamiento (datos, RLHF, DPO) del modelo base no se detallan en la información disponible.
+El entrenamiento original del modelo no se detalla en la informacion disponible. Lo que si documenta el autor de este repo es el proceso de cuantizacion: partir del modelo BF16 real, construir una matriz de importancia limpia de 285 fragmentos (1,17M de tokens) fusionando la imatrix publica de unsloth/Muse-Glimmer-1.5-30B-GGUF (200 fragmentos) con una calibracion propia de 85 fragmentos en seis dominios y sin fuga del conjunto de evaluacion. Sobre esa matriz se aplican 418 mapas de asignacion back-loaded de tensores y se ejecuta llama-quantize en una sola pasada (llama.cpp b13681). El ajuste se verifica midiendo KLD contra logits BF16 de 30 fragmentos retenidos (15.360 tokens de entrada, 7.650 tokens puntuados) y con 400 tests propios multi-dominio y 428 preguntas de benchmarks publicos acreditados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con modos de esfuerzo de razonamiento (`reasoning_effort` con valores bajo, medio y alto), etiquetas think si la configuración del modelo base las emplea.
-- Generación y depuración de código políglota, con curvas de depuración de bases de código entre archivos de 32K a 512K tokens.
-- Dominio de ciberseguridad e ingeniería inversa, incluyendo auditoría de código y análisis de bajo nivel.
-- Capacidades multimodales: Computer Use con OCR de visión y reconocimiento de interfaz gráfica, mediante proyector visual INT4 o Q8_0.
-- Árabe (árabe estándar moderno y egipcio), evaluado en ArabicMMLU.
-- Uso de herramientas y agentes web multi-turno, con soporte de argumentos de herramienta.
-- Contexto largo hasta 512K tokens verificado en texto, con ventana nativa de 1M según el autor.
-- Decodificación especulativa mediante `--spec-type ngram-mod` (sin consumo de VRAM), recomendada por el autor; los drafters DFlash-2 están desaconsejados en M4 de 16 GB.
+- Generacion de texto y razonamiento multimodal (visión y lenguaje).
+- Programacion poliglota y depuracion de codebases grandes con curvas de contexto 32K-512K.
+- Ciberseguridad e ingenieria inversa (analisis de binarios, ensamblador, audicion de seguridad).
+- Uso de herramientas y function calling; agentes web multi-turno y Computer Use (OCR de pantalla y control de GUI).
+- Comprension de arabe, incluyendo arabe estandar moderno y dialecto egipcio.
+- Soporte de razonamiento ajustable mediante el parametro reasoning_effort (niveles low y medium documentados en la evaluacion).
+- Soporte de decodificacion especulativa ngram-mod (sin RAM adicional) en llama.cpp; los drafters DFlash-2 no se recomiendan para M4 16 GB segun las pruebas del autor.
 
 ## Casos de uso
 
-- Automatización de atención al cliente en árabe e inglés: el modelo gestiona conversaciones multi-turno con hasta 128K o más de contexto, lo que permite incorporar bases de conocimiento extensas en la ventana sin recuperación externa. La licencia Apache 2.0 facilita su uso comercial.
-- Asistente de codificación en equipos Apple Silicon: las builds de 9,85 GiB y 10,95 GiB rinden en HumanEval al 98,17 %, por lo que se puede integrar en IDE locales con llama.cpp en MacBook con M4 de 16 GB, manteniendo suficiente margen para el sistema operativo.
-- Depuración de bases de código extensas: la curva verificada de 32K a 512K tokens permite analizar repositorios completos por archivos cruzados y relacionar cambios en varios ficheros a la vez.
-- Auditoría de seguridad y análisis de binarios: el modelo está optimizado para ciberseguridad e ingeniería inversa, y su modo de razonamiento medio permite tareas de inspección de ensamblador, análisis hexadecimal y consultas SQL.
-- Agentes web y automatización de interfaz gráfica (Computer Use): con el proyector INT4 y la build de 9,85 GiB, se puede ejecutar un agente que lea pantallas mediante OCR y ejecute acciones en GUIs, manteniendo 128K de contexto.
-- Asistente multilingüe en árabe para sector educativo o financiero: el modelo obtiene 82,81 % en ArabicMMLU CS University, lo que lo hace adecuado para consultas de informática en árabe estándar moderno y egipcio.
-- Generación de código en pipelines de integración continua: al soportar tool calling y razonamiento multi-paso, se puede conectar a herramientas de verificación, ejecutar pruebas y revisar errores automáticamente en un servidor con GPU o en un Mac de desarrollo.
+- Asistente de programacion local en MacBook con Apple M4 16 GB: el build de 9,85 GiB permite trabajar con 128K de contexto y vision activa, suficiente para tareas de autocompletado y refactorizacion sobre archivos grandes sin depender de la nube.
+- Depuracion de codebases extensas: el contexto de 256K-512K verificado con el build de 9,5 GiB permite cargar varios archivos interdependientes y localizar errores entre modulos mediante recuperacion en una sola ventana.
+- Analisis de seguridad y ingenieria inversa asistida: con un conjunto de pruebas propio del autor sobre ensamblador, SQL, hexadecimal y auditorias, el modelo puede resumir cadenas de llamadas, clasificar vulnerabilidades y redactar informes preliminares.
+- Agentes web multi-turno con uso de herramientas: el soporte de function calling y la ventana larga facilitan bucles de planificacion-ejecucion con memoria de la sesion completa.
+- Computer Use dentro de un flujo local: el proyector mmproj-INT4 ocupa 1,55 GiB y resuelve tareas de OCR y de coordenadas GUI, con la advertencia de evitar drafters que introducen desplazamiento vertical en las coordenadas.
+- Atencion y traduccion en arabe: el modelo soporta arabe estandar moderno y tambien dialecto egipcio, util para aplicaciones de atencion al cliente regional o transcripcion normalizada.
+- Razonamiento matematico de grado escolar y de competicion basica: el resultado de 99/100 en GSM8K con el build de 11 GiB indica que es apto para tutoria y generacion de problemas razonados.
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales medidos por el autor en NVIDIA A100-SXM4-80GB con llama.cpp b13681, muestreo `temperature=1.0, top_p=0.95, top_k=64` y `reasoning_effort="low"`:
+Evaluacion del autor sobre NVIDIA A100-SXM4-80GB con llama.cpp b13681, sampling oficial (temperature=1.0, top_p=0.95, top_k=64), reasoning_effort=low, KV q8_0/q4_1 y -np 8 -c 65536:
 
-| Modelo | Tamano (GiB) | Overall (428) | HumanEval (164) | GSM8K (100) | MMLU-Sec (100) | ArabicMMLU (64) | Tokens truncados | tok/s agregados |
+| Build | tamano (GiB) | Overall (428) | HumanEval (164) | GSM8K (100) | MMLU-Sec (100) | ArabicMMLU-CS (64) | Trunc | tok/s |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Custom 11,00 GiB-dKL | 10,953 | 400/428 (93,46 %) | 161/164 (98,17 %) | 99/100 (99,00 %) | 87/100 (87,00 %) | 53/64 (82,81 %) | 1 | 164,5 |
-| Custom 9,85 GiB-dKL | 9,849 | 398/428 (92,99 %) | 161/164 (98,17 %) | 98/100 (98,00 %) | 86/100 (86,00 %) | 53/64 (82,81 %) | 3 | 152,4 |
-| Stock IQ3_XXS (llama.cpp) | 10,377 | 394/428 (92,06 %) | 159/164 (96,95 %) | 98/100 (98,00 %) | 88/100 (88,00 %) | 49/64 (76,56 %) | 3 | 149,6 |
+| Custom 9,85 GiB-dKL | 9,849 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El autor también midió la divergencia KL frente a BF16 real (30 fragmentos × 512 = 15.360 tokens de entrada y 7.650 tokens puntuados; perplejidad BF16 de referencia 14,4280 ± 0,5652). La tabla de KLD no está completa en la información disponible. Los resultados oficiales de MMLU completo y otros benchmarks generalistas no se han publicado en la información disponible.
+La informacion compartida se interrumpe tras la fila del build de 9,85 GiB, por lo que no se dispone de los resultados completos de los builds de 10,2 GiB y 9,5 GiB. Tampoco se publican por separado los resultados de la suite propia de 400 tests mas alla de la declaracion de 0 desbordamientos de contexto y 0 bucles de repeticion, ni las curvas numericas 32K-512K.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia (medida en A100, espejo aproximado de la memoria unificada de M4): 11,45 a 12,94 GiB según la build y el contexto; pico de 12,21 GiB con 128K en texto para la build de 10,95 GiB; hasta 14,19 GiB con 512K en la build de 9,50 GiB.
-- Apple M4 de 16 GB: todas las builds están diseñadas para esta plataforma, con `wired_limit_mb` recomendados de 12.800 a 14.336 MB según la combinación de contexto y visión.
-- GPU recomendadas para evaluación y despliegue: NVIDIA A100-SXM4-80GB con CUDA (usada por el autor para medir y validar), H100, o cualquier GPU con ≥ 16 GB de VRAM para las builds más pequeñas.
-- En equipos de consumo: las builds caben en Mac con M4 de 16 GB; en GPU de consumo (por ejemplo RTX 4090 de 24 GB) es plausible cargarlas con holgura, aunque no se han publicado medidas directas.
-- Opciones de despliegue: llama.cpp (build b13681), con los ficheros GGUF y el proyector visual `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` o `mmproj-Q8_0`. Ollama, vLLM y TGI no están confirmados para esta build en la información disponible.
-- Latencia y throughput: 152–165 tokens/s agregados con `-np 8 -c 65536` en A100, según la build; no hay medidas publicadas en Apple M4.
-- No se recomienda usar drafters DFlash-2 en M4 de 16 GB por el sobrecoste de ~2,07 GiB, la deriva en coordenadas Y de la interfaz gráfica y un problema abierto de corrupción de argumentos de herramienta en llama.cpp (Issue #35393). Se recomienda la decodificación especulativa sin RAM `--spec-type ngram-mod`.
+- Los cuatro builds estan orientados a Apple M4 con 16 GB de memoria unificada. Tamano de los archivos en disco: 10,953 GiB, 9,849 GiB, 10,191 GiB y 9,496 GiB.
+- VRAM pico medida con nvidia-smi en A100-SXM4-80GB: 12,21 GiB (build 11 GiB a 128K, solo texto), 12,94 GiB (build 9,85 GiB + mmproj-INT4 a 128K con vision), 11,45 GiB (build 10,2 GiB a 128K texto) y 12,59 GiB (build 9,5 GiB a 128K con vision).
+- Contexto verificado al 100 % de aprobados: 256K (solo texto) con el build 11 GiB y el 10,2 GiB; 128K con vision para el 9,85 GiB; 256K+vision y 512K texto con el 9,5 GiB.
+- Configuracion de wired_limit_mb recomendada por el autor: 13312-14336 MiB segun contexto y vision.
+- Cabe en consumer GPU de 16 GB de memoria unificada (Apple Silicon) y en tarjetas con 16 GB o mas de VRAM; en GPU dedicada de 24 GB (RTX 3090/4090) hay margen amplio para 128K.
+- Despliegue: llama.cpp b13681 (proveedor principal), con soporte de mmproj-INT4 para vision. Ollama y vLLM compatibles con GGUF no estan documentados en la informacion disponible.
+- Rendimiento medido en A100: 164,5 tokens/s agregados con -np 8 en el build de 11 GiB. La model card recomienda reducir UBATCH de 1024 a 512 cuando el contexto supera 128K, lo que ahorra 350-600 MiB de memoria Metal del kernel KQ_mask.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Muse-Glimmer-1.5-30B M4 (esta build) | Muse-Glimmer-1.5-30B-BF16 (base) | Stock IQ3_XXS GGUF (llama.cpp) |
-|---|---|---|---|
-| Parametros | ~29,6B (metadatos 27,85B) | ~29,6B | ~29,6B |
-| Contexto | 1M nativo; 512K verificado | 1M nativo | 1M nativo |
-| Tamano en disco | 9,5–10,95 GiB | ~60 GiB (BF16) | 10,377 GiB |
-| Overall (428) | 93,46 % | No medido (referencia) | 92,06 % |
-| HumanEval | 98,17 % | No medido | 96,95 % |
-| ArabicMMLU | 82,81 % | No medido | 76,56 % |
-| Licencia | Apache 2.0 | Apache 2.0 (heredada) | Apache 2.0 (heredada) |
-| Enfoque | Apple M4 16 GB, dKL back-loaded | Precisión completa | Cuantización estándar |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---:|---|---|---|
+| Muse-Glimmer-1.5-30B-Unbound (BF16, nokeepai) | 29,6B | 1M segun base | Apache-2.0 (heredada) | Hugging Face |
+| Muse-Glimmer-1.5-30B-GGUF (unsloth) | 29,6B | 1M segun base | Apache-2.0 | Hugging Face, imatrix de 200 fragmentos |
+| Este repo (l1911l1, cuantizaciones M4) | 29,6B | 1M nativo; 512K verificado | Apache-2.0 | Hugging Face, 1990 descargas |
+| Alternativas de misma talla (p. ej. familias VLM de 27-32B) | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de comparativas con otros modelos de tamaño similar (por ejemplo, otros VLM de 30B) en la información proporcionada; la única comparación disponible es frente a las variantes del mismo modelo base.
+No se dispone de datos publicos que permitan comparar el modelo con familias VLM de talla equivalente fuera del linaje Muse-Glimmer.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks están medidos en A100 con llama.cpp b13681; los valores en Apple M4 pueden diferir en latencia y throughput, y deben validarse localmente.
-- El paquete es una cuantización de terceros del modelo base, no un modelo entrenado desde cero; la fidelidad de la cuantización se limita a la divergencia KL verificada (ficheros KLD completos no disponibles en la información).
-- La capacidad de contexto nativa de 1M declarada por el autor no está verificada al máximo en este paquete; el máximo verificado en texto es 512K.
-- Los benchmarks oficiales miden con `reasoning_effort="low"`, lo que puede implicar un menor rendimiento con otros modos de razonamiento.
-- Riesgo de alucinación no evaluado específicamente; el autor no reporta datos sobre sesgos sociodemográficos.
-- El modo de visión está evaluado con el proyector INT4 (46/50 frente a 44/50 de Q8_0), lo que supone una calidad algo menor que el proyector en mayor precisión.
-- La build más pequeña (9,5 GiB) sacrifica un poco de calidad para dar margen a macOS; las tareas críticas de código o árabe pueden preferir las builds de 9,85 o 10,95 GiB.
-- El problema abierto de llama.cpp (Issue #35393) sobre corrupción de argumentos de herramienta con drafters DFlash-2 obliga a usar `--spec-type ngram-mod` en M4 de 16 GB.
-- La licencia Apache 2.0 permite uso comercial del paquete, pero el modelo base puede tener restricciones adicionales que deben verificarse en `nokeepai/Muse-Glimmer-1.5-30B-Unbound`.
-- La ficha del repositorio indica 0 descargas y 0 likes en el momento de los datos, por lo que la comunidad de validación externa es aún pequeña.
+- El aviso del propio autor: no emplear drafters DFlash-2 en M4 16 GB por sobrecoste de 2,07 GiB de VRAM, deriva de coordenadas Y en GUI y un bug reportado en llama.cpp (issue #35393) que corrompe argumentos de llamadas de herramienta.
+- Los cuatro GGUFs reportan general.file_type=23 (IQ3_XXS) en visores y banners por como se aplico la asignacion por tensor; llama.cpp los carga correctamente, pero visores de terceros pueden clasificarlos mal.
+- El rango de evaluacion de los benchmarks se limita a 428 preguntas y a las muestras de los cuatro conjuntos citados; no sustituye a una evaluacion completa del modelo.
+- La model card no cuantifica sesgos ni tasa de alucinacion; se debe asumir riesgo estandar de un VLM de 30B y validar en tareas sensibles.
+- El soporte multilingue documentado se limita a ingles y arabe; no hay evidencia de rendimiento en castellano.
+- La licencia Apache-2.0 cubre los artefactos publicados en este repo, pero conviene verificar la licencia del modelo upstream meta-models/Muse-Glimmer-1.5-30B antes de redistribucion comercial.
+- Los pesos cuantizados degradan la precision respecto al BF16; el autor reporta una KLD validada frente a BF16 en 30 fragmentos, pero no se detalla la magnitud absoluta de la divergencia.
+- La model card cita 128K-512K de contexto en contexto de M4 16 GB, lo que puede ser insuficiente para flujos que requieran el 1M nativo completo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face (esta build): https://huggingface.co/l1911l1/muse-glimmer-1.5-30b-m4-artifacts
-- Modelo base: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound
-- Repositorio del modelo base en GGUF: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound-GGUF
-- Issue de llama.cpp sobre corrupción de argumentos con DFlash-2: https://github.com/ggerganov/llama.cpp/issues/35393 (referenciado en la model card)
-- Herramienta llama.cpp: https://github.com/ggerganov/llama.cpp
+- Repositorio en Hugging Face: https://huggingface.co/l1911l1/muse-glimmer-1.5-30b-m4-artifacts
+- Modelo base cuantizado: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound
+- Modelo original BF16: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Repositorio GGUF upstream (unsloth): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+- Repositorio GGUF del cuantizador: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound-GGUF
+- Issue de llama.cpp mencionado: https://github.com/ggml-org/llama.cpp/issues/35393

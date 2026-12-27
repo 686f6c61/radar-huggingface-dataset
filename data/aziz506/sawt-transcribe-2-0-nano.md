@@ -1,84 +1,105 @@
 # aziz506/sawt-transcribe-2.0-nano
 
 ## Resumen
-Sawt Transcribe 2.0 Nano es un modelo de reconocimiento automático del habla (ASR) de tipo encoder-decoder derivado de CohereLabs/cohere-transcribe-2.0-nano. La variante la publica el autor independiente aziz506 como parte de la suite "Sawt Studio", orientada a transcripción de árabe, con especial atención al dialecto saudí y a la alternancia de código árabe-inglés.
 
-El modelo cuenta con 456.018.823 parámetros (~450 M) y una ventana de contexto larga, en el orden de decenas de segundos de audio. Es relevante porque combina una licencia permisiva Apache 2.0 con soporte para 14 idiomas, detección automática de idioma (`language=None`), marcas de tiempo por palabra a una resolución de 10 ms y capacidad para generar subtítulos en SRT y VTT. Además, se distribuye en dos formatos: safetensors para `transformers` 5.27 o superior y GGUF cuantizado para CPU y equipos de gama media.
+Sawt Transcribe 2.0 Nano es una distribucion lista para uso local del modelo de reconocimiento automatico del habla `CohereLabs/cohere-transcribe-2.0-nano`, publicada por el usuario `aziz506`. Incluye pesos en safetensors (formato original PyTorch) y cuantizaciones GGUF Q4_K_M y Q8_0 para ejecucion sin Python mediante `transcribe.cpp` y la aplicacion de escritorio y Android Sawt Flow. El modelo base tiene 456.018.823 parametros y una arquitectura de la familia `cohere_asr_v2` orientada a transcripcion multilingue con deteccion automatica de idioma en 14 lenguas.
 
-## Especificaciones técnicas
+El interes practico de esta ficha radica en su enfoque en arabe saudita y del Golfo, con soporte de cambio de codigo arabe-ingles sin especificar el idioma de antemano, y en sus cifras de eficiencia en CPU: 6,48x tiempo real con 4 nucleos y 51,7 MB de RAM, y entre 42x y 72x en GPU. Con cuantizacion Q4_K_M el archivo pesa 335 MB, lo que permite ejecucion offline en equipos sin GPU dedicada y en dispositivos Android arm64.
 
-| Parámetro | Valor |
+El repositorio, creado el 24 de diciembre de 2026, acumula 1712 descargas y 0 likes, con un tamano total de 1,8 GB y licencia Apache 2.0. La documentacion del autor incluye mediciones de WER sobre un conjunto de referencia de 270 fragmentos saudies e ingleses.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder de tipo transformer (ASR audiovisual según el modelo base cohere-transcribe 2.0 Nano; configuración detallada no disponible) |
-| Parámetros totales | 456.018.823 (~450 M) |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible en términos de tokens; ventana de audio por chunk definida por el procesador (valor exacto no publicado) |
-| Tipos de cuantización | safetensors en precisión nativa (~0,91 GB), GGUF Q4_K_M (~335 MB), GGUF Q8_0 (~528 MB) |
-| Idiomas soportados | ar, en, fr, de, es, it, pt, nl, pl, el, zh, ja, ko, vi (14 idiomas; árabe y dialecto saudí con alternancia de código) |
+| Arquitectura | cohere_asr_v2 (modelo de reconocimiento automatico del habla de la familia Cohere Transcribe 2.0) |
+| Parametros totales | 456.018.823 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (335 MB) y Q8_0 (528 MB); pesos completos en safetensors |
+| Idiomas soportados | 14: arabe (incluido saudita y del Golfo), ingles, frances, aleman, espanol, italiano, portugues, neerlandes, polaco, japones, coreano, chino, vietnamita y griego |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
+| Libreria | transformers (etiqueta del Hub) |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura del modelo base CohereLabs/cohere-transcribe-2.0-nano, un sistema ASR de tipo encoder-decoder pensado para transcripción multilingüe. Sawt Transcribe 2.0 Nano no modifica la arquitectura: redistribuye los pesos en dos formatos (safetensors para PyTorch y GGUF convertidos desde handy-computer/transcribe.cpp, manteniendo los marcadores temporales de 10 ms).
 
-Entre las innovaciones destacables documentadas por el autor están la selección automática de idioma (14 lenguas), dos modos de transcripción ("clean" y "verbatim") y marcas temporales por palabra a 10 ms, necesarias para exportar subtítulos SRT y VTT. La información sobre datos de entrenamiento, número de tokens, composición del dataset y si se aplicó RLHF o DPO no está disponible en la documentación publicada; proviene, en su caso, del modelo base de Cohere Labs y no del repositorio de aziz506.
+La model card identifica el modelo base como `CohereLabs/cohere-transcribe-2.0-nano`, dentro de la arquitectura `cohere_asr_v2`, con 456 millones de parametros. El autor no publica detalles sobre el tipo concreto de codificador o decodificador, la composicion del dataset de entrenamiento, el numero de horas de audio utilizadas ni si se aplicaron etapas de ajuste por refuerzo o preferencias. La informacion disponible se limita a la etiqueta de arquitectura, el recuento de parametros y la lista de idiomas.
+
+El elemento tecnico distintivo que si documenta el autor es la deteccion automatica de idioma en modo `Auto`, que permite transcribir audio con mezcla de arabe y ingles sin configurar el idioma de forma manual, junto con marcas temporales por palabra con precision declarada de 10 ms, aptas para generar subtitulos SRT y VTT. El empaquetado GGUF procede del motor `transcribe.cpp` de handy-computer, lo que habilita inferencia sin dependencias de Python.
 
 ## Capacidades
-- Transcripción automática del habla en 14 idiomas: etc, árabe, inglés, francés, alemán, español, italiano, portugués, neerlandés, polaco, griego, chino, japonés, coreano y vietnamita.
-- Detección automática de idioma (`language=None`), útil en audios mezclados o sin pre-etiquetado.
-- Soporte específico para árabe con dialecto saudí y alternancia de código árabe-inglés.
-- Marcas temporales por palabra a 10 ms y exportación directa a SRT y VTT para subtitulado.
-- Dos modos de transcripción: modo "clean" (texto limpio, sin disfluencias) y modo "verbatim" (transcripción literal, incluyendo muletillas).
-- Inferencia por chunks con seguimiento del índice `audio_chunk_index` para audio largo.
-- Compatible con la API OpenAI Whisper API Server de Sawt Studio.
-- No se mencionan en la documentación capacidades de razonamiento, generación de texto, código o visión fuera del ámbito ASR.
+
+- Transcripcion de voz a texto en 14 idiomas con deteccion automatica de idioma y modo `Auto`.
+- Reconocimiento especifico de arabe saudita y dialectos del Golfo, con cambio de codigo arabe-ingles dentro de una misma locucion.
+- Marcas temporales por palabra con precision declarada de 10 ms, orientadas a subtitulado SRT y VTT y a sincronizacion interactiva.
+- Funcionamiento completamente offline tanto con pesos safetensors como con GGUF.
+- Ejecucion en CPU sin GPU, con medicion de 6,48x tiempo real en 4 nucleos y 51,7 MB de RAM.
+- Ejecucion acelerada en GPU con rango declarado de 42x a 72x tiempo real.
+- Integracion en aplicacion de dictado por voz tipo Wispr Flow (Sawt Flow) en Windows, macOS, Linux y Android arm64.
+- Soporte de atajos de escritorio (`Ctrl + Win`) y de boton flotante en Android con acciones de deshacer y copiar.
 
 ## Casos de uso
-- Subtitulado automático de vídeos en árabe y dialecto saudí: el modelo produce marcas de tiempo por palabra a 10 ms y exporta SRT/VTT directamente, evitando post-procesar timestamps.
-- Transmisión de audio en producción: la API compatible con Whisper puede desplegarse detrás de clientes existentes que envían audio y reciben texto.
-- Atención al cliente en árabe saudí con mezcla de inglés: la detección automática de idioma y el soporte de code-switching permiten transcribir llamadas reales sin forzar una única lengua.
-- Documentación de reuniones y reuniones técnicas multilingües: el modo verbatim conserva muletillas y cambios de hablante cuando se combina con diarización externa; el modo clean produce texto listo para actas.
-- Transcripción en equipos de gama media o sin GPU: la versión GGUF Q4_K_M (~335 MB) corre en CPU con llama.cpp o en Mac y Windows de gama media, adecuada para aplicaciones de escritorio.
-- Procesamiento de archivos de audio largos: la inferencia por chunks y el índice `audio_chunk_index` permiten procesar horas de audio sin cargar todo el audio a la vez.
-- Investigación y desarrollo local: la licencia Apache 2.0 permite adaptaciones y ajustes finos sobre este modelo para tareas de ASR específicas.
+
+- Subtitulado de contenido audiovisual saudita: el modelo genera marcas temporales por palabra de 10 ms, lo que permite producir archivos SRT y VTT sincronizados sin postprocesado manual de alineacion.
+- Dictado por voz en escritorio y movil: mediante Sawt Flow el usuario transcribe directamente en cualquier aplicacion activa con `Ctrl + Win` o el boton flotante, con opcion de deshacer y copiar, util para redaccion de correos y mensajes en entornos sin conexion.
+- Transcripcion de reuniones y podcasts con mezcla arabe-ingles: el modo `Auto` evita fijar el idioma cuando los hablantes alternan entre arabe saudita e ingles; el autor reporta 34,50 % de WER en un conjunto de podcast saudita con cambio de codigo.
+- Atencion al cliente en centros de llamadas del Golfo: el modelo procesa audio en arabe dialectal sin GPU dedicada y con 51,7 MB de RAM en CPU, lo que reduce el coste de infraestructura frente a alternativas que requieren aceleracion grafica.
+- Despliegue en dispositivos Android offline: el APK arm64 integra el GGUF Q4_K_M de 335 MB, permitiendo dictado y transcripcion en campo, en vehiculos o en zonas con conectividad limitada.
+- Pipelines de transcripcion por lotes en servidores sin GPU: con Q4_K_M y 6,48x tiempo real en 4 nucleos, un servidor modesto puede procesar horas de audio en minutos mediante `transcribe.cpp` o el backend de transformers.
+- Transcripcion de reuniones multilingues corporativas: al cubrir 14 idiomas, incluidos frances, aleman, japones, coreano y chino, un mismo modelo sirve para actas de reuniones mixtas sin cambiar de pipeline.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+El autor publica dos mediciones de WER sobre un conjunto de referencia de 270 fragmentos saudies e ingleses, y cifras de velocidad de inferencia.
+
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| WER en podcast saudita con cambio de codigo | 34,50 % | Modo `Auto`, 270 fragmentos saudies e ingleses |
+| WER en ingles limpio | 3,69 % | Modo `Auto` |
+| Velocidad en CPU | 6,48x tiempo real | 4 nucleos, 51,7 MB de RAM |
+| Velocidad en GPU | 42x a 72x tiempo real | GPU no especificada |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que por otra parte no aplican directamente a un modelo de ASR. Tampoco se ofrecen comparaciones con Whisper u otros sistemas en condiciones identicas.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: entorno a 1 GB en safetensors en FP16 (pesos de ~0,91 GB más overhead de activación y KV cache), y menos de 500 MB en GGUF Q4_K_M.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; se mencionan A100, H100 y RTX 4090 como opciones sobredimensionadas, pero también funciona en portátiles con GPU de gama media.
-- Cabe en GPU de consumo: sí; en concretamente RTX 4060, RTX 3060, RTX 3090/4090 y GPUs integradas en Apple Silicon.
-- También es ejecutable en CPU pura con GGUF Q4_K_M o Q8_0.
-- Opciones de despliegue: `transformers >= 5.27.0`, `llama.cpp` (`llama serve -hf ggml-org/cohere-transcribe-2.0-nano-GGUF`), Sawt Studio (UI y CLI con lanzadores para Windows, macOS y Linux), servidor compatible con OpenAI Whisper API.
-- Latencia y throughput: no se han publicado valores concretos en la información disponible.
+
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion. Para orientacion, el GGUF Q4_K_M ocupa 335 MB y el Q8_0 528 MB en disco, y los pesos safetensors completos suman 1,8 GB en el repositorio.
+- GPU recomendadas: no se especifica modelo; el autor solo indica un rango de 42x a 72x tiempo real en GPU sin detallar la tarjeta empleada.
+- Ejecucion en CPU: confirmada como opcion principal; 6,48x tiempo real con 4 nucleos y 51,7 MB de RAM.
+- Cabe en GPU de consumo: si, dado el tamano de 456 millones de parametros y los archivos GGUF de 335 y 528 MB, aunque no se citan tarjetas concretas como RTX 4090 ni similares.
+- Opciones de despliegue: `transcribe.cpp`, aplicacion Sawt Flow (Windows, macOS, Linux y Android arm64) y la libreria transformers con pesos safetensors; se desconoce soporte para vLLM, TGI, Ollama o llama.cpp.
+- Latencia y throughput: 6,48x tiempo real en CPU de 4 nucleos; 42x a 72x en GPU; marcas temporales por palabra de 10 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sawt Transcribe 2.0 Nano | ~456 M | No disponible | 14 (con árabe/dialecto saudí) | Apache 2.0 | safetensors, GGUF |
-| CohereLabs/cohere-transcribe-2.0-nano (base) | ~456 M | No disponible | 14 | Apache 2.0 | safetensors |
-| Whisper large-v3 (alternativa citada) | ~1,55 B | 30 s por chunk | 99 | MIT | safetensors, GGUF, etc. |
-| Whisper medium | ~769 M | 30 s por chunk | 99 | MIT | safetensors, GGUF, etc. |
+| Sawt Transcribe 2.0 Nano | 456 M | no disponible | WER 3,69 % en ingles Auto; 34,50 % en podcast saudita con cambio de codigo | Apache 2.0 | safetensors y GGUF en Hugging Face |
+| CohereLabs/cohere-transcribe-2.0-nano | 456 M | no disponible | no disponible en la informacion | Apache 2.0 | Hugging Face |
+| Whisper (familia de OpenAI) | no disponible en la informacion | no disponible | no disponible en la informacion | no disponible | citado solo como alternativa en las etiquetas del repositorio |
+| Wispr Flow | no es un modelo publico comparable | no disponible | no disponible | no disponible | citado como alternativa comercial en las etiquetas |
 
-Nota: los parámetros de Whisper large-v3 y medium son de referencia; no se dispone de resultados de benchmarks que permitan comparar calidad de transcripción en la información proporcionada. La ventaja diferencial de Sawt Transcribe 2.0 Nano es el enfoque en árabe saudí con alternancia de código y la disponibilidad de GGUF cuantizado con marcas temporales de 10 ms.
+La comparativa con Whisper y Wispr Flow se apoya unicamente en las etiquetas `whisper-alternative` y `wispr-flow-alternative` del repositorio; no se dispone de datos propios de esos sistemas para una comparacion cuantitativa. El repositorio base `CohereLabs/cohere-transcribe-2.0-nano` comparte pesos y licencia con esta distribucion, que anade cuantizaciones GGUF y aplicacion cliente.
 
 ## Limitaciones y advertencias
-- No hay benchmarks publicados; la calidad de transcripción en la mayoría de los 14 idiomas no se puede verificar con datos objetivos.
-- La ventana de contexto en términos de audio no está documentada; audios largos deben trocearse en chunks con `audio_chunk_index`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha; es una publicación reciente con adopción aún no demostrada en producción.
-- Depende de `transformers >= 5.27.0`, lo que puede excluir entornos con versiones anteriores.
-- La licencia Apache 2.0 permite uso comercial, pero el autor original de los pesos es Cohere Labs; conviene citar atribución a ambos: Cohere Labs y aziz506 como distribuidor.
-- La transcripción de dialectos árabes distintos del saudí no está avalada explícitamente; el soporte declarado es árabe general y saudí.
-- Riesgo de alucinación habitual en modelos ASR en segmentos con ruido, música o silencios largos; no se han publicado análisis específicos.
-- La cuantización GGUF Q4_K_M puede degradar la precisión en audio ruidoso o en idiomas con poca representación en el modelo base.
+
+- Los benchmarks publicados son mediciones propias del autor sobre 270 fragmentos y no han sido replicados ni verificados de forma independiente.
+- El WER del 34,50 % en podcast saudita con cambio de codigo indica una precision notablemente inferior a la del ingles limpio (3,69 %); conviene validar el modelo en el dominio concreto antes de usarlo en produccion.
+- No se documenta longitud de contexto, tipo de arquitectura detallada, datos de entrenamiento ni sesgos conocidos.
+- No se dispone de informacion sobre la robustez frente a acentos, ruido ambiental, audio telefónico de baja calidad o superposicion de hablantes.
+- El modelo no realiza identificacion de hablantes ni diarizacion segun la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la distribucion no ofrece garantias ni soporte.
+- Las cifras de velocidad en GPU (42x a 72x) no especifican hardware, por lo que no son directamente extrapolables.
+- El soporte Android esta limitado a arm64 segun el nombre del paquete indicado (`SawtFlow-android-arm64.apk`).
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/aziz506/sawt-transcribe-2.0-nano
-- Repositorio GitHub de Sawt Studio: https://github.com/aziz-506/sawt-studio
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/aziz506/sawt-studio
+
+- Modelo en Hugging Face: https://huggingface.co/aziz506/sawt-transcribe-2.0-nano
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Repositorio transcribe.cpp (conversión GGUF): https://github.com/handy-computer/transcribe.cpp
-- Referencia GGUF de llama.cpp: `ggml-org/cohere-transcribe-2.0-nano-GGUF` (vía `llama serve -hf`)
+- Aplicacion Sawt Flow (descargas): https://github.com/aziz-506/sawt-studio/releases
+- Repositorio de Sawt Studio: https://github.com/aziz-506/sawt-studio
+- Demo interactivo en Spaces: https://huggingface.co/spaces/aziz506/sawt-studio
+- Motor transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
