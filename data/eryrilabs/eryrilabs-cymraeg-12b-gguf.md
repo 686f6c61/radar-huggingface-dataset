@@ -2,108 +2,97 @@
 
 ## Resumen
 
-EryriLabs Cymraeg 12B (GGUF) es la version cuantizada en formato GGUF del modelo EryriLabs-cymraeg-12B, un ajuste fino (fine-tune) en galés (cymraeg) sobre Gemma 4 12B desarrollado por EryriLabs, un proyecto personal de investigación abierta mantenido por Dwain Barnes. El objetivo del modelo es ofrecer generacion de texto conversacional de calidad en galés, un idioma con muy pocos recursos en el ecosistema de modelos abiertos, manteniendo al mismo tiempo competencia en inglés.
+EryriLabs-cymraeg-12B-GGUF es la distribucion cuantizada en formato GGUF (Q8_0) del modelo EryriLabs-cymraeg-12B, un ajuste fino en galés (cymraeg) de Gemma 4 12B desarrollado por EryriLabs, proyecto personal de investigación de Dwain Barnes. El modelo original cuenta con 11.907.350.576 parámetros y esta orientado a generación de texto conversacional en galés e inglés.
 
-Esta publicacion concreta contiene una unica cuantizacion Q8_0 de 12,7 GB, convertida con llama.cpp b12019 y lista para ejecutarse con llama-server o cualquier runtime compatible con GGUF. El modelo completo tiene 11.907.350.576 parametros (aproximadamente 11,9 mil millones) y una ventana de contexto operativa de 16.384 tokens segun el ejemplo de ejecucion de la model card.
+El repositorio GGUF, de 12,7 GB, esta pensado para su ejecución local con llama.cpp y llama-server, e incluye una única cuantización Q8_0 que requiere aproximadamente 14 GB de VRAM con una ventana de contexto de 16.384 tokens. Su relevancia radica en que ofrece un modelo afinado específicamente para galés (un idioma con escasos recursos) ejecutable en hardware de consumo, con resultados medidos en el benchmark propio CymraegBench v0.1: 62,36 global (60,72 en razonamiento y 64,00 en galés práctico).
 
-Su relevancia radica en dos factores: por un lado, demuestra que es viable adaptar modelos base modernos a idiomas minoritarios con resultados medibles (CymraegBench v0.1: 62,36 global, frente a 57,87 de la ronda anterior), y por otro, la licencia CC-BY-NC-4.0 restringe su uso a fines no comerciales, lo que condiciona su adopcion en produccion.
+La licencia es CC-BY-NC-4.0, restringida a uso no comercial, y el autor publica el modelo como trabajo independiente y experimental, sin garantías.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Gemma 4 12B; detalles finos no disponibles) |
+| Arquitectura | Transformer derivada de Gemma 4 12B (familia del modelo base); detalles específicos no disponibles |
 | Parametros totales | 11.907.350.576 (~11,9 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16.384 tokens (segun ejemplo de llama-server con `-c 16384`) |
-| Tipos de cuantizacion | Q8_0 (unica publicada en este repo) |
+| Parametros activos | No aplica (no es un modelo MoE según la información disponible) |
+| Longitud de contexto | 16.384 tokens recomendados en el comando de ejemplo (`-c 16384`); contexto máximo nativo de Gemma 4 12B no disponible |
+| Tipos de cuantizacion | Q8_0 (única variante publicada) |
 | Idiomas soportados | Galés (cy) e inglés (en) |
-| Licencia | CC-BY-NC-4.0 (solo uso no comercial) |
-| Formato de pesos | GGUF |
-| Tamano del repo | 12,7 GB |
-| Modelo base | EryriLabs/EryriLabs-cymraeg-12B (fine-tune de Gemma 4 12B) |
-| Runtime recomendado | llama.cpp (llama-server, b12019 o superior) |
-| Fecha de creacion | 2026-11-19 |
-| Ultima actualizacion | 2026-12-20 |
-| Descargas | 332 |
+| Licencia | CC-BY-NC-4.0 (uso no comercial) |
+| Formato de pesos | GGUF (convertido con llama.cpp b12019) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 4 12B, un transformer decoder-only de aproximadamente 11,9 mil millones de parametros. La model card de este repositorio GGUF no detalla la arquitectura interna (atencion, normalizacion, activaciones) ni innovaciones especificas de Gemma 4, y remite al repositorio principal del modelo base para esa informacion.
+El modelo es un ajuste fino en galés de Gemma 4 12B, es decir, mantiene la arquitectura transformer del modelo base Gemma 4 de aproximadamente 11,9 mil millones de parámetros. Esta versión publicada no contiene cambios de arquitectura: es una conversión de los pesos del modelo `EryriLabs/EryriLabs-cymraeg-12B` a formato GGUF Q8_0 realizada con llama.cpp b12019, lista para inferencia con llama-server.
 
-Respecto al entrenamiento, la model card indica que el modelo es un fine-tune en galés de Gemma 4 12B y que los datos de entrenamiento, resultados y debilidades conocidas se documentan en el repositorio principal (`EryriLabs/EryriLabs-cymraeg-12B`). No se proporcionan en esta ficha el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La unica informacion cuantitativa de entrenamiento indirecta es la comparacion de evaluacion: CymraegBench v0.1 paso de 57,87 en la ronda anterior a 62,36 en esta.
-
-La innovacion practica de esta publicacion es la conversion a GGUF Q8_0 con llama.cpp b12019, que permite ejecutar el modelo en CPU/GPU con llama-server usando plantilla Jinja (`--jinja`) y desactivando el modo razonamiento (`--reasoning off`).
+La model card de este repositorio GGUF no incluye detalles del proceso de entrenamiento (composición del dataset, número de tokens, uso de RLHF/DPO u otras técnicas). El autor remite explícitamente a la model card del repositorio principal `EryriLabs/EryriLabs-cymraeg-12B` para consultar los datos de entrenamiento, resultados y debilidades conocidas. La tag `gemma4` indica la familia base, y las etiquetas `cy` y `en` confirman el enfoque bilingüe galés-inglés.
 
 ## Capacidades
 
-- Generacion de texto conversacional en galés e inglés.
-- Razonamiento y respuesta a instrucciones (el ejemplo de ejecucion desactiva el modo razonamiento con `--reasoning off`, lo que implica que el modelo base soporta etiquetas think).
-- Capacidad de conversacion multi-turno (tag `conversational`).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de codigo, matematicas, vision, audio, tool calling ni agentes en la informacion disponible.
-- Capacidades multilingues limitadas a los dos idiomas declarados: galés e inglés.
+- Generación de texto conversacional en galés e inglés (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y respuesta a preguntas, evaluado en el benchmark propio CymraegBench v0.1 (puntuación de razonamiento 60,72).
+- Galés práctico (uso cotidiano del idioma), con puntuación de 64,00 en CymraegBench v0.1.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- Ejecución local con llama.cpp / llama-server, con soporte de plantillas de chat (`--jinja`) y control del modo de razonamiento (`--reasoning off`).
+- Capacidad de tool calling / function calling: no disponible (no se menciona en la información proporcionada).
+- Capacidades multimodales (visión, audio): no disponible (no se mencionan).
+- Modo de pensamiento ("thinking"): el comando de ejemplo incluye un indicador de razonamiento que se desactiva mediante un flag; no se documentan más detalles.
 
 ## Casos de uso
 
-- Generacion de texto en galés para medios y contenido editorial: el modelo puede redactar articulos, resumenes y textos divulgativos en cymraeg, aprovechando que es un fine-tune especifico sobre un modelo base de 12B con contexto de 16K tokens.
-- Asistentes conversacionales en galés para administracion publica o educacion: con 16.384 tokens de contexto puede mantener conversaciones multi-turno con historial extenso, aunque su uso quedaria restringido a entornos no comerciales por la licencia.
-- Traduccion y adaptacion ingles-galés: al soportar ambos idiomas, puede emplearse para reescribir o adaptar contenidos entre inglés y galés en flujos internos de investigacion.
-- Investigacion linguistica y evaluacion de modelos en lenguas minoritarias: sirve como referencia reproducible para medir CymraegBench u otras metricas en galés, dado que la model card publica los numeros exactos de la evaluacion local.
-- Prototipado local en estaciones de trabajo: al estar en GGUF Q8_0, puede ejecutarse con llama-server en una unica GPU de ~14 GB de VRAM, lo que facilita experimentacion sin infraestructura de servidor.
-- Educacion y aprendizaje del idioma: puede generar ejercicios, explicaciones y dialogos en galés para materiales didacticos no comerciales.
-- Evaluacion comparativa de cuantizaciones: al ser una cuantizacion Q8_0 concreta, permite estudiar el impacto de la cuantizacion en tareas en galés frente al modelo base en precision completa.
+- Generación de contenido en galés: redacción de textos, resúmenes o borradores en cymraeg con calidad superior a modelos genéricos, aprovechando el ajuste fino específico del modelo en este idioma.
+- Atención al público bilingüe galés-inglés: conversaciones multi-turno en gales con conmutación a inglés gracias a su naturaleza bilingüe y a una ventana de 16.384 tokens que permite mantener contexto de conversación extenso.
+- Investigación lingüística sobre idiomas de bajos recursos: evaluación de modelos afinados para galés, comparación con modelos base y análisis de rendimiento en tareas controladas mediante CymraegBench v0.1.
+- Educación y materiales en cymraeg: asistencia en la creación de ejercicios, explicaciones y material didáctico en galés para entornos no comerciales (colegios, proyectos de preservación lingüística), cumpliendo la licencia CC-BY-NC-4.0.
+- Desarrollo de prototipos locales sin conexión: uso de llama-server en una estación de trabajo con GPU de gama alta para pruebas de concepto privadas en galés, sin depender de APIs externas.
+- Traducción asistida galés-inglés en flujos documentales: integración en pipelines locales de procesamiento de texto donde se requiera privacidad de datos y ejecución on-premise, con revisión humana posterior.
+- Chatbot experimental para comunidades galoparlantes: despliegue en foros o proyectos comunitarios no comerciales que necesiten asistencia conversacional en galés.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados de CymraegBench v0.1 medidos sobre el archivo Q8_0 en una ejecucion local:
+Los únicos datos disponibles provienen del benchmark propio del autor, CymraegBench v0.1, medidos sobre el archivo Q8_0:
 
-| Metrica | Valor |
-|---|---|
-| CymraegBench v0.1 (global) | 62,36 |
-| Razonamiento | 60,72 |
-| Galés practico | 64,00 |
-| Ronda anterior (mismo setup) | 57,87 |
+| Benchmark | Puntuacion | Notas |
+|---|---|---|
+| CymraegBench v0.1 (global) | 62,36 | Ejecución local sobre Q8_0 |
+| CymraegBench v0.1 (razonamiento) | 60,72 | Ejecución local sobre Q8_0 |
+| CymraegBench v0.1 (galés práctico) | 64,00 | Ejecución local sobre Q8_0 |
+| CymraegBench v0.1 (ronda anterior, mismo setup) | 57,87 | Referencia comparativa citada por el autor |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 14 GB con contexto de 16.384 tokens en Q8_0, segun la model card.
-- GPU recomendadas: no se especifican modelos concretos; por el requisito de ~14 GB de VRAM, encajan GPUs con 16 GB o mas (por ejemplo, RTX 4080/4090, A100, H100).
-- Cabe en GPU de consumo: si, en GPUs consumer con al menos 16 GB de VRAM (RTX 4080, RTX 4090, RTX 5080/5090 segun disponibilidad). No cabe holgadamente en GPUs de 8-12 GB en Q8_0.
-- Opciones de despliegue: llama.cpp (llama-server, b12019 o superior) es el runtime documentado; al ser GGUF, tambien es compatible con otros frontends basados en llama.cpp como Ollama o LM Studio, aunque no se mencionan explicitamente en la model card.
-- Latencia y throughput estimados: no disponibles. La model card no reporta tokens por segundo ni latencia.
-
-Comando de referencia de la model card:
-
-```
-llama-server -m EryriLabs-cymraeg-12B-Q8_0.gguf --jinja --reasoning off -c 16384 -ngl 99
-```
+- VRAM estimada: aproximadamente 14 GB para la cuantización Q8_0 con contexto de 16.384 tokens (dato del autor).
+- GPU recomendadas: el comando de ejemplo usa `-ngl 99` (todas las capas en GPU); el autor no especifica modelos concretos de GPU.
+- GPU de consumo: con ~14 GB de VRAM, caben en tarjetas de 16 GB o más (por ejemplo RTX 4080/4090, RTX 5080 o similares); en GPUs de 12 GB o menos no entra la Q8_0 completa y habría que descargar capas a CPU o recurrir a cuantizaciones menores no publicadas en este repositorio.
+- Opciones de despliegue: llama.cpp / llama-server (documentado por el autor con `--jinja --reasoning off -c 16384 -ngl 99`); otras herramientas compatibles con GGUF (Ollama, text-generation-inference con backend GGUF) no están mencionadas explícitamente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes en la informacion proporcionada para construir una comparativa rigurosa con modelos alternativos de la misma categoria (fine-tunes en lenguas minoritarias o modelos de ~12B en GGUF). Los unicos datos comparables son internos al propio proyecto:
+| Modelo | Parametros | Contexto | Resultados | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EryriLabs-cymraeg-12B-GGUF (Q8_0) | ~11,9 B | 16.384 recomendados | CymraegBench v0.1: 62,36 global | CC-BY-NC-4.0 | Hugging Face GGUF |
+| EryriLabs-cymraeg-12B (pesos completos) | ~11,9 B | No disponible | No disponible en esta informacion | CC-BY-NC-4.0 (según modelo base) | Hugging Face safetensors (según repositorio principal) |
+| Gemma 4 12B (modelo base) | No disponible en la informacion | No disponible | No disponible en la informacion | Licencia del modelo base (no disponible en esta informacion) | Hugging Face |
 
-| Modelo | Parametros | Contexto | CymraegBench v0.1 | Licencia |
-|---|---|---|---|---|
-| EryriLabs-cymraeg-12B-GGUF (Q8_0) | ~11,9 B | 16.384 | 62,36 | CC-BY-NC-4.0 |
-| Ronda anterior del proyecto | no disponible | no disponible | 57,87 | no disponible |
-| Gemma 4 12B (base) | ~12 B | no disponible | no disponible | no disponible en esta ficha |
+La información proporcionada no incluye otros modelos galés de comparación directa; los datos de Gemma 4 12B y de los pesos completos de EryriLabs-cymraeg-12B no figuran en el material disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia CC-BY-NC-4.0: uso estrictamente no comercial. Cualquier despliegue en producto o servicio comercial queda prohibido por la licencia.
-- Proyecto hobby e investigacion independiente: la model card declara explicitamente que se ofrece "AS IS", sin garantias de ningun tipo, y que el autor no asume responsabilidad por fallos, inestabilidad, perdida de datos o danos derivados del uso.
-- Riesgo de alucinacion: la model card advierte que los modelos de lenguaje pueden generar salidas inexactas, incompletas o sesgadas, y que nada de lo generado constituye asesoramiento legal, medico, financiero o de seguridad.
-- Cobertura linguistica limitada: solo galés e inglés; no se garantiza calidad en otros idiomas.
-- Contexto limitado a 16.384 tokens en el ejemplo documentado; no se indica si el modelo base soporta ventanas mayores.
-- Unica cuantizacion disponible: Q8_0, lo que implica ~14 GB de VRAM; no hay versiones Q4 o Q5 en este repositorio para GPUs mas modestas.
-- Sin datos publicados sobre sesgos especificos, rendimiento en codigo, matematicas o tool calling.
-- Al ser un fine-tune sobre Gemma 4 12B, el uso debe respetar tambien la licencia del modelo base original, segun indica la propia model card.
+- Licencia CC-BY-NC-4.0: uso exclusivamente no comercial; cualquier despliegue comercial requiere permisos adicionales no documentados en esta información.
+- Riesgo de alucinación: el autor advierte explícitamente que los modelos de lenguaje pueden generar contenido inexacto, incompleto o sesgado; no debe usarse para decisiones de alto riesgo ni como asesoramiento legal, médico o financiero.
+- Alcance lingüístico limitado a galés e inglés; el rendimiento en otros idiomas no está documentado.
+- Sin datos de rendimiento en benchmarks estándar (MMLU, HumanEval, GSM8K): la única evaluación pública es el benchmark propio CymraegBench v0.1, que puede estar sesgado hacia las tareas entrenadas por el autor.
+- Distribución en GGUF Q8_0 única: no hay cuantizaciones más pequeñas en este repositorio, lo que limita el uso en GPUs con menos de ~14 GB de VRAM.
+- Soporte de tool calling, visión, audio y otras capacidades avanzadas no documentado.
+- Proyecto independiente y de hobby sin garantías: el autor declina toda responsabilidad sobre estabilidad del sistema, fallos de memoria, pérdida de datos o uso de las salidas del modelo.
+- El contexto recomendado (16.384 tokens) es menor que el de algunos modelos contemporáneos de tamaño similar; el contexto máximo nativo no está documentado.
+- Posibles sesgos derivados tanto del ajuste fino como del modelo base Gemma 4; no se documentan análisis de sesgo específicos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/EryriLabs/EryriLabs-cymraeg-12B-GGUF
-- Modelo base (fine-tune): https://huggingface.co/EryriLabs/EryriLabs-cymraeg-12B
-- llama.cpp (runtime recomendado): https://github.com/ggml-org/llama.cpp
+- Repositorio principal (pesos completos): https://huggingface.co/EryriLabs/EryriLabs-cymraeg-12B
+- Sitio web del proyecto: https://asiant.ai/

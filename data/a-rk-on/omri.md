@@ -2,89 +2,111 @@
 
 ## Resumen
 
-`a-rk-on/omri` (OMRI, *Open LLM MRI*) v1.2.1 es una suite de software de interpretabilidad mecanicista de modelos de lenguaje, no un modelo neuronal con pesos entrenados. La desarrolla Mike Mantush (Arkon Research) y se distribuye bajo licencia Apache-2.0 a través de PyPI (`omri==1.2.1`), crates.io y un repositorio de GitHub con CI. El repositorio de Hugging Face ocupa 0,0 GB y no contiene artefactos de pesos, formatos GGUF ni safetensors.
+OMRI (Open LLM MRI) v1.3.0 es una herramienta de software para interpretabilidad mecanica de modelos de lenguaje, no un modelo de pesos. La desarrolla el autor a-rk-on y se distribuye como paquete de Python (PyPI) y de Rust (crates.io), con licencia Apache-2.0. Su funcion es analizar modelos externos (por ejemplo, Qwen2.5-3B-Instruct) mediante sondas de cache KV, politicas de expulsion (eviction), atencion GQA y tecnicas de PyramidKV y AdaKV, produciendo informes y un atlas HTML5 de comportamiento interno.
 
-El paquete resuelve la auditoría interna de modelos de lenguaje: análisis de la caché KV, cuantización de la caché en INT4 empaquetado a nivel de bits con `uint8` (dos nibbles de 4 bits por byte), políticas de expulsión (*eviction*) con registro de retención, cuantización (`QUANT v2`), forense de activaciones, auto-slim, trasplante de capas, detección de abstención, evaluación multiturno y generación de informes SARIF como puerta de CI, con integración MCP. Incluye 52 módulos Python con núcleo en NumPy puro, kernels Triton opcionales y una CLI (`omri`) que se aplica sobre modelos externos, por ejemplo `Qwen/Qwen2.5-7B-Instruct`.
+La version 1.3.0 integra 60 modulos Python, de los cuales 27 son modulos de instrumentacion, y 26 gates binarios de CI. La novedad principal es el modulo PackedRaggedKVCache con un kernel Triton ragged GQA de decodificacion, orientado a compactar caches KV de forma contigua y auditar metadatos de offsets; se documenta como seguro en arquitecturas Turing sm_75 y probado sobre 22 modelos en GPU Tesla T4.
 
-Su relevancia radica en que ofrece instrumentación reproducible para caracterizar el comportamiento de la caché KV y la cuantización en GPUs de consumo y de datacenter, con 16 preprints auto-depositados en Zenodo (CC-BY-4.0) y 24 pruebas canónicas. No es un modelo generativo: debe emplearse como herramienta de análisis sobre un modelo base.
+Es relevante para desarrolladores e investigadores que quieran inspeccionar el comportamiento interno de LLM abiertos con un flujo reproducible: informe JSON, atlas HTML, puertas CI con salida SARIF y servidor MCP con 7 herramientas. El repositorio de Hugging Face asociado tiene 0 descargas, 0 likes y un tamano de 0.0 GB, por lo que no contiene pesos del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Suite de software de interpretabilidad (no es un modelo; núcleo NumPy puro con kernels Triton opcionales y CLI) |
-| Parametros totales | No aplica (paquete de software sin pesos publicados; repo de 0,0 GB) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible (depende del modelo objetivo sobre el que se ejecuta; el preprint #13 trata `KVCACHE-COMPETENT-2K`) |
-| Tipos de cuantizacion | INT4 empaquetado en `uint8` (2 nibbles/byte), cuantización simulada `fake_qdq_from_pack_params`, `QUANT v2` |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (preprints y datasets asociados en CC-BY-4.0) |
-| Formato de pesos | No disponible (no se publican pesos; distribución vía PyPI y crates.io) |
+| Arquitectura | no disponible (herramienta de interpretabilidad, no un modelo de pesos) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | analisis de cache KV en FP16 e int4 (preprints #16 KVCACHE-PACKED-INT4 y #9 QUANT v2) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no disponible (paquete Python `omri==1.3.0`, crate Rust `omri==1.3.0`) |
 
 ## Arquitectura y entrenamiento
 
-OMRI v1.2.1 no tiene entrenamiento asociado: es una caja de herramientas que instrumenta modelos de terceros. Consta de 52 módulos Python con núcleo NumPy puro, más kernels opcionales en Triton. Destaca `omri.instruments.kv_packed_int4_mri` (preprint #16, `OMRI-KVCACHE-PACKED-INT4`), con `PackedInt4LayerState`, `pack_tensor_int4_uint8`, `unpack_tensor_int4_eager`, la función Triton fused `unpack_tensor_int4_triton` y una cola residual sin cuantizar en flotante (`r_keep`). Incluye contabilidad física exacta de la memoria GPU mediante `deduplicated_storage_nbytes` (vía `untyped_storage().data_ptr()`) y `compute_packed_int4_analytical_bytes`, con soporte para `head_dim=80` no divisible, validado con 65/65 celdas de coincidencia exacta de bytes.
+No es un modelo entrenado, sino una suite de herramientas de analisis. La documentacion describe 27 modulos de instrumentacion que cubren distintos fenomenos: cache KV, atencion GQA, politicas de expulsion tipo SnapKV, PyramidKV, AdaKV, consenso entre cabezas, sincronizacion de cabezas, cuantizacion de cache (int4), comportamiento multilingue, multiturno, cadenas de razonamiento (CoT) y agentes. El modulo principal de la version 1.3.0, `omri.instruments.packed_ragged_pyrrev_mri`, implementa una cache KV ragged contigua con un kernel `@triton.jit` de decodificacion GQA con `L=1`, y una diseccion causal de PyramidKV en cuatro variantes que conserva la suma exacta (`sum_l K_l == 502 * L`).
 
-El benchmark asociado se ejecutó en una Tesla T4 (`sm_75`) con FP16 y SDPA, cubriendo 17 modelos (13 primarios `G_elig`, 3 de ventana deslizante y 1 con KV nula). El análisis estadístico aplica `Holm(3)` y `Bonferroni(3)`, test exacto de sign-flip de 2^G, intervalos bootstrap BCa de 10.000 remuestreos ordenados por `family_id` y auto-degradación cuando G < 8. La suite de pruebas canónicas tiene 24/24 aciertos, incluida `test_24_paper16_packed_int4_bit_exact_and_holm3` y el upcaster `upcast_report_to_v121` con alias heredados de v1.0.6 a v1.2.0.
+La metodologia declarada incluye auditorias SHA-256 de bancos de prompts, pruebas estadisticas Holm(3) con 22 modelos en Tesla T4 sin offload, perfilado con `torch.profiler` en sitio y una bateria de 26 gates binarios de CI. Los resultados se exportan a un atlas HTML5 y a un formato diff v2 con deteccion de deriva (`PACKED_RAGGED_PYRREV_DRIFT`). No se describen datos de entrenamiento ni pesos, ya que la herramienta se aplica sobre modelos de terceros.
 
 ## Capacidades
 
-- Análisis de la caché KV: cuantización INT4 bit-packed en memoria, empaquetado/desempaquetado eager y fused con Triton.
-- Políticas de expulsión de la caché con registro de retención (`EVICT-RETENTION-LOG`, `KVCACHE-CONFIRM-7B`, `KVCACHE-COMPETENT-2K`, `KVCACHE-FRACTURE`).
-- Cálculo exacto de bytes analíticos y de almacenamiento deduplicado en la GPU.
-- Cuantización (`QUANT v2`) y verificación de calidad frente a la línea base sin cuantizar.
-- Capacidad de abstención y evaluación multiturno.
-- Forense de modelos, auto-slim y trasplante de capas (*transplant*).
-- Generación de informes en SARIF para actuar como puerta de CI con políticas JSON configurables.
-- Integración mediante MCP y ejecución desde línea de comandos (`omri`).
-- Publicación de 16 preprints reproducibles con DOI en Zenodo.
+- Analisis de cache KV: compactacion ragged, medicion de bytes de payload FP16, auditoria de slack de append y metadatos de offsets int32.
+- Diseccion de politicas de atencion y expulsion: PyramidKV, AdaKV, SnapKV y variantes proporcionales y fijas.
+- Deteccion de consenso entre cabezas y sincronizacion de cabezas en modelos con GQA.
+- Analisis de cuantizacion de cache KV en int4 y de retencion de informacion en ventanas de contexto.
+- Estudios de comportamiento multilingue, multiturno, CoT, agentes y abstencion.
+- Generacion de informes JSON, atlas HTML5 y diffs con deteccion de deriva entre versiones.
+- Integracion en CI mediante 26 gates binarios con salida SARIF.
+- Servidor MCP con 7 herramientas que exponen los 27 instrumentos.
+- Interfaz de linea de comandos `omri` con flags como `--packed-ragged-pyrrev-mri`, `--packed-ragged-pyrrev-jsonl`, `--out` y `--out-html`.
 
 ## Casos de uso
 
-- Auditoría de producción con puerta de CI: el comando `omri --mode check --after-json mri.json --policy examples/ci_policy_example.json --format sarif` genera un SARIF que bloquea despliegues si las métricas de la caché KV se degradan, integrándose directamente en GitHub Actions.
-- Caracterización del comportamiento de la caché KV en modelos de 7B: `omri --model Qwen/Qwen2.5-7B-Instruct --dtype float16 --evict-retention-mri` produce un informe de retención de expulsión que permite decidir políticas de expulsión por capa y cabeza.
-- Evaluación de cuantización INT4 para memoria GPU: reduce la caché KV a 4 bits usando `uint8` y mide la calidad resultante frente a FP16 con 17 modelos en una Tesla T4, útil para decidir si un despliegue en GPUs de consumo es viable.
-- Investigación de interpretabilidad mecanicista: los módulos de activaciones, capas y trasplante permiten reproducir hipótesis sobre el papel de componentes concretos en la generación.
-- Análisis de abstención y alucinación en asistentes multifase: la evaluación de `ABSTENTION` y `MULTITURN` permite cuantificar si un modelo se retracta correctamente ante preguntas sin respuesta.
-- Integración en agentes vía MCP: la suite MCP expone las métricas de la caché KV como herramientas para un agente de orquestación que decide cambios de cuantización o de política de expulsión dinámicamente.
-- Replicación científica: el notebook `OMRI_v1_2_1_1Click_Suite_Replication.ipynb` permite reproducir integralmente los resultados de los preprints con los JSON empíricos publicados.
+- Auditoria de regresiones en modelos: ejecutar `omri` sobre una version nueva de un LLM y comparar el informe con el anterior mediante Diff v2 para detectar deriva en el comportamiento de la cache KV.
+- Integracion en pipelines de CI: los 26 gates binarios y la salida SARIF permiten bloquear merges cuando un cambio en el modelo o en el codigo de inferencia altera metricas de cache o de atencion.
+- Investigacion de compresion de cache KV: comparar PyramidKV, AdaKV y politicas de expulsion sobre un modelo concreto para decidir que politica reduce memoria sin degradar la calidad medida.
+- Optimizacion de despliegue en GPU consumer: el modulo de cache ragged esta disenado para arquitecturas Turing sm_75 como la Tesla T4, lo que permite medir el impacto de la compactacion en hardware de gama media.
+- Analisis de cuantizacion: evaluar el efecto de la cache KV en int4 frente a FP16 en retencion de informacion y calidad de respuesta.
+- Agentes de analisis automatizado: exponer los instrumentos a traves del servidor MCP para que un asistente ejecute sondas de interpretabilidad bajo demanda.
+- Evaluacion multilingue y multiturno: reproducir experimentos de comportamiento en conversaciones largas y en varios idiomas sobre modelos abiertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de modelos en la información disponible. La model card reporta resultados de la propia suite: 65/65 celdas de coincidencia exacta de bytes en la contabilidad de la caché INT4, 24/24 pruebas canónicas aprobadas, y el benchmark de 17 modelos (13 primarios, 3 de ventana deslizante, 1 con KV nula) en Tesla T4 con corrección `Holm(3)`. Los JSON empíricos están en `benchmarks/results/omri_paper16_packed_int4_empirical.json`.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible (varía con el modelo objetivo interpretado; el benchmark se validó en una Tesla T4 con 16 GB y permite modelos de hasta 7B en FP16).
-- GPU recomendadas: Tesla T4 (`sm_75`) validada; el resto de arquitecturas compatibles con Triton deberían funcionar, no disponible su validación específica.
-- GPU de consumo: no disponible confirmación explícita, aunque el uso de INT4 empaquetado en caché KV apunta a reducir el consumo de memoria en GPUs de consumo.
-- Despliegue: instalación como paquete Python (`pip install "omri[scan]==1.2.1"`), binario Rust (`cargo install omri --version "=1.2.1"`), GitHub Action, servidor MCP.
-- Latencia y throughput: no disponible; el preprint #16 mide memoria y calidad, no tiempos explícitos en la información proporcionada.
+- No aplica VRAM de inferencia propia: la herramienta se ejecuta sobre modelos externos, cuyo consumo depende del modelo analizado.
+- Los experimentos citados en la model card se realizaron sobre 22 modelos en GPU Tesla T4 (sm_75) sin offload, incluido perfilado con `torch.profiler`.
+- El kernel Triton de decode ragged GQA esta marcado como seguro para sm_75, lo que apunta a GPUs Turing o superiores.
+- Instalacion mediante `pip install "omri[scan]==1.3.0"` o `cargo install omri --version "=1.3.0"`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la información proporcionada alternativas comparables publicadas de interpretabilidad mecanicista con cuantización INT4 empaquetada de la caché KV, ni se dispone de cifras de terceros para comparar.
+| Herramienta | Tipo | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OMRI v1.3.0 | Suite de interpretabilidad y analisis de cache KV | 27 instrumentos, gates CI, atlas HTML, MCP | Apache-2.0 | PyPI y crates.io |
+| no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede usarse para generar texto, código o visión; es una suite de análisis que necesita un modelo base externo.
-- Los 16 preprints son auto-depositados y auditados únicamente por rondas adversariales de LLM Consilium y CI reproducible, sin revisión por pares externa, según admite la propia model card.
-- El repositorio de Hugging Face no contiene pesos, por lo que no hay verificación de integridad de artefactos binarios en esa plataforma.
-- La suite se ha validado principalmente en Tesla T4 (`sm_75`) y con `NaN`/FP16; su comportamiento en otras arquitecturas GPU (Hopper, Blackwell) no está confirmado en la información disponible.
-- Licencia Apache-2.0 para el software; los preprints y datasets se liberan en CC-BY-4.0, lo que introduce obligaciones de atribución si se reutilizan.
-- Las métricas de calidad INT4 proceden de 17 modelos y 13 primarios; con G < 8 la propia suite se auto-degrada, por lo que la generalización a otros modelos o dominios requiere revalidación.
-- El número de descargas y likes del repositorio es 0, sin historial de adopción pública.
+- No es un modelo de lenguaje: no genera texto ni dispone de pesos, por lo que no puede usarse en tareas de inferencia generativa.
+- Los 24 preprints asociados son autodepositados en Zenodo y no han pasado revision por pares de revista o conferencia, segun declara el propio autor.
+- El repositorio de Hugging Face tiene 0 descargas, 0 likes y 0.0 GB de tamano; no hay evidencia de adopcion externa.
+- Los resultados de los experimentos estan ligados a los modelos, prompts y hardware concretos (Tesla T4, sm_75) descritos en la model card; extrapolar a otros modelos requiere reejecutar las sondas.
+- La licencia Apache-2.0 permite uso comercial de la herramienta, pero los modelos analizados pueden tener licencias propias que deben revisarse por separado.
+- El uso de kernels Triton implica dependencia de la version de Triton y del soporte de la GPU; no se documentan garantias para arquitecturas anteriores a sm_75.
+- Riesgo de alucinacion: no aplica a la herramienta, pero los informes son mediciones y no deben interpretarse como garantia de calidad del modelo analizado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/a-rk-on/omri
-- Sitio del proyecto: https://a-rk-on.github.io/#section-omri
+- Modelo en Hugging Face: https://huggingface.co/a-rk-on/omri
+- Sitio web: https://a-rk-on.github.io/#section-omri
 - Repositorio GitHub: https://github.com/a-rk-on/omri
-- PyPI: https://pypi.org/project/omri/1.2.1/
+- Workflow CI: https://github.com/a-rk-on/omri/actions/workflows/ci.yml
+- PyPI: https://pypi.org/project/omri/1.3.0/
 - crates.io: https://crates.io/crates/omri
-- DOI conceptual: https://doi.org/10.5281/zenodo.25320884
-- DOI de la versión v1.2.1: https://doi.org/10.5281/zenodo.25572410
-- DOI v1.2.0: https://doi.org/10.5281/zenodo.25550992
-- DOI v1.1.0 (preprints #14): https://doi.org/10.5281/zenodo.25509404
-- DOI v1.0.x (preprints #9–#13): https://doi.org/10.5281/zenodo.25433861 y https://doi.org/10.5281/zenodo.25487056
-- ORCID del autor: https://orcid.org/0009-0004-8539-6661
+- DOI concepto: https://doi.org/10.5281/zenodo.25320884
+- DOI version v1.3.0: https://doi.org/10.5281/zenodo.25665785
+- Preprint #24: https://doi.org/10.5281/zenodo.25665814
+- Preprint #23: https://doi.org/10.5281/zenodo.25657351
+- Preprint #22: https://doi.org/10.5281/zenodo.25650166
+- Preprint #21: https://doi.org/10.5281/zenodo.25635691
+- Preprint #20: https://doi.org/10.5281/zenodo.25626007
+- Preprint #19: https://doi.org/10.5281/zenodo.25618457
+- Preprint #18: https://doi.org/10.5281/zenodo.25613791
+- Preprint #17: https://doi.org/10.5281/zenodo.25584636
+- Preprint #16: https://doi.org/10.5281/zenodo.25575563
+- Preprint #15: https://doi.org/10.5281/zenodo.25577490
+- Preprint #14: https://doi.org/10.5281/zenodo.25577345
+- Preprint #13: https://doi.org/10.5281/zenodo.25577109
+- Preprint #12: https://doi.org/10.5281/zenodo.25576978
+- Preprint #11: https://doi.org/10.5281/zenodo.25576755
+- Preprint #10: https://doi.org/10.5281/zenodo.25576734
+- Preprint #9: https://doi.org/10.5281/zenodo.25576668
+- Preprint #8: https://doi.org/10.5281/zenodo.25576484
+- Preprint #7: https://doi.org/10.5281/zenodo.25576418
+- Preprint #6: https://doi.org/10.5281/zenodo.25576324
+- Preprint #5: https://doi.org/10.5281/zenodo.25576230
+- Preprint #4: https://doi.org/10.5281/zenodo.25576121
+- Preprint #3: https://doi.org/10.5281/zenodo.25575934

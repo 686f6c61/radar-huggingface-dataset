@@ -1,95 +1,93 @@
 # RadixArk/GLM-5.4-MXFP4-FP8
 
 ## Resumen
-GLM-5.4-MXFP4-FP8 es un checkpoint cuantizado en precision mixta del modelo multimodal GLM-5.4, desarrollado por zai-org y publicado en Hugging Face por el usuario RadixArk. Se trata de un modelo de lenguaje y vision de arquitectura MoE (Mixture of Experts) con 78 capas fisicas y un numero de ranuras efectivas de bucle de 106, disenado para generacion de texto e imagen-texto-a-texto.
+GLM-5.4-MXFP4-FP8 es un checkpoint cuantizado en precisión mixta del modelo GLM-5.4 de Z.AI (zai-org), publicado por RadixArk. Concretamente, cuantiza los expertos enrutados (routed experts) de las capas MoE a MXFP4 y convierte a FP8 por canal las proyecciones lineales densas, de atención, del indexador DSA y de los expertos compartidos, mientras mantiene en BF16/FP32 el codificador visual, los embeddings, las normas, las puertas de los enrutadores y el `lm_head`. El modelo conserva la arquitectura `GlmLoopForConditionalGeneration`, con 78 capas físicas más una capa de borrador NextN/MTP integrada (106 ranuras efectivas de bucle), 256 expertos enrutados por capa MoE y una ventana de contexto nativa de 1.048.576 tokens, además de capacidades multimodales (entrada de imagen y texto).
 
-La relevancia de esta version radica en la compresion del checkpoint: pasa de 704.99 GiB (formato Block-128 FP8 del modelo original) a 384.17 GiB, un 45.5% menos, manteniendo practicamente el mismo rendimiento en los benchmarks evaluados. La cuantizacion aplica MXFP4 a las proyecciones de expertos enrutados y FP8 por canal a las capas densas, de atencion, indexadores y expertos compartidos, mientras conserva en BF16/FP32 el encoder de vision, embeddings, normas y cabezales.
+El objetivo es reducir el coste de almacenamiento y servido del modelo base sin degradar la calidad: el payload pasa de 704,99 GiB (Block-128 FP8) a 384,17 GiB, un 45,5 % menos. Es relevante ahora porque permite desplegar un modelo MoE de contexto de 1M en un nodo de 8 dispositivos con el stack SGLang y EAGLE NextN. El checkpoint fue creado el 17 de diciembre de 2026 y actualizado el 24 de diciembre de 2026, con 493 descargas y 5 likes en el momento de la consulta.
 
-El modelo soporta un contexto nativo de 1,048,576 tokens y esta optimizado para despliegue con SGLang, incluyendo decodificacion especulativa EAGLE, parsers de razonamiento y de llamadas a herramientas, y soporte multimodal (imagen y video MP4).
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con bucle (glm_loop), 78 capas fisicas + 1 capa borrador MTP integrada (106 ranuras efectivas de bucle), 256 expertos enrutados por capa MoE, encoder de vision multimodal |
-| Parametros totales | no disponible (recuento sin verificar; no se infiere tamano a partir de pesos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1,048,576 tokens (nativo) |
-| Tipos de cuantizacion | MXFP4 (E2M1 + escalas UE8M0 de bloque 32) en expertos enrutados; FP8 por canal (float8_e4m3fn) en capas densas, atencion MLA, indexadores DSA y expertos compartidos; BF16/FP32 preservados en vision, embeddings, normas, gates y lm_head |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (142 shards, formato PyTorch `pt`) |
+| Arquitectura | Transformer MoE con capas en bucle (GlmLoopForConditionalGeneration); 78 capas físicas + 1 capa draft NextN/MTP = 106 ranuras efectivas de loop; 256 expertos enrutados por capa MoE; MLA en atención, indexador disperso DSA y codificador visual multimodal |
+| Parametros totales | No disponible (el recuento de parámetros de HF no está verificado; el modelo declara 58.368 proyecciones de expertos enrutados y 676 proyecciones lineales no enrutables) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1.048.576 tokens nativos |
+| Tipos de cuantizacion | MXFP4 (W4, E2M1 + escalas UE8M0 de bloque 32) en expertos enrutados; FP8 por canal (float8_e4m3fn con weight_scale FP32 [N,1]) en capas densas, atención MLA, indexador DSA y expertos compartidos; BF16/FP32 preservados en vision tower, embeddings, normas, puertas y lm_head |
+| Idiomas soportados | No disponible |
+| Licencia | glm-5.4 (licencia "other", con enlace a LICENSE) |
+| Formato de pesos | Safetensors (PyTorch); 142 shards; tamaño del repo 412,5 GB, payload de tensores 384,17 GiB |
 
 ## Arquitectura y entrenamiento
-El modelo base GLM-5.4 emplea una arquitectura MoE con mecanismo de bucle (glm_loop): 78 capas fisicas que producen 106 ranuras efectivas mediante reutilizacion iterativa, mas una capa NextN/MTP (multi-token prediction) integrada que actua como borrador para decodificacion especulativa. Cada capa MoE contiene 256 expertos enrutados. Incluye atencion MLA (Multi-head Latent Attention), indexadores dispersos DSA (DeepSeek Sparse Attention) y un encoder de vision para entrada multimodal.
+El modelo base GLM-5.4 emplea un transformer denso/MoE híbrido con 78 capas físicas, de las cuales 76 son capas MoE (75 en el tronco, capas 3..77, más 1 capa draft MTP en la capa 78), cada una con 256 expertos enrutados. La atención usa MLA (Multi-head Latent Attention) con indexadores dispersos DSA (DeepSeek-style Sparse Attention) para optimizar el coste de atención en contextos largos. La característica distintiva es el mecanismo `GlmLoopForConditionalGeneration`, con 106 ranuras efectivas de bucle y puertas de loop preservadas en alta precisión, junto con un codificador visual y merger para tareas multimodal.
 
-La cuantizacion es offline: los 58,368 proyectores lineales de expertos enrutados (97.05% de los parametros totales, repartidos en 76 capas MoE: 75 capas del tronco 3..77 y 1 capa MTP 78) se convierten a MXFP4 con escalas de bloque de 32 y redondeo RTNE. Los 676 proyectores lineales no enrutados (MLP denso en capas 0..2, proyecciones MLA q/kv/o, indexadores DSA y expertos compartidos) se convierten a FP8 por canal simetrico. Los 892 tensores de alta precision (encoder de vision, embed_tokens, lm_head, normas, gates de router y gates de bucle) se preservan identicos en bytes. Se documento una auditoria estructural que verifica los 142 shards, 0 claves `_scale_inv` residuales, 0 valores no finitos y 0 violaciones de rango de escala. No se proporcionan datos sobre el dataset de entrenamiento, el numero de tokens ni el uso de RLHF/DPO.
+En esta variante de cuantización, las 58.368 proyecciones lineales de los expertos enrutados (gate_proj, up_proj y down_proj de 76 capas × 256 expertos, el 97,05 % de los parámetros totales) se almacenan en MXFP4: pesos E2M1 empaquetados en `uint8` [N, K/2] y escalas UE8M0 de bloque 32 [N, K/32], con redondeo de exponente hacia arriba y RTNE. Las 676 proyecciones no enrutables (MLP denso de las capas 0..2, proyecciones MLA q/kv/o, proyecciones del indexador DSA y todos los expertos compartidos) se convierten offline a FP8 por canal con cuantización simétrica dinámica (`scale = clamp(absmax / 448, finfo(fp32).eps)`). Los 892 tensores de alta precisión (vision tower y merger, embed_tokens, lm_head, normas, puertas de router y sesgos de corrección, puertas de loop) se conservan byte a byte. La auditoría estructural confirma 142/142 shards verificados, 0 claves `_scale_inv` residuales, 0 valores no finitos y 0 violaciones de límites de escala. No se detalla en la información disponible el entrenamiento original (tokens, composición del dataset, RLHF/DPO) ni el procedimiento de calibración de la cuantización.
 
 ## Capacidades
-- Generacion de texto y razonamiento con modo pensamiento (thinking) activable o desactivable.
-- Generacion de codigo (evaluado con HumanEval).
-- Matematicas y resolucion de problemas (evaluado con GSM8K y AIME 2025).
-- Capacidades multimodales: comprension de imagen y video MP4 (pipeline image-text-to-text).
-- Soporte de llamadas a herramientas (tool calling) simple, multi-turno y en paralelo.
-- Soporte de agentes y razonamiento multi-paso.
-- Salidas estructuradas mediante `json_schema` estricto.
-- Compatibilidad con protocolos OpenAI Chat Completions (streaming y no streaming), OpenAI Responses (`/v1/responses`) y Anthropic Messages (`/v1/messages`).
-- `logprobs` top-5 y recuperacion ante abortos de cliente.
-- Decodificacion especulativa NextN/EAGLE con longitud de aceptacion de ~2.83 a 3.20.
-- Capacidades multilingues: no disponibles (no se detallan idiomas).
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (thinking) configurable y prompting de cadenas de razonamiento.
+- Razonamiento matemático de alta precisión (GSM8K completo al 97,42 % y AIME 2025 al 100 % en su conjunto de 30 problemas).
+- Generación de código en línea (HumanEval pass@1 del 98,78 %).
+- Comprensión multimodal de imagen y vídeo MP4, con pipeline image-text-to-text, recogida también en la evaluación MMMU-val.
+- Soporte de tool calling y function calling mediante parsers automáticos en SGLang, incluido streaming, multi-turno y llamadas en paralelo.
+- Salidas estructuradas estrictas con `json_schema`, así como logprobs top-5.
+- Protocolos de servido OpenAI Chat Completions (streaming y no streaming), OpenAI Responses (`/v1/responses`) y Anthropic Messages (`/v1/messages`).
+- Decodificación especulativa NextN/MTP con EAGLE, con longitud de aceptación aproximada de 2,83 a 3,20.
+- Contexto extremo con validación NIAH independiente a 16K, 64K, 128K, 256K, 512K y 1M tokens (en 1M uso de KV cache fp8_e4m3).
+- Recuperación de peticiones abortadas por el cliente; sin fugas de marcadores de razonamiento o de herramientas según la model card.
 
 ## Casos de uso
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno de larga duracion gracias a su ventana de 1,048,576 tokens, manteniendo el historial completo sin truncado y usando el parser de razonamiento para trazabilidad de respuestas.
-- Generacion de codigo en produccion: sirve como backend de asistentes de programacion integrados en pipelines CI/CD mediante tool calling y salidas JSON estrictas, con precision de 98.78% pass@1 en HumanEval.
-- Analisis de documentos extensos con imagenes: combina el contexto de 1M tokens con el encoder de vision para procesar informes tecnicos, diagramas o capturas junto a texto largo en una sola pasada.
-- Agentes autonomos multi-paso: el soporte de llamadas a herramientas en paralelo y el razonamiento encadenado lo hacen adecuado para orquestacion de tareas complejas en entornos de desarrollo y operaciones.
-- Resolucion de problemas matematicos y cientificos: con 97.42% en GSM8K completo y 100% en AIME 2025 con modo pensamiento, es util para tutoria automatica o validacion de calculos.
-- Comprension de video para moderacion o analisis: el pipeline image-text-to-text acepta video MP4, permitiendo extraer descripciones o etiquetas de contenido audiovisual en lote.
-- Despliegue de alto rendimiento con SGLang: la cuantizacion mixta y la decodificacion especulativa EAGLE reducen la huella a 384 GiB, haciendo viable el servicio en nodo de 8 GPUs con paralelismo tensorial o expertos.
+- Asistencia de razonamiento matemático y científico: el modelo resuelve problemas competitivos y de grado avanzado con modo thinking; el resultado de AIME 2025 (30/30) y GSM8K oficial (97,42 %) lo hacen adecuado para tutores o validadores de soluciones en producción.
+- Generación y revisión de código en pipelines CI/CD: HumanEval pass@1 del 98,78 % y soporte de tool calling permiten que el modelo actúe como revisor de pull requests, sugiera parches y ejecute herramientas de análisis de forma autónoma.
+- Documental y búsqueda en contexto extremo: con 1.048.576 tokens nativos y NIAH validado hasta 1M, se puede usar para resumir repositorios enteros, analizar expedientes judiciales o contratos de miles de páginas y responder con citas exactas.
+- Comprensión de vídeo y documentos escaneados: el codificador visual y el pipeline multimodal permiten clasificar, transcribir o responder preguntas sobre vídeo MP4 e imágenes en flujos empresariales de moderación o archivo.
+- Agentes autónomos multi-paso: tool calling paralelo, razonamiento con etiquetas think y protocolos compatibles con SDK de Anthropic/OpenAI permiten construir agentes que encadenan búsqueda web, llamadas a APIs y ejecución de código.
+- Servicio conversacional de alta concurrencia: la cuantización MXFP4 en expertos y la decodificación especulativa NextN reducen el tamaño del checkpoint al 45,5 % del original, permitiendo atender peticiones chat con KV cache FP8 en un solo nodo de 8 GPU con expert parallelism.
+- Generación estructurada para back-office: `json_schema` estricto y logprobs top-5 permiten extraer campos de documentos a JSON validado en facturación, seguros o CRM.
 
 ## Benchmarks y rendimiento
-Evaluados con SGLang (EAGLE NextN MTP integrado, parsers automaticos, cache KV en BF16 salvo indicacion).
+Evaluado con SGLang (EAGLE NextN MTP integrada, `--reasoning-parser auto --tool-call-parser auto`, KV cache BF16 salvo indicación):
 
-| Benchmark | Configuracion | Block-128 FP8 origen | MXFP4-FP8 | Delta |
-|---|---|---:|---:|---:|
-| GSM8K (subconjunto) | 200 problemas, thinking=True, T=0.6 | 98.50% (197/200) | 99.00% (198/200) | +0.50% |
-| GSM8K (test oficial completo) | 1,319 problemas, thinking=True, T=1.0, top_p=0.95 | — | 97.42% (1,285/1,319) | test completo |
-| HumanEval | 164 problemas, pass@1, thinking=True, T=0.6 | 98.78% (162/164) | 98.78% (162/164) | 0.00% |
-| MMLU-Pro | 200 problemas, thinking=True, T=0.6 | 91.00% (182/200) | 92.00% (184/200) | +1.00% |
-| AIME 2025 | 30 problemas, max_tokens=120K, T=0.6 | 96.67% (29/30) | 100.00% (30/30) | +3.33% |
-| MMMU-val (multimodal) | 60 problemas STEM VLM (subconjunto con stop) | 92.0% (46/50 stop; 46/60 total) | 93.2%–95.0% (41/44–38/40 stop) | +1.2%..+3.0% |
-| Long-Context NIAH | prefijos independientes 16K/64K/128K/256K/512K, KV BF16 | 5/5 PASS | 5/5 PASS | paridad |
-| 1M Context NIAH | prefijo independiente 1M (964K–984K tokens), KV fp8_e4m3 | PASS | PASS (+ gsm8k_50 98.0%) | paridad |
+| Benchmark | Ajuste | Fuente Block-128 FP8 | MXFP4-FP8 | Delta |
+|---|---|---|---|---|
+| GSM8K (subconjunto) | 200 problemas, thinking=True, T=0,6 | 98,50 % (197/200) | 99,00 % (198/200) | +0,50 % |
+| GSM8K (oficial completo) | 1.319 problemas, thinking=True, T=1,0, top_p=0,95 | — | 97,42 % (1.285/1.319) | conjunto completo |
+| HumanEval | 164 problemas, pass@1, thinking=True, T=0,6 | 98,78 % (162/164) | 98,78 % (162/164) | 0,00 % |
+| MMLU-Pro | 200 problemas, thinking=True, T=0,6 | 91,00 % (182/200) | 92,00 % (184/200) | +1,00 % |
+| AIME 2025 | 30 problemas, max_tokens=120K, T=0,6 | 96,67 % (29/30) | 100,00 % (30/30) | +3,33 % |
+| MMMU-val (multimodal) | 60 problemas STEM VLM (subset con stop) | 92,0 % (46/50) | 93,2 %–95,0 % (41/44–38/40) | +1,2 %..+3,0 % |
+| NIAH contexto largo | Prefijos independientes 16K/64K/128K/256K/512K (KV BF16) | 5/5 PASS | 5/5 PASS | paridad |
+| NIAH 1M | Prefijos independientes 964K–984K tokens (KV fp8_e4m3) | PASS | PASS (+ gsm8k_50 98,0 %) | paridad |
+
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- Huella del checkpoint: 384.17 GiB de payload tensorial en 142 shards; el despliegue requiere almacenamiento y memoria agregada acorde a ese tamano.
-- VRAM estimada para inferencia: no disponible de forma explicita; el ejemplo de despliegue oficial usa `--tp-size 8`, lo que implica al menos 8 aceleradores para repartir los 384 GiB de pesos entre ellos.
-- Para el contexto nativo de 1M tokens en un nodo de 8 dispositivos se recomienda `--kv-cache-dtype fp8_e4m3`.
-- GPU recomendadas: no se especifican modelos concretos; por la huella se deduce que se necesita multiples GPUs de datos o centro de datos (por ejemplo A100/H100 80GB en nodos de 8 unidades), si bien esto no esta indicado por el autor.
-- Cabe en GPU de consumo: no disponible; el tamano de pesos (384 GiB) hace inviable un unico acelerador consumer.
-- Opciones de despliegue: SGLang (soportado y documentado, con EAGLE, parsers de razonamiento y herramienta, y backend `megamoe` para expert parallelism). Otros motores como vLLM, llama.cpp, Ollama o TGI: no disponibles en la informacion.
-- Latencia y throughput: no disponibles de forma numerica; se menciona aceptacion de decodificacion especulativa (~2.83–3.20) y soporte de paralelismo de datos + expertos (`--tp-size 8 --ep-size 8 --attn-dp-size 8 --enable-dp-lm-head`).
+- VRAM estimada para inferencia: no disponible de forma explícita. El checkpoint ocupa 384,17 GiB de payload, de modo que requiere cargar los pesos completos en memoria; con cuantizaciones adicionales o expert parallelism el footprint efectivo por GPU puede reducirse.
+- GPU recomendadas: la configuración de referencia es un nodo de 8 dispositivos con `--tp-size 8` (perfiles tipo H100 80 GB o B200/A100 de gran memoria según disponibilidad); no se especifican GPU concretas en la información.
+- Contexto de 1M en un solo nodo: requiere añadir `--kv-cache-dtype fp8_e4m3` con 8 dispositivos; no cabe en una GPU de consumo (RTX 4090 24 GB) por el tamaño del checkpoint.
+- Opciones de despliegue: SGLang es el motor oficialmente validado (EAGLE MTP, parsers auto, expert parallelism con `--ep-size 8 --attn-dp-size 8 --enable-dp-lm-head --moe-a2a-backend megamoe`); no se documentan otras opciones (vLLM, llama.cpp, TGI) en la información disponible.
+- Latencia y throughput: no disponibles; sí se reporta la longitud de aceptación de EAGLE NextN entre 2,83 y 3,20 para decodificación especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| GLM-5.4-MXFP4-FP8 | no disponible (recuento sin verificar) | 1,048,576 tokens | GSM8K 97.42%, HumanEval 98.78%, MMLU-Pro 92% | no disponible | Hugging Face (RadixArk) |
-| zai-org/GLM-5.4 (Block-128 FP8) | no disponible | 1,048,576 tokens | GSM8K subconjunto 98.50%, HumanEval 98.78%, MMLU-Pro 91% | no disponible | Hugging Face (zai-org) |
-| Alternativas GLM-5.x | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Formato | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GLM-5.4 (zai-org) | Block-128 FP8, 704,99 GiB | No disponible | 1.048.576 tokens | Referencia (GSM8K subset 98,50 %, MMLU-Pro 91,00 %) | glm-5.4 | Hugging Face |
+| GLM-5.4-MXFP4-FP8 (RadixArk) | MXFP4 + FP8 por canal, 384,17 GiB | No disponible | 1.048.576 tokens | Paridad o mejora ligera (GSM8K subset 99,00 %, MMLU-Pro 92,00 %) | glm-5.4 | Hugging Face |
+| Alternativas de terceros | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de licencia, parametros activos ni de modelos comparables adicionales en la informacion proporcionada; se recomienda la version cuantizada cuando el objetivo sea reducir huella (45.5% menos que la fuente Block-128 FP8) manteniendo paridad de rendimiento.
+La única comparativa con datos verificables es frente a la fuente original GLM-5.4; no se dispone de información sobre otros modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
-- Sesgos: no disponibles en la informacion proporcionada; al ser un modelo derivado de GLM-5.4 hereda potencialmente los sesgos del original, no documentados aqui.
-- Riesgo de alucinacion: no se reporta; el autor menciona "0 reasonign/tool marker leaks" en pruebas de servicio, pero no aporta tasas de alucinacion empiricas.
-- Limitaciones de contexto: el contexto nativo es de 1M tokens, pero el uso de KV en fp8_e4m3, aunque habilitado, no incluye datos de degradacion de calidad frente a BF16 en todos los escenarios.
-- Restricciones de licencia: la licencia no esta disponible en la informacion, por lo que debe verificarse en la ficha del modelo base zai-org/GLM-5.4 antes de uso comercial.
-- Idiomas: no se detallan los idiomas soportados; el rendimiento multilingue no esta evaluado en los benchmarks publicados.
-- Requisitos de despliegue: la cuantizacion MXFP4 requiere soporte en el motor de inferencia (SGLang lo soporta); otros motores no estan documentados y podrian no cargar la combinacion MXFP4 + FP8 por canal correctamente.
-- La evaluacion de benchmarks se realizo sobre subconjuntos en varios casos (GSM8K 200 problemas, MMLU-Pro 200, MMMU 60), por lo que las cifras no equivalen al conjunto completo salvo donde se indica.
-- El recuento de parametros no esta verificado y no debe usarse para estimar VRAM a partir de el.
+- La licencia es "other" bajo el identificador glm-5.4; es necesario revisar el archivo LICENSE antes de usar el modelo en contexto comercial.
+- El recuento de parámetros de Hugging Face no está verificado; no debe usarse para estimar tamaño de pesos ni VRAM.
+- La cuantización MXFP4/FP8 puede introducir errores numéricos en tareas fuera de las evaluaciones publicadas; la auditoría solo verifica integridad de tensores y escalas, no la degradación en dominios no testeados.
+- Riesgo de alucinación no evaluado en la información disponible; los benchmarks de razonamiento no excluyen fabulaciones.
+- No hay datos sobre sesgos, idiomas soportados ni calidad multilingüe; el modelo se declara en inglés implícitamente pero no se detalla la cobertura idiomática.
+- El despliegue con 1M de contexto exige KV cache FP8 y nodos de 8 GPU; fuera de esa configuración el contexto efectivo será menor.
+- Elucidación de artefactos de razonamiento: aunque la model card reporta 0 fugas de marcadores, cualquier cambio de parser o de plantilla de chat puede romper ese comportamiento; debe validarse en cada versión del runtime.
+- El archivo ocupado en repo (412,5 GB) es mayor que el payload de tensores (384,17 GiB) por los archivos de metadatos y shards, por lo que el espacio en disco requiere margen.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/RadixArk/GLM-5.4-MXFP4-FP8
-- Modelo base: https://huggingface.co/zai-org/GLM-5.4
+- Modelo en Hugging Face: https://huggingface.co/RadixArk/GLM-5.4-MXFP4-FP8
+- Modelo base GLM-5.4: https://huggingface.co/zai-org/GLM-5.4
+- Licencia (archivo en el repositorio): https://huggingface.co/RadixArk/GLM-5.4-MXFP4-FP8/blob/main/LICENSE

@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Qwen2.5-1.5B-Latent-MOPD-Step70 es un checkpoint de estudiante (paso 70, pesos en `float32` y formato safetensors) publicado por XDE10, derivado del modelo base Qwen/Qwen2.5-1.5B. Se trata de un experimento de destilacion multi-profesor denominado Latent-MOPD, en el que tres profesores especializados (matematicas, codigo y logica) guian el entrenamiento del estudiante mediante ventajas sobre un top-16 de candidatos y alineacion de estados ocultos en las ultimas tres capas.
+Qwen2.5-1.5B-Latent-MOPD-Step70 es un checkpoint de estudiante (paso 70) publicado por XDE10, inicializado a partir de `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`. Se ha entrenado con Latent-MOPD, una variante de destilacion con tres profesores (matematicas, codigo y logica) que combina ventaja de candidatos Top-16 con alineacion de estados ocultos de las tres ultimas capas.
 
-El modelo hereda la arquitectura transformer decoder-only de la familia Qwen2.5 con 1.500 millones de parametros, y esta orientado a tareas de razonamiento matematico, generacion de codigo y logica. Su relevancia es experimental: demuestra que es posible reproducir un esquema de destilacion con multiples profesores en una unica GPU, lo que lo convierte en una referencia util para investigadores que quieran replicar o extender tecnicas de destilacion latente sobre modelos pequenos.
+El modelo conserva la arquitectura Qwen2.5 de 1.777.088.000 parametros y se distribuye en safetensors en precision `float32`, lo que explica los 7,1 GB del repositorio. Su relevancia practica radica en que demuestra una reproduccion de Latent-MOPD en una sola GPU y publica resultados cerrados en tareas de razonamiento (matematicas, BBH) y generacion de codigo (MBPP).
 
-La licencia es MIT, lo que facilita su uso tanto en investigacion como en prototipos comerciales, aunque el autor no proporciona informacion sobre idiomas soportados ni sobre el pipeline de inferencia recomendado.
+Es un checkpoint de investigacion con licencia MIT y trazas de uso muy bajas (16 descargas), por lo que debe evaluarse como material experimental reproducible antes que como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2.5) |
-| Parametros totales | 1.500 millones (heredados de Qwen/Qwen2.5-1.5B) |
+| Arquitectura | Transformer denso Qwen2 (familia Qwen2.5), base DeepSeek-R1-Distill-Qwen-1.5B |
+| Parametros totales | 1.777.088.000 (1,78 B) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible; el checkpoint se publica en float32 safetensors |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | El checkpoint publicado esta en `float32`; no se documentan GGUF ni otras variantes |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-1.5B, un transformer decoder-only denso de 1.500 millones de parametros con atencion causal estandar. Sobre esa base, el autor aplica un procedimiento de destilacion denominado Latent-MOPD (Multi-teacher On-Policy Distillation, segun la nomenclatura del repositorio), en el que intervienen tres profesores especializados: uno de matematicas, otro de codigo y otro de logica.
+La arquitectura es la de Qwen2.5-1.5B empleada como estudiante en DeepSeek-R1-Distill-Qwen-1.5B: un transformer denso con 1.777.088.000 parametros. El entrenamiento parte de ese checkpoint destilado de R1 y aplica Latent-MOPD con tres profesores especializados en matematicas, codigo y logica.
 
-El mecanismo de destilacion combina dos componentes: por un lado, un esquema de ventajas calculadas sobre un top-16 de candidatos generados por el estudiante, que pondera las respuestas segun la calidad relativa frente a los profesores; por otro, una alineacion de estados ocultos en las ultimas tres capas del transformer, que fuerza al estudiante a reproducir representaciones internas de los profesores. El checkpoint publicado corresponde al paso 70 de este proceso y se distribuye en precision float32, sin cuantizacion aplicada. El autor indica que la reproduccion completa se ejecuto en una unica GPU, aunque no detalla el hardware exacto ni el volumen de tokens de entrenamiento.
+El metodo combina dos senales: una ventaja de candidatos Top-16 sobre las muestras generadas por el estudiante y una alineacion de estados ocultos en las tres ultimas capas entre estudiante y profesores. El autor documenta el proceso completo, los scripts y la configuracion de evaluacion en su repositorio de GitHub. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion disponible. El checkpoint publicado corresponde al paso 70 de un entrenamiento menor en una unica GPU.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el dominio general, heredada del modelo base Qwen2.5-1.5B.
-- Razonamiento matematico: el entrenamiento con profesor de matematicas busca mejorar la resolucion de problemas aritmeticos y algebraicos, reflejado en los resultados de Math Dev y AIME.
-- Generacion de codigo: el profesor de codigo orienta la produccion de funciones y soluciones a problemas de programacion, con resultados reportados en MBPP.
-- Razonamiento logico: el profesor de logica aporta senal en tareas de inferencia deductiva, evaluadas en BBH.
-- Capacidad multilingue: no disponible; el autor no documenta idiomas soportados.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo no documenta modos de agente ni etiquetas think.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de texto con modo de razonamiento en la linea del modelo R1 destilado del que parte.
+- Resolucion de problemas matematicos, evaluada en Math Dev, AIME24 y AIME25.
+- Generacion y completado de codigo, evaluada con MBPP mediante EvalPlus 0.3.1.
+- Razonamiento logico y de sentido comun, evaluado con BBH.
+- No se documentan capacidades de tool calling, function calling, uso de agentes ni vision en la informacion disponible.
+- Capacidades multilingues no disponibles.
 
 ## Casos de uso
 
-- Prototipado de investigacion en destilacion: el checkpoint sirve como punto de partida para replicar el esquema Latent-MOPD con tres profesores en una sola GPU, permitiendo comparar curvas de aprendizaje en el paso 70 frente a otros checkpoints del mismo repositorio.
-- Evaluacion de tecnicas de alineacion de estados ocultos: investigadores interesados en destilacion latente pueden usar este modelo para medir el efecto de alinear las ultimas tres capas frente a tecnicas de destilacion clasica basada solo en logits.
-- Generacion de codigo en entornos con recursos limitados: al tratarse de un modelo de 1.500 millones de parametros, puede ejecutarse en GPU de consumo y emplearse para autocompletado o generacion de funciones sencillas en pipelines de desarrollo locales.
-- Resolucion de problemas matematicos de nivel escolar y competitivo: los resultados reportados en Math Dev (87,50 %) y AIME (50,42 % en AIME24) lo hacen adecuado para experimentos de razonamiento aritmetico en entornos educativos o de evaluacion automatica.
-- Tareas de razonamiento logico en benchmarks: su rendimiento en BBH (68,15 %) permite utilizarlo como baseline en estudios comparativos de modelos pequenos orientados a logica.
-- Fine-tuning posterior sobre dominios especificos: al estar bajo licencia MIT y en formato safetensors, es viable ajustarlo con LoRA o QLoRA sobre datos propios de matematicas o codigo para tareas verticales.
-- Despliegue en entornos de bajo coste: al caber en GPU de consumo, puede servir como modelo de respaldo o de comparacion en pruebas A/B frente a modelos mas grandes en tareas de generacion de codigo y matematicas.
+- Evaluacion comparativa de tecnicas de destilacion: util como checkpoint de referencia en el paso 70 para reproducir Latent-MOPD con tres profesores en una sola GPU y medir el efecto de la alineacion de ultimas capas.
+- Ensenanza de matematicas de nivel de competicion: los resultados en AIME24 (50,42%) y AIME25 (36,88%) permiten usarlo como generador de soluciones paso a paso con verificacion posterior.
+- Generacion de codigo en entornos de investigacion: el 70,90% en MBPP (EvalPlus, 378x2) lo hace adecuado para prototipos de autocompletado o tests unitarios, siempre con revision humana.
+- Investigacion sobre razonamiento multi-paso: su rendimiento en BBH (68,15% sobre 1080 problemas) permite analizar cadenas de razonamiento largas en un modelo de 1,78 B ejecutable en GPU consumer.
+- Docencia y desarrollo de pipelines de evaluacion: sirve para montar arneses de evaluacion (EvalPlus, benchmarks de matematicas) en torno a un modelo pequeno y de licencia permisiva.
+- Clasificacion y resumen de problemas tecnico-cientificos: aprovechable como base para ajuste adicional en tareas de dominio reducido, dado el coste bajo de inferencia en GPU de gama media.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en el README del repositorio para el paso 70:
+Resultados publicados por el autor para el paso 70, segun el README del repositorio:
 
-| Benchmark | Resultado |
-|---|---|
-| Math Dev (256 problemas) | 87,50 % (224/256) |
-| AIME24 (30x16) | 50,42 % |
-| AIME25 (30x16) | 36,88 % |
-| BBH (1080x1) | 68,15 % |
-| MBPP (EvalPlus 0.3.1, 378x2, prompt y extraccion ajustados) | 70,90 % |
+| Benchmark | Configuracion | Resultado |
+|---|---|---|
+| Math Dev | 256 problemas | 87,50% (224/256) |
+| AIME24 | 30x16 | 50,42% |
+| AIME25 | 30x16 | 36,88% |
+| BBH | 1080x1 | 68,15% |
+| MBPP | EvalPlus 0.3.1, 378x2, prompt y extraccion ajustados | 70,90% |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos ni metricas adicionales como MMLU o HumanEval.
+No se publican comparaciones contra modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float32, el checkpoint de 1.500 millones de parametros requiere aproximadamente 6 GB solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits rondaria los 2 GB y en 4 bits alrededor de 1 GB, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para ejecucion en float32; para cuantizacion, GPU de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en float32, y en tarjetas de 4-6 GB si se cuantiza a 8 o 4 bits.
-- Opciones de despliegue: al ser un modelo de la familia Qwen2.5 en safetensors, es compatible con vLLM, llama.cpp (previa conversion a GGUF), Ollama y TGI, aunque el autor no documenta ninguna de estas integraciones.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- El checkpoint se publica en `float32`: los pesos ocupan aproximadamente 7,1 GB, por lo que hacer inferencia completa en ese formato requiere en torno a 8-10 GB de VRAM contando overhead.
+- En `float16`/`bfloat16` el modelo ronda los 3,6 GB de pesos, lo que cabe en una RTX 3060 12 GB, RTX 4070 o RTX 4090.
+- Cuantizado a 8 bits (aproximadamente 2 GB) o 4 bits (aproximadamente 1 GB) puede ejecutarse en GPU de 8 GB o, con llama.cpp, en CPU.
+- GPU recomendadas: cualquier aceleradora con 8 GB o mas (RTX 3060/4070/4090, A10, L4). En A100 o H100 es viable pero innecesario por tamano.
+- Opciones de despliegue: transformers con safetensors en `float32` o `bfloat16`; no se documentan pesos GGUF ni disponibilidad de Ollama, vLLM o TGI en esta informacion, aunque es posible convertir el checkpoint.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen2.5-1.5B-Latent-MOPD-Step70 | 1.500 M | No disponible | MIT | Destilacion multi-profesor (math, code, logic) |
-| Qwen/Qwen2.5-1.5B | 1.500 M | 32.768 tokens (segun documentacion publica de Qwen2.5) | Apache 2.0 | Modelo base sin destilacion especifica |
-| Qwen/Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens (segun documentacion publica de Qwen2.5) | Apache 2.0 | Version alineada para instrucciones |
+| Modelo | Parametros | Contexto | Resultado destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen2.5-1.5B-Latent-MOPD-Step70 | 1,78 B | No disponible | Math Dev 87,50%; AIME24 50,42% | MIT | Hugging Face (16 descargas) |
+| DeepSeek-R1-Distill-Qwen-1.5B (modelo base) | 1,78 B | No disponible | No disponible en esta informacion | MIT | Hugging Face |
+| Qwen2.5-1.5B (modelo original) | 1,78 B | No disponible | No disponible en esta informacion | Apache 2.0 | Hugging Face |
 
-La comparativa se limita al modelo base y su variante instruct por ser los ancestros directos; no se dispone de datos de benchmarks de estos modelos en la informacion proporcionada para establecer comparaciones numericas.
+La comparativa se limita a los modelos directamente relacionados por el autor; no se aportan cifras de los modelos de referencia en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al heredar el modelo base Qwen2.5-1.5B, es previsible que arrastre los sesgos de su corpus de entrenamiento original.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada; los modelos de 1.500 millones de parametros suelen presentar mayor tendencia a la alucinacion que modelos de mayor tamano.
-- Limitaciones de contexto o idioma: el autor no especifica la longitud de contexto efectiva ni los idiomas soportados; se desconoce si el proceso de destilacion afecto a la ventana de contexto original.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero el modelo base Qwen2.5-1.5B se distribuye bajo Apache 2.0, por lo que conviene verificar la compatibilidad de ambas licencias en despliegues comerciales.
-- Caveat de produccion: se trata de un checkpoint experimental en el paso 70 de un proceso de investigacion, sin pipeline de inferencia documentado, sin versiones cuantizadas oficiales y con cero descargas y cero likes en el momento de la consulta; no esta pensado para uso en produccion sin validacion adicional.
-- Los resultados de benchmarks proceden del README del repositorio del autor y no han sido verificados de forma independiente; ademas, MBPP se evaluo con prompt y extraccion ajustados, lo que puede afectar la comparabilidad con otras publicaciones.
+- Es un checkpoint intermedio (paso 70) de una reproduccion experimental en una sola GPU: puede no representar el punto optimo del entrenamiento.
+- El README indica que la evaluacion de MBPP usa prompt y extraccion ajustados, lo que dificulta la comparacion directa con cifras publicadas por otros modelos.
+- No se documentan idiomas soportados ni longitud de contexto: conviene verificarlos antes de un uso multilingue o de conversaciones largas.
+- Riesgo de alucinacion propio de modelos de 1,78 B en dominios fuera de matematicas, codigo y logica.
+- La generacion de codigo debe verificarse con tests: el rendimiento en MBPP no garantiza correccion en codigo propietario o de larga extension.
+- Licencia MIT permisiva, pero el autor no documenta una evaluacion de sesgos ni restricciones de uso adicionales.
+- Trazas de uso minimas (16 descargas, 0 likes): no hay evidencia comunitaria de estabilidad en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/XDE10/Qwen2.5-1.5B-Latent-MOPD-Step70
-- Repositorio del proyecto: https://github.com/XDE10/qwen-three-teacher-latent-mopd
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Modelo en Hugging Face: https://huggingface.co/XDE10/Qwen2.5-1.5B-Latent-MOPD-Step70
+- Repositorio de entrenamiento y evaluacion: https://github.com/XDE10/qwen-three-teacher-latent-mopd
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+- EvalPlus 0.3.1 (herramienta de evaluacion citada): https://github.com/evalplus/evalplus

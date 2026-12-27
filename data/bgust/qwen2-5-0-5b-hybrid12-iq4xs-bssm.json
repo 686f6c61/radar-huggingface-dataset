@@ -5,7 +5,7 @@
   "author": "BGUST",
   "url": "https://huggingface.co/BGUST/qwen2.5-0.5b-hybrid12-iq4xs-bssm",
   "created_at": "2026-12-26T02:00:09.000Z",
-  "updated_at": "2026-12-26T02:03:50.000Z",
+  "updated_at": "2026-12-26T02:28:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

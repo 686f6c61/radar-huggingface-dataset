@@ -5,11 +5,11 @@
   "author": "HadrianLabs",
   "url": "https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Hadrian-Single-GPU-Aether",
   "created_at": "2026-12-18T02:50:20.000Z",
-  "updated_at": "2026-12-25T22:26:37.000Z",
+  "updated_at": "2026-12-26T09:11:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": "aether",
+  "library": "aether-lib",
   "languages": [
     "en",
     "zh",
@@ -18,7 +18,7 @@
     "ja"
   ],
   "tags": [
-    "aether",
+    "aether-lib",
     "qwen4",
     "qwen4_moe",
     "moe",
@@ -29,6 +29,7 @@
     "16gb",
     "blackwell",
     "quantized",
+    "aether",
     "hadrian-labs",
     "image-text-to-text",
     "en",
@@ -95,7 +96,7 @@
       "task": "Mathematical Reasoning",
       "dataset": "MATH-500",
       "metric": "Accuracy (SymPy equivalence, thinking=off)",
-      "value": 82.2
+      "value": 90.2
     },
     {
       "task": "Instruction Following",

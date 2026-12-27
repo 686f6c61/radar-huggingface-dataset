@@ -2,111 +2,99 @@
 
 ## Resumen
 
-LMLM_11m_PASSAGE_QA_5BT es un modelo de lenguaje de 11.014.400 parametros con arquitectura decoder-only tipo GPT, desarrollado por el usuario sraivante y publicado en Hugging Face. Se obtiene por ajuste fino del checkpoint `F` del modelo base sraivante/LMLM_11M sobre datos de question answering extractivo tipo pasaje (passage QA) derivados del dataset PAQ (Probably Asked Questions) de Facebook Research y sus pasajes de Wikipedia. La tarea objetivo es concreta: dada una frase de contexto en ingles y una pregunta factoid, devolver un span corto copiado literalmente del pasaje.
+LMLM_11m_PASSAGE_QA_5BT es un modelo de lenguaje pequeno (11.014.400 parametros) desarrollado por el usuario sraivante, especializado en question answering extractivo sobre pasajes en ingles. Se trata de un ajuste fino del checkpoint F del modelo base sraivante/LMLM_11M, entrenado sobre pares pregunta-respuesta del dataset PAQ junto con sus pasajes de Wikipedia. El modelo lee un pasaje corto y responde a una pregunta copiando literalmente el fragmento que contiene la respuesta.
 
-El modelo es relevante por su tamano extremadamente reducido (11M de parametros, unos 44 MB de pesos en fp16) combinado con un ajuste sobre 5.000.041.833 tokens de secuencias pregunta+pasaje+respuesta. Esto lo convierte en una opcion viable para despliegues en CPU, dispositivos edge o entornos con recursos muy limitados, donde modelos de QA extractivo clasicos requieren pipelines mas pesados. No es un modelo de conocimiento ni de chat: su utilidad depende por completo de que se le proporcione el pasaje relevante.
+Arquitectonicamente es un transformer decoder-only tipo GPT con 8 capas, dimension de modelo 256, 4 cabezas de atencion, RoPE, RMSNorm con pre-norm, activacion GELU, embeddings atados y sin sesgos. El tokenizador es un BPE a nivel de byte con 16.384 tokens, donde cada digito es un token independiente. El ajuste fino se realizo durante 104.838 pasos con batch 256, acumulando 5.000.041.833 tokens en 2x Tesla T4 durante aproximadamente 8,7 horas.
 
-Arquitectura de 8 capas, dimension de modelo 256, 4 cabezas de atencion, dimension de feed-forward 1152, RoPE, RMSNorm en pre-norm, GELU y embeddings atados, con vocabulario BPE byte-level de 16.384 tokens y longitud de secuencia de entrenamiento maxima de 320 tokens.
+Su relevancia practica radica en que con solo 44 MB de pesos puede ejecutarse en CPU con latencias de 0,1 a 0,2 segundos por respuesta, lo que lo hace adecuado para escenarios de extraccion de respuestas en entornos con recursos muy limitados. La licencia Apache-2.0 facilita su uso comercial y modificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT (8 capas, d_model 256, 4 cabezas, d_ff 1152, RoPE, RMSNorm pre-norm, GELU, embeddings atados, sin sesgos) |
+| Arquitectura | Decoder-only GPT: 8 capas, d_model 256, 4 cabezas, d_ff 1152, RoPE, RMSNorm (pre-norm), GELU, embeddings atados, sin sesgos |
 | Parametros totales | 11.014.400 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 320 tokens en entrenamiento; la utilidad `inference.py` rechaza prompts de mas de 272 tokens |
-| Tipos de cuantizacion | no disponible (pesos en fp16 en el entrenamiento; no se documentan cuantizaciones precalculadas) |
-| Idiomas soportados | ingles (texto estilo Wikipedia; otros idiomas no probados) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors y PyTorch (custom code, sin integracion con `transformers`) |
-
-Otros datos tecnicos: vocabulario de 16.384 tokens (BPE byte-level, pre-tokenizador `Digits(individual_digits=true)` y `ByteLevel(add_prefix_space=false)`), tokens especiales `<|endoftext|>` 0, `<|user|>` 1, `<|assistant|>` 2, `<|end|>` 3 y `<|pad|>` 4. Tamano del repositorio en el Hub: 0,5 GB.
+| Longitud de contexto | Secuencias de entrenamiento de hasta 320 tokens; inference.py rechaza prompts superiores a 272 tokens (aproximadamente 200 palabras) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precision original; el modelo es lo bastante pequeno para ejecutarse en CPU sin cuantizar) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (con codigo custom, requiere torch, tokenizers y safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con atencion causal, 8 capas y 256 dimensiones de modelo, equivalente a un LM pequeno de 11M de parametros. Usa RoPE para posiciones, RMSNorm en pre-norm, activacion GELU, embeddings atados entre entrada y salida y ninguna capa con sesgos. El tokenizador se hereda sin cambios del modelo base LMLM_11M (BPE byte-level de 16.384 tokens, con digitos tokenizados individualmente).
+El modelo es un transformer decoder-only tipo GPT de 8 capas con dimension de modelo 256, 4 cabezas de atencion y dimension feed-forward de 1152. Utiliza embeddings posicionales rotatorios (RoPE) en lugar de embeddings posicionales absolutos, normalizacion RMSNorm en configuracion pre-norm, activacion GELU, embeddings de entrada y salida atados y ninguna capa con sesgos. El tokenizador es un BPE a nivel de byte con 16.384 tokens, con la particularidad de que cada digito recibe su propio token. El modelo requiere codigo custom y no se carga directamente con `transformers`.
 
-El punto de partida es el checkpoint `F` del experimento S4 del repositorio base ("S4 cumulative-data width stitching, fp32", `logit_scale_folded: 0.25`), accesible en la carpeta `experiments/s4_stitch_20261212` del Hub. El ajuste se realiza sobre PAQ v1 (`PAQ.metadata.jsonl.gz`) y los pasajes de Wikipedia de 100 palabras (`psgs_w100.tsv.gz`, unos 21M de pasajes). Para cada pregunta se usa la primera respuesta listada y su pasaje fuente, con filtros: la respuesta debe ser subcadena literal del pasaje, de como maximo 120 caracteres y 48 tokens, y la secuencia completa no puede superar los 320 tokens. Se emplean 600 shards de 10.240 ejemplos (6.144.000 ejemplos), recorridos unas 4,4 veces y rebarajados dentro de cada shard en cada pasada. La validacion retiene los pasajes cuyo id es divisible por 100.
-
-El objetivo es modelado de lenguaje causal estandar con entropia cruzada unicamente sobre los tokens de respuesta (respuesta mas `<|end|>`); pasaje y pregunta actuan como contexto sin perdida. Optimizacion con AdamW, learning rate pico 1e-4, weight decay por defecto, calentamiento lineal de 500 pasos y decaimiento coseno hasta el 10% del pico. Batch de 256 (128 por GPU), clipping de norma de gradiente 1.0, autocast fp16 con gradient scaling y `DistributedDataParallel` en 2 Tesla T4 (Kaggle), unas 8,7 horas, 104.838 pasos y unos 161k tokens/s. Se hace checkpoint y validacion cada 15 minutos, con reanudacion desde `s4f_paq_resume.pt`.
+El ajuste fino parte del checkpoint F del experimento "S4 width-stitching" del modelo base sraivante/LMLM_11M. El entrenamiento se realizo sobre pares pregunta-respuesta del dataset PAQ junto con sus pasajes de Wikipedia, durante 104.838 pasos con batch 256, procesando un total de 5.000.041.833 tokens en 2x Tesla T4 en aproximadamente 8,7 horas. El checkpoint publicado corresponde al paso final (104.838). No se indica en la informacion disponible si se aplico RLHF, DPO o alguna otra tecnica de alineacion.
 
 ## Capacidades
 
-- Question answering extractivo de pasaje: responde preguntas factoid cuya respuesta sea un span literal del pasaje proporcionado (quien, que, cuando, donde, cuantos, a que distancia).
-- Salidas cortas: nombres, fechas, numeros, lugares y frases breves; las respuestas de entrenamiento tenian un maximo de 48 tokens y 120 caracteres.
-- Generacion de texto condicionada a un formato de prompt unico: `Passage: {pasaje}` + `Question: {pregunta}`, con decodificacion greedy y parada en `<|end|>`.
-- Inferencia rapida en CPU: 44 MB de pesos, apto para dispositivos edge.
+- Question answering extractivo sobre pasajes en ingles: responde preguntas factoides (quien, que, cuando, donde, cuantos, cuanto, cuanto tiempo) copiando el fragmento de respuesta presente en el pasaje.
+- Desambiguacion de entidades: selecciona la fecha, numero o nombre correcto cuando el pasaje contiene varios candidatos.
+- Resolucion de correferencia pronominal: enlaza pronombres con nombres mencionados anteriormente en el pasaje.
+- Robustez ante parafraseo: maneja preguntas formuladas de manera distinta al texto del pasaje (por ejemplo, "who bought the firm" frente a "was acquired by").
+- Respuestas cortas: devuelve nombres, fechas, numeros con unidades, lugares y frases breves de hasta 48 tokens.
+- Formato de prompt unico: `<|user|>Passage: {passage}\nQuestion: {question}<|assistant|>` con decodificacion greedy y parada en `<|end|>` (id 3).
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No soporta modo pensamiento, vision ni audio.
-- No es un modelo de chat y no dispone de capacidades multilingues (solo texto en ingles).
+- No soporta modo de razonamiento extendido ni etiquetas think.
+- No es un modelo de chat: solo responde al formato de prompt especifico.
 
 ## Casos de uso
 
-- Extraccion de respuestas sobre documentos de dominio publico: dado un fragmento de un articulo de Wikipedia o enciclopedia en ingles, el modelo localiza el span que responde a una pregunta factoid. Adecuado porque su entrenamiento replica exactamente esa distribucion (pasajes de unas 100 palabras, preguntas estilo PAQ en minusculas y sin signo de interrogacion).
-- Busqueda de respuestas integrada en un pipeline RAG ligero: tras recuperar pasajes con un retriever (BM25 o un encoder pequeno), el modelo extrae la respuesta del pasaje en lugar de un modelo generativo mayor. Apropiado por su tamano (44 MB) y su bajo coste de inferencia en CPU.
-- Extraccion de entidades y datos estructurados desde texto short: preguntas como "when was X founded" o "how many people" sobre pasajes ya recuperados permiten poblar campos de una ficha sin un modelo NER completo. Funciona porque las respuestas de entrenamiento estaban limitadas a 48 tokens.
-- Ejecucion en dispositivos edge o entornos sin GPU: el modelo cabe en CPU y memoria reducida, por lo que puede desplegarse en lectores de documentos, asistentes de busqueda offline o entornos embebidos con conectividad limitada.
-- Automatizacion de extraccion sobre corpus personales: dado un corpus de articulos o notas en ingles ya segmentado en fragmentos de aproximadamente 100 palabras (limite de 272 tokens de prompt), aplicar preguntas factoid predefinidas para extraer fechas, nombres y cifras.
-- Evaluacion academica y educativa: como base compacta para experimentar con tecnicas de QA extractivo, comparacion de cuantizaciones, estudio de overfitting a la distribucion de PAQ o como componente en ejercicios de destilacion y ajuste fino de modelos pequenos.
-- Prototipado rapido de servicio de QA sin infraestructura: con `torch`, `tokenizers` y `safetensors` es suficiente para levantar una API local de preguntas y respuestas sobre pasajes previamente filtrados por un retriever.
+- Extraccion de respuestas en buscadores internos: dado un fragmento de documentacion corporativa y una pregunta del usuario, el modelo devuelve el span exacto que contiene la respuesta en 0,1-0,2 segundos en CPU, sin necesidad de GPU.
+- Procesamiento de formularios estructurados desde texto libre: extraer fechas de finalizacion, importes o nombres de responsables a partir de parrafos descriptivos de proyectos o contratos, aprovechando la robustez del modelo ante la presencia de multiples fechas y cifras en el pasaje.
+- Enriquecimiento de bases de conocimiento: automatizar la conversion de pasajes de Wikipedia o articulos internos en pares pregunta-respuesta para construir datasets de entrenamiento o indices de busqueda semantica.
+- Evaluacion rapida de pipelines RAG: como componente extractivo de bajo coste para validar si el pasaje recuperado contiene efectivamente la respuesta antes de invocar un modelo mayor, reduciendo el consumo de tokens en la fase generativa.
+- Despliegue en dispositivos perifericos o entornos sin GPU: con 44 MB de pesos y ejecucion en CPU, es viable integrarlo en aplicaciones de escritorio, herramientas CLI o servicios con restricciones severas de memoria (por ejemplo, contenedores de 256 MB).
+- Filtrado y anotacion de corpus: localizar automaticamente el fragmento de un texto que responde a una pregunta de control, util para validacion de calidad de datasets o para auditoria de respuestas en sistemas de monitorizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (SQuAD, Natural Questions, etc.) en la informacion disponible. La model card reporta exclusivamente metricas de validacion teacher-forced de la ejecucion de entrenamiento sobre 128 ejemplos retenidos:
+| Test | Answer next-token accuracy | Exact match | F1 |
+|---|---:|---:|---:|
+| PAQ held-out passages, checkpoint final, 128 ejemplos (del entrenamiento) | 96,57 % | no medido | no medido |
+| SQuAD v1.1 dev, zero-shot, 3.000 preguntas | 85,08 % | 57,37 % | 66,17 % |
+| Hand-written probes, in scope, 41 preguntas | no medido | 34/41 (83 %) | no medido |
+| Hand-written probes, out of scope, 7 preguntas | no medido | 0/7 | no medido |
 
-| Tokens vistos | Perdida de validacion | Exactitud de token de respuesta |
-|---|---|---|
-| 0.15B | 0.210 | 94,8% |
-| 1.03B | 0.127 | 96,9% |
-| 2.51B | 0.087 | 96,9% |
-| 4.00B | 0.097 | 96,7% |
-| 5.00B (final) | 0.100 | 96,6% |
-
-Aviso del autor: son exactitudes a nivel de token, no de exact-match ni F1, calculadas sobre una muestra pequena (el tercer digito debe tratarse como ruido). La validacion se estabiliza a partir de aproximadamente 1B de tokens mientras la perdida de entrenamiento sigue bajando hasta aproximadamente 0.06, lo que sugiere que los ultimos 4B de tokens aportaron poco.
-
-Prueba manual tras el entrenamiento sobre tres pasajes nuevos: 7 de 10 respuestas correctas para preguntas factoid respondibles. No se reportan datos de exact-match global ni comparaciones con modelos de la misma categoria.
+La "answer next-token accuracy" mide la frecuencia con la que el modelo predice correctamente el siguiente token de la respuesta (incluido `<|end|>`), dado el pasaje, la pregunta y la respuesta verdadera hasta ese punto. Se evalua unicamente sobre tokens de respuesta, que son los unicos que el modelo fue entrenado para predecir. La model card advierte que estas cifras deben interpretarse con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: del orden de 22 MB con pesos fp16 (44 MB de archivo) mas la memoria del contexto (prompt maximo de 272 tokens y vocabulario de 16.384). Cabe en cualquier GPU consumer y tambien en CPU.
-- GPU recomendadas: no se requiere GPU; el entrenamiento se hizo en 2x Tesla T4, pero la inferencia es viable en CPU. Cualquier GPU consumer (por ejemplo RTX 3060, RTX 4090) ejecutaria el modelo sin problema, sobredimensionada para su tamano.
-- Cabe en GPU consumer: si, en practicamente cualquier modelo actual y tambien en portatiles con graficos integrados o directamente en CPU.
-- Opciones de despliegue: el modelo usa codigo personalizado y no es compatible con `transformers`; la model card proporciona `inference.py` con las funciones `load()` y `answer()` y una interfaz por linea de comandos. Requiere `torch`, `tokenizers` y `safetensors`. No se documentan integraciones con vLLM, TGI, llama.cpp u Ollama, y no se han publicado pesos GGUF.
-- Latencia y throughput estimados: no disponibles para inferencia. Durante el entrenamiento en 2x Tesla T4 con DDP el autor reporta unos 161.000 tokens por segundo, cifra que no equivale a rendimiento de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 11 millones de parametros y safetensors en precision de entrenamiento, la huella de pesos es de aproximadamente 44 MB, por lo que cabe en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no se especifican requisitos; el entrenamiento se realizo en 2x Tesla T4. Para inferencia, cualquier GPU consumer (GTX, RTX) o incluso CPU es suficiente.
+- Cabe en GPU consumer: si, en cualquier modelo disponible (incluidas iGPU modernas y CPU).
+- Opciones de despliegue: el autor proporciona scripts propios (`inference.py`, `app.py` con servidor local en localhost:7860, `demo.py`). Requiere `torch`, `tokenizers` y `safetensors`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al usar codigo custom y no `transformers`, la integracion con esos motores no esta documentada.
+- Latencia y throughput estimados: 0,1 a 0,2 segundos por respuesta en CPU de portatil segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato / integracion |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LMLM_11m_PASSAGE_QA_5BT | 11M | 320 tokens (prompt maximo 272) | QA extractivo de pasaje en ingles | apache-2.0 | safetensors + codigo propio |
-| sraivante/LMLM_11M (base) | 11M | no disponible | Modelo de lenguaje base | no disponible en la informacion proporcionada (ver Hub) | codigo propio |
-| DistilBERT-base (no disponible como referencia en la informacion proporcionada) | 66M | 512 tokens | QA extractivo (SQuAD) | no disponible | transformers |
-| T5-small (no disponible como referencia en la informacion proporcionada) | 60M | 512 tokens | Generativo, QA y otros | no disponible | transformers |
+| LMLM_11m_PASSAGE_QA_5BT | 11,0 M | 320 tokens de entrenamiento; 272 tokens de prompt maximo | QA extractivo en ingles | Apache-2.0 | Hugging Face |
+| Modelos QA extractivos tipo BERT-base | aproximadamente 110 M | 512 tokens | QA extractivo | variable (MIT, Apache-2.0) | Hugging Face |
+| Modelos QA tipo DistilBERT | aproximadamente 66 M | 512 tokens | QA extractivo | Apache-2.0 | Hugging Face |
+| Modelos QA tipo RoBERTa-base | aproximadamente 125 M | 512 tokens | QA extractivo | MIT | Hugging Face |
 
-Nota: la model card no incluye comparativas frente a otros modelos; las dos ultimas filas se mencionan unicamente como referencias de categoria y sus datos no provienen de la informacion proporcionada, por lo que no debe asumirse una comparacion directa de rendimiento. No hay datos de exact-match que permitan contrastar LMLM_11m_PASSAGE_QA_5BT con alternativas de QA extractivo.
+No se han proporcionado en la informacion disponible datos comparativos directos de rendimiento frente a estos alternativas; la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de conocimiento: sin pasaje, la salida es basura. Toda la informacion de la respuesta debe estar contenida en el pasaje.
-- No puede responder "no esta en el pasaje": todos los ejemplos de entrenamiento tenian respuesta en el pasaje, por lo que ante preguntas sin respuesta devuelve con confianza algun span, aunque no proceda.
-- No hace preguntas de si/no, aritmetica, razonamiento multi-paso ni resumen. Solo copia spans.
-- Limite de contexto estricto: secuencias de entrenamiento de 320 tokens, pasajes de unas 100 palabras y `inference.py` rechaza prompts de mas de 272 tokens. Pasajes mas largos quedan fuera de rango.
-- Solo ingles y estilo Wikipedia. Otros idiomas, Hinglish, chat, codigo y tablas no estan probados o fallan.
-- No es un modelo de chat; solo reconoce el formato de prompt documentado. Se recomienda decodificacion greedy, parada en `<|end|>` (id 3) y preguntas en minusculas sin signo de interrogacion, como en PAQ.
-- Tiende a devolver solo una parte de respuestas de varias partes y puede elegir el span equivocado cuando existen varios candidatos del mismo tipo cercanos.
-- Riesgo de alucinacion: al generar libremente (sin restriccion a spawns del pasaje) no hay garantia de copia literal; en la practica el riesgo principal es seleccionar un span incorrecto del propio pasaje.
-- Sesgos: los derivados de los datos de entrenamiento PAQ y de los pasajes de Wikipedia (sesgos de representacion y cobertura de Wikipedia), no analizados en la model card.
-- No apto para uso medico, legal, financiero ni para cualquier ambito donde una respuesta erronea tenga consecuencias.
-- Licencia apache-2.0: permite uso comercial con atribucion y cumplimiento de los terminos de la licencia; sin embargo, no existen datos de formalizacion en produccion, y la falta de compatibilidad con `transformers` obliga a mantener codigo de inferencia propio.
-- La validacion se calculo sobre 128 ejemplos, por lo que las metricas son orientativas y no garantizan rendimiento out-of-distribution.
+- No puede responder sin pasaje: no es un modelo de conocimiento; con un pasaje vacio produce salida incoherente.
+- No puede indicar "no esta en el pasaje": todos los ejemplos de entrenamiento tenian respuesta, por lo que ante una pregunta sin respuesta devuelve algun span con seguridad.
+- No realiza preguntas de si/no, aritmetica, comparaciones ni resumenes: solo copia spans.
+- Las respuestas de multiples partes suelen quedar truncadas (por ejemplo, "ATP" en lugar de "ATP and NADPH", o un solo fundador en lugar de dos).
+- Los pasajes largos estan fuera de rango: las secuencias de entrenamiento fueron de hasta 320 tokens (pasajes de unas 100 palabras) e `inference.py` rechaza prompts superiores a 272 tokens (aproximadamente 200 palabras).
+- Solo ingles: el hinglish y otros idiomas fallan.
+- No es un modelo de chat: solo reconoce el formato de prompt documentado.
+- No debe usarse en contextos medicos, legales, financieros ni en cualquier situacion donde una respuesta erronea tenga consecuencias.
+- La cifra de 96,57 % de next-token accuracy en PAQ proviene de pasajes held-out del propio entrenamiento, por lo que no es una medida independiente.
+- Los resultados en probes fuera de alcance son 0/7, lo que confirma la ausencia de capacidad para rechazar preguntas sin respuesta.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion especifico ni restricciones adicionales de licencia mas alla de las derivadas de Apache-2.0.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/sraivante/LMLM_11m_PASSAGE_QA_5BT
+- Modelo en Hugging Face: https://huggingface.co/sraivante/LMLM_11m_PASSAGE_QA_5BT
 - Modelo base: https://huggingface.co/sraivante/LMLM_11M
-- Checkpoint de partida (experimento S4, carpeta `experiments/s4_stitch_20261212`): https://huggingface.co/sraivante/LMLM_11M/tree/main/experiments/s4_stitch_20261212
+- Paper de PAQ (referenciado en los tags): https://arxiv.org/abs/2102.07033
 - Repositorio de PAQ: https://github.com/facebookresearch/PAQ
-- Paper de referencia asociado a las etiquetas del Hub (arXiv:2102.07033): https://arxiv.org/abs/2102.07033
-- Descargas del modelo (0 descargas, 0 likes en el momento de la consulta): https://huggingface.co/sraivante/LMLM_11m_PASSAGE_QA_5BT

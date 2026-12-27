@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Wrobel-Cwir-2.5B-v0.3 es un modelo de lenguaje causal de 2,46 mil millones de parametros desarrollado por SlayerLab (Fabryka AI, Arkadiusz Słota). Se trata de un fine-tuning del checkpoint SlayerLab/Wrobel-Cwir-1.7B-v0.2 ampliado en profundidad de 24 a 36 capas mediante depth up-scaling, orientado a operar como agente autonomo de ingenieria de software dentro de arneses de tool calling multi-turno (OMP / Oh-My-Pi y runtimes compatibles con OpenAI).
+Wrobel-Cwir-2.5B-v0.3 es un modelo de lenguaje causal de 2.458.992.896 parámetros (2,46B) desarrollado por SlayerLab (Fabryka AI, Arkadiusz Słota) y orientado a funcionar como agente autónomo de ingeniería de software dentro de arneses de herramientas multi-turno (Oh-My-Pi / OMP y runtimes compatibles con tool calling de OpenAI). Su idioma principal es el polaco, con inglés como secundario.
 
-Su relevancia radica en el objetivo de diseno: en lugar de optimizar el chat de un solo turno, se entrena y evalua sobre decisiones de herramienta en pasos multiples, con contexto de 11K-32K tokens, 12 esquemas de herramientas concurrentes, emision de parches unificados en formato hunk, delegacion de subagentes y preguntas de aclaracion estructuradas. Es un modelo Polish-first (polaco como idioma principal, ingles secundario) con arquitectura hibrida de convolucion de corto alcance y atencion agrupada, pensado para despliegue local en GPU de consumo o CPU con pesos cuantizados.
+El modelo parte de la familia LFM3 de LiquidAI y aplica un escalado en profundidad (depth up-scaling) desde un checkpoint de 1,7B y 24 capas hasta 36 capas, con inicialización identitaria de bloques para preservar la función, seguido de preentrenamiento continuado y SFT multi-turno verificado por ejecución. La arquitectura es híbrida: 36 capas que combinan convolución de corto alcance con compuerta (`ShortConv`) y atención con consultas agrupadas (GQA), con RoPE hasta 128.000 y contexto de entrenamiento de 32.768 tokens.
 
-La ficha se apoya exclusivamente en la informacion publicada en el Hub y en la model card; muchos datos de benchmarks, idiomas adicionales o requisitos de hardware no estan documentados y se indica explicitamente.
+Es relevante porque no se evalúa en chat de un solo turno, sino en decisiones multi-paso de herramientas: emisión de parches unificados, orquestación de subagentes (`task`/`wait`), preguntas de aclaración estructuradas (`ask`) y contención del uso de herramientas en diálogo plano en polaco. El checkpoint previo de 1,7B obtenía un 24,64% (17/69) en turnos de decisión retenidos de OMP v19.7.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Lfm3ForCausalLM`: hibrida de 36 capas, convolucion de corto alcance con compuerta (`ShortConv`) + Grouped-Query Attention, RoPE con base 128.000, embeddings de entrada y salida compartidos (tied) |
+| Arquitectura | `Lfm3ForCausalLM`: híbrida de 36 capas, hidden size 2048, `ShortConv` con compuerta + GQA, RoPE 128.000, embeddings de entrada/salida atados |
 | Parametros totales | 2.458.992.896 (2,46B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (longitud maxima de secuencia en SFT; evaluacion en contextos de 11K-32K) |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 publicados en el repo GGUF (huella de 1,43-2,44 GiB); pesos bf16 en safetensors |
-| Idiomas soportados | Polaco (principal) e ingles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens en SFT; RoPE escalado a 128.000 |
+| Tipos de cuantizacion | GGUF con `Q4_K_M` (huella citada de 1,43 GiB) y `Q8_0` (2,44 GiB) en el repo hermano `Wrobel-Cwir-2.5B-v0.3-GGUF`; pesos bf16 en el repo principal |
+| Idiomas soportados | Polaco (principal), ingles |
 | Licencia | LFM Open License v1.0 (`license: other`, `license_name: lfm1.0`) |
-| Formato de pesos | safetensors (bf16) y GGUF |
+| Formato de pesos | safetensors (repo de 4,9 GB), GGUF en el repo cuantizado hermano |
+
+Datos adicionales: SHA256 de los pesos bf16 `661d86fa8dbfdb27ccc428e141c8a8760b37282e2eb6ee10e406e7a1055939b1`; librería `transformers` con `custom_code`; pipeline `text-generation`; 231 descargas y 0 likes en el momento de la consulta; creado y actualizado el 24 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `LiquidAI/LFM3-1.7B-Base` y sigue la linea `SlayerLab/Wrobel-1.7B-Preview` → `SlayerLab/Wrobel-Cwir-1.7B-v0.2`. Sobre ese checkpoint se aplica un depth up-scaling de 24 a 36 capas duplicando 12 capas interiores con el esquema de bloques `A:0-17,A:6-23`, siguiendo las ideas de SOLAR (Kim et al., 2023) y LLaMA Pro (Wu et al., 2024). La innovacion tecnica principal es la inicializacion de identidad funcional: como cada rama residual de `Lfm3ForCausalLM` aplica `post_operator_norm` y `post_ffn_norm`, poner a cero solo las proyecciones de salida daba una norma de gradiente de 4,4161 en el primer paso; poner a cero tambien las dos normas de los 12 bloques insertados garantiza identidad exacta en el paso 0 y reduce la norma de gradiente a 1,3659, bajando bits-per-byte de validacion de 0,7340 a 0,7197 en el ablation de 20,04M tokens.
+La arquitectura `Lfm3ForCausalLM` combina 36 capas híbridas de convolución de corto alcance con compuerta (`ShortConv`) y atención con consultas agrupadas (GQA), con tamaño oculto de 2048 y RoPE hasta 128.000. Cada rama residual aplica normalización posterior (`post_operator_norm`, `post_ffn_norm`). Se aplicó escalado en profundidad de 24 a 36 capas duplicando 12 capas interiores con el diseño de bloques `A:0-17,A:6-23`, siguiendo SOLAR (Kim et al., 2023) y LLaMA Pro (Wu et al., 2024). En una ablación de etapa 1 con 20,04M de tokens empaquetados, poner a cero únicamente las proyecciones de salida daba una norma de gradiente en el paso 1 de 4,4161; poner a cero también `post_operator_norm` y `post_ffn_norm` imponía identidad funcional exacta en el paso 0, reduciendo la norma a 1,3659 y la bits-per-byte de validación de 0,7340 a 0,7197.
 
-Tras la expansion se ejecuto un pre-entrenamiento continuo de 50,08M tokens empaquetados (secuencia 4096) sobre una mezcla bilingue descontaminada (0/43.255 coincidencias n-grama en 13 conjuntos de evaluacion): 65% web y PDF educativos en polaco, 20% DynaWord polaco y 15% web educational en ingles. Un control pre-registrado con igualdad de FLOPs acumulados (margen de equivalencia ±0,0050 bpb) comparo el modelo de 36 capas con un control plano de 24 capas y 1,73B entrenado 71,24M tokens: val_bpb 0,7182 frente a 0,7167 (Δ = +0,0015 bpb), bpb/fw2-pl 0,9756 frente a 0,9684 y bpb/en 0,7482 frente a 0,7475, es decir, no inferior dentro del margen pre-registrado.
+Antes del SFT se ejecutó un control de preentrenamiento continuado pareado por cómputo (mismos FLOPs acumulados `6ND`, margen de equivalencia preregistrado de ±0,0050 bpb) entre el modelo de 36 capas (50.081.792 tokens empaquetados, secuencia 4096) y un control plano de 24 capas y 1,73B entrenado con 71.237.632 tokens sobre un superconjunto estricto de documentos de la misma mezcla bilingüe descontaminada (65% web y PDF educativos en polaco, 20% DynaWord polaco, 15% web educativa en inglés; 0 coincidencias de contaminación n-grama sobre 43.255 comprobaciones en 13 conjuntos de evaluación). Los resultados bpb fueron 0,7182 frente a 0,7167 (Δ = +0,0015 bpb, dentro del margen), por lo que el checkpoint de 2,46B pasó la puerta de no inferioridad y entró en el SFT v0.3.
 
-El SFT v0.3 se aplico con hiperparametros identicos a los dos tamanos: longitud maxima 32.768, secuencias de un solo episodio sin empaquetado cruzado (para evitar fuga de estado de `ShortConv` entre episodios), perdida cross-entropy enmascarada solo en los tramos de decision del asistente y de llamada a herramienta (0,31M tokens con perdida sobre 3,30M tokens por epoca), 2 epocas, 30 pasos de optimizador, batch global 16, learning rate pico 2e-5 con decaimiento coseno y warmup 0,10, en bf16 sobre 1x NVIDIA H200 de 141 GB. El dataset congelado (N = 266: 239 de entrenamiento y 27 de validacion estratificada) se genero localmente con un profesor denso de 27,85B de pesos abiertos (`Muse-Glimmer-1.0-30B`, Apache-2.0) y se filtro por verificacion ejecutable (la descripcion del filtro queda truncada en la model card).
+El SFT v0.3 se aplicó con hiperparámetros idénticos a ambos tamaños: longitud máxima 32.768, secuencias de episodio único sin empaquetado entre episodios (evitando sangrado de estado de `ShortConv`), pérdida de entropía cruzada enmascarada exclusivamente a spans de decisión del asistente y llamadas a herramientas (0,31M tokens con pérdida de 3,30M tokens totales por época), 2 épocas (30 pasos de optimizador, batch global 16, LR pico 2e-5, decaimiento coseno, warmup 0,10, bf16) sobre 1× NVIDIA H200 de 141 GB. El conjunto congelado (N = 266: 239 episodios de entrenamiento y 27 de validación estratificada) se generó localmente con un profesor denso de pesos abiertos de 27,85B (`Muse-Glimmer-1.0-30B`, Apache-2.0) y se filtró por verificación ejecutable.
 
 ## Capacidades
 
-- Generacion de texto conversacional en polaco e ingles, con enfoque en dialogo en polaco.
-- Razonamiento multi-paso y toma de decisiones de herramienta en bucles de ejecucion de 11K-32K tokens con hasta 12 esquemas de herramientas concurrentes.
-- Tool calling / function calling en runtimes compatibles con OpenAI y en el arnes OMP (12 herramientas: `read, bash, edit, ask, eval, glob, grep, task, wait, todo, web_search, write`).
-- Edicion de codigo mediante emision de parches unificados en formato hunk (bloques de contexto `@@` en la herramienta `edit`) con campo de intencion obligatorio (`i`).
-- Orquestacion de subagentes: delegacion con `task`, sincronizacion con `wait` y verificacion local posterior.
-- Formulacion de preguntas aclaratorias estructuradas (`ask`) ante especificaciones incompletas.
-- Restriccion de herramienta (tool restraint) durante dialogo plano en polaco, es decir, no invocar herramientas cuando no procede.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Generación de texto y conversación multi-turno en polaco (idioma principal) e inglés.
+- Uso de herramientas y function calling estructurado, orientado a 12 esquemas concurrentes (`read`, `bash`, `edit`, `ask`, `eval`, `glob`, `grep`, `task`, `wait`, `todo`, `web_search`, `write`).
+- Emisión de parches unificados con bloques de contexto `@@` en la herramienta `edit` y campos obligatorios de intención (`i`).
+- Orquestación de subagentes: delegación con `task`, sincronización con `wait` y verificación local posterior.
+- Preguntas de aclaración estructuradas mediante `ask` cuando la especificación está incompleta.
+- Contención en el uso de herramientas durante diálogo plano en polaco.
+- Bucles de ejecución de herramientas multi-paso sostenidos en contextos de 11K a 32K tokens.
+- Razonamiento de agente dentro de arneses compatibles con OpenAI y con `oh-my-pi` (OMP v19.7.1).
+- Capacidad de visión, audio o modo de razonamiento explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agente de programacion local en IDE: el modelo puede sostener bucles de leer-editar-verificar sobre repositorios gracias a su ventana de 32K tokens y a la emision de parches hunk, lo que permite integrarlo en extensiones de editor sin enviar codigo a la nube.
-- Automatizacion de refactors y correcciones en pipelines de CI/CD: el tool calling y la verificacion con `bash` y `eval` permiten ejecutar cambios, correr tests y corregir fallos de forma iterativa dentro del propio flujo.
-- Atencion tecnica en polaco con escalado a herramientas: el modelo atiende conversaciones multi-turno y decide cuando consultar una base de conocimiento (`web_search`), actualizar un fichero (`edit`) o pedir aclaracion (`ask`).
-- Delegacion de tareas largas a subagentes: con `task` y `wait` se pueden repartir subtareas (busqueda, analisis, escritura) y sincronizar resultados, util en asistentes de investigacion o gestion de incidencias.
-- Despliegue en portatil o estacion de trabajo sin GPU dedicada: los cuantizados Q4_K_M (1,43 GiB) y Q8_0 (2,44 GiB) permiten inferencia local en CPU o en GPU de gama media con presupuesto de memoria reducido.
-- Agentes de gestion de tareas y documentacion (`todo`, `write`, `glob`, `grep`): el modelo puede mantener listas de tareas, localizar ficheros y redactar documentacion en polaco dentro de un arnes de agentes.
-- Evaluacion de investigacion sobre depth up-scaling y agentes locales: el modelo ofrece una receta reproducible (inicializacion de identidad con normas post-rama, control de FLOPs igualados) para estudiar expansion de profundidad en arquitecturas hibridas.
+- Agente de codificación local en estación de trabajo: con 1,43–2,44 GiB en `Q4_K_M`/`Q8_0`, el modelo puede ejecutarse en GPU de consumo o CPU y gestionar bucles de edición-verificación dentro de OMP sobre repositorios locales sin coste de API.
+- Automatización de refactorizaciones con parches unificados: emite bloques `@@` en `edit` con campos de intención, lo que permite integrar sus cambios en pipelines de revisión de código que aplican parches de forma determinista.
+- Orquestación de subagentes en tareas largas: la combinación `task` + `wait` + verificación local cubre flujos de dividir un problema de ingeniería, delegar subtareas y consolidar resultados con comprobación ejecutable.
+- Atención y asistencia técnica en polaco: el modelo fue entrenado con SFT sobre diálogo plano además de agentes, por lo que sirve para interacciones en polaco donde se requiere que no dispare herramientas innecesariamente.
+- Integración en runtimes compatibles con OpenAI (endpoints_compatible): puede sustituir a modelos propietarios en herramientas de desarrollo que consumen la API de chat completions con tool calling.
+- Evaluación de agentes y arneses de investigación: al publicarse junto a un hermano de 24 capas entrenado con el mismo dataset supervisado, permite comparar recetas de escalado en profundidad con presupuesto de tokens controlado (50,08M frente a 71,24M tokens empaquetados y FLOPs acumulados equivalentes).
+- Definición de interfaces antes de implementar: el uso de `ask` permite que el agente solicite aclaraciones estructuradas cuando el requisito está poco especificado, reduciendo ediciones erróneas en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de conocimiento general en la informacion disponible (no hay MMLU, HumanEval ni GSM8K). Los unicos datos numericos publicados son de evaluacion interna:
+La información disponible no incluye resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). Se reportan métricas propias de preentrenamiento y de evaluación del arnés OMP:
 
-| Medicion | 2,46B (36L) | Control 1,73B (24L) |
-|---|---:|---:|
-| Parametros | 2,459B | 1,729B |
-| Tokens empaquetados | 50.081.792 | 71.237.632 |
-| Ratio de FLOPs acumulados | 0,999960 | 1,000000 |
-| `val_bpb` (`wiki_val`) | 0,7182 | 0,7167 |
-| `bpb/fw2-pl` | 0,9756 | 0,9684 |
-| `bpb/en` | 0,7482 | 0,7475 |
-| Diferencia frente al control | Δ = +0,0015 bpb (dentro del margen ±0,0050) | referencia |
+| Experimento | Parametros | Tokens empaquetados | Ratio FLOP acumulado | `val_bpb` (`wiki_val`) | `bpb/fw2-pl` | `bpb/en` | Comparacion preregistrada (±0,0050 bpb) |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 2,46B depth-expanded (36L) | 2,459B | 50.081.792 | 0,999960 | 0,7182 | 0,9756 | 0,7482 | Δ = +0,0015 bpb (dentro del margen) |
+| 1,73B flat control (24L) | 1,729B | 71.237.632 | 1,000000 | 0,7167 | 0,9684 | 0,7475 | Referencia |
 
-Ademas se cita que el checkpoint base `Wrobel-Cwir-1.7B-v0.2` obtiene 24,64% (17/69) en turnos de decision retenidos de `OMP v19.7.1`. No se publica la puntuacion equivalente para la version 2.5B-v0.3.
+Resultado cualitativo: con 50,08M de tokens y FLOPs acumulados iguales, la receta de 36 capas iguala al control de 24 capas dentro del margen de equivalencia, sin ganancia de perplejidad ni degradación en ese horizonte de tokens.
+
+Punto de partida del linaje en el arnés OMP v19.7.1: el checkpoint `Wrobel-Cwir-1.7B-v0.2` puntuaba 24,64% (17/69) en turnos de decisión retenidos. No se ha publicado la cifra correspondiente de la versión 2.5B-v0.3 en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 1,43 GiB con Q4_K_M y 2,44 GiB con Q8_0 segun la model card; en bf16 el repo ocupa 4,9 GB, por lo que se necesita aproximadamente 5-6 GB de VRAM o memoria unificada para pesos mas cache KV.
-- GPU recomendadas: para bf16 o Q8_0 con contexto largo (32K) se recomienda al menos 8-12 GB de VRAM; el entrenamiento documentado se hizo en 1x NVIDIA H200 de 141 GB. Para Q4_K_M con contextos de 11K-32K resulta viable en GPU de consumo de 6-8 GB.
-- Cabe en GPU de consumo: si, en tarjetas de 6-8 GB o superiores (por ejemplo, RTX 3060/4060 en Q4_K_M) y tambien en CPU con cuantizacion Q4_K_M.
-- Opciones de despliegue: transformers con pesos safetensors (requiere `custom_code` por `Lfm3ForCausalLM`), llama.cpp o Ollama a partir de los GGUF del repo `SlayerLab/Wrobel-Cwir-2.5B-v0.3-GGUF`, y servidores compatibles con OpenAI para tool calling. El soporte de vLLM o TGI no esta documentado.
-- Latencia y throughput: no disponibles en la informacion publicada.
+- Inferencia bf16: los pesos del repo suman 4,9 GB, por lo que se requieren aproximadamente 5–6 GB de VRAM para los pesos, más el overhead de contexto. Encaja con comodidad en una RTX 4090 (24 GB) o RTX 3090 (24 GB).
+- Inferencia cuantizada: `Q4_K_M` en unos 1,43 GiB y `Q8_0` en unos 2,44 GiB según la model card. Ambas opciones caben en GPU de consumo media (RTX 3060 12 GB, RTX 4060 8 GB) y `Q4_K_M` está dentro del alcance de despliegue en CPU.
+- GPU recomendadas: cualquier GPU con 6 GB o más para bf16; para el SFT de referencia se usó 1× NVIDIA H200 de 141 GB, aunque ese dato corresponde al entrenamiento y no a la inferencia.
+- Opciones de despliegue: `transformers` (el modelo requiere `custom_code`), llama.cpp/Ollama mediante los GGUF del repo `Wrobel-Cwir-2.5B-v0.3-GGUF`, y runtimes con tool calling compatibles con OpenAI (el repo está marcado como `endpoints_compatible`). vLLM y TGI no se mencionan en la información disponible.
+- Latencia y throughput: no disponibles.
+- Aviso: el repo está marcado como `endpoints_compatible`, por lo que se espera integración con endpoints de texto; el detalle de latencia dependerá del backend elegido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
-|---|---:|---:|---|---|---|
-| Wrobel-Cwir-2.5B-v0.3 | 2,46B | 32.768 | Hibrida ShortConv + GQA (36L) | LFM Open License v1.0 | Fine-tuning agente en polaco, OMP v19.7.1 |
-| Wrobel-Cwir-1.7B-v0.3 | 1,73B (24L) | 32.768 | Hibrida ShortConv + GQA | LFM Open License v1.0 | Mismo dataset SFT, hermano plano |
-| Wrobel-Cwir-1.7B-v0.2 | 1,73B | no disponible | Hibrida | no disponible | Checkpoint base; 24,64% (17/69) en turnos OMP |
-| LiquidAI/LFM3-1.7B-Base | 1,7B | no disponible | Lfm3 | no disponible | Modelo base de la familia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Wrobel-Cwir-2.5B-v0.3 | 2,46B | 32K en SFT (RoPE 128K) | Δ = +0,0015 bpb frente al control de 24 capas en cómputo equivalente | LFM Open License v1.0 | Repos bf16 y GGUF publicados |
+| Wrobel-Cwir-1.7B-v0.3 | 1,73B | 32K (mismo dataset supervisado) | 24,64% (17/69) en turnos de decisión OMP v19.7.1 para la versión 0.2 del linaje | LFM Open License v1.0 | Publicado; es el hermano de 24 capas de la misma receta |
+| Wrobel-Cwir-1.7B-v0.2 | 1,73B | No disponible | 24,64% (17/69) en turnos de decisión retenidos de OMP v19.7.1 | LFM Open License v1.0 | Publicado; checkpoint del que parte la v0.3 |
+| LiquidAI/LFM3-1.7B-Base | 1,7B | No disponible | No disponible | LFM Open License v1.0 | Público; base del linaje |
 
-No se dispone de datos comparativos de benchmark frente a modelos de proposito general (Qwen, Llama, Gemma); la comparativa se limita a la propia familia.
+No se han proporcionado datos comparativos frente a alternativas polacas de tamaño similar o frente a agentes de código de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion en generacion de codigo y parches: el modelo emite bloques hunk y campos de intencion obligatorios, pero no hay evaluacion publicada de exactitud de parches ni de tasa de exito en tareas reales.
-- Sesgos: la mezcla de entrenamiento (65% web y PDF polacos, 20% DynaWord, 15% web ingles) puede sobrerrepresentar dominios educativos y web en polaco, con cobertura limitada de otros temas o registros.
-- Cobertura de idiomas reducida a polaco e ingles; no hay datos de rendimiento en castellano ni en otros idiomas.
-- Contexto efectivo: aunque el SFT usa 32.768 tokens, la model card evalua contextos de 11K-32K, y no hay medicion publicada de degradacion por encima de ese rango.
-- Restricciones de licencia: LFM Open License v1.0 (licencia "other"), no es una licencia permisiva tipo Apache o MIT. Es obligatorio revisar sus condiciones para uso comercial, redistribucion y fines de investigacion antes de desplegar.
-- Dependencia de `custom_code`: cargar el modelo requiere confiar en implementacion remota de `Lfm3ForCausalLM` en transformers, con el riesgo de seguridad asociado.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta; se trata de un checkpoint reciente (creado y actualizado el 2026-12-24) con poca validacion externa.
-- Datos ausentes: no hay benchmarks publicos de MMLU, HumanEval, GSM8K ni de throughput, y el filtro de verificacion ejecutable del dataset aparece truncado en la model card.
-- Discrepancia de datos: el Hub reporta 2.458.992.896 parametros de pesos, coherente con la model card, pero el ratio de FLOPs acumulado y el control comparativo no permiten extrapolar rendimiento de agente en produccion.
+- Alcance lingüístico restringido: polaco como idioma principal e inglés como secundario; el rendimiento fuera de esos idiomas no está documentado.
+- Riesgo de alucinación: no se reportan evaluaciones de fidelidad ni de tasas de alucinación; el modelo está optimizado para decidir y ejecutar herramientas, no para chat genérico, por lo que su calidad en conversación abierta puede ser inferior.
+- Especialización estrecha: el SFT se hizo sobre 266 episodios (239 de entrenamiento, 27 de validación) de un único arnés (`oh-my-pi` / OMP v19.7.1) con 12 herramientas concretas. El comportamiento con otros esquemas de herramientas o nombres de campos puede degradarse.
+- Dependencia de `custom_code` en `transformers`: la carga en backends que no soportan código personalizado puede fallar; para GGUF hay que usar el repo cuantizado hermano.
+- El SFT cubre exclusivamente spans de decisión y llamadas a herramientas (0,31M de 3,30M tokens por época), de modo que la parte puramente conversacional del entrenamiento es minoritaria.
+- El escalado en profundidad no mostró ganancia de perplejidad sobre el control plano a igualdad de FLOPs en el horizonte de 50,08M tokens; cualquier beneficio observado proviene del SFT posterior y debe verificarse en el arnés objetivo.
+- Licencia LFM Open License v1.0: no es Apache-2.0 ni MIT; antes de uso comercial es necesario revisar los términos del fichero `LICENSE` del repo, ya que la licencia figura como `other`.
+- La huella de memoria citada (1,43–2,44 GiB) corresponde solo a los pesos; el contexto de 32K añade consumo por la caché KV de 36 capas que no está cuantificado en la información disponible.
+- El modelo es de diciembre de 2026 y cuenta con 231 descargas y 0 likes: existe poca validación externa independiente de su comportamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SlayerLab/Wrobel-Cwir-2.5B-v0.3
-- GGUF: https://huggingface.co/SlayerLab/Wrobel-Cwir-2.5B-v0.3-GGUF
-- Hermano 1.7B v0.3: https://huggingface.co/SlayerLab/Wrobel-Cwir-1.7B-v0.3
-- Modelo base: https://huggingface.co/SlayerLab/Wrobel-Cwir-1.7B-v0.2
-- Previa: https://huggingface.co/SlayerLab/Wrobel-1.7B-Preview
-- Base original: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
-- Licencia: https://huggingface.co/SlayerLab/Wrobel-Cwir-2.5B-v0.3/LICENSE
-- Referencias citadas en la model card: SOLAR (Kim et al., 2023), LLaMA Pro (Wu et al., 2024) y `Muse-Glimmer-1.0-30B`; no se incluyen URLs en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/SlayerLab/Wrobel-Cwir-2.5B-v0.3
+- Repo cuantizado GGUF: https://huggingface.co/SlayerLab/Wrobel-Cwir-2.5B-v0.3-GGUF
+- Hermano de 24 capas con el mismo dataset supervisado: https://huggingface.co/SlayerLab/Wrobel-Cwir-1.7B-v0.3
+- Modelo base (v0.2): https://huggingface.co/SlayerLab/Wrobel-Cwir-1.7B-v0.2
+- Referencias citadas en la model card: Kim et al., 2023 (SOLAR) y Wu et al., 2024 (LLaMA Pro); sin enlaces directos en la información disponible.

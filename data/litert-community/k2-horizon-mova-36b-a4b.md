@@ -2,95 +2,97 @@
 
 ## Resumen
 
-K2-Horizon-MoVA-36B-A4B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el Institute of Foundation Models (IFM) y distribuido en el repositorio de la comunidad litert-community en una conversión optimizada para LiteRT-LM, el runtime de inferencia en dispositivo de Google. El modelo cuenta con 36.000 millones de parámetros totales, de los cuales 4.000 millones se activan por token, lo que permite un equilibrio entre capacidad y coste computacional por paso de decodificación.
+K2-Horizon-MoVA-36B-A4B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el Institute of Foundation Models (IFM) y redistribuido por la comunidad litert-community en formato LiteRT-LM, el runtime de Google para ejecutar modelos de lenguaje en dispositivos locales. El modelo original cuenta con 36.000 millones de parametros totales, de los cuales 4.000 millones estan activos por token, y esta disenado para generacion de texto en ingles con un modo de razonamiento interno previo a la respuesta.
 
-Esta ficha corresponde a la versión cuantizada en formato `.litertlm` (22,0 GB) preparada para ejecutarse con LiteRT-LM 0.21.0 o superior. El modelo incorpora un modo de razonamiento explícito (etiquetas think) que no puede desactivarse, con tres niveles de esfuerzo configurables (`high`, `medium`, `low`), y está orientado a generación de texto en inglés.
-
-Su relevancia radica en que demuestra la viabilidad de ejecutar un modelo MoE de 36B en hardware de consumo (GPU de Apple M5 Max con 64 GB de memoria unificada) mediante cuantización mixta int4 y un runtime específico para dispositivos, con un rendimiento medido de 63,0 tokens por segundo en ese entorno.
+La version publicada en este repositorio es una cuantizacion mixta a int4 empaquetada en un unico archivo de 22,0 GB con contexto de 4096 tokens, destinada a ejecutarse en GPU de Apple Silicon (validada en un Apple M5 Max de 64 GB) y en CPU x86-64 con Linux. Su relevancia actual radica en que permite ejecutar un MoE de 36B en hardware de consumo con un runtime optimizado para inferencia local, algo poco habitual en modelos de esta escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer (detalles internos no disponibles) |
+| Arquitectura | Mixture of Experts (MoE), transformer; detalles internos de capas y atencion no disponibles |
 | Parametros totales | 36.000 millones |
-| Parametros activos | 4.000 millones por token |
-| Longitud de contexto | 4.096 tokens (compartidos entre pregunta, razonamiento y respuesta) |
-| Tipos de cuantizacion | Mixta int4 (`mixed_int4_ekv4096`) |
+| Parametros activos | 4.000 millones |
+| Longitud de contexto | 4096 tokens (contexto de conversacion compartido entre pregunta, razonamiento y respuesta) |
+| Tipos de cuantizacion | Mixta int4 (archivo `mixed_int4_ekv4096.litertlm`) |
 | Idiomas soportados | Ingles |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | `.litertlm` (LiteRT-LM) |
+| Tamano del archivo | 22,0 GB |
+| Libreria | litert-lm (runtime minimo 0.21.0) |
+| Backends soportados | CPU y GPU (GPU por defecto) |
+| Capacidades declaradas | Thinking: si; vision: no; audio: no |
+| Modelo base | IFM/K2-Horizon-MoVA-36B-A4B |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture of Experts con 36.000 millones de parámetros totales y 4.000 millones activos por token. La model card no detalla la composición interna de los expertos, el número de capas ni el mecanismo de enrutamiento. El nombre "MoVA" sugiere una variante de atención o mezcla de expertos, pero no se proporciona documentación técnica al respecto.
+El modelo sigue una arquitectura Mixture of Experts con 36.000 millones de parametros totales y 4.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. La model card del repositorio de cuantizacion no detalla el numero de capas, la dimension de atencion, el numero de expertos ni el mecanismo de enrutamiento, por lo que esos datos no estan disponibles.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica destacable en esta distribución es la cuantización mixta int4 combinada con el runtime LiteRT-LM, que permite ejecutar el modelo en memoria unificada de 64 GB con un pico de 23,6 GB en macOS. El modelo incorpora un mecanismo de razonamiento con etiquetas think que se emite antes de la respuesta y que el autor recomienda mantener en nivel `high`.
+Tampoco se han publicado en la informacion disponible los datos de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas concretas del modelo original. La model card unicamente describe la conversion a LiteRT-LM y el procedimiento de ejecucion, e indica que el modelo "piensa antes de responder" con distintos niveles de esfuerzo de razonamiento (`high`, `medium`, `low`), siendo `high` el recomendado por el autor.
 
 ## Capacidades
 
-- Generacion de texto en ingles con razonamiento explicito previo a la respuesta.
-- Modo de pensamiento (etiquetas think) con tres niveles de esfuerzo: `high` (recomendado por el autor), `medium` y `low`.
-- Razonamiento aritmetico basico y resolución de problemas de varios pasos (el ejemplo de la model card resuelve un problema de conteo de patas).
-- Generacion de respuestas estructuradas en Markdown.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso mas alla del bloque de pensamiento.
-- Capacidades multilingues limitadas al ingles.
-- El modelo es exclusivamente de texto: no acepta imagenes, audio ni video.
+- Generacion de texto en ingles con modo de razonamiento interno previo a la respuesta (thinking declarado como capacidad).
+- Control del nivel de esfuerzo de razonamiento mediante el parametro `reasoning_effort` (`high`, `medium`, `low`).
+- Razonamiento aritmetico basico y de sentido comun, demostrado en el ejemplo de la model card (calculo de patas de tres gatos y un loro).
+- Generacion de texto autoregresiva con sampler configurado en el propio archivo: top_k 50, top_p 0,95, temperatura 1,0.
+- Soporte de streaming de tokens mediante la API de conversaciones de LiteRT-LM, con separacion entre canal de pensamiento y respuesta.
+- No soporta vision ni audio.
+- No se menciona soporte de tool calling ni de function calling en la informacion disponible.
+- No se menciona soporte multilingue distinto del ingles.
 
 ## Casos de uso
 
-- Razonamiento matematico y aritmetico en dispositivo: el modelo resuelve problemas de varios pasos con un bloque de pensamiento previo, adecuado para asistentes educativos o calculadoras razonadas que se ejecutan localmente sin conexion.
-- Asistencia en escritorio para macOS con Apple Silicon: con 23,6 GB de pico de memoria en un M5 Max de 64 GB, puede integrarse en aplicaciones de escritorio que requieran privacidad total y no quieran enviar datos a la nube.
-- Prototipado de agentes de razonamiento en local: los tres niveles de esfuerzo permiten ajustar latencia frente a profundidad de razonamiento, util para experimentar con cadenas de pensamiento en entornos de desarrollo.
-- Evaluacion de runtimes en dispositivo: sirve como caso de prueba para medir el rendimiento de LiteRT-LM en GPU de Apple Silicon y CPU Linux x86-64, con cifras de referencia publicadas (63,0 tokens/s en M5 Max).
-- Generacion de texto tecnico en ingles: respuestas estructuradas en Markdown para documentacion, explicaciones paso a paso o resumenes de preguntas cortas.
-- Investigacion sobre cuantizacion mixta int4: el artefacto permite estudiar el impacto de la cuantizacion int4 en un MoE de 36B con 4B activos, comparando el comportamiento del bloque de pensamiento entre niveles de esfuerzo.
-- Demostraciones offline en portatiles: al no requerir conexion, es adecuado para talleres o entornos air-gapped donde se necesite un modelo de razonamiento de gran tamano.
+- Razonamiento local en portatiles Apple Silicon: ejecucion de consultas de razonamiento de varios pasos en un M5 Max con 64 GB de memoria, aprovechando el MoE con 4B activos para obtener velocidades de 63 tokens/s sin depender de la nube.
+- Prototipado de asistentes offline: integracion en aplicaciones de escritorio que requieren privacidad total, ya que todo el calculo ocurre en local con un unico archivo de 22 GB descargado via `hf download`.
+- Evaluacion de modelos MoE en dispositivos: investigacion sobre el rendimiento de arquitecturas MoE cuantizadas a int4 en GPUs de consumo, comparando esfuerzo de razonamiento `high` frente a `medium` y `low`.
+- Generacion de respuestas cortas con razonamiento explicito: tareas donde se quiere auditar el proceso de pensamiento del modelo, accesible en un canal separado antes de la respuesta final.
+- Pipeline de CI/CD para pruebas de runtime: validacion de versiones de LiteRT-LM (0.21.0 o superior) y de backends CPU/GPU mediante el script de ejemplo `run.py`.
+- Educacion y demostraciones tecnicas: explicacion paso a paso de problemas aritmeticos sencillos, mostrando pensamiento y respuesta por separado.
+- Inferencia en servidores Linux sin GPU: ejecucion en CPU x86-64 con un consumo de hasta 47,4 GB de memoria, util para entornos sin acelerador grafico.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La unica cifra de rendimiento publicada es de inferencia: 63,0 tokens por segundo en la GPU de un Apple M5 Max con 64 GB de memoria, con prompt de 1.024 tokens, respuesta de 256 tokens, contexto de 2.048 y decodificacion greedy (siempre el token mas probable). En CPU Linux x86-64 no se midio la velocidad.
+Los unicos datos de rendimiento proporcionados son de inferencia local: en un Apple M5 Max (64 GB) con LiteRT-LM 0.21.0 y backends GPU, con prompt de 1024 tokens, respuesta de 256 tokens y contexto de 2048, y decodificacion greedy (top_k = 1), el modelo genero 63,0 tokens por segundo consumiendo 23,6 GB de memoria. En CPU Linux x86-64 el consumo alcanzo hasta 47,4 GB, sin medicion de velocidad publicada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 23,6 GB de pico en macOS con GPU (Apple M5 Max, 64 GB de memoria unificada); hasta 47,4 GB en CPU Linux x86-64.
-- GPU recomendadas: Apple M5 Max con 64 GB de memoria unificada (unico entorno GPU probado por el autor). No se probaron GPU dedicadas bajo Linux.
-- Cabe en GPU de consumo: si, en Apple Silicon de gama alta con al menos 32 GB de memoria unificada (el pico medido fue de 23,6 GB). No hay datos para GPU NVIDIA de consumo.
-- Opciones de despliegue: LiteRT-LM 0.21.0 o superior (unico runtime soportado para el formato `.litertlm`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 63,0 tokens/s en M5 Max con GPU; no disponible en CPU Linux ni en otros equipos.
-- Telefonos moviles: no probados por el autor.
-- Requisitos de software: Python 3.11 o superior, `litert-lm==0.21.0`, `huggingface_hub`.
+- VRAM/memoria estimada para inferencia: 23,6 GB en Apple M5 Max con backend GPU; hasta 47,4 GB en CPU Linux x86-64. El archivo pesa 22,0 GB en disco.
+- GPU recomendadas: Apple M5 Max con 64 GB de memoria unificada (unico dispositivo GPU validado). No se ha probado en GPUs NVIDIA ni AMD.
+- GPU de consumo: no se dispone de datos de ejecucion en RTX 4090 u otras GPUs de consumo; la model card indica explicitamente que no se probaron GPUs bajo Linux.
+- Opciones de despliegue: LiteRT-LM 0.21.0 o superior (unico runtime soportado), con backend GPU o CPU. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Moviles: no probados segun la model card.
+- Latencia y throughput: 63,0 tokens/s en M5 Max con backend GPU en las condiciones descritas; velocidad en CPU no medida. La model card advierte que la velocidad sigue en ajuste.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| K2-Horizon-MoVA-36B-A4B (esta ficha) | 36B | 4B | 4.096 | Apache 2.0 | `.litertlm` (22,0 GB) | Conversion LiteRT-LM del modelo IFM; solo ingles; thinking obligatorio |
-| K2-Horizon-7B (litert-community) | 7B (no disponible el detalle de activos) | no disponible | no disponible | no disponible | `.litertlm` (6,66 GB) | Version mas pequena de la misma familia, misma distribucion |
-| IFM/K2-Horizon-MoVA-36B-A4B (original) | 36B | 4B | no disponible | Apache 2.0 | no disponible | Modelo base sin convertir a LiteRT-LM |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| K2-Horizon-MoVA-36B-A4B (LiteRT-LM) | 36B / 4B | 4096 | Apache-2.0 | `.litertlm` | Hugging Face, 582 descargas |
+| IFM/K2-Horizon-MoVA-36B-A4B (original) | 36B / 4B | no disponible | no disponible | no disponible | Hugging Face |
+| litert-community/K2-Horizon-7B | no disponible (7B nominales) | no disponible | no disponible | `.litertlm`, 6,66 GB | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a alternativas de la misma categoria.
+El unico comparable directo mencionado en la informacion disponible es la variante original del propio modelo y la version reducida K2-Horizon-7B del mismo repositorio comunitario. No se han proporcionado datos de rendimiento comparativo entre ellos.
 
 ## Limitaciones y advertencias
 
-- El modelo piensa antes de responder y el pensamiento no puede desactivarse; esto consume tokens del presupuesto de 4.096 compartido entre pregunta, razonamiento y respuesta.
-- Con contexto de 4.096 tokens, las preguntas deben ser cortas; cuando se agotan los tokens, la respuesta se corta sin aviso de error.
-- Solo admite texto; no hay soporte multimodal.
-- Solo ingles: no se documenta soporte de otros idiomas.
-- El script de ejemplo `run.py` responde una unica pregunta y no es un chat multi-turno.
-- En CPU Linux x86-64 el consumo de memoria llega a 47,4 GB, lo que lo hace inviable en equipos con menos RAM.
-- No se ha probado en telefonos moviles ni en GPU dedicadas bajo Linux.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero al ser una conversion de un modelo base de IFM conviene verificar los terminos del modelo original.
-- El archivo requiere LiteRT-LM 0.21.0 o superior; versiones anteriores no son compatibles.
+- Contexto muy limitado: los 4096 tokens se comparten entre pregunta, pensamiento y respuesta, lo que restringe el modelo a preguntas cortas. Al agotar el presupuesto de tokens la respuesta se corta sin lanzar error.
+- Solo texto: sin capacidad de vision ni de audio.
+- Solo ingles: no hay soporte multilingue declarado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad, por lo que no hay garantias cuantificadas sobre tasas de alucinacion.
+- Sesgos: no hay informacion disponible sobre sesgos conocidos ni sobre el proceso de alineacion del modelo original.
+- Licencia Apache-2.0: permite uso comercial con obligacion de incluir aviso de licencia y de cambios realizados; no se han documentado restricciones adicionales en la informacion disponible.
+- Version de runtime estricta: requiere LiteRT-LM 0.21.0 o superior; no se ha probado con versiones anteriores.
+- Validacion limitada: solo se ha probado en Apple M5 Max con macOS 27.3.1 y en CPU Linux x86-64; no hay datos de GPUs Linux, telefonos ni otras plataformas.
+- Consumo elevado de memoria en CPU: hasta 47,4 GB, lo que puede exceder la memoria de muchos equipos.
+- Rendimiento en ajuste: la model card advierte que la velocidad de inferencia sigue optimizandose.
+- Modelo base sin ficha de entrenamiento publica en esta informacion: no se conocen detalles sobre datos de entrenamiento, alineacion ni evaluaciones del IFM/K2-Horizon-MoVA-36B-A4B original.
 
 ## Enlaces
 
-- Hugging Face (esta conversion): https://huggingface.co/litert-community/K2-Horizon-MoVA-36B-A4B
-- Modelo base IFM: https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B
-- Modelo hermano mas pequeno: https://huggingface.co/litert-community/K2-Horizon-7B
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Repositorio Hugging Face: https://huggingface.co/litert-community/K2-Horizon-MoVA-36B-A4B
+- Modelo base: https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B
+- Version reducida K2-Horizon-7B: https://huggingface.co/litert-community/K2-Horizon-7B
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM

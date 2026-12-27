@@ -5,7 +5,7 @@
   "author": "JasonYANG170",
   "url": "https://huggingface.co/JasonYANG170/Qwen3-VL-4B-PCB-STEP",
   "created_at": "2026-12-26T12:16:04.000Z",
-  "updated_at": "2026-12-26T12:17:04.000Z",
+  "updated_at": "2026-12-26T13:00:18.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "JasonYANG170/Qwen3-VL-4B-Component3D",
+  "renamed_at": "2026-12-27T03:57:57.516Z",
   "benchmarks": [],
   "sources": []
 }

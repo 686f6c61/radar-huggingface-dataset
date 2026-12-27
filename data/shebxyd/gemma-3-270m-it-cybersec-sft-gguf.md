@@ -2,92 +2,93 @@
 
 ## Resumen
 
-`shebxyd/gemma-3-270m-it-cybersec-sft-GGUF` es la distribucion en formato GGUF del ajuste fino supervisado (Full SFT) de `google/gemma-3-270m-it`, orientado a ciberseguridad defensiva y auditoria de codigo. Lo publica el usuario `shebxyd` y deriva de un entrenamiento sobre el dataset `scthornton/securecode-v2`, con instrucciones en ingles y castellano.
+`shebxyd/gemma-3-270m-it-cybersec-sft-GGUF` es una coleccion de cuantizaciones en formato GGUF del modelo afinado `shebxyd/gemma-3-270m-it-cybersec-sft` (v2), derivado de Gemma 3 270M Instruct de Google. Lo publica el usuario shebxyd en Hugging Face el 23 de diciembre de 2026 y esta orientado a tareas de ciberseguridad y codigo seguro, con soporte de conversacion en ingles y espanol.
 
-El modelo base es Gemma 3 en su variante de 270 millones de parametros (268.098.176 segun los metadatos del Hub), la mas pequena de la familia. Al estar cuantizado en GGUF, el objetivo practico es ejecutar respuestas especializadas en seguridad sobre CPU o GPU de gama baja, con un peso de apenas 234 a 526 MB segun la cuantizacion elegida.
+El modelo base es un transformer de 268.098.176 parametros (270M), optimizado para ejecucion en CPU, moviles y GPUs de muy baja capacidad. El ajuste fino (SFT) se realizo sobre una mezcla equilibrada de tres conjuntos de 600 ejemplos cada uno: `scthornton/securecode-v2`, `mlabonne/FineTome-100k` y `bertin-project/alpaca-spanish`. El repo GGUF incluye 7 cuantizaciones (de Q2_K a F16) y un `Modelfile` listo para Ollama.
 
-Su relevancia ahora es acotada pero clara: demuestra el patron de especializar un modelo diminuto con SFT sobre un dataset de codigo seguro y distribuirlo listo para Ollama y `llama.cpp`, lo que permite embeber asistentes de auditoria en entornos con recursos muy limitados. El repositorio no registra descargas ni likes en el momento de la consulta y no publica benchmarks.
+Su relevancia practica radica en que permite desplegar un asistente especializado en codigo seguro en entornos con menos de 1 GB de memoria, sin GPU dedicada, con licencia Gemma y compatible con llama.cpp y Ollama. El repo acumula 2747 descargas y un total de 4,3 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Gemma 3; detalles de capas y atencion no disponibles en la informacion proporcionada) |
-| Parametros totales | 268.098.176 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K |
-| Idiomas soportados | Ingles (en) y castellano (es) |
-| Licencia | Gemma Terms of Use (licencia `gemma`) |
-| Formato de pesos | GGUF (repositorio derivado; el modelo fuente se distribuye en safetensors) |
+| Arquitectura | Transformer (Gemma 3), no disponible el detalle exacto (atencion, capas) |
+| Parametros totales | 268.098.176 (~270M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0, F16 |
+| Idiomas soportados | en, es |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | GGUF (con `Modelfile` para Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Full SFT de `google/gemma-3-270m-it`, la variante instruct de 270M de Gemma 3. El ajuste se realizo sobre el dataset `scthornton/securecode-v2`, enfocado en ciberseguridad defensiva y auditoria de codigo. La model card no detalla el numero de capas, el mecanismo de atencion, la ventana de contexto nativa ni el volumen de tokens de entrenamiento, por lo que esos datos deben consultarse en el repositorio fuente.
+El modelo parte de Gemma 3 270M Instruct, una arquitectura transformer densa de 268M de parametros. No se dispone de informacion detallada en la model card sobre el numero de capas, cabezas de atencion, dimension de embedding ni sobre la longitud de contexto nativa del modelo base.
 
-Las metricas declaradas por el autor son loss de entrenamiento de 1,5418, loss de evaluacion de 1,2668 y precision de token en evaluacion de 0,7300. No se documenta si hubo etapas adicionales de RLHF o DPO mas alla del SFT supervisado.
-
-En la distribucion GGUF se ofrecen siete ficheros: F16 (526 MB) como referencia sin cuantizar, Q8_0 (286 MB) recomendado por el autor, Q6_K (278 MB), Q5_K_M (256 MB), Q4_K_M (250 MB), Q3_K_M (239 MB) y Q2_K (234 MB). El autor advierte de perdida de calidad notable en Q3_K_M y significativa en Q2_K.
+El ajuste fino supervisado (SFT) de la version v2 se realizo con 1800 ejemplos en total: 600 de `scthornton/securecode-v2` (codigo seguro), 600 de `mlabonne/FineTome-100k` (instrucciones generales) y 600 de `bertin-project/alpaca-spanish` (instrucciones en espanol). No se mencionan tecnicas de RLHF, DPO, decodificacion especulativa ni innovaciones de atencion. Las cuantizaciones GGUF se generaron con llama.cpp a partir del modelo afinado en safetensors.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y castellano con plantilla de turnos de Gemma (`start_of_turn` / `end_of_turn`).
-- Asistencia en ciberseguridad defensiva: identificacion de practicas inseguras y recomendaciones de codigo seguro.
-- Auditoria de codigo y respuesta a preguntas concretas de seguridad (el ejemplo de la model card es la prevencion de inyeccion SQL en Python Flask).
-- Formato de chat multi-turno mediante plantilla de conversacion.
-- Ejecucion local en CPU o GPU gracias a la cuantizacion GGUF y a un `Modelfile` listo para Ollama.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Generacion de texto conversacional multi-turno en ingles y espanol.
+- Asistencia en ciberseguridad y codigo seguro (el dataset `securecode-v2` cubre patrones de programacion segura).
+- Generacion y explicacion de codigo en contextos de instrucciones generales (via FineTome-100k).
+- Instrucciones en espanol gracias a alpaca-spanish.
+- Compatible con el protocolo conversacional de Ollama y llama.cpp (chat templates de Gemma 3).
+- No se documenta soporte de tool calling, function calling, agentes, vision ni modo de razonamiento explicito.
+- No se documenta capacidad de matematica avanzada ni generacion multimodal.
 
 ## Casos de uso
 
-- Revision de fragmentos de codigo en busca de patrones inseguros (inyeccion SQL, validacion insuficiente de entradas, manejo de secretos) en editores o pre-commit hooks, aprovechando que el modelo pesa menos de 300 MB y se ejecuta sin GPU dedicada.
-- Ayuda contextual en IDE para desarrolladores: respuestas breves sobre como securizar una API o un formulario, con latencia baja por el reducido numero de parametros.
-- Filtro de primera pasada en pipelines de CI/CD que marque diffs sospechosos antes de la revision humana, usando el fichero Q4_K_M o Q5_K_M por su tamano reducido.
-- Despliegue en entornos aislados o air-gapped: el GGUF y el `Modelfile` pueden copiarse a una maquina sin acceso a red y servirse con Ollama o `llama.cpp`.
-- Material de formacion interna en seguridad: generacion de explicaciones y ejemplos de codigo seguro en ingles y castellano para equipos de desarrollo.
-- Prototipado rapido de un asistente de seguridad en aplicaciones de escritorio o embebidas donde no cabe un modelo de 7B o superior.
-- Evaluacion comparativa de tecnicas de SFT sobre modelos pequenos frente al Gemma 3 270M instruct original.
+- Revision de fragmentos de codigo en busca de vulnerabilidades comunes: el modelo puede actuar como asistente local que sugiere correcciones y explica riesgos, adecuado porque el SFT incluye 600 ejemplos de `securecode-v2` y el tamano permite ejecutarlo en un portatil.
+- Asistente de documentacion de seguridad en espanol: sirve para redactar notas, checklists o explicaciones de controles en castellano gracias a los 600 ejemplos de `alpaca-spanish`.
+- Integracion en IDE o extension de editor para autocompletado y sugerencias de codigo seguro en maquinas sin GPU, usando la cuantizacion Q8_0 (286 MB) o Q4_K_M (250 MB) con llama.cpp.
+- Chatbot de formacion interna sobre buenas practicas de programacion: se despliega con Ollama (`ollama create gemma3-cybersec -f Modelfile`) y se sirve en CPU para sesiones conversacionales de bajo coste.
+- Clasificacion y triaje de avisos de seguridad en pipelines ligeros: el modelo puede resumir alertas o sugerir categorias, siempre que se valide la salida por la tendencia a alucinar de un modelo de 270M.
+- Prototipado rapido de asistentes de codigo en entornos aislados o air-gapped: al ser un GGUF de menos de 300 MB y sin dependencias de red, encaja en contenedores o dispositivos de borde.
+- Evaluacion academica de metodos de SFT y cuantizacion en modelos pequenos: el repo ofrece siete niveles de cuantizacion para comparar perdida de calidad frente a memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Las unicas metricas reportadas son de entrenamiento y evaluacion: loss de entrenamiento 1,5418, loss de evaluacion 1,2668 y precision de token en evaluacion 0,7300. No hay datos de MMLU, HumanEval, GSM8K ni de suites especificas de seguridad, ni comparaciones con modelos de la misma categoria.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de evaluaciones especificas de seguridad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 234 MB (Q2_K) y 526 MB (F16) solo para los pesos; con cache KV y overhead de ejecucion conviene reservar del orden de 0,5 a 1 GB.
-- Cabe sin problema en cualquier GPU de consumo, incluidas integradas, y funciona plenamente en CPU.
-- GPU recomendadas: no requiere GPU dedicada; sirve cualquier RTX, GTX o acelerador integrado. Para maximizar el rendimiento, una RTX 4090 o una A100 estan sobredimensionadas para 270M de parametros.
-- Opciones de despliegue: Ollama (con el `Modelfile` incluido), `llama.cpp` (`llama-cli`), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles; por el tamano del modelo se espera interaccion en tiempo real en CPU moderna, pero no hay medidas publicadas.
+- VRAM estimada para inferencia: entre 234 MB (Q2_K) y 526 MB (F16); el autor recomienda Q8_0 (286 MB).
+- Cabe ampliamente en cualquier GPU consumer (RTX 3050, RTX 4060, RTX 4090) y tambien ejecuta en CPU.
+- GPU recomendadas: ninguna especifica; el modelo esta pensado para CPU, iGPU, moviles o GPU de gama baja.
+- Opciones de despliegue: llama.cpp, Ollama (con el `Modelfile` incluido), y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles.
+- Memoria total necesaria en Ollama: aproximadamente 300-500 MB segun cuantizacion, mas overhead del runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| shebxyd/gemma-3-270m-it-cybersec-sft-GGUF | 268.098.176 | No disponible | Metricas SFT: eval loss 1,2668, accuracy 0,7300 | Gemma Terms of Use | GGUF en Hugging Face, compatible con Ollama y llama.cpp |
-| shebxyd/gemma-3-270m-it-cybersec-sft | 268.098.176 (mismo modelo base) | No disponible | Las mismas metricas SFT | Gemma Terms of Use | Safetensors en Hugging Face |
-| google/gemma-3-270m-it | 270M aprox. | No disponible en la informacion proporcionada | Sin datos comparables aqui | Gemma Terms of Use | Hugging Face |
+| `shebxyd/gemma-3-270m-it-cybersec-sft-GGUF` | 268M | no disponible | Gemma Terms | GGUF | SFT en ciberseguridad + espanol |
+| Gemma 3 270M Instruct (Google) | 270M | no disponible en esta ficha | Gemma Terms | safetensors/GGUF | Modelo base, sin SFT especifico en seguridad |
+| `shebxyd/gemma-3-270m-it-cybersec-sft` | 268M | no disponible | Gemma Terms | safetensors | Version sin cuantizar del mismo SFT |
+| Qwen2.5 0.5B Instruct | ~500M | no disponible | Apache 2.0 | safetensors/GGUF | Alternativa de tamano similar, licencia permisiva |
 
-Los dos primeros son el mismo modelo en formatos distintos; la comparativa con el instruct original no puede cuantificarse porque no hay benchmarks publicados para ninguno de los dos en esta ficha.
+Los datos de contexto y benchmarks de los modelos comparables no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Con 270M de parametros, la capacidad de razonamiento, la cobertura de lenguajes y la precision factica son muy limitadas; no es un sustituto de modelos de mayor tamano en tareas complejas ni de herramientas de analisis estatico.
-- Riesgo alto de alucinacion, especialmente al citar APIs, vulnerabilidades concretas, CVE o recomendaciones fuera del dominio de entrenamiento.
-- La especializacion en ciberseguridad proviene de un unico dataset (`scthornton/securecode-v2`) y de una sola pasada de SFT; no hay evaluacion de seguridad publicada.
-- El modelo esta orientado a defensa: puede generar codigo o explicaciones utiles para ataques si se le pregunta directamente, sin filtros de seguridad documentados.
-- Solo se declaran ingles y castellano; otros idiomas no estan verificados.
-- La cuantizacion Q3_K_M y Q2_K degradan la calidad de forma apreciable segun el propio autor; para produccion se recomienda Q8_0 o Q6_K.
-- Licencia Gemma Terms of Use: el uso comercial esta sujeto a los terminos de Google, con obligaciones de redistribucion; no es una licencia permisiva tipo Apache 2.0.
-- Repositorio sin traccion publica (0 descargas, 0 likes en la consulta) y creado y actualizado el mismo dia: recomendable auditar el proceso de entrenamiento antes de usarlo en produccion.
-- Longitud de contexto no documentada: no asumir ventanas superiores a las del Gemma 3 270M instruct original.
+- Modelo de 270M de parametros: capacidad de razonamiento y profundidad de conocimiento muy limitada, con alto riesgo de alucinacion en preguntas tecnicas complejas.
+- El conjunto de afinado es muy pequeno (1800 ejemplos): el efecto de especializacion en ciberseguridad probablemente sea superficial.
+- No se han publicado evaluaciones de seguridad, sesgos ni tasas de fallo; en aplicaciones reales de ciberseguridad debe usarse como apoyo y no como fuente unica de verdad.
+- Licencia Gemma Terms of Use: impone condiciones de uso (prohibiciones y requisitos de atribucion); hay que revisar los terminos antes de un despliegue comercial.
+- Soporte linguistico limitado a ingles y espanol; no se garantiza calidad en otros idiomas.
+- Longitud de contexto no documentada en el repo GGUF; no asumir ventanas extensas para tareas con mucho contexto.
+- Las cuantizaciones Q2_K y Q3_K_M, segun el propio autor, presentan perdida de calidad significativa.
+- No se documenta soporte de tool calling, agentes, vision ni modo de razonamiento; no asumirlos en produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/shebxyd/gemma-3-270m-it-cybersec-sft-GGUF
-- Repositorio del modelo fuente en safetensors: https://huggingface.co/shebxyd/gemma-3-270m-it-cybersec-sft
-- Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/scthornton/securecode-v2
+- Repositorio Hugging Face: https://huggingface.co/shebxyd/gemma-3-270m-it-cybersec-sft-GGUF
+- Modelo base (sin cuantizar): https://huggingface.co/shebxyd/gemma-3-270m-it-cybersec-sft
 - Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Dataset de codigo seguro: https://huggingface.co/datasets/scthornton/securecode-v2
+- Dataset de instrucciones generales: https://huggingface.co/datasets/mlabonne/FineTome-100k
+- Dataset de instrucciones en espanol: https://huggingface.co/datasets/bertin-project/alpaca-spanish
+- Ollama: https://ollama.com
+- llama.cpp: https://github.com/ggml-org/llama.cpp

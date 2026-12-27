@@ -2,96 +2,89 @@
 
 ## Resumen
 
-Champion Base Tool Use 360M es un modelo de lenguaje de 360 millones de parámetros especializado en tool calling, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Parte del modelo base SmolLM2-360M de HuggingFaceTB y se distribuye como GGUF cuantizado en Q4_K_M (270,6 MB), con licencia Apache-2.0. Su objetivo es ejecutar una única tarea de forma fiable: interpretar una petición, seleccionar la herramienta adecuada, emitir la llamada como JSON exacto dentro de etiquetas `tool_call`, esperar el resultado real y responder de forma anclada a los datos devueltos.
+Champion Tool Use 360M es un modelo de lenguaje de 360 millones de parámetros especializado en el uso de herramientas (tool calling), publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo la cuenta ambitionmagician en Hugging Face. Está construido a partir de SmolLM2-360M de Hugging Face y se distribuye exclusivamente como archivo GGUF cuantizado en Q4_K_M (270,6 MB), pensado para ejecutarse completamente en local mediante Ollama o cualquier motor compatible con llama.cpp.
 
-El modelo forma parte de una receta de tres tamaños (360M, 1,7B y 3B) que comparten el mismo comportamiento de tool calling, de modo que el desarrollador puede elegir el tamaño según su hardware sin cambiar el protocolo de interacción. Es relevante por su enfoque totalmente offline y su huella mínima: puede ejecutarse en un portátil modesto, una placa tipo Raspberry Pi, un kiosco sin conexión o un robot sin acceso a la nube, sin cuentas ni costes de API.
+El modelo resuelve un problema concreto: emitir llamadas a herramientas en JSON dentro de etiquetas `<tool_call>` y responder después a partir del resultado devuelto por la herramienta, siguiendo un formato de prompt estructurado con roles de sistema, usuario y asistente. Su relevancia radica en que permite flujos de agentes básicos en entornos sin conexión y con requisitos mínimos de hardware, a un tamaño de 270,6 MB.
 
-La ficha del autor reporta un salto en un examen sellado de tool use de 0,1375 (base) a 0,51875 (ajustado), con una tasa de JSON válido de 1,0. Se trata de un modelo de demostración gratuito; el autor comercializa aparte kits "Pro" con modelos mayores y bibliotecas de referencia.
+El autor reporta una mejora sustancial frente al modelo base en un examen de retención de 160 ejemplos: la tasa de acierto pasa de 0,1375 en el modelo base a 0,51875 en el modelo ajustado (delta de +0,38125, con tasa de JSON válido de 1,0). El modelo cuenta con 243 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de SmolLM2-360M) con adaptador LoRA fusionado |
+| Arquitectura | Transformer decodificador (derivado de SmolLM2-360M; detalles internos no disponibles) |
 | Parametros totales | 361.821.120 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (longitud de secuencia de entrenamiento) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | GGUF Q4_K_M (270,6 MB) |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
+| Formato de pesos | GGUF (llama.cpp / Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre HuggingFaceTB/SmolLM2-360M, un transformer decoder-only de 361,8 millones de parámetros, al que se le fusiona un adaptador LoRA con rango 64 y alpha 128 entrenado específicamente para tool use. El entrenamiento se realizó en una GPU L4 de Modal con cuantización NF4 de 4 bits, durante 1.000 pasos de optimizador, sobre un conjunto de 22.000 ejemplos de entrenamiento y 1.200 de validación que cubren un repertorio de 38 herramientas. El ajuste se centró en un único tema: tool calling.
+El modelo parte de HuggingFaceTB/SmolLM2-360M y ha sido ajustado para la tarea de tool use, con un formato de prompt específico que incluye un mensaje de sistema que instruye al modelo a emitir llamadas a herramientas como JSON exacto dentro de etiquetas `<tool_call>`, a no inventar resultados de herramientas ni ejecutar acciones destructivas, y a fundamentar la respuesta final en los datos devueltos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni el uso de técnicas como RLHF o DPO.
 
-El protocolo de entrenamiento exige que las llamadas se emitan como JSON exacto dentro de etiquetas `tool_call`, que el modelo espere la respuesta real de la herramienta y que la respuesta final se base estrictamente en los datos recibidos. Además, se le entrenó con reflejos de seguridad para rechazar acciones destructivas y no fabricar resultados de herramientas que no haya recibido. El prompt format esperado usa los marcadores `<|system|>`, `<|user|>` y `<|assistant|>`, con un mensaje de sistema que instruye sobre el formato JSON y las reglas de anclaje.
+La model card cita como evaluación un examen de retención (held-out exam) de 160 casos, en el que el modelo base obtiene 0,1375 y el modelo ajustado 0,51875, con una tasa de JSON válido de 1,0 y veredicto PASS. No hay más detalle sobre el procedimiento de ajuste ni sobre innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Generación de llamadas a herramientas en JSON exacto dentro de etiquetas `tool_call`, sobre un repertorio de entrenamiento de 38 herramientas.
-- Tool calling y function calling con esquemas definidos por el código anfitrión.
-- Respuestas ancladas a los resultados devueltos por las herramientas (grounded answers).
-- Reflejos de seguridad: rechazo de acciones destructivas y prohibición de inventar resultados de herramientas.
-- Ejecución totalmente offline en entornos sin conexión.
-- Generación de texto en inglés como capacidad base heredada de SmolLM2-360M.
-- No dispone de modo de razonamiento extendido, visión, audio ni capacidades multimodales.
+- Generación de texto en inglés.
+- Emisión de llamadas a herramientas (tool calling) en JSON dentro de etiquetas `<tool_call>`.
+- Interpretación del resultado devuelto por la herramienta y respuesta fundamentada en esos datos.
+- Funcionamiento completamente offline con runners compatibles con llama.cpp (Ollama, llama.cpp).
+- Ejecución en contexto de agente de un solo paso: el modelo solo emite la llamada; el código anfitrión decide si ejecuta la herramienta.
+- No se han documentado capacidades de razonamiento multi-paso, visión, audio, código o matemáticas avanzadas.
 
 ## Casos de uso
 
-- Asistentes de automatización en el hogar: el modelo puede interpretar peticiones como "enciende la luz del salón" y emitir la llamada JSON a la herramienta correspondiente, ejecutándose en una Raspberry Pi sin conexión a la nube.
-- Kioscos y terminales sin conexión: en entornos con conectividad restringida (aeropuertos, fábricas, zonas rurales), el modelo gestiona consultas de herramientas locales como estado de inventario o información de servicios sin depender de APIs externas.
-- Robótica de borde: en robots que no pueden enviar datos a la nube, el modelo traduce instrucciones en lenguaje natural a llamadas de herramientas de control, con la ventaja de que el código anfitrión mantiene el control último sobre la ejecución.
-- Prototipado rápido de agentes: al tener un formato de llamada fijo y una tasa de JSON válido reportada de 1,0, sirve para validar pipelines de agentes y esquemas de herramientas antes de escalar a modelos mayores de la misma receta (1,7B o 3B).
-- Enrutamiento de consultas en pipelines de datos: el modelo puede clasificar una petición y seleccionar la herramienta o función adecuada dentro de un flujo de procesamiento por lotes, con un coste computacional mínimo.
-- Educación y demostraciones de tool calling: por su tamaño reducido y su licencia permisiva, es adecuado para talleres y entornos de aprendizaje donde se enseña cómo funciona el ciclo petición-llamada-resultado-respuesta.
-- Integración en aplicaciones de escritorio con llama.cpp: cualquier aplicación que ya use llama.cpp puede cargar el GGUF y añadir capacidades de llamada a herramientas sin infraestructura adicional.
+- Asistentes locales de consulta de datos estructurados: el modelo traduce una pregunta del usuario en una llamada JSON a una API interna (por ejemplo, consultar el clima o el estado de un pedido) y sintetiza la respuesta a partir del resultado, todo sin conexión y con 270,6 MB de almacenamiento.
+- Automatización de tareas de consulta en borde o dispositivos con pocos recursos: al caber en el archivo Q4_K_M de 270,6 MB, puede desplegarse en Raspberry Pi o portátiles para enrutar peticiones a funciones locales.
+- Prototipado rápido de agentes con Ollama: el comando `ollama run ambitionmagician/drbrentallenjensen-champion-base-tool-use-360m` permite experimentar con el bucle usuario-herramienta-respuesta sin infraestructura adicional.
+- Clasificación y enrutado de peticiones a herramientas: usar la llamada JSON generada como señal para decidir qué función invocar en un pipeline de automatización, manteniendo el control de las acciones destructivas fuera del modelo mediante una allowlist.
+- Extracción estructurada de parámetros: dado un texto libre, generar el JSON de argumentos para una función definida por el desarrollador, aprovechando la tasa de JSON válido de 1,0 reportada en el examen de retención.
+- Educación y demostración de tool calling: su tamaño reducido y su formato de prompt explícito lo hacen adecuado para explicar el ciclo de llamada a herramienta en charlas, cursos o pruebas unitarias.
 
 ## Benchmarks y rendimiento
 
-El autor reporta resultados en un examen sellado propio de 160 ejemplos de tool use, congelado antes del entrenamiento:
+No se han publicado resultados de benchmarks en la información disponible. El único dato de evaluación es el examen de retención reportado por el autor:
 
-| Metrica | Base (SmolLM2-360M) | Ajustado (Champion 360M) | Delta |
-|---|---|---|---|
-| Exact-match en examen sellado | 0,1375 | 0,51875 | +0,38125 |
-| Tasa de JSON válido | no disponible | 1,0 | no disponible |
+| Evaluacion | Modelo base | Modelo ajustado | Delta | Tamano de muestra |
+|---|---|---|---|---|
+| Examen de retencion (held-out exam) | 0,1375 | 0,51875 | +0,38125 | n=160 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor advierte explícitamente que el delta del examen sellado demuestra aprendizaje sobre su distribución de tool use, no dominio de las herramientas del usuario.
+La tasa de JSON válido reportada en esa misma evaluación es de 1,0. No se dispone de resultados en MMLU, HumanEval, GSM8K ni en otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa 270,6 MB, por lo que la inferencia cabe en menos de 1 GB de memoria en la mayoría de configuraciones.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. En GPU, cualquier tarjeta con al menos 1 GB de VRAM es suficiente (por ejemplo, GTX 1050 o superior).
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo de los últimos años, así como en placas integradas y en CPU.
-- Opciones de despliegue: Ollama (el autor publica el modelo en su registro), llama.cpp y cualquier runner compatible con GGUF. El Modelfile de Ollama ya configura el prompt format.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 270,6 MB; con overhead de la ventana de contexto y buffers de ejecución, cabe holgadamente en 1 GB de VRAM o incluso en CPU.
+- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090, etc.); también funciona en CPU sin GPU dedicada.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU actual y en muchos dispositivos de borde.
+- Opciones de despliegue: Ollama (repositorio oficial en ollama.com), llama.cpp, y cualquier runner compatible con GGUF y con el formato de prompt del Modelfile publicado.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Champion Base Tool Use 360M | 361,8M | 512 tokens | Tool calling especializado | Apache-2.0 | GGUF en HF y Ollama |
-| SmolLM2-360M (base) | 361,8M | no disponible en la información | Modelo generalista | Apache-2.0 | HF |
-| SmolLM2-1.7B | 1,7B (según receta del autor) | no disponible en la información | Generalista / base de la receta | Apache-2.0 | HF |
-| Champion 1.7B / 3B (misma receta) | 1,7B / 3B | no disponible en la información | Tool calling especializado | no disponible en la información | no disponible en la información |
+| Champion Tool Use 360M | 361.821.120 | No disponible | Examen de retención 0,51875 (n=160) | Apache-2.0 | GGUF Q4_K_M en Hugging Face y Ollama |
+| SmolLM2-360M (base) | 360M aprox. | No disponible | Examen de retención 0,1375 (n=160) | Apache-2.0 según el modelo base | Hugging Face |
+| SmolLM2-360M-Instruct | 360M aprox. | No disponible | No disponible | Apache-2.0 | Hugging Face |
 
-La ventaja diferencial del Champion 360M frente al SmolLM2-360M base es el ajuste específico para tool calling, que eleva el exact-match en el examen sellado del autor de 0,1375 a 0,51875. Frente a los modelos mayores de la misma receta, ofrece la misma interfaz de llamada con una huella mucho menor, a costa de una capacidad general más limitada.
+Solo se puede comparar con el propio modelo base, para el que se dispone de datos del mismo examen; no se dispone de información sobre otros modelos de tool calling del mismo tamaño en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo pequeño: el propio autor advierte que los modelos pequeños pueden ser fluidos y equivocarse, por lo que recomienda verificar cualquier resultado crítico.
-- Longitud de contexto de 512 tokens: los esquemas de herramientas y las salidas de herramientas extensas quedan fuera de la forma de entrenamiento; hay que mantener los prompts compactos.
-- El modelo solo emite llamadas; el código anfitrión decide qué se ejecuta realmente. Debe mantenerse una supervisión humana o una lista blanca estricta delante de cualquier acción destructiva.
-- El delta del examen sellado mide aprendizaje sobre la distribución del autor, no el rendimiento con las herramientas concretas del usuario; es necesario probarlo con el propio harness antes de usarlo en producción.
-- Riesgo de alucinación inherente a modelos de este tamaño, aunque se entrenó para no fabricar resultados de herramientas.
-- Solo soporta inglés; no hay capacidades multilingües.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base SmolLM2-360M.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
-- El autor comercializa kits "Pro" aparte; el modelo publicado es la versión de demostración gratuita.
+- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo pequeño entrenado en inglés, es esperable un sesgo hacia datos mayoritariamente anglófonos.
+- Riesgo de alucinación: el autor advierte explícitamente de que "es un modelo pequeño y puede equivocarse", y pide prompts y salidas de herramientas compactas.
+- Limitaciones de idioma: solo está documentado el inglés.
+- Limitaciones de contexto: la longitud de contexto no está publicada; el autor recomienda mantener prompts y salidas de herramientas compactos.
+- Seguridad en ejecución: el modelo solo emite llamadas; el código anfitrión decide qué se ejecuta, y cualquier acción destructiva debe quedar detrás de un humano o de una allowlist estricta.
+- Restricciones de licencia: Apache-2.0, con atribución al proyecto base SmolLM2-360M y al modelo original.
+- Caveat para producción: el autor recomienda verificar cualquier resultado crítico y probar el modelo en el entorno propio antes de depender de él; la tasa de acierto de 0,51875 en el examen de retención indica que más de la mitad de los casos de prueba podrían fallar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-champion-base-tool-use-360m
-- Modelo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-champion-base-tool-use-360m
-- Modelo base SmolLM2-360M: https://huggingface.co/HuggingFaceTB/SmolLM2-360M
-- Página del autor (kits Pro): https://drbrentallenjensen.gumroad.com
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-champion-base-tool-use-360m
+- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-champion-base-tool-use-360m
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M

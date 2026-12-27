@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "sauravroy34/Olmo_1b_1000000token_pubchem",
+  "renamed_at": "2026-12-27T02:56:42.719Z",
   "benchmarks": [],
   "sources": [
     {

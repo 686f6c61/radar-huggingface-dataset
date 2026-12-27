@@ -2,102 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-int4m-ov es una exportación cuantizada en formato OpenVINO del modelo multimodal Qwen4-35B-A3B, desarrollado originalmente por Qwen (Alibaba). La conversión la firma LazyRig y emplea una estrategia de cuantización mixta en precisión (INT4M) que combina pesos INT4 asimétricos, INT8 simétrico y tensores en BF16 original para acercar la calidad de salida a una cuantización INT8 manteniendo un tamano cercano a INT4.
+Qwen4-35B-A3B-int4m-ov es una exportacion cuantizada en OpenVINO del modelo Qwen4-35B-A3B de Qwen, un modelo de mezcla de expertos (MoE) multimodal de la familia Qwen4. La exportacion la ha realizado LazyRig con cuantizacion de solo pesos en precision mixta: INT4 asimetrico con tamano de grupo 128 para los expertos enrutados y precisiones seleccionadas por proyeccion (INT8 y BF16) para el resto de componentes. El paquete completo ocupa aproximadamente 38,51 GiB e incluye el modelo de lenguaje, los embeddings, los grafos de vision y un borrador MTP opcional.
 
-El modelo base es un MoE (Mixture of Experts) de 35B parámetros totales con 3B activos por token, orientado a tareas image-text-to-text con soporte conversacional y de razonamiento. La exportación ocupa 38,97 GiB en disco y está pensada para ejecutarse sobre hardware Intel (CPU, iGPU y Arc) mediante OpenVINO GenAI.
+El modelo resuelve el problema de desplegar un MoE multimodal de ~35B de parametros en hardware Intel (CPU, iGPU, NPU y GPU Arc) mediante OpenVINO y OpenVINO GenAI, sin necesidad de GPUs con gran cantidad de VRAM y manteniendo una fidelidad considerable respecto al BF16 original. Segun las pruebas del autor sobre 16.376 posiciones, la exportacion alcanza un 92,36% de coincidencia top-1 con el BF16 de referencia y una perplejidad de 3,23977.
 
-Su relevancia radica en que permite desplegar un MoE multimodal de 35B en GPUs de consumo profesional como la Intel Arc Pro B60 de 24 GB sin offload de expertos, algo que las versiones BF16 no permiten. La licencia Apache-2.0 facilita su uso comercial.
+Su relevancia actual radica en que demuestra que una cuantizacion por capas bien calibrada puede superar en calidad a la cuantizacion INT4 uniforme de Intel (92,36% frente a 77,28% de top-1 en la misma suite) manteniendo un tamano reducido, lo que facilita la inferencia local de modelos MoE multimodales en equipos de escritorio con GPU Arc Pro B60 de 24 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con atención lineal, hiper-conexiones por bloque y PLE (probablemente positional/linear embedding) |
-| Parametros totales | 35B (según nombre del modelo base) |
-| Parametros activos | 3B (según nombre del modelo base, A3B) |
-| Longitud de contexto | 128K configurado en las pruebas de calidad (límite de contexto) |
-| Tipos de cuantizacion | INT4 asimétrico (group size 128) en expertos enrutados y proyecciones clave; INT8 simétrico per-channel en atención y proyecciones compartidas; BF16 en output head, routers MoE, indexers QSA y normas; embeddings en INT8 simétrico |
+| Arquitectura | Mezcla de expertos (MoE) multimodal de tipo transformer (image-text-to-text), exportada a grafos OpenVINO |
+| Parametros totales | 35B (segun nombre del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (segun nombre del modelo base A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 asimetrico (grupo 128) en expertos enrutados; INT8 con escalas FP16 en LM head y embeddings N-gram; precision mixta con overrides INT8/BF16 en proyecciones seleccionadas; BF16 en pesos de norma y tensores pequenos |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | OpenVINO IR (exportación INT4M), compatible con OpenVINO GenAI |
+| Formato de pesos | OpenVINO IR (exportacion OpenVINO; biblioteca `openvino`) |
+| Tamano del paquete | ~38,51 GiB (~61,8 GB en repositorio) |
+| Pipeline | image-text-to-text |
+| Fecha de creacion | 2026-12-08 |
+| Ultima actualizacion | 2026-12-26 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts: 35B parámetros totales con 3B activos por token, lo que reduce el coste computacional por inferencia manteniendo una capacidad de representación elevada. Incorpora componentes propios de la familia Qwen4 como atención lineal, hiper-conexiones por bloque, proyecciones PLE (key/value), indexers QSA y un grafo MTP (multi-token prediction) separado. La modalidad es image-text-to-text, es decir, acepta imágenes y texto como entrada y genera texto.
+El modelo base Qwen4-35B-A3B es una arquitectura MoE con 35B de parametros totales y 3B activos por token, segun la nomenclatura del repositorio. La exportacion de LazyRig conserva el modelo de lenguaje, los embeddings (incluidos embeddings N-gram en INT8 simetrico con escalas FP16), los grafos del codificador de vision y un borrador MTP (multi-token prediction) opcional para decodificacion especulativa. La cuantizacion es de solo pesos: la precision INT4 describe unicamente los pesos almacenados, y las operaciones de computo y la cache K/V no se ven afectadas por esa precision. El autor indica que los pesos de norma seleccionados y otros tensores pequenos se mantienen en BF16 original, con excepciones documentadas en el archivo de receta.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible (número de tokens, composición del dataset, uso de RLHF/DPO). La model card de esta exportación solo documenta el proceso de cuantización: conversión directa desde el checkpoint BF16 oficial, con asignación de precisión por tipo de tensor. Los expertos enrutados y las proyecciones clave se guardan en INT4 asimétrico con group size 128; las proyecciones de atención, hiper-conexiones e proyecciones del experto compartido en INT8 simétrico per-channel; y los tensores sensibles (output head, routers MoE, indexers QSA, convoluciones de atención lineal, normas y biases) se mantienen en BF16 original. El grafo MTP usa INT4 asimétrico.
+La receta de cuantizacion por capa, junto con los hashes de grafo, esta publicada en `quantization-recipe.json`. Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, fases de RLHF/DPO o refuerzo) no se detallan en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto de hasta 128K tokens.
-- Procesamiento de imágenes junto con texto (image-text-to-text): descripción, respuesta a preguntas visuales y seguimiento de rutas visuales.
-- Generación de código: la model card reporta éxito en la generación de un juego HTML funcional a partir de una imagen de referencia y en la resolución de consultas SQL.
-- Razonamiento estructurado: resolución de problemas de planificación (scheduling) con respuesta óptima.
-- Capacidades de agente y multi-step reasoning implícitas en el modelo base (no documentadas explícitamente en esta exportación).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional y multimodal (image-text-to-text): el paquete incluye los grafos de vision para entradas de imagen junto a texto.
+- Razonamiento y cumplimiento estricto de formato: la suite de calidad del autor evalua problemas de eleccion invertida y tareas JSON estrictas, lo que indica capacidad para salidas estructuradas.
+- Razonamiento multi-paso y tareas de siguiente token en contextos largos, con evaluacion sobre 16.376 posiciones.
+- Decodificacion especulativa opcional mediante borrador MTP incluido en el export.
+- Integracion como exportacion OpenVINO existente en LazyRig Server y en el ecosistema OpenVINO GenAI.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible en la informacion proporcionada.
+- Modos especiales (thinking mode, audio, vision): vision confirmada; audio y thinking mode no disponibles.
 
 ## Casos de uso
 
-- Asistente visual conversacional: el modelo puede mantener diálogos multi-turno con imágenes intercaladas, adecuado para aplicaciones de soporte técnico donde el usuario adjunta capturas o fotos y el modelo responde con contexto de hasta 128K tokens.
-- Generación de código a partir de maquetas o capturas: la model card demuestra la generación de un juego HTML jugable a partir de una imagen de referencia, lo que lo hace útil en prototipado rápido de interfaces.
-- Análisis de documentos técnicos con tablas y figuras: la ventana de 128K permite procesar manuales extensos junto con sus diagramas en una sola pasada.
-- Automatización de consultas SQL: la exportación superó 5/5 fixtures de SQL en las pruebas del autor, lo que respalda su uso en asistentes de bases de datos y generación de consultas verificables.
-- Planificación y scheduling: fue la única exportación que resolvió la tarea de scheduling con una solución óptima, útil en herramientas de gestión de proyectos y asignación de recursos.
-- Navegación visual y seguimiento de rutas: con 3/5 comprobaciones superadas, puede emplearse en asistentes de navegación indoor o guiado por imágenes, aunque con margen de mejora.
-- Conciliación de datos (ledger reconciliation): aunque en las pruebas produjo datos correctos con formato incorrecto, el modelo es apto para tareas de extracción y verificación de datos financieros con post-procesado.
-- Despliegue en estaciones de trabajo Intel: gracias a OpenVINO y a los 24 GB de la Arc Pro B60, permite inferencia local de un MoE de 35B sin offload de expertos, útil en entornos con requisitos de privacidad.
+- Inferencia multimodal local en equipos con GPU Intel Arc Pro B60 (24 GB): el paquete de ~38,5 GiB es compatible con el caso verificado por el autor en Windows con OpenVINO GenAI, permitiendo procesar entradas de imagen y texto en un equipo de escritorio sin GPU de centro de datos.
+- Servidores de bajo coste con aceleradores Intel (CPU/GPU/NPU): el uso de OpenVINO IR permite ejecutar el modelo en hardware Intel sin CUDA, aprovechando la cuantizacion mixta para reducir huella de memoria frente al BF16.
+- Asistentes de imagen-a-texto y analisis documental: la inclusion de grafos de vision habilita tareas como descripcion de imagenes, extraccion de informacion de capturas o escaneos y conversaciones sobre ellas.
+- Generacion de salidas JSON estrictas: la evaluacion sobre tareas JSON estrictas (15/32 exactas) hace al modelo utilizable para pipelines que requieren respuestas parseables, como extraccion de campos o clasificacion estructurada, si bien con advertencias de fiabilidad.
+- Despliegue como servicio gestionado con LazyRig Server: el autor indica que el repo se importa directamente como exportacion OpenVINO existente, lo que simplifica la puesta en produccion y la gestion de revisiones fijadas.
+- Comparativas y validacion de cuantizaciones: el conjunto de pruebas de calidad (suite de 108 entradas y comparacion KL sobre 16.376 posiciones) sirve para validar experimentalmente cuantizaciones alternativas sobre Qwen4-35B-A3B.
+- Uso en investigacion de MoE y cuantizacion mixta: la receta por capas y los hashes de grafo permiten reproducir y auditar experimentalmente la asignacion de precision.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sí incluye una comparativa cualitativa de calidad entre exportaciones, ejecutada una vez por tarea y exportación sobre Intel Arc Pro B60 (24 GB) con LazyRig v0.42.1, caché KV U8, prefix caching activo, contexto de 128K y límite de salida de 64K:
+Resultados de calidad publicados por el autor:
 
-| Test | LazyRig INT4M | Intel INT4 | LazyRig INT8 |
-|---|---|---|---|
-| HTML racer desde imagen de referencia | Jugable | Error de JavaScript; no arrancó | Jugable |
-| Consulta SQL | 5/5 fixtures superados | 0/5 fixtures superados | 5/5 fixtures superados |
-| Scheduling | Encontró el schedule óptimo | Alcanzó el límite de salida sin respuesta final | Alcanzó el límite de salida sin respuesta final |
-| Seguimiento visual de rutas | 3/5 comprobaciones | 1/5 comprobaciones | 4/5 comprobaciones |
-| Conciliación de ledger | Datos correctos, formato incorrecto | Datos correctos, formato incorrecto | Datos y formato incorrectos |
+| Export | Direct pairs ↑ | GenAI pairs ↑ | Exact JSON ↑ | Mean KL ↓ | P95 KL ↓ | Top-1 ↑ | PPL ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Intel INT4 | 4/32 | 7/32 | 12/32 | 0,51320 | 2,44921 | 77,28% | 4,68612 |
+| LazyRig INT4M (este export) | 11/32 | 11/32 | 15/32 | 0,03961 | 0,16854 | 92,36% | 3,23977 |
+| LazyRig INT8 | 10/32 | 9/32 | 15/32 | 0,02164 | 0,08502 | 94,35% | 3,21700 |
 
-El autor advierte que estos resultados reflejan una sola ejecución por tarea y exportación y no establecen un ranking general de calidad. INT4M superó tres de las cinco tareas; Intel INT4 no superó ninguna completamente; INT8 obtuvo la mejor puntuación en la tarea visual (4/5).
+Notas metodologicas: un par se considera correcto solo si ambas ordenaciones de respuesta son correctas. El JSON debe coincidir en valor y tipos. Las ultimas cuatro columnas comparan 16.376 posiciones con las predicciones guardadas del BF16 de referencia (Qwen4-35B-A3B en `849378c`); la KL va de BF16 a cada export en nats. El INT8 uso 2.048 tokens por llamada y 70% de offload de expertos; los dos INT4 usaron 512 tokens por llamada y sin offload de expertos. El autor advierte de que estos resultados describen configuraciones probadas y no aislan el efecto del ancho de bits. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el export completo ocupa 38,97 GiB en disco; en las pruebas se ejecutó en una Intel Arc Pro B60 de 24 GB con caché KV U8, sin offload de expertos para INT4M.
-- GPU recomendadas: Intel Arc Pro B60 (24 GB) es la plataforma validada. Otras GPU Intel Arc con suficiente memoria podrían funcionar, aunque no se documentan pruebas.
-- Cabe en GPU de consumo: sí, en GPUs Intel Arc de gama profesional con 24 GB. No se documenta compatibilidad con GPUs NVIDIA o AMD, ya que el formato es OpenVINO IR.
-- Opciones de despliegue: OpenVINO GenAI con las wheels nightly de OpenVINO, GenAI y Tokenizers del 4 de diciembre de 2026 (`2027.0.0.0.dev20261204`) o posterior; LazyRig Server v0.42.1 como servidor validado.
-- Latencia y throughput: no disponibles. La model card solo indica que INT4M e INT4 corrieron sin offload de expertos, mientras que INT8 usó 65 % de offload de expertos, lo que sugiere una ventaja de latencia para las variantes INT4.
+- Tamano en disco: ~38,51 GiB para el paquete completo; repositorio de 61,8 GB en Hugging Face.
+- VRAM estimada para inferencia: no se especifica valor exacto; el autor la valida en una GPU Intel Arc Pro B60 de 24 GB junto con el resto de componentes en memoria (OpenVINO GenAI), lo que indica que el modelo cabe en 24 GB en esa configuracion.
+- GPU recomendadas: Intel Arc Pro B60 (24 GB) verificada por el autor; otras GPU Intel compatibles con OpenVINO GenAI no estan documentadas en la informacion disponible.
+- Cabe en GPU de consumo: el autor no reporta pruebas en GPUs de consumo (RTX 4090, etc.). El caso confirmado es una GPU profesional Intel de 24 GB. Con 38,5 GiB en disco, el modelo no cabe por completo en una GPU de 24 GB sin offload de memoria o streaming; el autor menciona que el export INT8 uso 70% de offload de expertos y que los INT4 corrieron sin offload.
+- Opciones de despliegue: OpenVINO GenAI (nightlies del 11 de diciembre de 2026) y LazyRig Server importando el export como OpenVINO existente. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Sistema operativo verificado: Windows con OpenVINO y OpenVINO GenAI nightlies coincidentes.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LazyRig/Qwen4-35B-A3B-int4m-ov | 35B totales / 3B activos | 128K (configurado) | OpenVINO IR INT4 mixto | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible en la información | Safetensors BF16 | Apache-2.0 | Hugging Face |
-| Exportación Intel INT4 de Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | OpenVINO IR INT4 | Apache-2.0 | Referenciada en la model card, sin URL directa |
-| LazyRig INT8 de Qwen4-35B-A3B | 35B totales / 3B activos | 128K (configurado) | OpenVINO IR INT8 | Apache-2.0 | Referenciada en la model card, sin URL directa |
+| Export | Tamano | Licencia | Precision efectiva | Top-1 vs BF16 | PPL | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LazyRig INT4M (este export) | ~38,51 GiB | Apache-2.0 | INT4 asim. (experts) + precision mixta | 92,36% | 3,23977 | HF: LazyRig/Qwen4-35B-A3B-int4m-ov |
+| Intel INT4 | no disponible en la info | presumiblemente Apache-2.0 (heredada) | INT4 uniforme | 77,28% | 4,68612 | HF: OpenVINO/Qwen4-35B-A3B-int4-ov (`78cfc0cd`) |
+| LazyRig INT8 | no disponible en la info | Apache-2.0 | INT8 | 94,35% | 3,21700 | HF: LazyRig/Qwen4-35B-A3B-int8-ov (`72171de3`) |
+| Qwen4-35B-A3B (BF16) | no disponible en la info | Apache-2.0 | BF16 | referencia | referencia | HF: Qwen/Qwen4-35B-A3B (`849378c`) |
 
-No se dispone de datos de benchmarks estándar para comparar rendimiento numérico entre estas variantes; la única comparación disponible es la cualitativa de la sección anterior.
+En la misma suite de 108 entradas, el INT4M de LazyRig supera al INT4 de Intel en pares directos (11/32 frente a 4/32), pares GenAI (11/32 frente a 7/32) y JSON exacto (15/32 frente a 12/32), con una KL media 13 veces menor (0,03961 frente a 0,51320). Frente al INT8 de LazyRig, el INT4M queda ligeramente por debajo en top-1 (92,36% frente a 94,35%) y KL media (0,03961 frente a 0,02164), pero empata en JSON exacto (15/32) y gana en pares directos (11/32 frente a 10/32). El autor advierte de que estas comparaciones no aislan el efecto del ancho de bits, pues las configuraciones de inferencia difirieron (offload de expertos, tokens por llamada).
 
 ## Limitaciones y advertencias
 
-- La cuantización INT4 mixta puede degradar la calidad frente al checkpoint BF16 original, especialmente en tareas de razonamiento complejo o generación de formato estructurado (la conciliación de ledger produjo formato incorrecto).
-- Los resultados de calidad publicados corresponden a una sola ejecución por tarea y exportación; no constituyen una evaluación estadísticamente significativa.
-- El modelo está validado únicamente en Windows con Intel Arc Pro B60 y LazyRig Server v0.42.1; el soporte en otras plataformas o servidores no está documentado.
-- Requiere versiones nightly específicas de OpenVINO, GenAI y Tokenizers (diciembre de 2026); versiones anteriores pueden no ser compatibles.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones específicas de sesgo o toxicidad para esta exportación.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe equilibrado.
-- Aunque la licencia es Apache-2.0, conviene revisar la licencia del modelo base enlazada en la model card para confirmar términos de uso comercial.
-- El límite de salida de 64K en las pruebas puede truncar respuestas largas en tareas de planificación, como ocurrió con las exportaciones INT4 de Intel y INT8 de LazyRig.
+- La cuantizacion introduce degradacion medible: frente al BF16 de referencia pierde un 7,64% de coincidencia top-1 y eleva la KL media a 0,03961 nats.
+- El rendimiento en tareas estrictas es limitado en terminos absolutos: solo 11/32 pares directos y 15/32 JSON exactos, muy lejos de la fiabilidad necesaria para pipelines criticos sin validacion posterior.
+- Las pruebas de calidad se ejecutaron con configuraciones distintas entre exports (INT8 con 70% de offload de expertos y 2.048 tokens por llamada; INT4 sin offload y 512 tokens), por lo que las comparativas deben interpretarse con cautela.
+- La exportacion se verifico unicamente en Windows con OpenVINO y OpenVINO GenAI nightlies del 11 de diciembre de 2026; el comportamiento en Linux, otras versiones o CPUs/NPUs no esta documentado y las nightlies pueden cambiar sin garantias de estabilidad.
+- El requisito de usar nightlies concretas de OpenVINO y GenAI es un riesgo para produccion: conviene fijar versiones y revisiones del repositorio.
+- La precision INT4 solo afecta a los pesos almacenados; la cache K/V y las operaciones de computo no son INT4, de modo que el consumo real de memoria en inferencia dependera de la implementacion.
+- La arquitectura MoE con 3B activos y la cuantizacion pueden producir errores en tareas de razonamiento largo o de formato estricto; se recomienda validacion de salidas en produccion.
+- La licencia Apache-2.0 permite uso comercial, pero la exportacion hereda las obligaciones de atribucion del modelo base; los datos de entrenamiento y el origen de datos del modelo base no se detallan en la informacion disponible.
+- Idiomas soportados y sesgos conocidos: no disponibles en la informacion proporcionada.
+- El repo tiene solo 100 descargas y 0 likes; se trata de una exportacion reciente (diciembre de 2026) con poca validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LazyRig/Qwen4-35B-A3B-int4m-ov
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint BF16 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Revision del modelo base usada: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/849378c8db0d4537b7c6731738147378729d8920/LICENSE
-- Dataset de pruebas de calidad: https://huggingface.co/datasets/LazyRig/qwen4-quant-quality-tests
-- LazyRig Server v0.42.1: https://github.com/LazyRig/lazyrig-server/releases/tag/v0.42.1
+- Receta de cuantizacion: https://huggingface.co/LazyRig/Qwen4-35B-A3B-int4m-ov/blob/main/quantization-recipe.json
+- Revision anterior del export: https://huggingface.co/LazyRig/Qwen4-35B-A3B-int4m-ov/tree/9878b0fae3fe31a878d1f69ac43e191d4565d473
+- Suite de tests de calidad: https://huggingface.co/datasets/LazyRig/qwen4-quant-quality-tests/tree/7118f0be8bece5cc2b29999a6e7f1a2bab7e7543
+- Predicciones de referencia BF16: https://huggingface.co/datasets/eidonix/Qwen4-35B-A3B-KLD-Reference/tree/fce0a8fd16402b8b9d89015aaac6afcb2c353c16
+- Export INT4 de Intel: https://huggingface.co/OpenVINO/Qwen4-35B-A3B-int4-ov/tree/78cfc0cd7567ba7bb1d5b8823bb7de06d1ecde15
+- Export INT8 de LazyRig: https://huggingface.co/LazyRig/Qwen4-35B-A3B-int8-ov/tree/72171de3d10726dc124f16b240e5ba0d48308f74

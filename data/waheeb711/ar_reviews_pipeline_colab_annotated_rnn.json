@@ -47,6 +47,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "waheeb711/ar-reviews-100k-clean",
+      "metric": "Accuracy (single-class Positive test split, 1591 rows)",
+      "value": 1
+    }
+  ],
   "sources": []
 }

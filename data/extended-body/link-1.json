@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "extended-body/link-1",
+  "slug": "extended-body-link-1",
+  "author": "extended-body",
+  "url": "https://huggingface.co/extended-body/link-1",
+  "created_at": "2026-12-26T21:04:52.000Z",
+  "updated_at": "2026-12-26T21:05:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "keyword-spotting",
+    "wake-word",
+    "streaming",
+    "speech",
+    "ctc",
+    "pytorch",
+    "synthetic-data",
+    "robotics",
+    "audio-classification",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9838764,
+  "parameters_human": "9.8M",
+  "storage_bytes": 39368696,
+  "storage_human": "39 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

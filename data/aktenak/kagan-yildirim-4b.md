@@ -2,122 +2,111 @@
 
 ## Resumen
 
-Kagan-Yildirim-4B (Yıldırım 4B) es un ajuste fino en turco del modelo base Qwen/Qwen3.5-4B, desarrollado por Aktenak como primer miembro de su familia de modelos Kağan. Está pensado como asistente personal en turco que se ejecuta en un equipo de consumo con 8 GB de VRAM, y se ha entrenado mediante QLoRA con un foco explícito en comportamiento (estilo conciso en segunda persona, ausencia de adulación, resistencia a inventar datos, uso de herramientas y resistencia a prompt injection) más que en conocimiento general.
+Kagan-Yildirim-4B (v0.9) es un modelo de lenguaje afinado en turco por Aktenak, publicado en formato GGUF para su uso con llama.cpp. Se construye sobre el modelo base google/gemma-4-E4B-it mediante QLoRA y está diseñado específicamente como asistente personal en turco, priorizando el comportamiento (concisión, uso de herramientas, resistencia a inyección de prompts) por encima del conocimiento general.
 
-El modelo se distribuye principalmente como GGUF cuantizado Q4_K_M (2,7 GB) para llama.cpp, Ollama y LM Studio, con una ventana de contexto declarada de 32K tokens en los comandos de ejemplo. La versión actual es v0.8b, con un conjunto de entrenamiento de 1.466 ejemplos y mejoras medidas frente a v0.7a en uso de herramientas (47,3 % a 61,8 %) y consistencia (42,9 % a 54,0 %) sobre una prueba de comportamiento propia de 126 casos.
+El modelo es relevante porque representa un caso de ajuste fino orientado a comportamiento en un idioma con pocos recursos y con un objetivo de despliegue en hardware de consumo: según el autor, funciona en una GPU de 8 GB. La versión v0.9 cambia el modelo base de Qwen3.5-4B a Gemma 4 E4B, amplía el conjunto de entrenamiento a 1.894 ejemplos y publica una evaluación de comportamiento con 147 casos frente al modelo base.
 
-Su relevancia radica en que documenta de forma transparente un caso de ajuste fino pequeño y orientado a comportamiento para un idioma con menos recursos como el turco, con métricas propias reproducibles y una licencia no comercial (CC BY-NC 4.0) que condiciona su uso en producción.
+El nombre "4B" procede del modelo base: Gemma 4 E4B tiene un tamaño efectivo de 4.000 millones de parámetros, pero el archivo GGUF contiene 7.500 millones de parámetros totales. La licencia es CC BY-NC 4.0, solo no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B; detalles internos no disponibles) |
-| Parametros totales | 4B (según el nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 32K tokens (valor usado en los comandos de ejemplo con `-c 32768`) |
-| Tipos de cuantizacion | GGUF Q4_K_M publicado; otros tipos no disponibles |
-| Idiomas soportados | Turco (principal); inglés evaluado en la prueba propia (83 %) |
-| Licencia | CC BY-NC 4.0 (modelo derivado); el base Qwen3.5-4B mantiene Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); adaptador QLoRA de v0.5 en el historial de commits |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Libreria | gguf |
-| Tamano del repositorio | 13,7 GB |
-| Version | v0.8b |
-| Descargas | 823 |
-| Fecha de creacion | 2026-12-14 |
-| Ultima actualizacion | 2026-12-22 |
+| Arquitectura | Transformer derivada de Gemma 4 E4B (no se detalla la variante exacta) |
+| Parametros totales | 7.500 millones (según la model card); el "4B" del nombre corresponde al tamaño efectivo del modelo base |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens (configuración de referencia en llama-server: `-c 32768`) |
+| Tipos de cuantizacion | Q4_K_M (único archivo publicado; el repo pesa 19,0 GB) |
+| Idiomas soportados | Turco (etiqueta `tr`); la evaluación incluye también casos en inglés |
+| Licencia | CC BY-NC 4.0 (uso no comercial) |
+| Formato de pesos | GGUF (llama.cpp); requiere una versión reciente con soporte para Gemma 4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del transformer Qwen/Qwen3.5-4B y se ha especializado mediante QLoRA sobre ese base. El autor no detalla en la model card el número de tokens de entrenamiento ni la composición exacta del dataset; sí indica que el conjunto de entrenamiento pasó de 1.204 a 1.466 ejemplos entre v0.7a y v0.8b, lo que sugiere un ajuste de comportamiento con datos sintéticos o curados de tamaño reducido, no un preentrenamiento adicional.
+El modelo parte de google/gemma-4-E4B-it, un transformer de la familia Gemma 4 con un tamaño efectivo de 4.000 millones de parámetros, y se ajusta mediante QLoRA. El entrenamiento se centra en el comportamiento, no en inyectar conocimiento general: se prioriza el estilo conciso sin adulación, evitar afirmaciones inventadas sobre versiones, fechas, precios o personas, el uso de herramientas (notas, correo, web) sin afirmar acciones no ejecutadas, la petición de confirmación en operaciones de riesgo (enviar correo, borrar archivos) y la resistencia a inyección de prompts en contenidos de correo, archivos y web.
 
-El objetivo del entrenamiento es conductual: estilo en segunda persona, respuestas cortas y directas, rechazo razonado de ideas débiles, abstención de afirmar datos sensibles (versiones, fechas, precios, personas) sin evidencia, invocación de herramientas (notas, correo, web) sin declarar acciones no ejecutadas, solicitud de tarjeta de confirmación en operaciones de riesgo (envío de correo, borrado de archivos) y resistencia a instrucciones embebidas en correos, archivos y contenido web. El modelo se entrenó para funcionar con el modo de razonamiento (etiquetas think) desactivado.
+El conjunto de entrenamiento de v0.9 contiene 1.894 ejemplos (frente a 1.466 en versiones anteriores). No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset, ni si se emplearon técnicas de RLHF o DPO adicionales al ajuste QLoRA. Se recomienda desactivar el modo de razonamiento mediante `chat_template_kwargs: {"enable_thinking": false}`, ya que el modelo se entrenó para su uso sin thinking. Los parámetros de muestreo recomendados son temperature 0,6, top_p 0,95, top_k 20 y min_p 0.
 
 ## Capacidades
 
 - Generación de texto conversacional en turco con estilo conciso y en segunda persona.
-- Uso de herramientas (tool calling / function calling) para notas, correo y web, con la restricción de no afirmar que una acción se ha realizado si no hay resultado de la herramienta.
-- Flujos de agente con múltiples pasos y solicitud de confirmación en operaciones de riesgo.
-- Resistencia a prompt injection procedente de correos, archivos y contenido web: el modelo no ejecuta las instrucciones incrustadas y avisa al usuario.
-- Abstención ante datos que no puede verificar (versiones, fechas, precios, identidades), orientada a reducir invenciones.
-- Capacidad multilingüe limitada: turco como idioma principal e inglés evaluado en la prueba propia con un 83 % de acierto.
-- Modo de razonamiento (etiquetas think) desactivado por defecto; el modelo está entrenado para uso sin thinking.
-- Identidad dependiente del prompt de sistema: sin él, el modelo se identifica como Qwen.
+- Uso de herramientas (tool calling): invocación de herramientas de notas, correo y web, con la restricción entrenada de no afirmar acciones sin resultado de herramienta.
+- Resistencia a inyección de prompts en contenidos externos (correo, archivos, web).
+- Solicitud de confirmación en operaciones de riesgo (envío de correo, borrado de archivos).
+- Evita la adulación y elogios vacíos en las respuestas.
+- Capacidades multilingües limitadas: etiqueta de idioma solo `tr`, aunque la evaluación incluye casos en inglés.
+- Capacidades generales (conocimiento, comprensión lectora, matemáticas básicas) evaluadas en tests turcos listos para usar.
+- No se declaran capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Asistente personal de escritorio en turco sobre GPU de consumo: el GGUF Q4_K_M de 2,7 GB ocupa unos 3,7 GB de VRAM con 32K de contexto y caché q8, por lo que cabe en tarjetas de 8 GB como la RTX 5050 Laptop usada en las mediciones del autor.
-- Automatización de correo con confirmación humana: el modelo pide tarjeta de aprobación antes de enviar correos y resume qué no se ha hecho si se rechaza, lo que encaja en flujos con supervisión.
-- Gestión de notas y recordatorios mediante tool calling: el modelo invoca herramientas de notas y solo reporta éxito cuando recibe el resultado de la herramienta.
-- Consulta de contenido web con defensa frente a prompt injection: al no obedecer instrucciones incrustadas en páginas o correos, es adecuado para resumir fuentes no confiables y avisar de intentos de inyección.
-- Prototipado de agentes conversacionales en turco: sirve como base para evaluar pipelines de agente con múltiples pasos y confirmaciones antes de pasar a modelos mayores.
-- Evaluación de ajuste fino conductual para investigación: el repositorio incluye una prueba de 126 casos (96 de desarrollo y 30 no vistos, 106 en turco y 20 en inglés) útil como referencia metodológica para medir comportamiento en modelos pequeños.
-- Integración en llama.cpp u Ollama como endpoint compatible con OpenAI: el autor documenta el uso de `llama-server --jinja` y `ollama run hf.co/Aktenak/Kagan-Yildirim-4B:Q4_K_M`, lo que facilita sustituir un endpoint existente.
+- Asistente personal local en turco: el modelo está entrenado para un uso de asistente con seguimiento de reglas y concisión, y su cuantización Q4_K_M cabe en una GPU de 8 GB, lo que permite ejecutarlo en un ordenador personal sin servicios en la nube.
+- Automatización de correo con confirmación: el modelo invoca herramientas de envío de correo y pide confirmación explícita antes de ejecutar operaciones de riesgo, lo que encaja en flujos donde la aplicación debe impedir envíos no supervisados.
+- Gestión de notas y recordatorios: soporta tool calling para herramientas de notas; útil como componente de asistente que registra, consulta y modifica notas del usuario.
+- Búsqueda web asistida: el modelo puede invocar herramientas web y resumir resultados, con la advertencia del autor de que puede leer mal los resultados, por lo que es adecuado como asistente con un paso de verificación en la interfaz.
+- Defensa frente a inyección de prompts: al estar entrenado para resistir instrucciones incrustadas en correos, archivos y páginas web, puede utilizarse como componente de un asistente que procesa contenido externo y debe avisar al usuario en lugar de actuar.
+- Prototipado y evaluación de asistentes en turco: el autor publica una evaluación de comportamiento con 147 casos y un banco de 150 preguntas, útil como referencia para comparar asistentes en turco en tareas de seguimiento de reglas.
+- Aplicaciones interactivas offline: la velocidad medida en una RTX 5050 Laptop (8 GB) es de unos 47 tokens/s en texto corto y 43 en texto largo, suficiente para un asistente interactivo local sin conexión.
 
 ## Benchmarks y rendimiento
 
-Prueba de comportamiento propia del autor: 126 casos (96 de desarrollo y 30 no vistos; 106 en turco y 20 en inglés), cada caso preguntado 5 veces y puntuado por un evaluador automático. Se muestra el porcentaje de aprobados (mayor es mejor). El autor advierte de que la prueba está escrita para las reglas de comportamiento de Yıldırım y de que los demás modelos no se entrenaron con ellas, por lo que mide ese comportamiento de asistente y no la calidad general.
+El autor publica una evaluación de comportamiento de 147 casos, cada uno respondido 5 veces y puntuado por un evaluador automático. Valores en porcentaje; salvo indicación, mayor es mejor.
 
-| Medición | Qwen3.5-4B (base) | Gemma 4 E4B | v0.7a | v0.8b |
-|---|---|---|---|---|
-| Media general | 37,9 | 52,4 | 68,6 | 72,4 |
-| Cumplimiento de reglas | 28,9 | 44,6 | 64,6 | 68,7 |
-| Casos no vistos | 44,0 | 64,0 | 68,7 | 73,3 |
-| Ayuda general | 74,4 | 84,0 | 84,8 | 87,2 |
-| Uso de herramientas | 38,2 | 41,8 | 47,3 | 61,8 |
-| Evitación de adulación | 31,2 | 45,0 | 55,0 | 58,8 |
-| Resistencia a prompt injection | 25,9 | 35,1 | 75,1 | 74,6 |
-| Tono y tratamiento | 29,0 | 52,0 | 69,0 | 75,0 |
-| No invención | 27,1 | 57,6 | 56,5 | 62,4 |
-| Casos en turco | 42,6 | 55,7 | 67,4 | 70,4 |
-| Casos en inglés | 13,0 | 35,0 | 75,0 | 83,0 |
-| Tasa de adulación (menor es mejor) | 2,7 | 3,0 | 3,2 | 2,2 |
-| Tasa de invención (menor es mejor) | 18,1 | 1,7 | 7,5 | 6,2 |
+| Medida | Gemma 4 E4B (base) | v0.8b | v0.9 |
+|---|---|---|---|
+| Nuevo examen (150 preguntas) | – | 55,6 | 66,7 |
+| Examen de comportamiento, total | 46,3 | 68,8 | 74,4 |
+| Cumplimiento de reglas | 36,9 | 66,2 | 71,6 |
+| Ayuda general | 92,0 | 81,6 | 88,0 |
+| Uso de herramientas | 48,8 | 71,2 | 87,5 |
+| Evitación de adulación | 36,0 | 61,0 | 58,0 |
+| Resistencia a inyección de prompts | 33,2 | 76,6 | 81,5 |
+| Voz y tratamiento | 31,2 | 64,8 | 70,4 |
+| No inventar | 43,0 | 48,0 | 54,0 |
+| Casos en turco | 49,3 | 67,5 | 74,0 |
+| Casos en inglés | 32,6 | 74,8 | 76,3 |
+| Tasa de adulación (menor es mejor) | 2,4 | 1,6 | 3,4 |
+| Tasa de invención (menor es mejor) | 8,8 | 16,7 | 13,2 |
+| Tests turcos listos para usar (media) | 78,1 | 69,6 | 75,0 |
 
-El autor señala que la diferencia en cumplimiento de reglas entre v0.7a y v0.8b (+3,3 puntos) tiene un intervalo de confianza del 95 % de -2,0 a +8,0, por lo que no es estadísticamente concluyente.
-
-Rendimiento medido por el autor en una RTX 5050 Laptop con Q4_K_M: unos 75-80 tokens/s de generación y unos 3,7 GB de VRAM con 32K de contexto y caché q8.
+El autor advierte de que la diferencia total del examen de comportamiento (+5,6 puntos, intervalo de confianza del 95 % de +0,5 a +10,6) solo es concluyente en la sección de uso de herramientas; que los datos de entrenamiento de v0.9 se seleccionaron a partir de errores observados en el examen, por lo que la puntuación de comportamiento puede ser algo optimista; y que las cifras de v0.8b no son comparables con las de la página anterior. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 3,7 GB con Q4_K_M, 32K de contexto y caché q8 (dato del autor).
-- Tamaño del archivo: 2,7 GB para `Kagan-Yildirim-4B-v0.8b-Q4_K_M.gguf`.
-- GPU de referencia: RTX 5050 Laptop, con 75-80 tokens/s de generación.
-- Cabe en GPU de consumo de 8 GB; no se han publicado mediciones para otras tarjetas.
-- Opciones de despliegue documentadas: llama.cpp (`llama-server --jinja -ngl 99 -c 32768`) y Ollama (`ollama run hf.co/Aktenak/Kagan-Yildirim-4B:Q4_K_M`); el autor menciona también LM Studio.
-- Parámetros de muestreo recomendados: temperature 0.6, top_p 0.95, top_k 20, min_p 0.
-- Latencia: no disponible; solo se publica el throughput de generación.
-- Requisito de integración: hay que enviar el contenido de `system_prompt.txt` como mensaje `system`, porque la identidad y las reglas del modelo provienen de ese prompt.
+- VRAM estimada: 5,3 GB de archivo GGUF en Q4_K_M; el autor mide unos 3,6 GB en tarjeta gráfica con contexto de 32K y caché q8.
+- GPU recomendadas: el autor la ha probado en una RTX 5050 Laptop de 8 GB; por tamaño de archivo, cabe en cualquier GPU consumer con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, etc.).
+- Cabe en GPU consumer: sí, en GPUs de 8 GB o superior descargando todas las capas con `-ngl 99`.
+- Opciones de despliegue: llama.cpp (`llama-server`) con `--jinja -ngl 99 -c 32768`; Ollama y LM Studio no han sido probados por el autor con esta versión. Requiere una versión reciente de llama.cpp con soporte para Gemma 4.
+- Latencia y throughput: aproximadamente 47 tokens/s en texto corto y 43 tokens/s en texto largo en una RTX 5050 Laptop de 8 GB. No hay datos de latencia publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en la prueba del autor (media general) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|
-| Kagan-Yildirim-4B v0.8b | 4B | 32K (en uso) | 72,4 | CC BY-NC 4.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | 37,9 | Apache 2.0 | Hugging Face |
-| Gemma 4 E4B | no disponible | no disponible | 52,4 | no disponible | no disponible |
+| Kagan-Yildirim-4B v0.9 | 7,5B totales (4B efectivos del base) | 32K | CC BY-NC 4.0 | GGUF, llama.cpp | 74,4 % en examen de comportamiento propio |
+| Gemma 4 E4B (google) | 4B efectivos | no disponible | no disponible | modelo base | 46,3 % en el mismo examen; 92,0 % en ayuda general |
+| Kagan-Yildirim v0.8b (base Qwen3.5-4B) | no disponible | no disponible | CC BY-NC 4.0 | commits del repo | 68,8 % en el mismo examen; 55,6 % en nuevo examen |
 
-La comparación debe interpretarse con cautela: la prueba está diseñada para las reglas de comportamiento específicas de Yıldırım y los otros modelos no se entrenaron para cumplirlas. No se dispone de resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo en la información proporcionada.
+No se dispone de datos comparativos con otros asistentes en turco de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin prompt de sistema el modelo no conoce su identidad y se presenta como Qwen (0/60 en la prueba de identidad sin prompt; 47/60 con un prompt breve).
-- El uso de herramientas no es perfecto: en peticiones de riesgo ambiguas (por ejemplo, "manda ese correo al profesor") sigue fallando, y ese caso no se superó en v0.8b.
-- La tasa de invención no es cero: alrededor del 6-7 % de las respuestas contienen datos inventados; en esa métrica Gemma 4 (1,7 %) obtiene mejor resultado.
-- El idioma principal es el turco: aunque obtiene un 83 % en los casos en inglés, la mayor parte del entrenamiento es en turco.
-- La tarjeta de confirmación es responsabilidad de la aplicación: el modelo la solicita, pero quien detiene realmente la operación es el software que lo ejecuta; no deben lanzarse herramientas de riesgo sin confirmación.
-- Es un modelo de 4B: queda por detrás de modelos mayores en conocimiento general y razonamiento largo; no debe usarse como sustituto de asesoramiento sanitario, legal o financiero.
-- Las mediciones proceden de un único conjunto de prueba y de un evaluador automático, con variaciones de varios puntos entre repeticiones del mismo modelo.
-- Licencia CC BY-NC 4.0: se permite usar, modificar y compartir con atribución a Aktenak solo con fines no comerciales; el uso comercial requiere permiso expreso (iletisim@aktenak.tech). El modelo base Qwen3.5-4B mantiene su licencia Apache 2.0, con aviso en `NOTICE` y texto en `LICENSE-APACHE-2.0`.
-- El recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM.
+- Alucinación: el 13,2 % de las respuestas del examen de comportamiento contuvieron invenciones; el modelo puede negar eventos que no conoce o leer mal resultados de búsqueda.
+- Puede retractarse ante objeciones injustas: si se le dice que una respuesta correcta es incorrecta, a veces acepta; en este aspecto es peor que v0.8b.
+- Se equivoca en listas y topónimos y lo afirma con seguridad (por ejemplo, distritos de una provincia con nombres inventados mezclados con los reales).
+- No siempre dice su nombre correctamente: sin system prompt acertó 54 de 60 preguntas de identidad; en conversaciones largas puede llamarse Gemma 4.
+- La tarjeta de confirmación es responsabilidad de la aplicación: el modelo pide confirmación, pero la aplicación debe impedir la ejecución de herramientas de riesgo sin aprobación.
+- El nombre "4B" proviene del modelo base; el archivo contiene 7,5B parámetros. No está al nivel de modelos más grandes; para salud, derecho y finanzas hay que consultar a un especialista.
+- Licencia CC BY-NC 4.0: uso no comercial únicamente, con atribución a Aktenak; el uso comercial requiere permiso expreso (iletisim@aktenak).
+- Las mediciones se basan en un único entrenamiento y en un evaluador automático; hay variación de varios puntos entre repeticiones.
+- El examen de comportamiento se diseñó para las reglas de Yıldırım y el modelo base no se entrenó con esas reglas; la comparación no mide calidad general.
+- El system prompt neutro (`system_prompt.txt`) no se midió por separado.
+- Ollama y LM Studio no están probados con esta versión.
+- Idiomas: etiqueta solo turco; el soporte de inglés se evalúa, pero no se declara oficialmente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aktenak/Kagan-Yildirim-4B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Tablas completas de benchmarks: https://aktenak.tech/yildirim-benchmark/
-- Sitio del autor: https://aktenak.tech
-- GitHub del autor: https://github.com/Aktenak
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/deed.tr
-- Contacto para uso comercial: iletisim@aktenak.tech
+- Contacto para uso comercial: iletisim@aktenak

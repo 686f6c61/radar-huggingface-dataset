@@ -2,98 +2,93 @@
 
 ## Resumen
 
-DagbaniGPT model registry es un repositorio de Hugging Face mantenido por el usuario abdulhafis que actúa como tabla comparativa de los distintos entrenamientos publicados del proyecto DagbaniGPT, una familia de modelos de lenguaje en dagbani. No contiene pesos de un modelo concreto, sino los metadatos y la comparativa de rendimiento de cada versión publicada en su propio repositorio versionado (por ejemplo, `abdulhafis/dagbani-gpt` y `abdulhafis/dagbani-gpt-ladder-r2-v1`).
+DagbaniGPT model registry es un repositorio de solo lectura que actúa como tabla comparativa de versiones del modelo DagbaniGPT, un modelo de lenguaje entrenado para la lengua dagbani (también conocida como dagbane o dagomba, hablada en Ghana). El autor, abdulhafis, publica cada ejecución de entrenamiento en un repositorio versionado independiente de Hugging Face y mantiene este registro como punto único de consulta para comparar métricas entre versiones.
 
-El problema que resuelve es la gestión del ciclo de entrenamiento: cada ejecución se publica en un repo independiente y este registro centraliza las métricas (perplejidad y bits/token en validación y fuera de dominio), el número de parámetros y el enlace al repo correspondiente, además de un fichero `models.json` legible por máquina. La versión marcada como "mejor hasta ahora" se actualiza solo mediante una publicación explícita (`--set-best`) que supere a todas las versiones registradas, de modo que el siguiente entrenamiento puede partir del ganador.
+El modelo base tiene 41.755.136 parámetros (aproximadamente 41,8 millones), un tamaño propio de un transformer pequeño orientado a un idioma de bajos recursos. Las métricas publicadas son perplejidad (PPL) y bits por token en conjuntos held-out y out-of-distribution (OOD), que el autor señala como el indicador clave de generalización real.
 
-Su relevancia es acotada: se trata de un artefacto de infraestructura de investigación para un modelo de 41.755.136 parámetros orientado a un idioma de bajos recursos, sin información pública sobre licencia, idiomas soportados ni arquitectura detallada en la información disponible.
+Es relevante porque documenta de forma versionada y auditable el proceso de entrenamiento de un modelo de lenguaje para un idioma africano con escasos recursos digitales, algo poco frecuente en el ecosistema open source. No se ha publicado información sobre arquitectura interna, longitud de contexto, cuantizaciones ni licencia en esta información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el registro no describe la arquitectura; los modelos registrados tienen 41.755.136 parámetros) |
-| Parametros totales | 41.755.136 (en las versiones registradas `v1-kaggle` y `ladder-r2-v1`) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | No disponible (el registro no detalla la arquitectura; el nombre «GPT» sugiere una arquitectura causal tipo transformer, no confirmada) |
+| Parametros totales | 41.755.136 (todas las versiones registradas) |
+| Parametros activos | No aplica: no se describe como modelo MoE |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible en los metadatos del registro; la etiqueta del repositorio es `dagbani` |
+| Idiomas soportados | Dagbani (según los tags y el objetivo del registro); no se publica cobertura detallada |
 | Licencia | No disponible |
-| Formato de pesos | No disponible (el repositorio de registro contiene `models.json`; los pesos residen en los repos versionados) |
+| Formato de pesos | No disponible en el registro; los pesos están en los repositorios versionados enlazados |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura de los modelos registrados. Los metadatos indican que cada ejecución de entrenamiento se publica en un repositorio propio de Hugging Face con versionado, y que este registro recoge la comparativa entre versiones. Las dos versiones listadas comparten exactamente el mismo recuento de parámetros (41.755.136), lo que sugiere una configuración de modelo común con distintas ejecuciones o fases de entrenamiento.
+La información disponible no describe la arquitectura interna del modelo (tipo de transformer, mecanismo de atención, normalización, tokenizador o número de capas y cabezas). El identificador del proyecto, «DagbaniGPT», sugiere un modelo de lenguaje causal autoregresivo de tipología GPT, con 41.755.136 parámetros en todas las versiones publicadas.
 
-Las métricas registradas incluyen perplejidad y bits/token en el conjunto de validación (held-out) y fuera de dominio (OOD), con la indicación de que valores más bajos de bits/token y perplejidad son mejores y que la columna OOD es la relevante para la generalización real. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
-
-| Tag | Held-out PPL | Held-out bits/tok | OOD PPL | OOD bits/tok | Params |
-|---|---:|---:|---:|---:|---:|
-| v1-kaggle | 40,76 | 5,3492 | n/a | n/a | 41.755.136 |
-| ladder-r2-v1 | 82,45 | 6,3655 | 120,89 | 6,9176 | 41.755.136 |
+El registro documenta tres ejecuciones de entrenamiento con sus métricas de evaluación. `v1-kaggle` obtiene una perplejidad held-out de 40,76 (5,3492 bits/token) sin evaluación OOD publicada. Las versiones posteriores de la «escalera» de entrenamiento (ladder-r2) muestran valores de held-out de 82,45 (v1) y 61,59 (v2), con OOD de 120,89 (6,9176 bits/token) y 101,82 (6,6698 bits/token) respectivamente. Que las versiones ladder r2 tengan peor perplejidad que `v1-kaggle` sugiere que esta última sigue siendo el mejor modelo registrado; el autor lo denomina puntero «best so far» y solo se actualiza mediante una publicación explícita `--set-best` que supere a todas las versiones registradas. No se mencionan datos sobre número de tokens de entrenamiento, composición del dataset, técnicas de ajuste (RLHF, DPO) ni innovaciones técnicas destacables.
 
 ## Capacidades
 
-- El repositorio es un registro de modelos, no un modelo desplegable; no ofrece por sí mismo capacidades de generación.
-- Los modelos registrados son modelos de lenguaje de 41,7 millones de parámetros entrenados para dagbani, según las etiquetas `dagbani` y `language-model`.
-- Seguimiento de versiones de entrenamiento con métricas de perplejidad y bits/token (held-out y OOD).
-- Selección automática del "mejor hasta ahora" mediante publicación explícita con `--set-best`, condicionada a superar a todas las versiones registradas.
-- Exportación de metadatos en formato legible por máquina (`models.json`) para automatizar la selección de modelo base.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
+- Generación de texto en dagbani, inferida del objetivo del proyecto y de los tags; no se documentan capacidades específicas.
+- Evaluación de modelos mediante perplejidad y bits por token en conjuntos held-out y OOD, con datos legibles por máquina en `models.json`.
+- Versionado y trazabilidad de ejecuciones de entrenamiento: cada ejecución se publica en un repositorio propio y se compara en la tabla del registro.
+- Selección de modelo base: el registro permite identificar la mejor versión registrada (`abdulhafis/dagbani-gpt`) para reanudar entrenamientos.
+- Soporte de tool calling, agentes, razonamiento multi-paso, matemáticas, código, visión o audio: no disponible.
+- Capacidades multilingües: no disponible; el registro se orienta a un único idioma.
+- Capacidad especial destacable: la tabla comparativa de métricas por versión y el archivo `models.json` como interfaz programática.
 
 ## Casos de uso
 
-- Selección de modelo base para nuevos entrenamientos: consultar `models.json` del registro, comparar las métricas held-out y OOD de cada versión y apuntar el siguiente pipeline de entrenamiento al ganador, evitando búsquedas manuales entre repos.
-- Trazabilidad experimental: cada ejecución queda asociada a un repo versionado y a sus métricas, lo que permite reproducir qué configuración produjo cada resultado.
-- Monitorización de generalización fuera de dominio: usar la columna OOD (perplejidad 120,89 y 6,9176 bits/token en `ladder-r2-v1`) como criterio de decisión frente a la perplejidad held-out, que puede sobreestimar la calidad real.
-- Integración en CI/CD de investigación: un script puede leer `models.json` y bloquear la promoción de un checkpoint si no mejora el "mejor hasta ahora" registrado.
-- Comparación de fases de entrenamiento: contrastar `v1-kaggle` (40,76 PPL held-out) con `ladder-r2-v1` (82,45 PPL held-out, 120,89 PPL OOD) para diagnosticar degradación o sobreajuste entre configuraciones.
-- Documentación de resultados para publicación: la tabla del registro sirve como anexo reproducible de métricas por versión en informes o artículos sobre modelos para idiomas de bajos recursos.
+- Comparación de ejecuciones de entrenamiento: un investigador consulta la tabla del registro para decidir qué checkpoint usar como base; las columnas de PPL held-out y OOD permiten descartar versiones que sobreajustan, como las ladder-r2 frente a `v1-kaggle`.
+- Selección automática de checkpoint en pipelines de ML: el script de entrenamiento puede leer `models.json` y apuntar al repositorio ganador sin intervención manual, lo que reduce errores de configuración en experimentos repetidos.
+- Investigación sobre lenguas de bajos recursos: el registro documenta de forma pública la evolución de un modelo de 41,8 millones de parámetros en dagbani, lo que sirve como referencia para otros proyectos en idiomas africanos con poca presencia en modelos fundacionales.
+- Auditoría de reproducibilidad: al versionarse cada ejecución en su propio repositorio, se puede rastrear qué métrica correspondía a qué pesos, algo útil para revisores o colaboradores que quieran validar resultados.
+- Integración en aplicaciones de procesamiento de texto en dagbani: una vez elegida la versión de mejor perplejidad, el modelo puede emplearse para tareas de generación o puntuación de texto en ese idioma, siempre que el equipo verifique las capacidades reales del checkpoint.
+- Docencia y formación: el registro sirve como ejemplo práctico de gestión de modelos con registro comparativo y puntero «best so far» controlado por bandera `--set-best`, un patrón trasladable a otros proyectos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Las únicas métricas registradas son las de perplejidad y bits/token de la tabla de versiones:
+Resultados publicados en el registro (métricas del autor; no son benchmarks estándar como MMLU o HumanEval):
 
-| Tag | Held-out PPL | Held-out bits/tok | OOD PPL | OOD bits/tok |
-|---|---:|---:|---:|---:|
-| v1-kaggle | 40,76 | 5,3492 | n/a | n/a |
-| ladder-r2-v1 | 82,45 | 6,3655 | 120,89 | 6,9176 |
+| Tag | Held-out PPL | Held-out bits/tok | OOD PPL | OOD bits/tok | Params | Repo |
+|---|---:|---:|---:|---:|---:|---|
+| v1-kaggle | 40,76 | 5,3492 | n/a | n/a | 41.755.136 | abdulhafis/dagbani-gpt |
+| ladder-r2-v2 | 61,59 | 5,9447 | 101,82 | 6,6698 | 41.755.136 | abdulhafis/dagbani-gpt-ladder-r2-v2 |
+| ladder-r2-v1 | 82,45 | 6,3655 | 120,89 | 6,9176 | 41.755.136 | abdulhafis/dagbani-gpt-ladder-r2-v1 |
 
-No hay datos de MMLU, HumanEval, GSM8K ni de comparativas con otros modelos.
+Menor perplejidad y menor bits/token son mejores según el autor. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia de tamaño, los modelos registrados tienen 41.755.136 parámetros; en fp16 serían unos 83,5 MB solo de pesos, y en int8 unos 41,8 MB, pero no se confirma el formato ni la cuantización disponibles.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el recuento de parámetros, cabría en cualquier GPU de consumo moderna, pero no hay confirmación oficial.
-- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama, TGI ni formatos GGUF).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo de 41,8 millones de parámetros en precisión FP32 ocuparía unos 167 MB de pesos; en FP16 unos 84 MB y en cuantización de 8 bits unos 42 MB, pero el registro no confirma formatos ni precisión de los pesos.
+- GPU recomendadas: no disponible; por el tamaño del modelo, cualquier GPU consumer moderna sería más que suficiente en términos de memoria, pero no hay datos de throughput ni latencia.
+- Cabe en GPU consumer: previsiblemente sí (el tamaño es muy reducido), aunque no está documentado ni hay mediciones publicadas.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el registro no menciona formatos compatibles como GGUF ni safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la información proporcionada modelos comparables de la misma categoría con datos de parámetros, contexto, rendimiento y licencia.
+No se dispone de información sobre modelos comparables en la información proporcionada; el registro no incluye referencias a otros modelos de dagbani ni a modelos multilingües de tamaño similar.
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DagbaniGPT (v1-kaggle) | 41.755.136 | No disponible | PPL held-out 40,76 | No disponible | Repo Hugging Face versionado |
-| DagbaniGPT (ladder-r2-v1) | 41.755.136 | No disponible | PPL held-out 82,45; OOD 120,89 | No disponible | Repo Hugging Face versionado |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| DagbaniGPT (registro) | 41.755.136 | No disponible | PPL held-out mínima 40,76 (v1-kaggle) | No disponible | Hugging Face (repos versionados) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Este repositorio es un registro, no un modelo: no contiene pesos desplegables ni una API de inferencia.
-- Licencia no disponible: no puede asumirse uso comercial ni redistribución sin consultar los repos versionados.
-- Idiomas soportados no especificados en los metadatos; la única referencia es la etiqueta `dagbani`.
-- No se documentan arquitectura, contexto, datos de entrenamiento ni proceso de alineación, lo que impide evaluar el modelo con rigor.
-- La versión `v1-kaggle` no tiene métricas OOD registradas ("n/a"), de modo que no es posible comparar su generalización fuera de dominio.
-- La perplejidad held-out de `v1-kaggle` (40,76) es menor que la de `ladder-r2-v1` (82,45), pero `v1-kaggle` carece de dato OOD; la comparación entre versiones no es homogénea.
-- El repositorio se actualizó por última vez el 16 de diciembre de 2026 y tiene 0 descargas y 0 likes, sin evidencia pública de uso en producción.
-- Riesgo de alucinación, sesgos y comportamiento multilingüe: no evaluados en la información disponible.
-- El registro usa un puntero "best so far" que depende de una publicación explícita (`--set-best`); si se omite, el puntero puede no reflejar la mejor versión real.
+- El repositorio es un registro comparativo, no un modelo en sí: los pesos y la inferencia están en los repositorios versionados enlazados, lo que exige revisar cada uno antes de usarlo.
+- No se publica licencia, lo que impide determinar si el uso comercial está permitido; conviene contactar con el autor antes de cualquier despliegue productivo.
+- No hay información sobre la arquitectura, el tokenizador, la longitud de contexto ni los datos de entrenamiento, por lo que no se puede evaluar el riesgo de sesgos ni la cobertura real del idioma.
+- La perplejidad elevada en OOD (101,82 y 120,89 en las versiones ladder-r2) indica mala generalización fuera de la distribución de entrenamiento en esos checkpoints.
+- La versión con mejor held-out (`v1-kaggle`) carece de evaluación OOD, así que su comportamiento fuera de dominio es desconocido.
+- Al tratarse de un modelo pequeño (41,8 millones de parámetros) para un idioma de bajos recursos, es esperable una tasa de alucinación alta y una calidad limitada en generación; no hay datos publicados que lo cuantifiquen.
+- No se documentan cuantizaciones ni formatos de pesos, por lo que no se puede asumir compatibilidad con llama.cpp, Ollama u otros runtimes sin verificarlo.
+- El idioma es el dagbani; cualquier uso multilingüe está fuera del alcance declarado del proyecto.
 
 ## Enlaces
 
-- Repositorio del registro: https://huggingface.co/abdulhafis/dagbani-gpt-registry
-- Versión `abdulhafis/dagbani-gpt` (best so far): https://huggingface.co/abdulhafis/dagbani-gpt
-- Versión `abdulhafis/dagbani-gpt-ladder-r2-v1`: https://huggingface.co/abdulhafis/dagbani-gpt-ladder-r2-v1
-- Datos legibles por máquina: `models.json` en el repositorio del registro.
+- Registro en Hugging Face: https://huggingface.co/abdulhafis/dagbani-gpt-registry
+- Modelo mejor registrado: https://huggingface.co/abdulhafis/dagbani-gpt
+- Versión ladder-r2-v2: https://huggingface.co/abdulhafis/dagbani-gpt-ladder-r2-v2
+- Versión ladder-r2-v1: https://huggingface.co/abdulhafis/dagbani-gpt-ladder-r2-v1

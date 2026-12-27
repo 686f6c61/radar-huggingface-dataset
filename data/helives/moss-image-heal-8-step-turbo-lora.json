@@ -5,7 +5,7 @@
   "author": "Helives",
   "url": "https://huggingface.co/Helives/MOSS-Image-heal-8-Step-Turbo-LoRA",
   "created_at": "2026-11-29T07:23:28.000Z",
-  "updated_at": "2026-12-05T12:39:30.000Z",
+  "updated_at": "2026-12-26T05:20:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 1713,
+  "downloads_30d": 1863,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Rainwater Harvesting for Home Gardens: A Step-by-Step Guide",
+      "url": "https://gardensandgardening.co.uk/feeding-weeding-and-watering/learn-how-to-set-up-a-rainwater-harvesting-system-for-your-home-garden-with-our-step-by-step-guide-to-save-water-cut-costs-and-grow-healthier-plants/",
+      "snippet": "Aug 18, 2025 · Learn how to set up a rainwater harvesting system for your home garden with our step-by-step guide to save water, …Read more"
+    }
+  ]
 }

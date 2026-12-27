@@ -5,7 +5,7 @@
   "author": "CVLUESTC",
   "url": "https://huggingface.co/CVLUESTC/SP-AR",
   "created_at": "2026-11-26T07:51:05.000Z",
-  "updated_at": "2026-12-21T03:11:18.000Z",
+  "updated_at": "2026-12-21T03:29:06.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "arxiv:2612.30465",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

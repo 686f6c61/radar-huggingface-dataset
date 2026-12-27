@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Kirinki-Global es un modelo de reconocimiento automático del habla (ASR) multilingüe desarrollado por mgrev (con origen en FeanorLabs) como un ajuste fino con cuantización consciente (QAT) del modelo base CohereLabs/cohere-transcribe-2.0-nano. Cuenta con 442,5 millones de parámetros y está diseñado específicamente para su despliegue en dispositivos Apple (macOS e iOS), incluyendo extensiones de teclado y Apple Neural Engine. Resuelve el problema de la transcripción multilingüe en local con un tamaño reducido: el bundle Core ML comprimido ocupa 135,11 MB frente a los 886,56 MB del safetensors original, una compresión de 6,56 veces.
+Kirinki-Global es un modelo de reconocimiento automatico del habla (ASR) desarrollado por Feanor Labs (con el perfil de Hugging Face `mgrev`) a partir de un ajuste fino de `CohereLabs/cohere-transcribe-2.0-nano`. Transcribe 12 idiomas (ingles, espanol, frances, aleman, italiano, portugues, polaco, chino, japones, coreano, arabe y vietnamita) con deteccion automatica de idioma y eliminacion de muletillas y tartamudeos en una sola pasada. Su tesis principal es la eficiencia: el paquete Core ML ocupa 135 MB y funciona en iPhone, iPad, Android, Mac y Python (`transformers`).
 
-El modelo cubre 12 idiomas (inglés, español, francés, alemán, italiano, portugués, polaco, chino, japonés, coreano, árabe y vietnamita) con identificación automática de idioma o prompting explícito. Su rasgo técnico más distintivo es el control nativo de disfluencias mediante tokens de prompt verbatim y clean, que permiten conservar o eliminar muletillas en una sola pasada sin modelos de post-edición adicionales. Está pensado para aplicaciones de dictado, subtitulado y transcripción en tiempo real en hardware de consumo.
+El modelo esta pensado para dictado en dispositivo, con cifras de rendimiento declaradas por el autor de 104x tiempo real en iPhone 15 Pro, 128x en Mac con M3 Pro y 29x en Pixel 11, con un pico de 56 MB de RAM en un teclado de iOS y 33 MB de RAM sucia en Android. Su relevancia actual radica en competir en precision con modelos mucho mayores (Parakeet v3 de 2,51 GB o Whisper large-v3 de 3,09 GB) con una huella dos ordenes de magnitud menor y licencia Apache-2.0 para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de codificador-decodificador de ASR (derivado de Cohere Transcribe 2.0 Nano), con cuantización consciente QAT (paletizado Lloyd-Max 2/3/4 bits) |
-| Parametros totales | 442.536.960 (safetensors sin buffers; 442.929.624 no-buffer sin atar; 459.314.200 contando la LM head atada) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base CohereLabs/cohere-transcribe-2.0-nano; etiqueta `cohere_asr_v2` en el Hub) |
+| Parametros totales | 442.536.960 (~442,5 M segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | lut2, lut3, lut4 (paletizado de 2/3/4 bits con agrupamiento por canal pgc16); deduplicación de embeddings atados KEBD v1 en instalación |
-| Idiomas soportados | en, es, fr, de, it, pt, pl, zh, ja, ko, ar, vi (core12) |
+| Tipos de cuantizacion | no disponible (la model card menciona la etiqueta `quantization` y un paquete Core ML de 135 MB, sin detallar esquemas) |
+| Idiomas soportados | 12: en, es, fr, de, it, pt, pl, zh, ja, ko, ar, vi (deteccion automatica) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 1.0 GB); bundle Apple Core ML de 135,11 MB comprimido (DEFLATE-1) |
+| Formato de pesos | safetensors (FP16, 887 MB), Core ML (ZIP de 135 MB), paquete Android/portable (ZIP de 133 MB) |
 
 ## Arquitectura y entrenamiento
 
-Kirinki-Global parte del modelo CohereLabs/cohere-transcribe-2.0-nano y aplica un ajuste fino con cuantización consciente (QAT) sobre 3.800,82 horas de audio distribuidas en 906 shards con diversidad de hablantes. La compresión combina un paletizado Lloyd-Max guiado por sensibilidad estructural en 2, 3 y 4 bits (esquema Ch2: A-R2-embed3 + ffn_only_2.65MB), una deduplicación de embeddings atados en tiempo de instalación (KEBD v1) y la eliminación de las TimingHeads no utilizadas. El resultado reduce el safetensors de 886,56 MB a un bundle Core ML de 135,108 MB (DEFLATE-1) o 134,757 MB (DEFLATE-6), es decir 141,78 MB sin comprimir.
+La informacion disponible no detalla la arquitectura interna del modelo: se trata de un ajuste fino (`base_model: CohereLabs/cohere-transcribe-2.0-nano`) etiquetado en el Hub como `cohere_asr_v2`, con 442,5 millones de parametros en formato safetensors FP16. El autor no publica el numero de tokens de audio utilizados ni la composicion exacta del corpus de entrenamiento.
 
-El modelo incorpora dos modos de control de disfluencias mediante prompts de un solo token: verbatim (conserva las muletillas) y clean (las elimina). Para el ajuste se emplean conjuntos como google/fleurs, hf-audio/open-asr-leaderboard, amaai-lab/DisfluencySpeech y openslr/librispeech_asr. La inferencia en Apple Silicon aprovecha el Neural Engine, con enrutado automático mediante MLComputePlan. No se han detallado en la información disponible los datos exactos de entrenamiento respecto a RLHF/DPO ni la composición completa del dataset.
+Si se listan los conjuntos de datos de evaluacion y referencia empleados: `google/fleurs` (promedio de 12 idiomas), `hf-audio/open-asr-leaderboard`, `amaai-lab/DisfluencySpeech` (limpieza de disfluencias), `VoiceArena/Dictation_Dataset` y `VoiceArena/Entity_ASR_Dataset` (entidades en dictado). No se indica el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La innovacion tecnica destacada es la limpieza de muletillas en una sola pasada (se declara la eliminacion del 93 % de las muletillas sin un editor separado ni un LLM) y la exportacion a Core ML para Apple Neural Engine y a una biblioteca C++20 de 525 KB para Android.
 
 ## Capacidades
 
-- Reconocimiento automático del habla multilingüe en 12 idiomas con un único modelo.
-- Identificación automática de idioma en una sola pasada (language=None → token unklang) y prompting explícito de idioma (token en, token zh, etc.).
-- Control nativo de disfluencias: modo verbatim (conserva muletillas, F1 de muletillas de 0,945) y modo clean (elimina el 93,3 % de muletillas en una pasada).
-- Ejecución en Apple Neural Engine y Apple Silicon (macOS e iOS), incluida extensión de teclado.
-- Capacidades específicas: eliminación de disfluencias, cuantización QAT, despliegue Core ML, subtitulado/transcripción en tiempo real.
-- Compatibilidad con endpoints (tag endpoints_compatible) y biblioteca transformers.
-- Soporte de decodificación con tokens de control tipo timing/timestamp mediante los mecanismos heredados del modelo base.
+- Transcripcion de voz a texto en 12 idiomas con deteccion automatica de idioma.
+- Eliminacion de muletillas ("um", "uh") y tartamudeos en una sola pasada (modo Clean).
+- Formateo de numeros en tareas de dictado (mencionado en el benchmark VoiceArena Dictation con number formatter).
+- Reconocimiento de entidades en dictado (evaluado en VoiceArena Entity ASR).
+- Ejecucion en dispositivo en iOS, macOS (Apple Neural Engine), Android y Python via `transformers`.
+- Integracion como extension de teclado en iOS y como IME en Android.
+- SDK nativos: SwiftPM, Android (Kotlin + biblioteca C++20) y Python.
+- No se declara soporte de tool calling, agentes, vision ni audio generativo.
 
 ## Casos de uso
 
-- Dictado y teclado por voz en iOS: el modelo cabe en el presupuesto de memoria de una extensión de teclado (56,28 MiB de phys_footprint y latencia P50 de 113,5 ms), lo que permite transcripción en tiempo real en el propio dispositivo sin salida a la nube.
-- Transcripción en app de notas de macOS: con un bundle Core ML de 135 MB y enrutado al Neural Engine, se ejecuta a 128,1x RTFx en Mac M3 Pro, adecuado para procesar grabaciones largas de reuniones localmente.
-- Subtitulado de vídeo multilingüe: la identificación automática de idioma y los 12 idiomas cubiertos permiten generar subtítulos sin configurar el idioma por pista.
-- Limpieza de transcripciones de entrevistas: el modo clean elimina el 93,3 % de las muletillas en una sola pasada con 9,10 % de WER, lo que evita un modelo de post-edición separado.
-- Transcripción literal para análisis forense o de calidad de voz: el modo verbatim preserva las muletillas con F1 de 0,945, útil cuando el contenido exacto del habla es relevante.
-- Asistentes de voz y accesibilidad en dispositivos antiguos: el enrutado automático mediante MLComputePlan permite ejecutar en iPhone 11 Pro (A13 Bionic, 4 GB de RAM) entre 14,82x y 16,90x RTFx dentro de 77,14 MiB de phys_footprint.
-- Pipelines de datos de investigación: la licencia Apache-2.0 facilita el uso en entornos de investigación y producción sin restricciones comerciales.
+- Dictado por voz en teclados moviles: integrado como extension de teclado en iOS (56 MB pico de RAM) o IME en Android (33 MB de RAM sucia), transcribe en tiempo real en telefonos de 4 GB como el iPhone 11 Pro.
+- Aplicaciones de notas multilingues sin conexion: cobertura de 12 idiomas con deteccion automatica de idioma permite dictar en espanol, ingles o japones en la misma sesion sin cambiar de modelo.
+- Limpieza de transcripciones de entrevistas y reuniones: el modo Clean elimina el 93 % de muletillas y tartamudeos, reduciendo el postprocesado manual sobre audio de `DisfluencySpeech` (9,10 % WER).
+- Subtitulado y transcripcion en dispositivos con recursos limitados: el paquete de 133-135 MB y el rendimiento de 104x-128x tiempo real permiten procesar audio en lote localmente en portatiles Apple Silicon o moviles.
+- Formularios y entradas con numeros o entidades: el formateo de numeros y la evaluacion en `VoiceArena Entity ASR` lo orientan a campos de direccion, importes o nombres dictados.
+- Pipelines de Python con `transformers`: el checkpoint en safetensors FP16 se carga en servidores para transcripcion por lotes cuando no se requiere ejecucion en dispositivo.
+- Accesibilidad: transcripcion en tiempo real para personas con dificultades motoras en iPhone, iPad y Mac gracias al soporte de Neural Engine.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados):
+Datos declarados por el autor (no verificados de forma independiente):
 
-| Conjunto de evaluacion | Metrica | Resultado |
+| Conjunto de evaluacion | Metrica | Valor |
 |---|---|---|
-| FLEURS test core12 (auto_lid) | Macro Error Rate (WER/CER), 8.897 clips | 6,12 |
-| FLEURS test core12 (explicit_lang) | Macro Error Rate (WER/CER), 8.897 clips | 6,09 |
-| Open ASR v1.18.0 (7-set avg) | Macro WER verbatim, 69.884 clips | 6,27 |
-| LibriSpeech clean | Test-Clean WER, 2.620 clips | 1,96 |
-| LibriSpeech other | Test-Other WER, 2.939 clips | 4,03 |
-| DisfluencySpeech test (verbatim) | WER vs transcript_a, 250 clips | 2,82 (Filler F1 0,945) |
-| DisfluencySpeech test (clean) | WER vs transcript_c, 250 clips | 9,10 (93,3 % de eliminación de muletillas) |
+| FLEURS, promedio de 12 idiomas (test) | WER | 5,39 |
+| Open ASR English average with LibriSpeech (test) | WER | 4,96 |
+| Open ASR Leaderboard v1.18 English average (test) | WER | 6,27 |
+| DisfluencySpeech, modo Clean (test) | WER | 9,10 |
+| VoiceArena Dictation, con formateador de numeros (test) | WER | 8,50 |
+| VoiceArena Entity ASR (test) | WER | 14,56 |
 
-Métricas de hardware declaradas por el autor:
+Cifras comparativas que el autor cita en la model card (sin tabla propia): 4,96 % frente a 4,94 % de Parakeet v3 (2,51 GB) y 6,04 % de Whisper large-v3 (3,09 GB) en el promedio ingles con LibriSpeech; 6,27 % frente a 6,38 % de Parakeet v3 y 7,84 % de Whisper large-v3 en Open ASR v1.18. Se informa de 0 transcripciones vacias en 8.897 clips de FLEURS.
 
-| Plataforma | Métrica |
-|---|---|
-| Mac M3 Pro (ANE) | 128,1x RTFx; 53,44 MiB phys_footprint + 213,81 MiB neural_nofootprint |
-| iPhone 15 Pro (A17 Pro) | 92,66x–103,85x RTFx; 312,06 MiB phys_footprint |
-| Extensión de teclado iOS (5 s, cpuOnly) | 34,27x P50 RTFx; 113,5 ms P50; 56,28 MiB pico |
-| iPhone 11 Pro (A13 Bionic, 4 GB) | 14,82x–16,90x RTFx; 77,14 MiB pico |
-
-No se han publicado en la información disponible resultados comparativos frente a otros modelos en benchmark, solo frente a la referencia FP16/8-bit del modelo base en tamaño.
+Rendimiento declarado en dispositivo: 104x tiempo real en iPhone 15 Pro (aplicacion), 128x en Mac con M3 Pro, 29x en Pixel 11; 17x en iPhone con A13 de 4 GB.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el bundle Core ML comprimido ocupa 135,11 MB y, en inferencia, el phys_footprint va de 53,44 MiB (M3 Pro ANE) a 312,06 MiB (iPhone 15 Pro en app principal); en extensión de teclado el pico es 56,28 MiB.
-- GPU/plataformas recomendadas: Apple Silicon (M3 Pro con Neural Engine) y dispositivos iOS con Neural Engine (iPhone 15 Pro, A17 Pro); también funcional en iPhone 11 Pro (A13 Bionic).
-- Cabe en hardware de consumo: sí, en hardware Apple de gama alta y dispositivos móviles; es el objetivo principal del modelo.
-- Opciones de despliegue: Core ML (formatos lut2/lut3/lut4), execution en Apple Neural Engine mediante MLComputePlan; compatible también con transformers y endpoints Hugging Face (tag endpoints_compatible).
-- Latencia/throughput: 128,1x RTFx en Mac M3 Pro; 92,66x–103,85x RTFx en iPhone 15 Pro; 34,27x P50 con 113,5 ms de latencia P50 en extensión de teclado; 14,82x–16,90x RTFx en iPhone 11 Pro.
+- VRAM estimada para inferencia: el checkpoint safetensors en FP16 pesa 887 MB; el paquete Core ML ocupa 135 MB y el paquete Android 133 MB.
+- Memoria pico declarada: 56 MB en un teclado de iOS, 33 MB de RAM sucia en un teclado Android, 80 MB en la aplicacion Android, 77 MB en iPhone A13 de 4 GB.
+- GPU recomendadas: Apple Neural Engine (iPhone 15 Pro, M3 Pro), Android en Pixel 11; para Python no se especifican GPU recomendadas.
+- Compatibilidad con GPU de consumo: si, en Apple Silicon y moviles; no se publican requisitos para RTX 4090 ni equivalentes de escritorio.
+- Opciones de despliegue: Core ML (iOS/macOS), paquete Android con biblioteca C++20, SDK SwiftPM y Python via `transformers`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 104x tiempo real en iPhone 15 Pro, 128x en M3 Pro, 29x en Pixel 11, 17x en iPhone A13 de 4 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kirinki-Global | 442,5 M | no disponible | FLEURS core12 WER 6,09; LibriSpeech clean 1,96 | Apache-2.0 | HF (mgrev/Kirinki-Global), Core ML |
-| CohereLabs/cohere-transcribe-2.0-nano (modelo base) | 459,3 M (incl. LM head atada) | no disponible | Referencia FP16/8-bit del autor; no se detalla benchmark comparativo | no disponible en la informacion | HF |
-| Otros ASR multilingues (p. ej. Whisper large-v3, SeamlessM4T) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tamano | Idiomas | Precio/precision declarada | Licencia |
+|---|---|---|---|---|
+| Kirinki-Global | 135 MB Core ML / 133 MB Android / 887 MB FP16 | 12 | 5,39 % WER FLEURS 12 idiomas; 4,96 % Open ASR EN | Apache-2.0 |
+| Whisper large-v3 | 3,09 GB | multilingue | 6,04 % Open ASR EN (con LibriSpeech); 7,84 % Open ASR v1.18 | no disponible en la informacion dada |
+| Parakeet v3 | 2,51 GB | no disponible | 4,94 % Open ASR EN; 6,38 % Open ASR v1.18 | no disponible en la informacion dada |
+| Qwen3-ASR-0.6B | ~1,9 GB (14x el tamano de Kirinki) | no disponible | no disponible | no disponible en la informacion dada |
 
-La comparativa cuantitativa frente a alternativas no está disponible en la información proporcionada más allá de la referencia al modelo base; se recomienda consultar el Open ASR Leaderboard para situar el resultado de 6,27 % de WER en el promedio de 7 conjuntos.
+La model card afirma que Kirinki-Global es 14x menor que Qwen3-ASR-0.6B, 18x menor que Parakeet v3 y 23x menor que Whisper large-v3.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks están declarados por el autor con el campo verified=false; no hay verificación independiente.
-- Solo se cubren 12 idiomas (core12); idiomas fuera de esa lista no están soportados.
-- Alto riesgo de alucinación y de errores en audio ruidoso o con solapamiento de hablantes, como en cualquier modelo ASR; el WER en condiciones difíciles no se reporta de forma específica.
-- El modo clean puede eliminar contenido relevante además de muletillas, con un WER de 9,10 frente a transcrito literal; conviene validar en el dominio de uso.
-- La cuantización de 2/3/4 bits (lut2/lut3/lut4) puede degradar la precisión frente al modelo base FP16 en acentos o idiomas poco representados.
-- No se detalla en la información disponible la longitud máxima de audio ni el manejo de segmentos largos.
-- Aunque la licencia Apache-2.0 permite uso comercial, el modelo deriva de un modelo base cuya licencia y términos de entrenamiento deben verificarse por separado.
-- Despliegue orientado a Apple Core ML; no es un modelo pensado para GPUs CUDA ni para entornos web de servidor sin conversión previa.
+- Los resultados de benchmarks estan declarados por el autor y aparecen con `verified: false`; no hay verificacion independiente en la informacion disponible.
+- El WER en entidades (14,56 % en VoiceArena Entity ASR) es notablemente peor que el promedio multilingue, lo que sugiere riesgo en nombres propios y datos alfanumericos.
+- La model card indica "auto-detect" de idioma, pero no se publica la precision de la deteccion ni el comportamiento en cambios de idioma dentro de una misma locucion.
+- No se dispone de arquitectura, datos de entrenamiento, longitud de contexto maxima ni esquemas de cuantizacion, lo que dificulta evaluar su comportamiento fuera de los conjuntos citados.
+- Los modos de despliegue documentados son Core ML, Android y `transformers`; no hay soporte declarado para servidores de inferencia estandar como vLLM o TGI.
+- La licencia Apache-2.0 permite uso comercial; se recomienda revisar las condiciones del modelo base `CohereLabs/cohere-transcribe-2.0-nano` antes de redistribuir.
+- No se informa de sesgos por acento, dialecto ni calidad de audio (ruido, canales telefonicos).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mgrev/Kirinki-Global
+- Modelo en Hugging Face: https://huggingface.co/mgrev/Kirinki-Global
+- Perfil del autor: https://huggingface.co/FeanorLabs
+- Repositorio y SDK: https://github.com/Feanor-Labs/kirinki
+- Producto Auri: https://auri.ai
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Open ASR Leaderboard: https://huggingface.co/datasets/hf-audio/open-asr-leaderboard
-- FLEURS: https://huggingface.co/datasets/google/fleurs
-- DisfluencySpeech: https://huggingface.co/datasets/amaai-lab/DisfluencySpeech
-- LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Dataset Open ASR Leaderboard: https://huggingface.co/datasets/hf-audio/open-asr-leaderboard
+- Dataset DisfluencySpeech: https://huggingface.co/datasets/amaai-lab/DisfluencySpeech
+- Dataset VoiceArena Dictation: https://huggingface.co/datasets/VoiceArena/Dictation_Dataset
+- Dataset VoiceArena Entity ASR: https://huggingface.co/datasets/VoiceArena/Entity_ASR_Dataset

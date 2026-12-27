@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Fra le righe es un repositorio de Hugging Face publicado por Giuseppe22 que contiene dos clasificadores de texto en inglés construidos mediante fine-tuning de `microsoft/deberta-v3-base`. El primero detecta ironía en dos clases (no irónico, irónico) y el segundo clasifica emociones en cuatro categorías (rabia, alegría, optimismo, tristeza). Ambos se entrenaron sobre el benchmark TweetEval de Cardiff NLP y se distribuyen como ficheros `safetensors` independientes.
+Fra-le-righe es un paquete de dos clasificadores de texto en inglés para detección de ironía y reconocimiento de emociones (rabia, alegría, optimismo y tristeza), publicado por Giuseppe22 el 24 de diciembre de 2026 y actualizado el 26 del mismo mes. El autor lo describe como el componente de análisis de opiniones de su aplicación Customer Feedback Analyzer, cuyo código y comparativas están en un repositorio de GitHub.
 
-El modelo no es un checkpoint estándar de `transformers`: incorpora una cabeza de clasificación y un preprocesado propios que obligan a cargarlo con el código del proyecto `irorag`, alojado en GitHub. Los pesos se guardaron a 16 bits y el repositorio ocupa 0,7 GB. Su relevancia reside en que ejemplifica un pipeline pequeño y reproducible de detección de ironía y emoción para análisis de comentarios de clientes, con métricas de test explícitas y sin `#irony`, `#sarcasm` ni `#not` en el conjunto de evaluación de ironía para evitar fugas de etiqueta.
+No es un modelo generativo ni un `transformers` estándar: son dos cabezas de clasificación con el mismo backbone (DeBERTa-v3-base) y un preprocesado propio, por lo que `AutoModel.from_pretrained` no es suficiente y deben cargarse con el código del proyecto. El repo ocupa 0,7 GB y declara macro F1 en el test de TweetEval de 0,731 para ironía (sin hashtags reveladores) y 0,801 para emociones.
 
-La licencia del repositorio no está declarada en la información disponible, aunque el modelo base DeBERTa-v3-base sí usa licencia MIT. El modelo está orientado únicamente a inglés y a texto corto de tipo tuit; no hay mediciones publicadas para textos largos ni para otros idiomas.
+Su relevancia es limitada pero concreta: permite priorizar qué comentarios de clientes conviene leer primero en inglés y añade una capa de ironía que los clasificadores de sentimiento habituales pasan por alto. No tiene descargas ni likes registrados en el momento de la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-base) con cabeza de clasificación propia |
-| Parametros totales | No disponible (modelo base DeBERTa-v3-base, tamaño exacto no declarado en la ficha) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos guardados a 16 bits; no se declaran cuantizaciones adicionales |
-| Idiomas soportados | Inglés (en) |
-| Licencia | No disponible en el repositorio; el modelo base es MIT |
-| Formato de pesos | safetensors (`irony_deberta.safetensors`, `emotion_deberta.safetensors`) |
+| Arquitectura | DeBERTa-v3-base (transformer de tipo encoder) con cabeza de clasificación propia y preprocesado específico |
+| Parametros totales | no disponible (el backbone DeBERTa-v3-base tiene ~184 M; el repo no detalla el conteo) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no se especifica longitud máxima de entrada) |
+| Tipos de cuantizacion | no disponible; los pesos se guardan a 16 bits |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | no disponible en la cabecera del repo; el autor indica que el modelo base DeBERTa-v3-base es MIT |
+| Formato de pesos | safetensors (`irony_deberta.safetensors` y `emotion_deberta.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `microsoft/deberta-v3-base`, un encoder transformer con atención desacoplada y mecanismo de embeddings mejorado, y le añade dos cabezas de clasificación independientes: una binaria para ironía y otra de cuatro clases para emoción. El preprocesado y la lógica de inferencia no siguen la interfaz estándar de `transformers`, por lo que deben invocarse a través de la clase `Classifier` del paquete `irorag` con los objetos de tarea `IRONY` y la equivalente para emociones.
+Ambos clasificadores parten de `microsoft/deberta-v3-base` y añaden una cabeza de clasificación con un esquema de preprocesado propio. La tarea de ironía es binaria (no irónico / irónico) y la de emociones tiene cuatro clases (rabia, alegría, optimismo, tristeza). Los pesos se almacenan en precisión de 16 bits.
 
-El entrenamiento se realizó sobre el dataset `cardiffnlp/tweet_eval`. Para la tarea de ironía, el conjunto de test se evaluó eliminando los hashtags `#irony`, `#sarcasm` y `#not`, que filtrarían la respuesta; con esos hashtags presentes el macro F1 sería 0,772, frente al 0,731 reportado sin ellos. Para emociones, el macro F1 de test es 0,801. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste fino adicionales como RLHF o DPO.
+Los datos de entrenamiento y evaluación provienen del benchmark TweetEval (`cardiffnlp/tweet_eval`), que no se incluye en el repo. El autor reporta macro F1 de 0,731 en ironía sobre un conjunto de test con `#irony`, `#sarcasm` y `#not` eliminados, porque esos hashtags filtrarían la etiqueta; conservándolos el resultado sería 0,772. En emociones, el macro F1 es 0,801. No se documentan detalles del régimen de entrenamiento (épocas, batch size, learning rate, si hubo ajuste adicional del backbone o entrenamiento en congelado).
 
 ## Capacidades
 
-- Clasificación binaria de ironía en texto en inglés (no irónico / irónico).
-- Clasificación multclase de emoción en cuatro categorías: rabia, alegría, optimismo y tristeza.
-- Salida de probabilidades por clase mediante el método `probabilities` de la clase `Classifier`.
-- Integración en pipelines de análisis de comentarios de clientes, tal como se describe en el proyecto `fra-le-righe`.
-- Uso en inglés y sobre textos cortos similares a tuits.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes.
+- Clasificación binaria de ironía en textos en inglés.
+- Clasificación multiclase de emociones en cuatro categorías: rabia, alegría, optimismo y tristeza.
+- Generación de probabilidades por clase mediante `classifier.probabilities(...)`, según el ejemplo del autor.
+- Detección de tono aplicada a comentarios de clientes dentro de un flujo más amplio (Customer Feedback Analyzer).
+- No soporta tool calling, function calling ni razonamiento multi-paso: son clasificadores, no modelos de agentes.
+- No tiene modo thinking, visión, audio ni otras modalidades.
+- Multiigüe: únicamente inglés.
 
 ## Casos de uso
 
-- Análisis de sentimiento en comentarios de clientes: el clasificador de emociones permite etiquetar cada comentario en rabia, alegría, optimismo o tristeza para priorizar incidencias críticas en un panel de atención al cliente.
-- Detección de ironía en reseñas y redes sociales: el clasificador de ironía evita interpretar como positivos comentarios sarcásticos del tipo "Wow, third delay this week. You guys are really spoiling me", mejorando la precisión de los sistemas de moderación o de análisis de reputación.
-- Enrutado de tickets de soporte: combinar la emoción detectada con la ironía permite dirigir a los equipos de mayor urgencia los mensajes con rabia o sarcasmo, reduciendo el tiempo de respuesta en casos sensibles.
-- Monitorización de marca en Twitter: al estar entrenado sobre TweetEval, el modelo es adecuado para clasificar tuits en inglés en tiempo casi real y agregar métricas de emoción por campaña.
-- Investigación en procesamiento de lenguaje natural: sirve como línea base reproducible para estudiar detección de ironía sin fugas de etiqueta, dado que el autor publica las métricas con y sin hashtags reveladores.
-- Filtrado previo en pipelines RAG o de resumen: tal como indica la model card, los clasificadores sirven para decidir qué comentarios leer antes de pasarlos a un modelo generativo, ahorrando coste computacional.
-- Análisis de encuestas abiertas en inglés: clasificar respuestas cortas por emoción para segmentar opiniones y detectar focos de insatisfacción sin revisión manual.
+- Priorización de comentarios de clientes: aplicar el clasificador de emociones sobre el feed de opiniones para ordenar primero los mensajes con probabilidad alta de rabia o tristeza y atenderlos antes.
+- Detección de sarcasmo en revisiones y feedback: cuando el clasificador de ironía marca un texto como irónico, redirigir el comentario a revisión humana antes de calcular un score de satisfacción automático.
+- Medición de tendencias de percepción por producto: agrupar los comentarios por mes y calcular la distribución de las cuatro clases de emoción para detectar cambios en la proporción de optimismo o rabia tras un lanzamiento.
+- Filtro previo en pipelines de análisis de sentimiento: usar la señal de ironía para invertir o rechazar la puntuación de sentimiento estándar en mensajes marcados como irónicos.
+- Protocolo de alertas internas: si la probabilidad de rabia supera la umbral de validación durante un pico de volumen, disparar una notificación al equipo de soporte.
+- Clasificación dentro de un panel de encuestas de texto libre en inglés: etiquetar respuestas abiertas con las cuatro emociones para construir cuadros de mando.
+- Preetiquetado de corpus para entrenamiento de modelos propios: usar estas salidas como anotación inicial de tono y emociones en datos de Twitter o encuestas en inglés.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Dataset | Metrica | Resultado |
-|---|---|---|---|
-| Ironía (sin `#irony`, `#sarcasm`, `#not`) | TweetEval test | Macro F1 | 0,731 |
-| Ironía (con hashtags) | TweetEval test | Macro F1 | 0,772 |
-| Emociones | TweetEval test | Macro F1 | 0,801 |
+| Modelo | Tarea (TweetEval) | Macro F1 |
+|---|---|---|
+| Giuseppe22/fra-le-righe (ironía) | Detección de ironía sin hashtags | 0,731 |
+| Giuseppe22/fra-le-righe (ironía) | Detección de ironía con hashtags | 0,772 |
+| Giuseppe22/fra-le-righe (emociones) | Reconocimiento de emociones (4 clases) | 0,801 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks generales en la información disponible, ya que el modelo está especializado en clasificación de texto corto.
+No se han publicado resultados de otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un encoder de tipo base (DeBERTa-v3-base) con pesos a 16 bits, la inferencia cabe holgadamente en GPUs de consumo; no se proporcionan cifras exactas en la información disponible.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para inferencia en lotes pequeños; para procesamiento por lotes a gran escala se recomiendan A100, H100 o L4.
-- Compatibilidad con GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, aunque no hay mediciones publicadas.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el único método soportado explícitamente es la clase `Classifier` del paquete `irorag` con `hf_hub_download`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repo pesa 0,7 GB en 16 bits; con dos clasificadores y margen de activaciones, un presupuesto de 2-3 GB de VRAM permite ejecutar ambos.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; también cabe en CPU en lotes pequeños.
+- Cabe con holgura en GPU consumer; no requiere A100, H100 ni tarjetas de centro de datos.
+- Opciones de despliegue: no soporta `AutoModel.from_pretrained` ni flujos estándar de vLLM, TGI o llama.cpp; la vía documentada es el cargador `irorag.classifier.Classifier` del proyecto del autor (con `huggingface_hub.hf_hub_download` para bajar los safetensors).
+- Latencia y throughput: no disponibles; no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en TweetEval | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Fra le righe (este modelo) | No disponible (base DeBERTa-v3-base) | No disponible | Ironía 0,731 macro F1; emociones 0,801 macro F1 | No disponible (base MIT) | Hugging Face, repo de 0,7 GB |
-| microsoft/deberta-v3-base | ~184M (modelo base) | 512 tokens (valor habitual del modelo base, no confirmado en la ficha) | No aplica como clasificador sin fine-tuning | MIT | Hugging Face |
-| Modelos basados en RoBERTa entrenados en TweetEval | No disponible | No disponible | No disponible en la información proporcionada | No disponible | No disponible |
+| Giuseppe22/fra-le-righe | no disponible (backbone ~184 M) | no disponible | Ironía 0,731 / Emociones 0,801 (macro F1 TweetEval) | no disponible | Hugging Face, 0 descargas |
+| microsoft/deberta-v3-base | ~184 M | no disponible | Backbone base, sin cifras de ironía en esta ficha | MIT | Hugging Face |
+| Clasificadores de TweetEval publicados por CardiffNL | no disponible | no disponible | No consultados en esta ficha | no disponible | GitHub / Hugging Face |
 
-No se dispone de datos suficientes en la información proporcionada para establecer comparativas numéricas con alternativas concretas de la misma categoría.
+Para modelos comparables de ironía y emociones de la misma categoría no se dispone de datos verificados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ha sido evaluado con tuits en inglés; el rendimiento en otros idiomas o en textos largos no está medido.
-- Las probabilidades de salida no están calibradas; para ironía debe aplicarse la umbral seleccionado en validación, documentado en `results/selection.json` del proyecto.
-- El uso previsto es priorizar qué textos leer, no emitir juicios sobre personas.
-- El modelo no se carga con `AutoModel.from_pretrained`; requiere el código del proyecto `irorag`, lo que añade una dependencia externa para producción.
-- La licencia del propio repositorio no está declarada, por lo que el uso comercial debe verificarse antes de adoptarlo.
-- El modelo base DeBERTa-v3-base es MIT, pero el dataset TweetEval no está incluido en el repositorio y puede tener sus propias condiciones de uso.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí riesgo de falsos positivos y falsos negativos en ironía, especialmente sin hashtags de contexto.
-- Sesgos potenciales derivados del dominio Twitter y de la distribución de emociones del dataset de entrenamiento, no cuantificados en la ficha.
+- Solo validados en tweets en inglés: el autor advierte de que no se han medido en otros idiomas ni en textos largos.
+- Probabilidades no calibradas: para ironía debe usarse la umbral elegida en validación, que se encuentra en `results/selection.json` del repositorio del proyecto.
+- Riesgo de alucinación no aplica en sentido textual (son clasificadores), pero sí de falsos positivos y falsos negativos, especialmente en ironía, donde el F1 es moderado (0,731 sin hashtags).
+- No son modelos `transformers` estándar: requieren un preprocesado y una cabeza propios; integrarlos en herramientas que esperen `AutoModel` fallará.
+- El autor indica que sirven para decidir qué leer primero, no para juzgar personas; no deben usarse como criterio automático en decisiones con impacto sobre clientes o empleados.
+- Licencia del paquete no disponible en la cabecera; antes de uso comercial hay que verificar los términos en el repositorio del autor y confirmar la licencia MIT del backbone.
+- Estado del repositorio: cero descargas y cero likes al crear la ficha; no hay comunidad ni validación externa todavía.
+- Dataset de entrenamiento TweetEval no incluido en el repo: reproducir los resultados requiere descargarlo desde su fuente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Giuseppe22/fra-le-righe
-- Repositorio del proyecto: https://github.com/GiuseppeGiuliani19/fra-le-righe
+- Hugging Face: https://huggingface.co/Giuseppe22/fra-le-righe
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
+- Repositorio del proyecto: https://github.com/GiuseppeGiuliani19/customer-feedback-analyzer
 - Dataset TweetEval: https://github.com/cardiffnlp/tweeteval

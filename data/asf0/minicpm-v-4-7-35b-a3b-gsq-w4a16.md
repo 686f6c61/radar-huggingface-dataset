@@ -1,99 +1,99 @@
 # asf0/MiniCPM-V-4.7-35B-A3B-GSQ-W4A16
 
 ## Resumen
-MiniCPM-V-4.7-35B-A3B-GSQ-W4A16 es una cuantizacion mixta del modelo multimodal openbmb/MiniCPM-V-4.7-35B-A3B realizada por asf0, publicada el 23 de diciembre de 2026. La familia MiniCPM-V-4.7 de OpenBMB es un modelo vision-lenguaje de arquitectura hibrida que combina capas Gated DeltaNet con capas de atencion completa y un bloque MoE de 256 expertos enrutados mas un experto compartido, acompanado de un tower de vision SigLIP. Este modelo concreto parte del checkpoint de 35B parametros totales con aproximadamente 3B activos.
 
-La cuantizacion emplea el formato `compressed-tensors` pack-quantized (uint4b8 y uint8b128) compatible con vLLM sin kernels personalizados, con pesos textuales en W4A16 y una promocion guiada por sensibilidad del 15% superior a W8A16. El resultado ocupa 20,28 GiB de VRAM en modo solo texto frente a 37,73 GiB de la version FP8, lo que permite servirlo en una unica GPU de 24 GB manteniendo los pesos de vision y merger en BF16.
+MiniCPM-V-4.7-35B-A3B-GSQ-W4A16 es una cuantizacion mixta de precision del modelo multimodal openbmb/MiniCPM-V-4.7-35B-A3B, publicada por el usuario asf0 en Hugging Face. Se trata de una derivada cuantizada mediante compressed-tensors en formato pack-quantized, disenada para funcionar directamente en vLLM upstream (NVIDIA con kernels Marlin, AMD ROCm y GPUs de memoria unificada) sin requerir operadores personalizados.
 
-Es relevante porque reduce a la mitad el requisito de VRAM del checkpoint en FP8 con una perdida de perplejidad de solo +0,36% en WikiText-2 y un empate estadistico en GSM8K (96,4% frente a 96,8%, p = 1,000), habilitando despliegue multimodal en hardware consumer y en APUs de memoria unificada como AMD Strix Halo.
+El modelo base es un modelo de arquitectura híbrida MoE con 40 capas, 256 expertos enrutados mas un experto compartido, torre de vision SigLIP y una combinacion de Gated DeltaNet y Gated Attention. La cuantizacion reduce el checkpoint BF16 de 66 GB a 23,9 GB (21,21 GiB en vLLM stock), lo que permite ejecutarlo en una unica GPU de 24 GB, manteniendo los pesos de vision (vpm) y del merger en BF16.
+
+Su relevancia actual radica en que ofrece una alternativa de despliegue en hardware de consumo con calidad cercana a FP8 oficial: en GSM8K emparejado obtiene 242/250 (96,8 %), igualando exactamente a la version FP8, y reduce la divergencia KL (BOS-KLD) un 62,1 % respecto a la version v1 de la propia cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Gated DeltaNet + Gated Attention, MoE con 256 expertos enrutados y 1 compartido, tower de vision SigLIP |
-| Parametros totales | 35B (nombre del modelo; no verificado en la model card) |
-| Parametros activos | A3B, aproximadamente 3B (nombre del modelo; no verificado en la model card) |
-| Longitud de contexto | 262.144 tokens (segun el comando de despliegue con `--max-model-len 262144`) |
-| Tipos de cuantizacion | W4A16-g32 mayoritario, W8A16-g128 en el 15% de proyecciones mas sensibles, BF16 sin cuantizar en vision_tower, merger, embed_tokens, lm_head, mlp.gate, shared_expert_gate e in_proj_a/in_proj_b |
-| Idiomas soportados | no disponible (los datos de calibracion incluyen Wikipedia en frances y espanol) |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors con `compressed-tensors` pack-quantized |
+| Arquitectura | Transformer híbrido MoE: Gated DeltaNet + Gated Attention, 40 capas, torre de vision SigLIP (vpm) |
+| Parametros totales | no disponible (el nombre indica 35B, dato no verificado en la model card) |
+| Parametros activos | no disponible (el nombre indica A3B, dato no verificado en la model card) |
+| Longitud de contexto | 262.144 tokens (valor de `--max-model-len` en el ejemplo de vLLM) |
+| Tipos de cuantizacion | W4A16-g32 (uint4b8, expertos MoE enrutados), W8A16-g128 (backbone denso y 3 capas MoE), pesos de vision y merger en BF16 |
+| Idiomas soportados | no disponible (el calibrado usa datos en inglés, francés y español, pero no se declara la lista de idiomas soportados) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, compressed-tensors (pack-quantized), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
-El modelo base emplea 40 capas que alternan Gated DeltaNet (GDN) y atencion completa con modulo de atencion Gated Attention, un bloque MoE de 256 expertos enrutados por capa mas un experto compartido, y un tower de vision SigLIP con proyector `merger`. La cuantizacion se ha realizado en tres etapas sobre esta arquitectura.
 
-La etapa 1 aplico Gradient-Steered Quantization (GSQ) diferenciable con 150 pasos y tasa de aprendizaje 0,03 sobre 64 secuencias de 1024 tokens de dominios diversos (WikiText-103, codigo Python, GSM8K y Wikipedia en frances y espanol) a todas las lineales densas de texto, incluidas las proyecciones GDN (`in_proj_qkvz`, `out_proj`), la atencion completa (`qkv_proj`, `o_proj`) y el MLP del experto compartido. Los 40 x 256 expertos enrutados se calibraron con GPTQ en orden de activacion (Act-Order GPTQ, W4A16-g32) usando Hessianas de entrada exactas por experto mediante Cholesky.
+El modelo base combina Gated DeltaNet con Gated Attention en 40 capas, con 256 expertos enrutados y un experto compartido por capa MoE, mas una torre de vision SigLIP para entrada de imagenes. La cuantizacion se aplica en tres etapas: primero, GPTQ dinamico con suavizado SwiGLU sobre 256 secuencias de 1024 tokens multicampo (WikiText-103, codigo Python, GSM8K, Wikipedia en francés y español) para los 40 × 256 expertos enrutados a W4A16-g32; segundo, un ranking por error relativo de salida normalizado por varianza que promueve las 3 capas MoE mas sensibles (L32, L36, L37; 768 expertos) a W8A16-g128; tercero, un ajuste KL-QAD end-to-end contra logprobs top-64 del profesor BF16 durante 160 pasos, con un bin residual de probabilidad de cola, plegado despues en tensores `weight_scale` BF16 estándar.
 
-La etapa 2 promovio el 15% superior del presupuesto de bytes extra (49 proyecciones lineales densas) a W8A16-g128, alineado con los limites de modulos fusionados de vLLM. La etapa 3 ajusto escalas por grupo y pesos RMSNorm durante 160 pasos contra logprobs top-64 cacheados del profesor BF16 (256 secuencias de 1024 tokens), restaurando la instantanea con menor KL de validacion. No se modificaron el tower de vision, el merger, embeddings, lm_head ni las puertas de MoE.
+Los 250 proyectores lineales densos del backbone de texto se promueven integramente a W8A16-g128. Permanecen en BF16 sin tocar: `vision_tower` (vpm), `merger`/`vit_merger`, `embed_tokens`, `lm_head`, `mlp.gate`, `shared_expert_gate`, y las proyecciones GDN `in_proj_a`/`in_proj_b`.
 
 ## Capacidades
-- Generacion de texto y razonamiento conversacional en modo pensamiento (etiquetas think) activable mediante `enable_thinking`.
-- Comprension imagen-texto: entrada de imagenes procesada por el tower SigLIP y fusionada a traves del merger, con pesos mantenidos en BF16.
-- Tool calling y function calling, verificado con el parser `qwen3_coder` en vLLM.
-- Razonamiento multi-paso con parser de razonamiento `minicpmv`.
-- Matematicas: GSM8K con 241/250 aciertos (96,4%) en modo greedy sin thinking.
-- Generacion de codigo (dominio presente en la calibracion; no hay benchmark publico de codigo en la informacion disponible).
-- Decodificacion especulativa compatible con el modelo borrador DSpark (`openbmb/MiniCPM-V-4.7-35B-A3B-DSpark`), con 4 tokens especulativos y 3,37-3,38 tokens por paso.
-- Servicio en vLLM upstream con Marlin (NVIDIA), ROCm (AMD) y GPUs de memoria unificada.
+
+- Generacion de texto y razonamiento multimodal con imagenes (pipeline image-text-to-text).
+- Modo de razonamiento activable mediante `enable_thinking` en el chat template y el parser de razonamiento `minicpmv`.
+- Soporte de tool calling / function calling con el parser `qwen3_coder` en vLLM.
+- Decodificacion especulativa compatible mediante DSpark y hasta 4 tokens especulativos.
+- Comprension de imagenes con la torre SigLIP conservada en BF16.
+- Conversacion multi-turno (tag `conversational`) con ventana de hasta 262.144 tokens.
+- Compatible con endpoints compatibles (tag `endpoints_compatible`).
+- Cobertura multilingue: no disponible (no se declara lista explicita de idiomas).
 
 ## Casos de uso
-- Atencion con imagenes en produccion sobre una sola GPU de 24 GB: el perfil en W4A16 de 20,28 GiB permite servir un modelo multimodal de 35B en RTX 4090 o A5000, habilitando clasificacion, extraccion de datos y descripcion de imagenes sin cluster.
-- Analisis de documentos extensos: con 262.144 tokens de contexto verificados en el comando de despliegue y prefill largo validado (5251 tokens), permite procesar contratos, informes o expedientes completos en una sola peticion.
-- Agentes con uso de herramientas: el soporte de tool calling con parser `qwen3_coder` y razonamiento `minicpmv` lo hace adecuado para pipelines de agentes que consultan APIs y ejecutan pasos intermedios.
-- Asistente de razonamiento matematico: el 96,4% en GSM8K con decodificacion greedy y sin thinking lo posiciona para tutoria o resolucion de problemas de nivel escolar en entornos con restricciones de VRAM.
-- Despliegue en APUs de memoria unificada: en AMD Strix Halo (Radeon 8060S) con libstrix alcanza 81,38 tok/s de decodificacion en modo plano y 141,8 tok/s con DSpark a concurrencia 1, viable para asistentes locales en portatiles.
-- Servicio de alto rendimiento con decodificacion especulativa: el borrador DSpark mantiene 3,4 tokens por paso, util para reducir latencia en aplicaciones interactivas de chat multimodal.
-- Evaluacion comparativa y research: al ser una cuantizacion reproducible con pipeline documentado (GSQ, RCO, KL-QAD), sirve de base para estudios de compresion de MoE y su impacto en tareas multimodales.
+
+- Atencion al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con imagenes adjuntas e historial extenso gracias a una ventana de hasta 262.144 tokens, ejecutandose en una sola GPU de 24 GB.
+- Analisis de documentos escaneados: combinacion de vision SigLIP en BF16 con razonamiento textual para extraer informacion de facturas, formularios y capturas de pantalla en un entorno desplegado con vLLM.
+- Automatizacion de agentes con tool calling: integracion en pipelines de agentes usando `--enable-auto-tool-choice` y el parser `qwen3_coder` de vLLM para invocar APIs y herramientas externas.
+- Resolucion de problemas matematicos con razonamiento: activacion de `enable_thinking` para problemas de tipo GSM8K, donde la cuantizacion alcanza 242/250 (96,8 %), igualando la version FP8 oficial.
+- Despliegue en equipos de consumo: ejecucion en una GPU de 24 GB (21,21 GiB de VRAM con vLLM stock) o en plataformas de memoria unificada como AMD Strix Halo (Radeon 8060S), con 41,1 tok/s en decodificacion y 2.377 tok/s en prefill segun las mediciones del autor.
+- Aceleracion de inferencia con decodificacion especulativa: combinacion con openbmb/MiniCPM-V-4.7-35B-A3B-DSpark para reducir latencia en cualquier GPU mediante `--speculative-config`.
+- Generacion de codigo: el calibrado incluye codigo Python y el formato es compatible con vLLM, por lo que puede integrarse en flujos de asistencia a programacion.
 
 ## Benchmarks y rendimiento
 
-Evaluados en vLLM V1 con WikiText-2 de validacion (profundidad 2048 con BOS) y GSM8K emparejado (n = 250, greedy, thinking desactivado), frente al checkpoint FP8 del mismo modelo:
+Evaluacion en vLLM V1 sobre WikiText-2 de validacion (`depth=2048`, con `<bos>`) frente al BF16 de referencia, y GSM8K emparejado codicioso (`n=250`, thinking desactivado):
 
-| Checkpoint | Disco | VRAM (vLLM stock) | BOS-KLD vs FP8 | Top-1 vs FP8 | PPL vs FP8 (3,714) | GSM8K emparejado (n=250) |
-|---|---:|---:|---:|---:|---:|---:|
-| MiniCPM-V-4.7-35B-A3B-FP8 | 36 GB | 37,73 GiB | 0,000 | 100,0% | 3,714 | 242/250 (96,8%) |
-| GSQ-W4A16 | 21 GB | 20,28 GiB | 0,06484 | 90,73% (91,10% strix) | 3,728 (+0,36%) | 241/250 (96,4%) |
+| Checkpoint | Disco | VRAM (vLLM stock) | BOS-KLD vs BF16 | p95 KLD | Top-1 | Delta masa top-20 | PPL vs BF16 (3,723) | GSM8K emparejado (n=250) |
+|---|---|---|---|---|---|---|---|---|
+| BF16 de referencia | 66 GB | 72,75 GiB | 0,00000 | 0,0000 | 100,0 % | 0,0000 | 3,723 | — |
+| FP8 oficial | 36 GB | 37,73 GiB | 0,00917 | 0,0355 | 96,47 % | +0,0002 | 3,725 (+0,06 %) | 242/250 (96,8 %) |
+| GSQ-W4A16 (MoE v2) | 21 GB | 20,28 GiB | 0,05148 | 0,2181 | 92,89 % | +0,0037 | 3,722 (-0,04 %) | 237/250 (94,8 %) |
+| GSQ-W4A16 (MoE v4, este modelo) | 23,9 GB | 21,21 GiB | 0,02305 | 0,0997 | 95,11 % | -0,0009 | 3,742 (+0,51 %) | 242/250 (96,8 %) |
 
-- GSM8K emparejado: solo 3 desacuerdos en 250 preguntas (solo FP8 = 2, solo GSQ = 1), McNemar bilateral exacto p = 1,000.
-- DSpark con SPEC_TOKENS=4: 3,37 / 3,38 tok/step (aceptacion [79,2%, 64,4%, 51,4%, 42,3%] / [80,8%, 64,7%, 50,7%, 42,2%]) frente a 3,49 / 3,44 de FP8.
-- Rendimiento en AMD Strix Halo (Radeon 8060S, imagen `ghcr.io/asf0/strix-vllm`), profundidad 2048: 81,38 tok/s decodificacion (+86,5% frente a stock 43,63; +31,5% frente a FP8 61,88) y 2.415 tok/s de prefill. Con DSpark, int8 KV y cabezas w4rescore: 141,8 tok/s a c=1 y 238,9 tok/s a c=4.
-- Pruebas end-to-end superadas: texto, prefill largo (5251 tokens), imagen/vision, tool calling `qwen3_coder` y parser de razonamiento `minicpmv`.
+En GSM8K emparejado, el resultado es un empate exacto con la version FP8 oficial (McNemar bilateral, p = 1,0000), con +2,0 puntos sobre la version v2. Respecto a v2, reduce BOS-KLD un 55,2 % (62,1 % frente a v1) y el error de cola p95 un 54,3 %.
 
 ## Requisitos de hardware
-- VRAM para inferencia solo texto: 20,28 GiB segun la model card (frente a 37,73 GiB del FP8). El repositorio ocupa 22,2 GB en disco.
-- Cabe en una GPU consumer de 24 GB: RTX 4090, A5000 o equivalentes, segun el propio autor.
-- En AMD Strix Halo con `GPU_UTIL=0.80`: 23,05 GiB de pesos (incluyendo vision, DSpark y w4rescore) y 66,03 GiB de KV en int8 (4,27M tokens).
-- Compatibilidad declarada con NVIDIA (Marlin) y AMD ROCm en vLLM upstream; los backends recomendados en Strix son `TRITON_ATTN`, `TRITON_ATTN` para encoder multimodal y `kv-cache-dtype=int8_per_token_head`.
-- Despliegue: vLLM upstream (comando documentado con `--max-model-len 262144`, `--enable-auto-tool-choice`, parsers y configuracion generativa); no se documenta uso con llama.cpp, Ollama ni TGI.
-- Throughput: en Strix Halo, 81,38 tok/s de decodificacion y 2.415 tok/s de prefill en modo plano; 141,8 tok/s a c=1 con DSpark. En NVIDIA/ROCm no se publican cifras de throughput.
-- Se recomienda activar decodificacion especulativa con `openbmb/MiniCPM-V-4.7-35B-A3B-DSpark` y `num_speculative_tokens: 4`.
+
+- VRAM estimada: 21,21 GiB en vLLM stock (frente a 37,73 GiB en FP8 y 72,75 GiB en BF16).
+- Cabe en una GPU de consumo de 24 GB; no se indican otras GPUs concretas recomendadas.
+- Plataformas soportadas: GPUs NVIDIA (kernels Marlin), AMD ROCm y GPUs de memoria unificada.
+- Mediciones en AMD Strix Halo (Radeon 8060S) con la imagen `ghcr.io/asf0/strix-vllm:latest`: 41,1 tok/s en decodificacion (+22,7 % sobre vLLM stock) y 2.377 tok/s en prefill (1,99× sobre vLLM stock).
+- Opciones de despliegue: vLLM upstream (comando `vllm serve` con `--max-model-len 262144`); compatible con transformers; con la imagen personalizada de libstrix para Strix Halo.
+- Opciones de aceleracion: decodificacion especulativa con DSpark (4 tokens); ajustes de backend (TRITON_ATTN) y cuantizacion KV (int8_per_token_head) en Strix Halo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tamano en disco | VRAM (vLLM) | BOS-KLD vs BF16 | GSM8K (n=250) | Licencia |
 |---|---|---|---|---|---|
-| MiniCPM-V-4.7-35B-A3B-GSQ-W4A16 | 35B (A3B) | 262.144 | GSM8K 96,4%; PPL 3,728 | Apache 2.0 | Hugging Face, vLLM |
-| MiniCPM-V-4.7-35B-A3B-FP8 | 35B (A3B) | 262.144 | GSM8K 96,8%; PPL 3,714 | Apache 2.0 | Hugging Face, vLLM (37,73 GiB VRAM) |
-| openbmb/MiniCPM-V-4.7-35B-A3B (BF16) | 35B (A3B) | no disponible | Profesor BF16; sin cifras en la fuente | Apache 2.0 | Hugging Face |
+| openbmb/MiniCPM-V-4.7-35B-A3B (BF16) | 66 GB | 72,75 GiB | referencia | — | Apache 2.0 |
+| MiniCPM-V-4.7-35B-A3B-FP8 | 36 GB | 37,73 GiB | 0,00917 | 242/250 (96,8 %) | Apache 2.0 |
+| GSQ-W4A16 MoE v2 | 21 GB | 20,28 GiB | 0,05148 | 237/250 (94,8 %) | Apache 2.0 |
+| GSQ-W4A16 MoE v4 (este modelo) | 23,9 GB | 21,21 GiB | 0,02305 | 242/250 (96,8 %) | Apache 2.0 |
 
-Frente al FP8, la variante W4A16 reduce VRAM un 46% (20,28 frente a 37,73 GiB) y disco de 36 a 21 GB a cambio de +0,36% de perplejidad y un punto porcentual en GSM8K sin significancia estadistica. No hay datos publicados en la fuente sobre modelos comparables de otros fabricantes.
+Todas las alternativas comparadas son derivados o variantes del mismo modelo base; no se dispone de comparativas con modelos de otros desarrolladores.
 
 ## Limitaciones y advertencias
-- Riesgo de alucinacion no evaluado especificamente en la model card: solo hay metricas de KL y GSM8K frente al checkpoint FP8, no frente al BF16 original.
-- La calibracion solo cubrio dominios concretos (WikiText-103, Python, GSM8K y Wikipedia en frances y espanol); el rendimiento en otros dominios o idiomas no esta verificado.
-- Los idiomas soportados no se declaran; no se han publicado evaluaciones multilingues del modelo cuantizado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha: es una publicacion reciente sin validacion independiente de la comunidad.
-- Los recuentos de parametros del nombre del modelo no estan verificados (la fuente indica literalmente que el alcance del recuento de parametros no se ha verificado y que no se infiera tamano de pesos ni VRAM a partir de el).
-- Los 40 x 256 expertos enrutados cuantizados con GPTQ en orden de activacion y las proyecciones W8A16 pueden mostrar degradacion en tareas no cubiertas por GSM8K y perplejidad; Top-1 frente a FP8 es 90,73%, no 100%.
-- Requiere vLLM reciente con soporte de `compressed-tensors` pack-quantized; no hay confirmacion de funcionamiento en llama.cpp, Ollama o TGI.
-- En GPUs de memoria unificada, el autor recomienda un fork especifico de vLLM (`ghcr.io/asf0/strix-vllm`) y variables STRIX_*; sin esas optimizaciones el rendimiento cae a 43,63 tok/s frente a 81,38.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base openbmb/MiniCPM-V-4.7-35B-A3B y de los modelos borrador DSpark.
-- El contexto maximo declarado de 262.144 tokens consume 66,03 GiB de KV int8 en Strix Halo bajo el perfil medido, por lo que el contexto efectivo dependera del hardware disponible.
+
+- El dato de 35B totales y A3B activos proviene del nombre del modelo y no esta verificado en la model card; el alcance del recuento de parametros no esta verificado.
+- El calibrado de la cuantizacion usa datos en inglés, francés y español; no se declara la lista de idiomas soportados ni el rendimiento en idiomas no cubiertos.
+- La cuantizacion introduce una perdida de PPL del +0,51 % frente al BF16 (3,742 frente a 3,723) y un Top-1 de 95,11 % frente a 100 % del BF16.
+- No se han publicado datos de sesgos ni de tasas de alucinacion en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero la derivada hereda la licencia del modelo base (OpenBMB, Apache 2.0).
+- El uso de decodificacion especulativa requiere cargar un modelo adicional (DSpark), lo que aumenta los requisitos de memoria.
+- La compatibilidad completa con vLLM se declara para la version upstream; se requiere una imagen personalizada para las mejoras de rendimiento en AMD Strix Halo.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/asf0/MiniCPM-V-4.7-35B-A3B-GSQ-W4A16
+
+- Hugging Face: https://huggingface.co/asf0/MiniCPM-V-4.7-35B-A3B-GSQ-W4A16
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B
-- Modelo borrador DSpark: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-DSpark
 - Repositorio libstrix: https://github.com/asf0/libstrix
-- Imagen Docker para Strix Halo: ghcr.io/asf0/strix-vllm:latest
+- Imagen de contenedor Strix vLLM: https://ghcr.io/asf0/strix-vllm:latest

@@ -1,107 +1,99 @@
 # KarLexAI/Muse-Glimmer-1.5-30B-GGUF
 
 ## Resumen
+Muse-Glimmer-1.5-30B-GGUF es la publicacion de cuantizaciones GGUF de baja precision del modelo meta-models/Muse-Glimmer-1.5-30B, elaborada por KarLexAI. Se trata de una familia de archivos de 2 bits (con mezcla interna de tipos de 2, 3 y 4 bits, al estilo de las dynamic quants de Unsloth) sobre un modelo denso de 30B con capacidad de vision, disenada para ejecucion local con llama.cpp.
 
-Muse-Glimmer-1.5-30B-GGUF es la publicacion de KarLexAI de una familia de cuantizaciones GGUF de baja precision (2 bits con mezcla de tipos) del modelo base meta-models/Muse-Glimmer-1.5-30B, un transformer denso de 30B parametros con capacidad de vision (pipeline image-text-to-text). El autor denomina a esta familia "KLX2" y su propuesta es ofrecer archivos del mismo tamano y consumo de memoria que los archivos dinamicos de Unsloth, pero con menor divergencia KL respecto al modelo BF16 original.
+El objetivo del autor es reducir la divergencia KL respecto al modelo original en BF16 hasta cifras de 0.0417-0.0650 (segun variante), sin aumentar el tamano ni el consumo de memoria frente a los archivos de Unsloth del mismo nombre. El modelo base incorpora razonamiento, modo conversacional y vision (pipeline image-text-to-text), lo que permite ejecutar tareas de razonamiento visual en hardware de consumo.
 
-El modelo resuelve el problema de desplegar un modelo de 30B con vision y razonamiento en hardware de consumo: los archivos IQ2 ocupan entre 10,74 GB y 12,25 GB, lo que permite ejecutarlo con llama.cpp en GPUs de 12-16 GB. La relevancia actual radica en la metodologia de evaluacion publicada: divergencia KL por conjuntos de datos, intervalos de confianza por bootstrap emparejado y tareas de accuracy, tool calling, contexto largo y vision, con comparacion directa frente a las cuantizaciones de Unsloth.
-
-Los pesos completos del modelo base suman 27.854.794.240 parametros segun los metadatos del Hub, y el repositorio ocupa 38,4 GB en total. La licencia declarada es Apache 2.0, aunque la model card menciona tambien una "Usage Policy" adicional en la insignia de licencia.
+Es relevante ahora porque demuestra que las cuantizaciones de 2 bits con tecnicas guiadas por imatrix pueden acercarse al BF16 en tareas reales (precisions del 94-95 % en GSM8K/MATH-500/CRUXEval-O/MMLU-Pro, 100 % en recuperacion de contexto largo hasta 128K) con archivos de 10,7-12,3 GB.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con vision (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 27.854.794.240 (metadatos del Hub); el nombre del modelo indica 30B |
+| Arquitectura | Transformer denso con capacidad de vision (el modelo base; arquitectura exacta no disponible) |
+| Parametros totales | 27.854.794.240 segun metadatos del Hub (denominado "30B") |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 128K tokens evaluados en la model card; ejemplo de ejecucion con `-c 32768` |
-| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ2_M (mezcla de tipos de 2, 3 y 4 bits por tensor, con imatrix) |
-| Idiomas soportados | No disponibles (la evaluacion KL cubre ingles, chino, japones y frances) |
-| Licencia | Apache 2.0 (la insignia de la model card menciona "Apache-2.0 + Usage Policy") |
-| Formato de pesos | GGUF (llama.cpp); proyector de vision mmproj en BF16 |
+| Longitud de contexto | Hasta 128K tokens segun las pruebas del autor (configuracion de ejemplo: 32.768 tokens) |
+| Tipos de cuantizacion | GGUF IQ2_XXS, IQ2_XS, IQ2_M (mezcla de 2, 3 y 4 bits por tensor, estilo "dynamic") |
+| Idiomas soportados | No disponible en la model card; evaluado en ingles, chino, japones y frances |
+| Licencia | Apache-2.0 (la insignia de la card menciona tambien una Usage Policy adicional) |
+| Formato de pesos | GGUF (llama.cpp) + projector de vision `mmproj-Muse-Glimmer-1.5-30B-BF16.gguf` |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer denso de ~27,85 mil millones de parametros que soporta entrada multimodal de imagen y texto (pipeline `image-text-to-text`) y dispone de modo de razonamiento configurable ("reasoning effort"), usando etiquetas think en su plantilla de chat. La model card de esta cuantizacion no detalla la arquitectura del backbone, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF, DPO o fases de refuerzo; esos datos corresponden al modelo base y no estan disponibles en la informacion proporcionada.
 
-El modelo base es un transformer denso de aproximadamente 30B parametros con capacidad multimodal de entrada (imagen y texto), segun el pipeline image-text-to-text y la existencia de un proyector de vision separado (mmproj). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona un "reasoning effort" configurable mediante `chat_template_kwargs`, lo que indica que el modelo base fue entrenado con modo de razonamiento y etiquetas think.
-
-La innovacion tecnica de esta publicacion no esta en el modelo base, sino en el proceso de cuantizacion: cada archivo KLX2 replica exactamente los tipos por tensor de los archivos dinamicos de Unsloth del mismo nombre, de modo que el tamano y el uso de memoria son identicos, pero se reduce la divergencia KL respecto al BF16. La cuantizacion emplea imatrix y se evalua con `llama-perplexity --kl-divergence` sobre 11 conjuntos de datos (Wikipedia, chat, codigo Python, matematicas, tool use, Wikipedia en chino, japones y frances, texto web, chat multilingue y libros de 32K tokens).
+La innovacion principal de esta publicacion es la cuantizacion. KarLexAI aplica optimizacion guiada por imatrix para producir archivos KLX2 que, con exactamente los mismos tipos por tensor que los archivos de Unsloth del mismo nombre (mismo tamano y uso de memoria), logran mayor fidelidad al BF16: la divergencia KL media sobre 11 conjuntos de texto pasa de 0.0747 a 0.0650 en IQ2_XXS (-12,9 %), de 0.0545 a 0.0487 en IQ2_XS (-10,6 %) y de 0.0477 a 0.0417 en IQ2_M (-12,6 %). La mejora es consistente en 10 de 11 conjuntos (11 de 11 en IQ2_M); la excepcion es codigo Python en IQ2_XXS e IQ2_XS, donde Unsloth obtiene divergencias ligeramente inferiores.
 
 ## Capacidades
-
-- Generacion de texto conversacional y razonamiento con esfuerzo configurable (reasoning effort).
-- Razonamiento matematico y de sentido comun evaluado con GSM8K, MATH-500, CRUXEval-O y MMLU-Pro.
-- Generacion y comprension de codigo (evaluado en el conjunto de codigo Python y CRUXEval-O).
-- Tool calling / function calling, evaluado con BFCL v3 AST.
-- Contexto largo: recuperacion tipo needle y seguimiento de variables a 32K, 64K y 128K tokens.
-- Vision: comprension de graficos, documentos y texto en imagenes (ChartQA, DocVQA, TextVQA) mediante el proyector mmproj.
-- Capacidades multilingues parciales: la evaluacion KL incluye chino, japones y frances, aunque no se declara una lista oficial de idiomas.
-- Soporte de agentes y razonamiento multi-paso implícito en el modo de razonamiento y el tool calling.
-- Compatible con endpoints (`endpoints_compatible`) y con llama-server/llama.cpp con plantilla Jinja (`--jinja`).
+- Generacion de texto y modo conversacional multi-turno.
+- Razonamiento explicito, controlable mediante "reasoning effort" en la plantilla de chat.
+- Vision: comprension de imagenes, graficos (ChartQA), documentos (DocVQA) y texto en imagen (TextVQA) mediante el projector `mmproj`.
+- Resolucion de problemas matematicos y razonamiento cuantitativo (GSM8K, MATH-500).
+- Generacion y evaluacion de codigo (CRUXEval-O, conjunto de evaluacion de codigo Python).
+- Tool calling y function calling (evaluado con BFCL v3 AST).
+- Contexto largo: recuperacion de informacion con needle retrieval y seguimiento de variables a 32K, 64K y 128K tokens.
+- Multilingue: evaluado en chino, japones y frances (traduccion/comprension), aunque la lista oficial de idiomas no esta disponible.
+- Compatible con endpoints (`endpoints_compatible`) por el formato GGUF.
 
 ## Casos de uso
-
-- Despliegue local de un modelo de 30B con vision en GPU de consumo: los archivos IQ2 (10,74-12,25 GB) permiten ejecutar el modelo con llama.cpp en GPUs de 12-16 GB, algo inviable con el BF16 original.
-- Asistente multimodal de documentacion: con el proyector mmproj se pueden procesar capturas de documentos y graficos (DocVQA, ChartQA) para extraer y resumir informacion en flujos de trabajo locales.
-- Agentes con tool calling: el modelo mantiene 90,50-92,25 puntos en BFCL v3 AST en las cuantizaciones IQ2, por lo que es adecuado para pipelines de agentes que invocan funciones y APIs.
-- Analisis de contexto largo: la evaluacion muestra 100,00 de acierto en recuperacion needle y seguimiento de variables a 32K, 64K y 128K tokens, util para resumir libros o expedientes extensos.
-- Generacion de codigo asistida en entornos sin GPU de datacenter: la precision en tareas de codigo y matematicas se mantiene cercana al BF16 (94,00-95,25 de accuracy global), apta para autocompletado y revision de codigo en local.
-- Razonamiento matematico y resolucion de problemas: GSM8K y MATH-500 forman parte de la evaluacion de accuracy, lo que respalda su uso en tutoria o verificacion de calculos.
-- Chat multilingue local: la evaluacion KL cubre chino, japones y frances, por lo que puede usarse en atencion al cliente o traduccion asistida en esos idiomas, con cautela por la falta de lista oficial de idiomas.
+- Asistente local de razonamiento en estacion de trabajo: ejecutar el modelo IQ2_XS (~11,5 GB) con llama-server y un contexto de 32K para tareas de analisis, redaccion y resolucion matematica sin depender de la nube; su fidelidad al BF16 (KL 0.0487) permite obtener calidad cercana al modelo completo con recursos mucho menores.
+- Analisis de documentos escaneados: con el projector mmproj en BF16, el modelo atiende preguntas sobre informes y tablas (DocVQA 94-97 % segun cuantizacion); util en oficinas legales o financieras locales donde no se pueden subir documentos a terceros.
+- Agentes con tool calling: el soporte de function calling (BFCL v3 AST ~90-92 %) permite integrar el modelo en pipelines de automatizacion con acceso a busqueda, bases de datos o API internas mediante la plantilla de chat de llama.cpp.
+- Revisión y generación de código asistida en local: el modelo se evaluo en CRUXEval-O (ejecucion de codigo Python) y funciona con llama.cpp integrado en editores; la divergencia en codigo indica una degradacion minima en IQ2_M (0.0269).
+- Razonamiento sobre contextos largos: las pruebas de needle retrieval y variable tracking dan 100 % a 32K, 64K y 128K, lo que habilita resumen y preguntas sobre libros o registros extensos (se usaron libros de 32K tokens en la evaluacion KL).
+- Despliegue en entornos con memoria limitada: las variantes de 10,7-12,3 GB permiten servir un modelo de 30B con vision en GPUs de 16 GB o en sistemas host con RAM suficiente, evitando el coste de una A100 o H100.
+- Traduccion y atencion multilingue: hay evaluacion en chino, japones y frances para textos y chat; aunque la tarjeta no lista idiomas, la cobertura de esos conjuntos hace viable asistencia multilingue basica en produccion.
 
 ## Benchmarks y rendimiento
+Resultados de tareas medidos por el autor (mayor es mejor), comparando BF16 frente a las variantes KLX2 y las de Unsloth del mismo tamano:
 
-Datos de la model card (mayor es mejor; mismas condiciones para todos los archivos):
-
-| Archivo | Accuracy | Tool calling | Long context | Vision |
+| Archivo | Accuracy | Tool calling | Contexto largo | Vision |
 |---|---|---|---|---|
 | BF16 | 95,50 | 91,25 | 100,00 | 79,07 |
 | KLX2-IQ2_XXS / UD-IQ2_XXS | 94,00 / 94,33 | 90,50 / 91,00 | 100,00 / 100,00 | 79,65 / 79,28 |
 | KLX2-IQ2_XS / UD-IQ2_XS | 94,58 / 94,33 | 92,25 / 91,25 | 100,00 / 100,00 | 79,72 / 79,64 |
 | KLX2-IQ2_M / UD-IQ2_M | 95,25 / 95,00 | 90,75 / 90,75 | 100,00 / 100,00 | 77,94 / 79,62 |
 
-Divergencia KL frente a BF16 (menor es mejor):
+Divergencia KL media frente a BF16 (menor es mejor):
 
-| Archivo | Tamano | KL KLX2 | KL Unsloth | Diferencia |
-|---|---|---|---|---|
-| IQ2_XXS | 10,74 GB | 0,0650 | 0,0747 | -12,9% [-13,7, -12,2] |
-| IQ2_XS | 11,51 GB | 0,0487 | 0,0545 | -10,6% [-11,5, -9,6] |
-| IQ2_M | 12,25 GB | 0,0417 | 0,0477 | -12,6% [-13,5, -11,7] |
+| Archivo | Tamano | KLX2 | Unsloth equiv. |
+|---|---|---|---|
+| IQ2_XXS | 10,74 GB | 0,0650 | 0,0747 |
+| IQ2_XS | 11,51 GB | 0,0487 | 0,0545 |
+| IQ2_M | 12,25 GB | 0,0417 | 0,0477 |
 
-Notas de la evaluacion: accuracy sobre GSM8K, MATH-500, CRUXEval-O y MMLU-Pro (75 preguntas cada uno, 4 muestras); tool calling con BFCL v3 AST (200 items, 2 muestras); contexto largo con needle retrieval y variable tracking a 32K/64K/128K (50 items cada uno); vision con 100 ChartQA, 100 DocVQA (ANLS) y 100 TextVQA. Ninguna diferencia de tarea entre KLX2 y Unsloth del mismo tamano es estadisticamente significativa (bootstrap emparejado al 95%). La mayor brecha frente a Unsloth es vision en IQ2_M (-1,68 [-4,09, +0,63]), principalmente por DocVQA (94,15 frente a 97,53). En codigo, IQ2_XXS e IQ2_XS son ligeramente peores que Unsloth (0,0432 frente a 0,0425 y 0,0311 frente a 0,0308).
+No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K por separado; la metrica "Accuracy" agregada combina GSM8K, MATH-500, CRUXEval-O y MMLU-Pro (75 preguntas cada uno). La diferencia mayor frente a Unsloth es en vision para IQ2_M (-1,68 puntos, principalmente DocVQA: 94,15 frente a 97,53), no significativa al 95 %.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 11-13 GB para los archivos IQ2 (10,74-12,25 GB de pesos) mas overhead de contexto KV; con contexto de 32K el consumo crece de forma apreciable.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 4080/4070 Ti (16 GB) para IQ2_XS/IQ2_M con contexto moderado; GPUs de 12 GB (RTX 3060 12 GB, RTX 4070) para IQ2_XXS con contexto reducido. Para contexto de 128K se recomienda A100/H100 o GPUs de 24 GB o mas.
-- Cabe en GPU de consumo: si, en las gamas de 12-16 GB con las cuantizaciones IQ2 y contexto limitado.
-- Opciones de despliegue: llama.cpp y llama-server (comando de ejemplo en la model card con `-ngl 99 -c 32768 --jinja`), descarga via `hf download`; compatible con endpoints. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Se requiere una build de llama.cpp de diciembre de 2026 para el proyector de vision (commit `18e1bd7e5` en las pruebas de tareas; `59b716523` para KL).
+- VRAM estimada: 10,74 GB (IQ2_XXS), 11,51 GB (IQ2_XS) y 12,25 GB (IQ2_M) solo para pesos; sumar ~1-2 GB para overhead de llama.cpp y la cache KV segun contexto.
+- El projector de vision `mmproj-Muse-Glimmer-1.5-30B-BF16.gguf` anade una cantidad no especificada de memoria (es un archivo BF16 aparte).
+- Cabe en GPU de consumo: RTX 4090 (24 GB) y RTX 3090 (24 GB) con holgura; puede caber en GPU de 16 GB con contexto reducido; en 12 GB solo IQ2_XXS con contexto muy corto.
+- Opciones de despliegue: llama.cpp (`llama-server`), compatible con endpoints OpenAI; el repo esta marcado como `endpoints_compatible`. No se documentan otras herramientas (vLLM, Ollama, TGI).
+- Ajustes recomendados: `-ngl 99 -c 32768 --jinja`, con `--mmproj` si se usan imagenes.
+- El autor indica que la vision requiere un build de llama.cpp de diciembre de 2026 (commits probados: `59b716523` y `18e1bd7e5`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B KLX2 (esta ficha) | ~27,9B (30B nominal) | Hasta 128K evaluados | KL 0,0417-0,0650; accuracy 94,00-95,25 en IQ2 | Apache 2.0 + Usage Policy | GGUF en Hugging Face |
-| Muse-Glimmer-1.5-30B Unsloth Dynamic (UD-IQ2) | ~27,9B | Hasta 128K evaluados | KL 0,0477-0,0747; accuracy 94,33-95,00 | Apache 2.0 | GGUF en Hugging Face |
-| Muse-Glimmer-1.5-30B BF16 (modelo base) | ~27,9B | Hasta 128K evaluados | KL 0 (referencia); accuracy 95,50 | Apache 2.0 | Pesos en Hugging Face |
+| Muse-Glimmer-1.5-30B-KLX2 (este repo) | 27,85B denso | 128K | KL 0.0417-0.0650; Accuracy 94,00-95,25 | Apache-2.0 | GGUF |
+| Muse-Glimmer-1.5-30B Unsloth Dynamic (referencia) | 27,85B denso | 128K | KL 0.0477-0.0747; Accuracy 94,33-95,00 | Apache-2.0 (segun modelo base) | GGUF |
+| Muse-Glimmer-1.5-30B BF16 (modelo base) | 27,85B denso | 128K | Accuracy 95,50; KL referencia | Apache-2.0 | BF16 |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos de 30B con vision en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion a 2 bits introduce degradacion frente al BF16: la accuracy cae hasta 1,50 puntos en IQ2_XXS (94,00 frente a 95,50) y la vision en IQ2_M baja a 77,94 frente a 79,07 del BF16.
-- En codigo, IQ2_XXS e IQ2_XS tienen divergencia KL ligeramente superior a los archivos equivalentes de Unsloth, aunque la diferencia no es significativa.
-- La model card no declara lista oficial de idiomas ni sesgos conocidos; la evaluacion multilingue se limita a chino, japones y frances en divergencia KL.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; el modo de razonamiento puede aumentar la longitud de las respuestas y el consumo de tokens.
-- La licencia es Apache 2.0 pero la insignia menciona una "Usage Policy" adicional cuyo contenido no se detalla; conviene revisarla antes de uso comercial.
-- El proyector de vision requiere una build reciente de llama.cpp (diciembre de 2026) y un archivo mmproj separado; sin el, el modelo solo procesa texto.
-- El contexto de 128K solo se ha evaluado con tareas de recuperacion; el uso real con contextos muy largos exige VRAM adicional para la cache KV.
-- El repositorio tiene pocas descargas (65) y 0 likes en el momento de la consulta, por lo que la validacion por la comunidad es limitada.
+- Las cuantizaciones de 2 bits introducen divergencia respecto al BF16: la mayor incertidumbre aparece en chat multilingue (KL 0.0923-0.1448) y en texto web/Wikipedia; en codigo, las variantes IQ2_XXS e IQ2_XS son ligeramente peores que las de Unsloth.
+- En vision, IQ2_M pierde 1,68 puntos frente a Unsloth, concentrado en DocVQA (94,15 frente a 97,53), lo relevante para extraccion de datos de documentos.
+- El modelo puede razonar brevemente antes de responder; las pruebas con vision y contexto largo tuvieron que limitar el presupuesto de tokens (2.048 y 1.024) y usar razonamiento "low".
+- Riesgo de alucinacion no medido en la informacion disponible; como todo modelo generativo, requiere validacion en produccion.
+- La lista oficial de idiomas no esta publicada; la evaluacion multilingue cubre solo chino, japones y frances.
+- La insignia de la card indica "Apache-2.0 + Usage Policy": conviene revisar si el modelo base impone condiciones adicionales de uso antes de un despliegue comercial.
+- Requiere un build reciente de llama.cpp (diciembre de 2026) para la ruta de vision; versiones anteriores pueden no cargar el projector.
+- La medicion de KL cubre la eleccion de texto, no la variabilidad entre ejecuciones, segun el propio autor.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/KarLexAI/Muse-Glimmer-1.5-30B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/KarLexAI/Muse-Glimmer-1.5-30B-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Archivo KLX2-IQ2_XXS: https://huggingface.co/KarLexAI/Muse-Glimmer-1.5-30B-GGUF/blob/main/Muse-Glimmer-1.5-30B-KLX2-IQ2_XXS.gguf
 - Archivo KLX2-IQ2_XS: https://huggingface.co/KarLexAI/Muse-Glimmer-1.5-30B-GGUF/blob/main/Muse-Glimmer-1.5-30B-KLX2-IQ2_XS.gguf

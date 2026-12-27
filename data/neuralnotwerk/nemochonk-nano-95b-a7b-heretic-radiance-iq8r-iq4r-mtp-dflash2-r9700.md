@@ -1,122 +1,134 @@
 # NeuralNotwerk/NemoChonk-Nano-95B-A7B-Heretic-Radiance-IQ8R-IQ4R-MTP-DFlash2-R9700
 
 ## Resumen
-NemoChonk-Nano-95B-A7B-Heretic-Radiance-IQ8R-IQ4R-MTP-DFlash2-R9700 es una compilación de pesos cuantizados en formato propietario Radiance (`.rad`) del modelo `synthetic0x/NemoChonk-Nano-95B-A7B-Heretic`, a su vez la versión "abliterated" (sin el condicionado de rechazo habitual) del `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Lo publica el usuario NeuralNotwerk y está pensado específicamente para ejecutarse en la GPU AMD Radeon AI PRO R9700 (arquitectura RDNA4, 32 GB de VRAM) mediante la librería Radiance en ROCm.
 
-El modelo es un transformer de tipo MoE (Mixture of Experts) de 95.000 millones de parámetros totales con 7.000 millones activos por token, lo que lo sitúa en una relación tamaño/eficiencia muy favorable para servidores de inferencia. Cada archivo `.rad` incluye dos drafters de decodificación especulativa seleccionables por configuración: la cabeza MTP propia de Mistral y el drafter DFlash2 de `tlwu`. Además, es multimodal (etiqueta de pipeline `image-text-to-text`) y admite cuantización híbrida: expertos en MXFP4 originales o remuestreados a IQ4R-V4 GPTQ, y capas densas/atención en int8 GPTQ.
+NemoChonk-Nano-95B-A7B-Heretic-Radiance-IQ8R-IQ4R-MTP-DFlash2-R9700 es un conjunto de builds cuantizados y calibrados en formato Radiance (`.rad`) del modelo NemoChonk-Nano-95B-A7B-Heretic, la variante abliterada ("uncensored") de Mistral NemoChonk-Nano-95B-A7B-Preview. Lo publica el usuario NeuralNotwerk, partiendo de los pesos de synthetic0x y del drafter DFlash2 de tlwu, y está orientado específicamente a GPUs AMD Radeon AI PRO R9700 (arquitectura RDNA4, 32 GB de VRAM por tarjeta).
 
-Su interés radica en que demuestra que un MoE de casi 100.000 millones de parámetros puede servirse con dos GPUs de 32 GB cada una con latencias de primera ficha del orden de 0,9 s y caudales superiores a 2.200 tok/s agregados en carga concurrente, todo con licencia Mistral de pesos abiertos y una precisión calibrada (KL media de 0,0095 en el archivo de 8 bits).
+El modelo es un Mixture-of-Experts (MoE) de unos 95.000 millones de parámetros totales con unos 7.000 millones activos por token, derivado de la familia Mistral NemoChonk. El repo distribuye tres archivos: IQ8R (8 bits en las capas cuantizadas), IQ4R (4 bits, con expertos remuestreados) y IQ3R (3 bits, el único que cabe completo en dos R9700 con contexto de 1.048.576 tokens). Cada archivo incluye el modelo y dos drafters especulativos: la cabeza MTP propia de Mistral y DFlash2.
 
-## Especificaciones técnicas
+La relevancia actual es doble: por un lado, es una de las pocas builds cuantizadas con calibración GPTQ hecha para ROCm/RDNA4 y despliegue en dos tarjetas de consumo profesional de 32 GB; por otro, sostiene contexto de 1 millón de tokens a velocidades de 118-250 tok/s de salida con decodificación especulativa. Requiere un plugin adicional propio del autor porque el motor Radiance 2.12.0 stock no reconoce el archivo con doble drafter.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts), multimodal imagen-texto |
-| Parámetros totales | 95B |
-| Parámetros activos | 7B por token |
-| Longitud de contexto | Hasta ~600.000 tokens en dos R9700 con el archivo de 4 bits; ~445.000 en 8 bits (con las configuraciones incluidas) |
-| Tipos de cuantización | IQ8R (8-bit GPTQ, experts MXFP4), IQ4R-V4 (4-bit trellis GPTQ), MXFP4 e int8 GPTQ en capas densas; 3-bit experts "próximamente" |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer; capas dense + expertos enrutados + expertos compartidos |
+| Parametros totales | ~95B (95.000 millones) |
+| Parametros activos | ~7B (A7B) |
+| Longitud de contexto | 1.048.576 tokens (1M) en el modelo base; límites prácticos según build y VRAM |
+| Tipos de cuantizacion | IQ8R (8-bit en capas calibradas, expertos en MXFP4 original), IQ4R-V4 (4-bit trellis, GPTQ), IQ3R-V4 (3-bit trellis, GPTQ); activaciones int8; embeddings y vision tower en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | `.rad` (formato propietario de Radiance) |
+| Licencia | mistral-5-ecosystem-open-weight-license (license_name en README; license: other) |
+| Formato de pesos | Radiance `.rad` (librería `radiance`), no safetensors ni GGUF |
+
+Tamaños de los archivos del repo:
+
+| Archivo | Tamaño | Bits efectivos |
+|---|---:|---|
+| `nemochonk-nano-heretic-iq8r-mtp-df2.rad` | 59,9 GB (55,8 GiB) | 8-bit en capas cuantizadas |
+| `nemochonk-nano-heretic-iq4r-mtp-df2.rad` | 59,4 GB (55,3 GiB) | 4-bit |
+| `nemochonk-nano-heretic-iq3r-mtp-df2.rad` | 47,7 GB (44,4 GiB) | 3-bit |
+
+Nota del autor: los archivos 8-bit y 4-bit ocupan casi lo mismo porque los expertos (49,6 GB de los 63,3 GB del origen) ya venían en 4-bit MXFP4 desde Mistral, y ambos builds los mantienen a 4-bit; solo el 3-bit reduce los expertos a 3-bit trellis.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `NemoChonk-Nano-95B-A7B-Preview` de Mistral, un transformer MoE con 95B parámetros totales y 7B activos por token, seguido de un tuneado de tipo "abliteration" (`Heretic`) por `synthetic0x` que elimina mecanismos de rechazo de contenido. NeuralNotwerk toma ese checkpoint y lo cuantiza con calibración real por capa (no redondeo directo) para la R9700. Los expertos enrutados se mantienen en los pesos MXFP4 originales de Mistral (en el fichero de 8 bits) o se re-cuantizan a IQ4R-V4 GPTQ (en el de 4 bits), mientras que atención, capas densas, expertos compartidos, proyecciones latentes y `lm_head` pasan a int8 GPTQ. Embeddings y torre de visión permanecen en BF16. La cabeza MTP propia se cuantiza también (draft head en 2 bits GPTQ) y se añade el drafter DFlash2 de `tlwu` dentro del mismo archivo, seleccionable mediante una línea de configuración.
+NemoChonk-Nano-95B-A7B es un transformer MoE con unos 95B de parámetros totales y ~7B activos por token. La ruta de cuantización de NeuralNotwerk aplica GPTQ con calibración en todas las capas cuantizadas (no hay redondeo directo): expertos enrutados, expertos compartidos, proyecciones latentes, capas de atención, `lm_head`, capas no expertas de la cabeza MTP y el drafter DFlash2. La peculiaridad del build IQ8R es que mantiene los expertos en los pesos 4-bit MXFP4 originales de Mistral y solo aplica int8 en el resto, por lo que "8-bit" describe las capas efectivamente cuantizadas a 8 bits, no el archivo completo. Los embeddings y la torre de visión permanecen en BF16.
 
-La innovación clave es doble: por un lado, el empaquetado dual de drafters especulativos (MTP y DFlash2) dentro de un único `.rad`, y por otro, la cuantización híbrida que aprovecha que Mistral ya distribuye los expertos en 4 bits, de modo que el fichero "8-bit" solo cuantiza a 8 bits las capas que no estaban ya en baja precisión. El motor de ejecución es Radiance 2.12.0 sin modificar más un plugin adicional incluido en el repositorio (`plugin/`) que es imprescindible para cargar el archivo con doble drafter. No se han publicado datos sobre el número de tokens de entrenamiento ni sobre el dataset de calibración o alineación (RLHF/DPO) en la información disponible.
+El modelo parte de una versión "abliterada" (reducción de rechazos) realizada por synthetic0x, que prohíbe el filtrado residual y no aplica alineamiento de seguridad reforzado. Sobre esa base, NeuralNotwerk añadió cuantización calibrada y doble soporte especulativo: la cabeza MTP (Multi-Token Prediction) nativa de Mistral y el drafter DFlash2 de tlwu, ambos embebidos en el mismo `.rad` y seleccionables por línea de configuración. Los detalles concretos de tokens de entrenamiento, composición del dataset y uso de RLHF/DPO no están disponibles en la información proporcionada.
 
 ## Capacidades
-- Generación de texto y razonamiento en modo de pensamiento ("thinking"), con etiquetas think internas.
-- Generación de código y asistencia técnica; los benchmarks se hicieron con documentación y código fuente como entrada y la generación de un informe técnico como salida.
-- Razonamiento matemático y científico (hay métricas separadas de drift para respuestas de matemáticas y ciencia).
-- Capacidad multimodal imagen-texto: pipeline declarado `image-text-to-text` con torre de visión en BF16.
-- Decodificación especulativa con dos drafters intercambiables (MTP y DFlash2), pensada para alta concurrencia.
-- Modo "uncensored" / abliterated: el checkpoint Heretic ha eliminado condicionantes de rechazo, lo que amplía el espacio de respuestas posibles.
-- Extracción de JSON con gramática restringida (DFlash2 rindió 350 tok/s frente a 318 con MTP en 8 streams en una prueba concreta).
-- No se documenta explícitamente soporte de tool calling ni de agentes multi-paso en la información disponible, aunque la base Mistral general suele soportarlo.
+
+- Generación de texto multimodal: pipeline `image-text-to-text`, con torre de visión en BF16, capaz de combinar imagen y texto en la entrada.
+- Razonamiento y modo "thinking" activable: las pruebas de velocidad reportadas por el autor usan el modelo con thinking activado.
+- Generación de código y documentación técnica: el autor demuestra escritura de informes técnicos sobre código fuente y documentación.
+- Contexto largo real de hasta 1.048.576 tokens (build 3-bit), con recuperación de información ("needle") verificada a 100k, 500k y 989k tokens (5 marcas encontradas de 5).
+- Decodificación especulativa mediante doble drafter (MTP y DFlash2), seleccionable por configuración.
+- MoE con ~7B parámetros activos, lo que permite mayor throughput que un denso de 95B.
+- Sin filtrado de rechazos (abliterado); orientado a uso técnico y de investigación sin restricciones de negativa automática.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes multi-paso: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
-- Servidores de inferencia concurrente en GPUs AMD: con dos R9700 y Radiance se alcanzan 2.230–2.441 tok/s agregados con 32–64 peticiones simultáneas, adecuado para plataformas de chat o backends de desarrollo.
-- Atención al cliente multi-turno con contexto muy largo: con ~600.000 tokens de ventana en el archivo de 4 bits, el modelo puede mantener historiales extensos y documentación de producto sin recortar; la latencia de primera ficha medida es de 0,9 s en una petición y ~24 s con 32 concurrentes.
-- Extracción estructurada con gramática JSON: escenarios de extracción de campos desde documentos técnicos o formularios, aprovechando DFlash2 con gramática restringida (350 tok/s en 8 streams con el archivo de 8 bits).
-- Análisis de documentación y código a gran escala: con prompt de 500.000 tokens y primera ficha en ~70 s, sirve para auditoría de repositorios, generación de informes técnicos y resumen de corpus completos.
-- Asistencia técnica multimodal: al soportar entrada imagen-texto, puede atender tareas de descripción o interpretación de capturas y diagramas técnicos junto con preguntas textuales.
-- Investigación en seguridad de LLM: al tratarse de un modelo abliterated, es útil para estudiar mechansmos de rechazo, evaluar riesgos de contenido y medir el impacto de la abliteración en el rendimiento.
-- Despliegue en estaciones de trabajo con GPU AMD de consumo profesional: la existencia de builds calibrados para RDNA4 (R9700) reduce la fricción de adoptar ROCm en producción frente a NVIDIA.
+
+- Escritura de informes técnicos sobre documentación y código fuente: el autor documenta exactamente este caso con Radiance y el modelo activado en modo thinking, generando un informe a partir de un prompt con la documentación y el código.
+- Análisis de repositorios completos a contexto de 1M: gracias a los 1.048.576 tokens de ventana en el build IQ3R, es posible cargar un codebase grande o una documentación entera y hacer preguntas cruzadas.
+- Búsqueda y localización de información en documentos masivos: la prueba de "needle in a haystack" con cinco códigos en 989k tokens verifica habilidades de recuperación de información puntual (no de razonamiento general sobre ese contexto).
+- Servicio de inferencia multiusuario: el autor reporta throughput con 10k de entrada y 2.048 de salida; el build 8-bit es el de mayor precisión y el 4-bit un equilibrio.
+- Despliegue en infraestructura AMD ROCm/RDNA4: caso de uso directo para quien disponga de dos Radeon AI PRO R9700 (PCIe 5.0 x16, tensor parallel 2) y quiera correr un MoE de 95B en local con cuantización calibrada.
+- Generación de código y asistencia técnica interactiva: la velocidad de 150-250 tok/s de salida con decodificación especulativa lo hace válido para respuestas interactivas en tareas de ingeniería.
+- Investigación sobre abliteración y seguridad: es un punto de referencia útil para estudiar el efecto de eliminar la alineación de seguridad sobre el rendimiento del MoE.
+- Aplicaciones multimodales imagen-texto: el pipeline `image-text-to-text` permite describir, analizar y responder preguntas sobre imágenes, aunque la información disponible sobre su capacidad multimodal concreta es limitada.
 
 ## Benchmarks y rendimiento
-El autor no publica métricas de benchmarks estándar (MMLU, HumanEval, GSM8K). En su lugar, publica métricas de deriva frente al checkpoint BF16 de referencia y curvas de velocidad. Se reproducen aquí los datos disponibles.
 
-Deriva respecto al checkpoint Heretic sin cuantizar:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-| Categoría | Posiciones | KL media 8b / 4b | KL mediana 8b / 4b | Top-1 acuerdo 8b / 4b | Perplejidad 8b / 4b |
-|---|---:|---:|---:|---:|---:|
-| Respuestas y texto plano | 19.564 | 0,0095 / 0,0114 | 0,0006 / 0,0009 | 97,9% / 97,5% | x0,998 / x1,005 |
-| Respuestas de matemáticas | 9.449 | 0,0165 / 0,0186 | 0,0003 / 0,0005 | 98,0% / 97,5% | x0,997 / x1,010 |
-| Respuestas de ciencia | 5.225 | 0,0028 / 0,0039 | 0,0001 / 0,0002 | 98,3% / 97,9% | x0,999 / x1,002 |
-| Respuestas de chat | 4.523 | 0,0033 / 0,0055 | 0,0017 / 0,0030 | 97,5% / 96,8% | x0,999 / x0,999 |
-| Todo (incl. lado usuario) | 28.848 | 0,0666 / 0,0... (dato truncado) | no disponible | no disponible | no disponible |
+Los datos de rendimiento publicados por el autor (dos R9700 a 210 W cada una, tensor parallel 2, PCIe 5.0 x16, KV cache `fp8`, sin caché de prompt, una petición, 1.024 tokens de salida):
 
-Rendimiento de una sola petición con 1.024 tokens de salida (dos R9700 a 210 W, tensor parallel 2):
+| Prompt tokens | 8-bit MTP | 4-bit MTP | 3-bit MTP | 8-bit DFlash2 | 4-bit DFlash2 | Prompt tok/s (8b/4b/3b) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 5k | 215 | 230 | 250 | 188 | 175 | 10.900 / 10.700 / 10.500 |
+| 10k | 232 | 201 | 227 | 158 | 159 | 11.500 / 10.900 / 10.100 |
+| 25k | 228 | 199 | 174 | 151 | 158 | 11.300 / 10.800 / 10.900 |
+| 50k | 195 | 197 | 194 | 160 | 148 | 11.100 / 10.700 / 10.700 |
+| 100k | 191 | 186 | 201 | 153 | 140 | 10.800 / 10.400 / 10.400 |
+| 250k | 187 | 181 | 183 | 145 | 165 | 9.400 / 9.100 / 9.100 |
+| 500k | 169 | 154 | 155 | 145 | 124 | 7.200 / 7.000 / 7.000 |
 
-| Prompt (tokens) | 8-bit MTP | 4-bit MTP | 8-bit DFlash2 | 4-bit DFlash2 | Prompt tok/s (8b/4b) |
-|---:|---:|---:|---:|---:|---:|
-| 5k | 215 | 230 | 188 | 175 | 10.900 / 10.700 |
-| 25k | 228 | 199 | 151 | 158 | 11.300 / 10.800 |
-| 100k | 191 | 186 | 153 | 140 | 10.800 / 10.400 |
-| 500k | 169 | 154 | 145 | 124 | 7.200 / 7.000 |
+A 500k de prompt, el primer token tarda 70 s con el archivo 8-bit y 72 s con los otros dos.
 
-Rendimiento agregado con concurrencia (10k tokens de entrada, 2.048 de salida por petición, MTP):
+A 1M de tokens (3-bit con MTP): un prompt de 991.000 tokens se leyó en 200 s (4.900 tok/s) y la generación corrió a 118 tok/s. En el test de "needle" (cinco códigos ocultos en 989.000 tokens, al 5, 25, 50, 75 y 95% del texto), encontró los cinco a 100k, 500k y 989k tokens.
 
-| Peticiones | 8-bit tok/s | 4-bit tok/s | TTFT medio (8-bit MTP) |
-|---:|---:|---:|---:|
-| 1 | 189 | 216 | 0,9 s |
-| 8 | 543 | 541 | 7,4 s |
-| 16 | 670 | 672 | 13,6 s |
-| 32 | 859 | 831 | 24,5 s |
+Capacidad de contexto según el config del repo con dos tarjetas de 32 GB:
 
-Una vez todos los lotes están escribiendo simultáneamente, el modelo alcanza 1.606 / 1.538 tok/s con 16 peticiones (8b/4b) y 2.230 / 2.153 con 32; con 64 peticiones de una línea alcanza 2.272–2.441 tok/s.
+| | 8-bit | 4-bit | 3-bit |
+|---|---:|---:|---:|
+| Espacio de contexto (tokens) | 445.000 | 600.000 | 1.508.000 |
+
+Notas del autor: el "drift" del 3-bit respecto al original es ~2x el de los otros dos builds; las velocidades se midieron con las tarjetas limitadas a 210 W (el valor de fábrica es 300 W) y el autor estima entre un 10% y un 25% más sin el límite, aunque no lo midió.
 
 ## Requisitos de hardware
-- Dos Radeon AI PRO R9700 de 32 GB son el objetivo de diseño; los archivos pesan 59,9 GB (8-bit) y 59,4 GB (4-bit), lo que cabe justo en dos tarjetas con margen para KV cache.
-- Cada R9700 puede alimentarse a 210 W o a los 300 W por defecto; el autor estima un 10–25% más de rendimiento con la tarjeta sin limitar, aunque no lo midió.
-- Se ha usado tensor parallel 2 sobre PCIe 5.0 x16 con KV cache en `fp8`/clase int8.
-- Con el archivo de 8 bits y las configuraciones incluidas, la ventana útil llega a ~445.000 tokens; con el de 4 bits, ~600.000. El 3-bit (en preparación, ~47,6 GB) liberará más memoria.
-- Motor de ejecución: Radiance 2.12.0 con plugin `plugin/` incluido en el repo; requiere ROCm/RDNA4. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.rad` es propietario.
-- Latencia de primera ficha: 0,9 s con una petición de 10k tokens; ~70 s con un prompt de 500.000 tokens.
-- No cabe en GPUs de consumo estándar de 24 GB ni en una sola tarjeta de 32 GB con KV cache de trabajo; el autor solo valida el par de R9700.
+
+- VRAM: el repo completo pesa 167 GB; cada archivo de modelo ocupa 59,9 GB (8-bit), 59,4 GB (4-bit) y 47,7 GB (3-bit). Con dos tarjetas de 32 GB, los builds caben pero el espacio real de contexto depende de cada cuantización: 445k (8-bit), 600k (4-bit) y 1.508k (3-bit) según los configs del repo.
+- GPU objetivo declaradas: AMD Radeon AI PRO R9700 (32 GB, RDNA4), dos unidades en tensor parallel 2, PCIe 5.0 x16.
+- Es compatible con ROCm; no se documentan requisitos para NVIDIA en la información disponible.
+- ¿Cabe en GPU de consumo? El 3-bit (47,7 GB) no cabe en una sola GPU de 24 GB; requiere dos tarjetas de al menos 24-32 GB o una combinación de GPU + RAM. No hay datos sobre configuraciones alternativas.
+- Opciones de despliegue: Radiance 2.12.0 stock (engine), con el plugin propio del autor en `plugin/` (el plugin NemoChonk nativo de Radiance 2.12.0 no reconoce el archivo con doble drafter). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: ver tabla de benchmarks. A 500k de prompt, latencia de primer token de 70 s (8-bit) / 72 s (4-bit y 3-bit); a 1M, 200 s para leer el prompt. Salida de 118-250 tok/s según escenario.
+- Potencia: el autor recomienda medir con tarjetas limitadas a 210 W; con el valor por defecto (300 W) se espera entre 10% y 25% más de rendimiento, sin cifra medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Heretic (base) | 95B totales / 7B activos | según base Mistral | safetensors / MXFP4 | mistral-5-ecosystem-open-weight-license | Checkpoint original sin cuantizar; requiere ~200 GB en BF16 |
-| NemoChonk-Nano-95B-A7B-Preview (Mistral) | 95B / 7B | según base Mistral | safetensors / MXFP4 | mistral-5-ecosystem-open-weight-license | Versión oficial de Mistral; no abliterada |
-| NemoChonk-Nano-95B-A7B-DFlash2 (tlwu) | 95B / 7B | según base Mistral | safetensors / MXFP4 | según base | Solo drafter DFlash2 |
-| Esta build Radiance | 95B / 7B | ~445k–600k tokens en 2×R9700 | `.rad` propietario | mistral-5-ecosystem-open-weight-license | Doble drafter (MTP y DFlash2) + cuantización calibrada |
+| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Heretic (base, synthetic0x) | 95B | 7B | 1M | BF16/FP8 según repo base | mistral-5-ecosystem-open-weight-license | HF (synthetic0x) |
+| NemoChonk-Nano-95B-A7B-Preview (Mistral) | 95B | 7B | 1M | no disponible | licencia Mistral | HF (mistralai) |
+| NemoChonk-Nano-95B-A7B-DFlash2 (tlwu) | 95B | 7B | 1M | no disponible | no disponible | HF (tlwu) |
+| Este modelo (R9700 builds) | 95B | 7B | 1M | IQ8R / IQ4R-V4 / IQ3R-V4 | mistral-5-ecosystem-open-weight-license | HF (NeuralNotwerk) |
 
-No se dispone de comparativas numéricas de MMLU, HumanEval o GSM8K entre estas variantes en la información disponible, por lo que la comparación se limita a parámetros, contexto, formato y licencia.
+La comparación cuantitativa de calidad (benchmarks) con modelos alternativos no disponible. La diferencia funcional frente a sus bases es que este build integra dos drafters especulativos (MTP y DFlash2) en un único archivo y aporta cuantización GPTQ calibrada para ROCm/RDNA4, mientras que los modelos base se distribuyen sin esa calibración ni doble drafter.
 
 ## Limitaciones y advertencias
-- Licencia "other" (mistral-5-ecosystem-open-weight-license): conviene revisar el fichero `LICENSE.md` del repo antes de cualquier uso comercial, especialmente porque el modelo es un derivado abliterated editado por terceros.
-- Modelo "uncensored" / abliterated: no aplica el filtrado de contenido estándar de Mistral y puede generar respuestas sensibles o inapropiadas; es responsabilidad del despliegue añadir salvaguardas.
-- Riesgo de alucinación no evaluado en la información disponible; no hay benchmarks de verdad factual ni de seguridad.
-- El archivo `.rad` requiere el plugin incluido en `plugin/`: el plugin propio de Radiance 2.12.0 no reconoce el formato con doble drafter, por lo que el despliegue puede fallar si se carga en una instalación sin el plugin.
-- Idiomas soportados: no disponible.
-- Longitud de contexto efectiva depende de la configuración de KV cache y del número de tarjetas; con una sola R9700 no se garantiza el contexto máximo.
-- El fichero de 4 bits solo reduce ~1% el tamaño en disco respecto al de 8 bits, con menor precisión; la elección debe basarse en necesidad de contexto, no en ahorro de memoria.
-- Los rendimientos publicados están medidos con tarjetas limitadas a 210 W; no se miden con la potencia de fábrica, por lo que los valores no son comparables directamente con despliegues a 300 W.
-- Solo se valida en GPUs AMD RDNA4 (R9700); no es portable sin recompilar ni re-cuantizar a otro formato.
-- En la tabla de deriva del README falta el dato de KL media para el conjunto completo "Todo (incl. lado usuario)", que aparece truncado en la información disponible.
-- DFlash2 rinde mejor solo en un caso concreto (extracción JSON con gramática) pero MTP gana en el resto de pruebas.
+
+- Licencia: `mistral-5-ecosystem-open-weight-license` (license: other). Es necesario leer `LICENSE.md` antes de uso comercial; la información disponible no detalla las cláusulas.
+- Estado de la herramienta: el repo upstream de Radiance en Codeberg no era accesible en diciembre de 2026; el enlace de descarga apunta a una copia no oficial en GitHub. El plugin necesario para el archivo de doble drafter está en `plugin/` dentro del repo.
+- Requiere plugin: Radiance 2.12.0 de serie no carga correctamente el archivo con dos drafters; el plugin NemoChonk propio no lo reconoce.
+- Sesgos: el modelo está abliterado ("uncensored"), lo que implica que no rechaza peticiones dañinas o sensibles. Es un riesgo importante en producción interactiva.
+- Riesgo de alucinación: no hay datos cuantitativos; el comportamiento de un MoE abliterado y cuantizado puede incrementar la tasa de salidas erróneas frente al modelo original, especialmente en 3-bit.
+- Deriva de cuantización: el build 3-bit se desvía aproximadamente el doble del original que los builds 8-bit y 4-bit, según el autor.
+- Limitación de idiomas: no disponible en la información; no se garantiza soporte multilingüe más allá de lo heredado de Mistral.
+- La prueba de 1M tokens es de tipo "needle" (recuperación de datos puntuales) y, como advierte el propio autor, no demuestra razonamiento correcto a un millón de tokens.
+- El rendimiento en la información disponible se midió con dos R9700 a 210 W; en otras configuraciones o sin límite de potencia los números pueden variar. Otro trabajo se ejecutaba en las mismas tarjetas durante los tests de 4-bit y 3-bit, por lo que las diferencias pequeñas entre builds son ruido.
+- Despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, lo que limita su integración con pipelines estándar.
+- Tamaño del repo (167 GB) exige almacenamiento considerable para descargar los tres archivos.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/NeuralNotwerk/NemoChonk-Nano-95B-A7B-Heretic-Radiance-IQ8R-IQ4R-MTP-DFlash2-R9700
-- Modelo base Heretic: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
-- Drafter DFlash2: https://huggingface.co/tlwu/NemoChonk-Nano-95B-A7B-DFlash2
-- Modelo Mistral original: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Librería Radiance: https://codeberg.org/StillDeadcode/radiance
-- Resultados crudos de benchmarks: https://huggingface.co/NeuralNotwerk/NemoChonk-Nano-95B-A7B-Heretic-Radiance-IQ8R-IQ4R-MTP-DFlash2-R9700/blob/main/eval/bench.jsonl
-- Plugin necesario: https://huggingface.co/NeuralNotwerk/NemoChonk-Nano-95B-A7B-Heretic-Radiance-IQ8R-IQ4R-MTP-DFlash2-R9700/tree/main/plugin
-- Licencia: https://huggingface.co/NeuralNotwerk/NemoChonk-Nano-95B-A7B-Heretic-Radiance-IQ8R-IQ4R-MTP-DFlash2-R9700/blob/main/LICENSE.md
+
+- Hugging Face del modelo: [NeuralNotwerk/NemoChonk-Nano-95B-A7B-Heretic-Radiance-IQ8R-IQ4R-MTP-DFlash2-R9700](https://huggingface.co/NeuralNotwerk/NemoChonk-Nano-95B-A7B-Heretic-Radiance-IQ8R-IQ4R-MTP-DFlash2-R9700)
+- Modelo base (Heretic): [synthetic0x/NemoChonk-Nano-95B-A7B-Heretic](https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic)
+- Modelo original (Mistral Preview): [mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
+- Drafter DFlash2: [tlwu/NemoChonk-Nano-95B-A7B-DFlash2](https://huggingface.co/tlwu/NemoChonk-Nano-95B-A7B-DFlash2)
+- Repositorio Radiance (upstream, Codeberg, no accesible en dic-2026): `codeberg.org/StillDeadcode/radiance`
+- Copia de Radiance en GitHub (no oficial): [NeuralNotwerk/StillDeadcode-Radiance](https://github.com/NeuralNotwerk/StillDeadcode-Radiance)

@@ -5,7 +5,7 @@
   "author": "MouseWurX",
   "url": "https://huggingface.co/MouseWurX/Wicked-Qwen4-35B-Alibaba-GGUF",
   "created_at": "2026-12-21T16:08:40.000Z",
-  "updated_at": "2026-12-26T15:46:24.000Z",
+  "updated_at": "2026-12-27T03:04:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,8 +45,8 @@
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 443340827650,
-  "storage_human": "443.3 GB",
+  "storage_bytes": 444857843906,
+  "storage_human": "444.9 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
@@ -58,8 +58,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "MouseWurX/Wicked-Qwen4-35B-A3B-GGUF",
+  "renamed_at": "2026-12-27T04:39:40.730Z",
   "benchmarks": [],
   "sources": []
 }

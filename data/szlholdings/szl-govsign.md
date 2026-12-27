@@ -2,89 +2,90 @@
 
 ## Resumen
 
-SZLHOLDINGS/szl-govsign es un repositorio alojado en Hugging Face bajo la organizacion SZLHOLDINGS que, pese a estar etiquetado con el pipeline text-generation y la libreria transformers, no contiene pesos de modelo ni codigo ejecutable. La propia model card, auditada el 21 de diciembre de 2026, indica explicitamente que el repositorio consta de 12 ficheros y 634.368 bytes dedicados unicamente a model card, licencia, avisos, recursos graficos y recibos de auditoria, y que nada en el puede cargarse como modelo ni ejecutarse como codigo.
+`SZLHOLDINGS/szl-govsign` es un repositorio de Hugging Face publicado por la organizacion SZLHOLDINGS (licencia Apache-2.0) que, segun su propia model card auditada el 21 de diciembre de 2026, no contiene pesos de modelo ni codigo ejecutable: el listado completo son 12 ficheros y 634 368 bytes de model card, licencia, avisos, assets y "receipts". La propia organizacion lo clasifica mediante la etiqueta `szl-kind:card-only` y advierte de que llamar a `from_pretrained` fallara porque faltan los ficheros de pesos.
 
-Segun la documentacion del autor, el nombre hace referencia a un kernel publicado en el repositorio de kernels de Hugging Face (kernels/SZLHOLDINGS/szl-govsign) y cuya fuente de verdad reside en el repositorio de GitHub szl-holdings/szl-govsign. El flujo `hf-kernel-publish` de ese repositorio construye el kernel, lo verifica mediante `get_kernel` y actualiza este puntero. Por tanto, este repositorio funciona como marcador de redireccion, no como artefacto de modelo.
+El nombre apunta a trabajo adicional que, segun la model card, vive en otro lugar: existe un puntero al repositorio de kernels `kernels/SZLHOLDINGS/szl-govsign` (cargable con la libreria `kernels` >= 0.16 mediante `get_kernel`) y un repositorio de codigo en GitHub, `szl-holdings/szl-govsign`, que actua como fuente de verdad. El propio aviso indica que los commits de este repositorio de modelo no son revisiones del kernel.
 
-Es relevante ahora como caso de estudio de higiene de repositorios en el ecosistema open source: la organizacion SZLHOLDINGS ha publicado una auditoria de sus 401 repositorios (SZLHOLDINGS/wave-logs, ruta mesh/2026-12-21/org-model-audit/) que documenta explicitamente la ausencia de pesos. Para un desarrollador o investigador que evalue modelos, la ficha sirve para descartar rapidamente este identificador como fuente de un modelo desplegable.
+Su relevancia actual no es tecnica sino de evaluacion: es un ejemplo claro de un artefacto que aparece indexado como `text-generation` con identificador de modelo pero que no es ejecutable, por lo que cualquier evaluacion de modelos debe comprobar el contenido del repositorio antes de citarlo como modelo desplegable. No se dispone de datos de arquitectura, parametros, contexto ni entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos ni codigo de modelo; segun la model card corresponde a un kernel alojado en kernels/SZLHOLDINGS/szl-govsign) |
+| Arquitectura | no disponible (repositorio de solo documentacion; sin pesos ni codigo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (el repositorio contiene 12 ficheros, 634.368 bytes, sin pesos: model card, licencia, avisos, recursos y recibos) |
+| Licencia | Apache-2.0 (la documentacion de la pagina; el artefacto de marca Orbit v2 se declara CC BY 4.0) |
+| Formato de pesos | no disponible (no hay pesos publicados; el repo contiene 12 ficheros y 634 368 bytes de documentacion, assets y receipts) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. La model card no describe ningun modelo de lenguaje: describe un repositorio de tipo "card-only" cuyo contenido son ficheros de documentacion, licencia, avisos y recibos de auditoria.
+No hay informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF/DPO. La model card indica explicitamente que el repositorio no contiene pesos de modelo ni fuente de kernel y que no puede cargarse como modelo ni ejecutarse como codigo.
 
-El unico elemento tecnico identificable es el mecanismo de carga previsto: la libreria `kernels` (version 0.16 o posterior) carga kernels exclusivamente desde el repositorio de kernels de Hugging Face mediante `get_kernel("SZLHOLDINGS/szl-govsign", version=1, trust_remote_code=True)`, con dependencias `kernels>=0.17.2`, `torch` y `cryptography`. Los commits de este repositorio de modelo no son revisiones de kernel y no deben tratarse como tales.
+El unico dato tecnico relevante es la ruta de consumo prevista por el autor: la libreria `kernels` (version 0.16 o superior; el ejemplo de la model card usa `kernels>=0.17.2`) carga el artefacto desde `kernels/SZLHOLDINGS/szl-govsign` con `get_kernel("SZLHOLDINGS/szl-govsign", version=1, trust_remote_code=True)`. Es decir, el objeto distribuido seria un kernel y no un modelo de generacion de texto, aunque el pipeline declarado en el repositorio sea `text-generation`.
 
 ## Capacidades
 
 - No hay capacidades de generacion de texto verificables: el repositorio no contiene pesos cargables.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documentan capacidades multilingues; el campo de idiomas no esta disponible.
-- No se documentan modos especiales (modo de razonamiento con etiquetas think, vision, audio, etc.).
-- La unica funcionalidad descrita es la carga de un kernel desde `kernels/SZLHOLDINGS/szl-govsign` mediante la libreria `kernels`, fuera de este repositorio.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues (el campo de idiomas figura como no disponible).
+- No se documenta ninguna capacidad especial (modo de razonamiento, vision, audio).
+- Lo unico verificable es la funcion de puntero: redirigir la carga hacia el repositorio de kernels y hacia el repositorio de GitHub del proyecto.
 
 ## Casos de uso
 
-- Evaluacion de modelos para un catalogo interno: este identificador debe descartarse en la fase de triaje, ya que la model card auditada confirma que no hay pesos desplegables; evita horas perdidas intentando cargarlo con transformers.
-- Auditoria de cadena de suministro de artefactos: sirve como ejemplo de repositorio "card-only" que apunta a otro artefacto, util para disenar comprobaciones automaticas que detecten repositorios sin ficheros de pesos.
-- Trazabilidad de kernels personalizados: si se necesita el kernel referenciado, el flujo correcto es instalar `kernels>=0.17.2` junto con `torch` y `cryptography` y resolver `get_kernel("SZLHOLDINGS/szl-govsign", version=1, trust_remote_code=True)`, verificando la version publicada.
-- Verificacion de procedencia en entornos regulados: la model card enlaza una auditoria formal de la organizacion (SZLHOLDINGS/wave-logs, ruta mesh/2026-12-21/org-model-audit/) con fecha de auditoria 2026-12-21, util como evidencia documental en revisiones de cumplimiento.
-- Reproduccion de builds de kernel: el repositorio de GitHub szl-holdings/szl-govsign contiene el flujo `hf-kernel-publish`, que permite reproducir la construccion y verificacion del kernel antes de publicarlo.
-- Docencia y formacion en publicacion de modelos: el caso ilustra la diferencia entre un repositorio de modelo y un repositorio de kernel, y el riesgo de confundir el campo `pipeline: text-generation` con la existencia real de un modelo.
+- Auditoria de catalogo de modelos: usar este repositorio como caso de prueba para validar que un pipeline de evaluacion de modelos detecta repositorios con etiqueta `card-only` antes de intentar cargarlos, evitando fallos de `from_pretrained` en pipelines de CI/CD.
+- Verificacion de procedencia en informes tecnicos: cuando un informe de evaluacion citase `SZLHOLDINGS/szl-govsign` como modelo ejecutable, este repositorio sirve como evidencia documental de que el artefacto real no esta aqui y debe rastrearse en `kernels/SZLHOLDINGS/szl-govsign` o en GitHub.
+- Formacion de equipos de MLOps: ejemplo real de repositorio con licencia permisiva y metadatos completos (tags, licencia, fechas de auditoria) pero sin artefacto desplegable, util para explicar la diferencia entre model card y modelo.
+- Comprobacion de dependencias de kernel: el fragmento de codigo de la model card permite reproducir el flujo `pip install "kernels>=0.17.2" torch cryptography` y `get_kernel(..., trust_remote_code=True)` para entender como se distribuyen kernels fuera del repo de modelo.
+- Trazabilidad de auditorias internas: el repositorio referencia la auditoria de organizacion de 401 repos publicada en `SZLHOLDINGS/wave-logs`, ruta `mesh/2026-12-21/org-model-audit/`, util como punto de entrada para revisar otros repositorios de la misma organizacion.
+- Gestion de incidencias con el autor: sirve como canal documentado para abrir una issue y consultar la disponibilidad del modelo, tal como indica la propia model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna metrica de MMLU, HumanEval, GSM8K ni de otra evaluacion, y el repositorio no contiene artefactos que permitan medirlas.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no existir pesos ni codigo ejecutable en el repositorio, no es posible medir rendimiento, latencia ni calidad de generacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; no existe un modelo cargable en este repositorio.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no aplica, al no haber pesos ni codigo ejecutable.
-- Opciones de despliegue: no aplica para este repositorio. La unica ruta documentada es la carga del kernel desde `kernels/SZLHOLDINGS/szl-govsign` con la libreria `kernels` (>=0.16, recomendada >=0.17.2), `torch` y `cryptography`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplicable; no hay pesos publicados que cargar.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no aplicable.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI no pueden desplegar este repositorio porque no contiene ficheros de pesos. La unica via documentada es la libreria `kernels` (>= 0.16, ejemplo con >= 0.17.2) apuntando a `kernels/SZLHOLDINGS/szl-govsign`, con `trust_remote_code=True` y dependencias `torch` y `cryptography`.
+- Latencia y throughput estimados: no disponibles.
+- Requisito de almacenamiento del repositorio: 0,0 GB en el indice de Hugging Face; 12 ficheros y 634 368 bytes segun la model card.
 
 ## Comparativa con modelos similares
 
-| Aspecto | SZLHOLDINGS/szl-govsign | Repositorios de modelo convencionales | Repositorios de kernel en kernels/ |
-|---|---|---|---|
-| Contenido | 12 ficheros, 634.368 bytes; sin pesos ni codigo | Pesos en safetensors/GGUF y codigo de inferencia | Codigo de kernel compilable y verificable |
-| Carga como modelo | No es posible | Si | No aplica; se carga como kernel |
-| Licencia | Apache-2.0 | Variable | Habitualmente compatible con el proyecto matriz |
-| Campo pipeline | text-generation (no refleja el contenido real) | Coherente con el artefacto | No aplica |
-| Disponibilidad | Solo como puntero documental | Directa | Via libreria `kernels` |
+No hay modelos comparables disponibles en la informacion proporcionada: al no existir arquitectura, parametros ni resultados declarados, no es posible establecer comparacion con alternativas de la misma categoria. Dentro de la misma organizacion existen repositorios hermanos que podrian contener artefactos reales, pero no se dispone de sus datos.
 
-No se dispone de modelos comparables concretos en la informacion proporcionada; la comparacion anterior es de categoria de repositorio, no de rendimiento.
+| Criterio | SZLHOLDINGS/szl-govsign | Alternativas |
+|---|---|---|
+| Tipo de artefacto | Repositorio de solo documentacion (card-only) | no disponible |
+| Parametros | no disponible | no disponible |
+| Contexto | no disponible | no disponible |
+| Licencia | Apache-2.0 | no disponible |
+| Despliegue directo | No (sin pesos) | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni codigo ejecutable; cualquier intento de cargarlo como modelo con transformers fallara.
-- El campo `pipeline: text-generation` y la etiqueta `library: transformers` son enganosos respecto al contenido real y deben contrastarse siempre con el listado de ficheros.
-- La model card indica que el nombre corresponde a un kernel alojado en otro repositorio; los commits de este repositorio no son revisiones de kernel y no deben usarse como referencia de version.
-- La carga del kernel referenciado requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene revisar el codigo y fijar la version antes de usarlo en produccion.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma porque no existe un modelo de lenguaje evaluable en este artefacto.
-- La licencia Apache-2.0 se aplica a la documentacion del repositorio; el recurso grafico Orbit v2 se distribuye bajo CC BY 4.0 segun la propia model card. Las condiciones del kernel referenciado deben verificarse en su repositorio.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo es de 0,0 GB, coherente con la ausencia de pesos.
-- Cualquier despliegue en produccion basado en este identificador debe bloquearse hasta confirmar el artefacto real en kernels/SZLHOLDINGS/szl-govsign o en el repositorio de GitHub.
+- El repositorio no contiene pesos de modelo: `from_pretrained` fallara, y la model card pide explicitamente no tratarlo como un problema de instalacion.
+- Cita expresa de la model card: "This repository is a card-only placeholder. It does NOT contain servable model weights. Do not cite it as a runnable model".
+- La carga de un kernel desde el repositorio de kernels exige `trust_remote_code=True`, lo que implica ejecutar codigo de terceros; conviene revisar el codigo fuente en GitHub antes de usarlo.
+- El pipeline declarado (`text-generation`), la libreria (`transformers`) y la etiqueta de licencia no garantizan que exista un modelo utilizable detras.
+- No hay datos sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni limitaciones de contexto porque no hay modelo evaluado.
+- Aunque la licencia declarada es Apache-2.0, el uso comercial de los elementos de marca (artwork Orbit v2) se declara bajo CC BY 4.0, por lo que conviene revisar por separado los terminos de assets y marca.
+- Los commits de este repositorio de modelo no equivalen a revisiones del kernel; la trazabilidad real esta en el repositorio de GitHub del proyecto.
+- El proyecto se encuentra en estado de documentacion y configuracion unicamente; la disponibilidad futura de artefactos no esta garantizada por la informacion disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-govsign
-- Repositorio de kernel referenciado: https://huggingface.co/kernels/SZLHOLDINGS/szl-govsign
-- Fuente de verdad en GitHub: https://github.com/szl-holdings/szl-govsign
+- Repositorio de kernels (destino de la carga): https://huggingface.co/kernels/SZLHOLDINGS/szl-govsign
+- Codigo fuente y fuente de verdad: https://github.com/szl-holdings/szl-govsign
 - Organizacion en GitHub: https://github.com/szl-holdings
-- Auditoria de la organizacion: SZLHOLDINGS/wave-logs, ruta mesh/2026-12-21/org-model-audit/ (referenciada en la model card; no se proporciona URL directa)
-- Recursos de marca: https://github.com/szl-holdings/szl-brand (commit 4309f6fce89179331b0b3ed8c99494e76c5be256; licencia CC BY 4.0 en kit/LICENSE)
+- Repositorio de marca y licencia de assets: https://github.com/szl-holdings/szl-brand/blob/4309f6fce89179331b0b3ed8c99494e76c5be256/kit/LICENSE
+- Auditoria de organizacion citada: SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-21/org-model-audit/`

@@ -2,94 +2,96 @@
 
 ## Resumen
 
-minicpm-mermaid-heretic-trial65-MLX-8bit es una cuantizacion en 8 bits para el framework MLX del modelo minicpm-mermaid-heretic-trial65, publicado por el usuario Lucasgitguy-co. Se trata de un modelo multimodal de la familia MiniCPM-V (la etiqueta de arquitectura del repo es `minicpmv4_7`), convertido al formato MLX mediante `mlx_vlm.convert` con la herramienta lvw-calibrate. El modelo base parece ser un ajuste fino orientado a la generacion de diagramas Mermaid, segun sugiere el nombre, aunque la model card no detalla el proceso de entrenamiento original.
+MiniCPM Mermaid Heretic Trial65 MLX 8-bit es una cuantización en 8 bits para Apple Silicon (formato MLX) de un modelo multimodal de tipo image-text-to-text derivado de la familia MiniCPM v4.7 y afinado por el usuario Lucasgitguy-co. Convierte el checkpoint base BF16 `minicpm-mermaid-heretic-trial65` a pesos MLX de 8 bits mediante `mlx_vlm.convert` y las herramientas de calibración `lvw-calibrate`, manteniendo el pipeline de generación de texto condicionada por imagen.
 
-El interes de esta ficha radica en que documenta una variante cuantizada de un modelo pequeno (1.554 millones de parametros en total, segun los pesos safetensors) pensada para ejecutarse en hardware Apple Silicon. La cuantizacion en 8 bits mantiene una divergencia KL muy baja respecto al modelo BF16 original (0,0014 de media), lo que la hace atractiva cuando se necesita fidelidad casi completa con un footprint reducido.
+El modelo resuelve la necesidad de ejecutar un modelo visión-lenguaje de la familia MiniCPM en equipos Apple con memoria unificada limitada, reduciendo el coste de inferencia respecto al checkpoint BF16 sin degradar perceptiblemente la distribución de salida: el autor reporta una divergencia KL media de 0,0014 frente al original y un 98,1 % de coincidencia en el token más probable. Con un repositorio de 2,8 GB, está pensado para prototipado local y despliegue en portátiles Mac, no para servidores GPU.
 
-No obstante, la informacion publicada es escasa: no hay datos de benchmarks estandar (MMLU, HumanEval, GSM8K), ni idiomas declarados, ni pipeline asignado. Esta ficha recoge lo que la model card y los metadatos permiten afirmar, y marca explicitamente como "no disponible" todo lo que no se ha publicado.
+Su relevancia es acotada pero concreta: demuestra una metodología reproducible de cuantización MLX verificada con métricas tipo llama-perplexity (KLD por trozos, percentil 99, coincidencia de top-1 y tokens por segundo) que permite comparar objetivamente cuantizaciones de 8 y 4 bits del mismo modelo base. La licencia Apache 2.0 facilita su reutilización.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MiniCPM-V 4.7 (tag `minicpmv4_7`); transformer multimodal, detalles no disponibles |
-| Parametros totales | 1.554.476.272 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | MiniCPM v4.7 (familia MiniCPM-V, multimodal imagen-texto); detalles internos no disponibles |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (MLX); el repo hermano GGUF ofrece Q4_K_M estatico y dinamico |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | 8 bits (MLX); el autor también publica variante MLX 4-bit y GGUF Q4_K_M plain/dynamic |
+| Idiomas soportados | inglés (según `language: en` y `language: en` en los tags) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), libreria `mlx` |
+| Formato de pesos | MLX safetensors (librería `mlx`), 8 bits |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia MiniCPM-V, segun el tag `minicpmv4_7` de los metadatos, lo que implica una arquitectura transformer multimodal con un codificador visual y un modelo de lenguaje. El nombre "mermaid" sugiere un ajuste fino orientado a la generacion de diagramas en sintaxis Mermaid, y "heretic" podria referirse a un proceso de ablacion de rechazos (uncensoring) habitual en la comunidad, aunque la model card no lo confirma. No se publican detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El checkpoint deriva de `minicpm-mermaid-heretic-trial65`, un modelo de la familia MiniCPM v4.7 con pipeline image-text-to-text. La model card del repositorio cuantizado no detalla la arquitectura interna (número de capas, heads, mecanismo de visión o atención), los datos de entrenamiento, el número de tokens vistos ni si hubo RLHF o DPO; esos datos corresponderían al modelo base y no aparecen aquí. El sufijo "heretic" y "mermaid" sugiere un afinado orientado a generación de diagramas Mermaid, pero no hay documentación técnica en la información disponible que lo confirme ni describa el proceso.
 
-La innovacion documentada es el proceso de cuantizacion: la conversion a 8 bits MLX se realizo con `mlx_vlm.convert` y la herramienta lvw-calibrate, que incluye un conjunto de calibracion y un conjunto de validacion (`calibration/heldout.txt`). El repo contiene ademas un directorio `training/` que, segun el autor, explica como se entreno el modelo y como reajustarlo, aunque su contenido no se detalla en la model card. La validacion de la cuantizacion se hizo midiendo divergencia KL sobre 32 fragmentos de 512 tokens (8.160 tokens puntuados), siguiendo el metodo de llama-perplexity para GGUF.
+La innovación técnica documentada es de proceso de cuantización, no de arquitectura. La conversión se realizó con `mlx_vlm.convert` de la librería MLX y con el conjunto de herramientas `lvw-calibrate`. El autor evalúa la cuantización frente al BF16 en PyTorch usando 32 trozos de 512 tokens del fichero `calibration/heldout.txt`, puntuando la segunda mitad de cada trozo (8.160 tokens), con el mismo protocolo que emplea llama-perplexity en GGUF. Los resultados se reportan en KLD medio, percentil 99, tasa de coincidencia del top-1 y tokens por segundo en un Apple M4 de 16 GB. No se midió la calidad de lectura de diagramas en imágenes, sólo la salida del modelo de lenguaje.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas factuales, segun el smoke test incluido ("The capital of France is").
-- Generacion de diagramas Mermaid, inferida del nombre del modelo base; no verificada en la model card.
-- Capacidades multimodales (procesamiento de imagenes) por su pertenencia a la familia MiniCPM-V; el autor advierte que la calidad de lectura de diagramas en imagenes no se midio en esta cuantizacion.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no confirmado en la informacion proporcionada.
+- Generación de texto condicionada por imagen (pipeline `image-text-to-text`).
+- Conversación multimodal multi-turno (tag `conversational`).
+- Generación de diagramas Mermaid, presumiblemente como objetivo del afinado, aunque no está verificado en la model card disponible.
+- Inferencia local en Apple Silicon mediante MLX (`mlx_vlm.generate`).
+- Soporte de tool calling, agentes, reasoning multietapa, matemáticas o visión de documento detallada: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas a inglés según la etiqueta `language: en`.
 
 ## Casos de uso
 
-- Generacion de diagramas Mermaid en documentacion tecnica: el modelo, presuntamente ajustado para esta tarea, permitiria convertir descripciones en lenguaje natural a diagramas de flujo, secuencia o clases directamente en Markdown, integrándose en pipelines de documentacion.
-- Asistencia local en Mac con Apple Silicon: al ser una cuantizacion MLX de 8 bits, puede ejecutarse en un M4 con 16 GB a unos 75,7 tok/s, lo que lo hace adecuado para prototipado offline en portatiles.
-- Prototipado de asistentes multimodales: su naturaleza MiniCPM-V permite experimentar con entrada de imagenes y texto en entornos de desarrollo sin GPU dedicada.
-- Evaluacion de tecnicas de cuantizacion: el repo incluye datos de KLD y scripts de calibracion, por lo que sirve como caso de estudio para comparar 8 bits frente a 4 bits en MLX.
-- Educacion e investigacion: al tener licencia Apache 2.0 y pesos abiertos, es util para experimentos academicos sobre ajuste fino y cuantizacion.
-- Generacion de codigo auxiliar en entornos de documentacion: podria emplearse para producir bloques Mermaid dentro de ficheros README o wikis, aunque no hay evidencia publicada de su rendimiento en codigo general.
-- Despliegue en entornos con restricciones de memoria: el repo ocupa 2,8 GB, lo que permite incluirlo en imagenes de contenedor o dispositivos con poca RAM.
+- **Generación de diagramas Mermaid desde texto**: usar el modelo para convertir descripciones en lenguaje natural en código Mermaid dentro de una herramienta de documentación técnica; el afinado del checkpoint base parece orientado a esta tarea, aunque la model card no lo valida con ejemplos.
+- **Edición local de documentación con imágenes**: el pipeline image-text-to-text permite pasar una captura de un diagrama y pedir una descripción textual o una posible traducción a Mermaid; encaja en flujos de trabajo en portátiles Mac sin GPU dedicada.
+- **Prototipado rápido de asistentes multimodales en Mac**: con 8 bits y 75,7 tok/s en un M4 de 16 GB, este repositorio sirve para validar prompts y flujos conversacionales antes de pasar a producción con el modelo BF16 o a un cuantizado GGUF en servidor.
+- **Evaluación comparativa de cuantizaciones**: investigadores que necesiten reproducir la metodología KLD/top-1 de `lvw-calibrate` pueden usar este repo como referencia frente a la variante MLX 4-bit (KLD 0,0818, top-1 87,2 %) y a los GGUF Q4_K_M (KLD 0,0714 plain, 0,0339 dynamic).
+- **Pipelines de CI para comprobar cuantizaciones**: integrar `lm_kld.py` en un job que compare KLD y tasa de coincidencia del top-1 cada vez que se regenere una cuantización, bloqueando despliegues si la KLD supera un umbral (por ejemplo 0,01).
+- **Asistente conversacional bilingüe de bajo coste**: aunque el modelo está etiquetado sólo en inglés, puede usarse como base para experimentos de ajuste fino multilingüe en Mac, tal como apunta la carpeta `training/` del repo.
 
 ## Benchmarks y rendimiento
 
-La unica tabla publicada mide divergencia KL respecto al modelo BF16 y velocidad de generacion en un Apple M4 con 16 GB:
+Datos del autor evaluando la cuantización frente al checkpoint BF16 `minicpm-mermaid-heretic-trial65` (commit `4a6f0b4`, PyTorch) sobre `calibration/heldout.txt`, 32 trozos de 512 tokens, 8.160 tokens puntuados, greedy, Apple M4 de 16 GB (MLX en GPU, OpenVINO en CPU).
 
-| Variante | KLD media | Percentil 99 | Mismo token top | tok/s |
+| Variante | KLD medio | Percentil 99 KLD | Coincidencia top-1 | tok/s |
 |---|---:|---:|---:|---:|
-| MLX 8 bits (este repo) | 0,0014 | 0,009 | 98,1% | 75,7 |
-| MLX 4 bits | 0,0818 | 0,637 | 87,2% | 86,2 |
+| MLX 8-bit (este repo) | 0,0014 | 0,009 | 98,1 % | 75,7 |
+| MLX 4-bit | 0,0818 | 0,637 | 87,2 % | 86,2 |
+| GGUF Q4_K_M plain (llama.cpp) | 0,0714 | no disponible | no disponible | no disponible |
+| GGUF Q4_K_M dynamic (llama.cpp) | 0,0339 | no disponible | no disponible | no disponible |
 
-Como referencia, el autor cita la tabla GGUF medida con llama.cpp sobre el mismo texto: Q4_K_M estatico 0,0714 y dinamico 0,0339. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La evaluación de la parte visión no se realizó.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repo pesa 2,8 GB; en 8 bits MLX el modelo cabe holgadamente en 16 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4); el benchmark se realizo en un M4 con 16 GB.
-- Cabe en GPU consumer: si, en cualquier Mac con memoria unificada suficiente; no se documenta soporte CUDA.
-- Opciones de despliegue: `mlx_vlm` (libreria oficial), con el comando `mlx_vlm.generate`; tambien podria usarse desde scripts Python con MLX. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en esta variante MLX (existe una variante GGUF separada).
-- Latencia y throughput: 75,7 tok/s en generacion greedy de 128 tokens sobre M4 de 16 GB; la variante 4 bits alcanza 86,2 tok/s.
+- VRAM (memoria unificada en Apple Silicon): el repositorio ocupa 2,8 GB en disco; la inferencia cabe en un equipo de 16 GB de memoria unificada (el autor la midió en un Apple M4 de 16 GB). No se dispone de medidas de pico de memoria.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4 en cualquier configuración con al menos 16 GB de memoria unificada para este 8-bit); no aplica a NVIDIA porque el formato MLX requiere GPU de Apple.
+- ¿Cabe en GPU de consumo? Sí, en Apple Silicon; en GPUs NVIDIA habría que recurrir a los GGUF del autor (Q4_K_M plain/dynamic).
+- Opciones de despliegue: MLX (`mlx_vlm.generate`), y mediante los GGUF asociados del mismo autor, llama.cpp u otras herramientas compatibles con GGUF. vLLM, TGI y Ollama no se mencionan en la información proporcionada.
+- Rendimiento estimado: 75,7 tok/s en MLX 8-bit y 86,2 tok/s en MLX 4-bit, medido con 128 tokens nuevos en greedy sobre Apple M4 de 16 GB. Latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| minicpm-mermaid-heretic-trial65-MLX-8bit | 1.554 M | no disponible | MLX safetensors | Apache 2.0 | KLD 0,0014; 75,7 tok/s en M4 |
-| minicpm-mermaid-heretic-trial65-MLX-4bit | 1.554 M (aprox.) | no disponible | MLX safetensors | Apache 2.0 | KLD 0,0818; 86,2 tok/s en M4 |
-| minicpm-mermaid-heretic-trial65-GGUF (Q4_K_M) | 1.554 M (aprox.) | no disponible | GGUF | Apache 2.0 | KLD 0,0714 estatico; 0,0339 dinamico |
+No hay datos suficientes en la información proporcionada para comparar con modelos externos de la misma categoría (otros VLM ligeros como MiniCPM-V, Qwen2-VL, InternVL o LLaVA): no se dispone de sus cifras KLD ni de sus tiempos en el mismo hardware. La comparativa directa disponible es entre cuantizaciones del mismo modelo base, mostrada en la tabla de benchmarks anterior.
 
-No se dispone de comparativas con modelos de otros autores en la informacion proporcionada.
+| Variante | Formato | KLD medio | Top-1 | tok/s (M4 16 GB) | Tamaño repo |
+|---|---|---:|---:|---:|---:|
+| Este repo (MLX 8-bit) | MLX | 0,0014 | 98,1 % | 75,7 | 2,8 GB |
+| MLX 4-bit | MLX | 0,0818 | 87,2 % | 86,2 | no disponible |
+| GGUF Q4_K_M plain | GGUF | 0,0714 | no disponible | no disponible | no disponible |
+| GGUF Q4_K_M dynamic | GGUF | 0,0339 | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad; el sufijo "heretic" podria implicar una reduccion de rechazos, lo que incrementa el riesgo de contenido inapropiado si se confirma.
-- Riesgo de alucinacion no cuantificado; el smoke test muestra una respuesta correcta a una pregunta trivial, sin mas evidencia.
-- La calidad multimodal (lectura de diagramas en imagenes) no se ha medido en esta cuantizacion; solo se valido el paso por el modelo de lenguaje.
-- No se declaran idiomas soportados; no hay garantia de buen rendimiento en castellano.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento no estan documentados, por lo que conviene revisar la procedencia antes de un despliegue en produccion.
-- El repo tiene muy pocas descargas (35) y ningun like, lo que sugiere escasa validacion por parte de la comunidad.
-- El modelo esta pensado para MLX; no es directamente portable a CUDA sin reconversion.
+- Modelo de prueba con pocas señales de uso: 82 descargas y 0 likes en el momento de la consulta; el autor lo etiqueta explícitamente como "trial".
+- Sólo se etiqueta como inglés; no hay datos de calidad en otros idiomas, incluido el castellano.
+- La evaluación KLD cubre únicamente la rama de texto (`mlx-vlm`); la calidad de lectura de imágenes y diagramas no se ha medido, por lo que puede degradarse más de lo que sugiere la KLD.
+- Todas las métricas se midieron sobre el mismo `heldout.txt` usado para calibración, lo que reduce la independencia de la evaluación.
+- Riesgo de alucinación típico de modelos generativos de este tamaño; sin benchmarks de precisión factual no se puede acotar.
+- Licencia Apache 2.0 permite uso comercial y modificación con atribución; aun así, al ser un derivado de MiniCPM conviene revisar los términos del modelo original y de los datos de entrenamiento del checkpoint base antes de su uso en producción.
+- Formato MLX implica dependencia de hardware Apple; en otros entornos hay que usar los GGUF del autor.
+- No hay información sobre longitud de contexto efectiva, sesgos o comportamiento en modo thinking (etiquetas think) en el material disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65-MLX-8bit
-- Modelo base: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65
-- Variante GGUF: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65-GGUF
-- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
-- Script de benchmark KLD: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65-MLX-8bit
+- Modelo base BF16: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65
+- GGUF del mismo modelo: https://huggingface.co/Lucasgitguy-co/minicpm-mermaid-heretic-trial65-GGUF
+- Herramienta de cuantización/calibración: https://github.com/Gitguy268/lvw-calibrate
+- Scripts de benchmark (lm_kld.py): https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep

@@ -1,0 +1,108 @@
+{
+  "schema": 2,
+  "id": "sk4l/GovorBG-TTS-ZONOS3-Mini",
+  "slug": "sk4l-govorbg-tts-zonos3-mini",
+  "author": "sk4l",
+  "url": "https://huggingface.co/sk4l/GovorBG-TTS-ZONOS3-Mini",
+  "created_at": "2026-12-26T22:32:00.000Z",
+  "updated_at": "2026-12-26T22:32:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "transformers",
+  "languages": [
+    "bg",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "zonos3_mini",
+    "feature-extraction",
+    "bulgarian",
+    "bulgarian-tts",
+    "tts",
+    "text-to-speech",
+    "expressive-tts",
+    "emotional-tts",
+    "voice-cloning",
+    "zero-shot-tts",
+    "code-switching",
+    "bilingual",
+    "zonos3",
+    "zonos3-mini",
+    "44.1khz",
+    "speech-synthesis",
+    "moe",
+    "govor-bg",
+    "balkan-nlp",
+    "apache-2.0",
+    "custom_code",
+    "bg",
+    "en",
+    "base_model:Zyphra/ZONOS3-Mini-hf",
+    "base_model:finetune:Zyphra/ZONOS3-Mini-hf",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1041465640,
+  "parameters_human": "1.04B",
+  "storage_bytes": 4167755382,
+  "storage_human": "4.2 GB",
+  "context_length": null,
+  "base_model": "Zyphra/ZONOS3-Mini-hf",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text-to-Speech (Bulgarian + English Code-Switching)",
+      "dataset": "GovorBG TTS Eval v1 (50 Prompts, Unseen Speakers, Dry 44.1 kHz Refs)",
+      "metric": "BG Round-Trip WER (Digit-Normalized, GovorBG v3 STT)",
+      "value": 5.32
+    },
+    {
+      "task": "Text-to-Speech (Bulgarian + English Code-Switching)",
+      "dataset": "GovorBG TTS Eval v1 (50 Prompts, Unseen Speakers, Dry 44.1 kHz Refs)",
+      "metric": "Emotion Prompts WER",
+      "value": 3.81
+    },
+    {
+      "task": "Text-to-Speech (Bulgarian + English Code-Switching)",
+      "dataset": "GovorBG TTS Eval v1 (50 Prompts, Unseen Speakers, Dry 44.1 kHz Refs)",
+      "metric": "BG+EN Code-Switching WER",
+      "value": 5.07
+    },
+    {
+      "task": "Text-to-Speech (Bulgarian + English Code-Switching)",
+      "dataset": "GovorBG TTS Eval v1 (50 Prompts, Unseen Speakers, Dry 44.1 kHz Refs)",
+      "metric": "English Regression WER",
+      "value": 4.05
+    },
+    {
+      "task": "Text-to-Speech (Bulgarian + English Code-Switching)",
+      "dataset": "GovorBG TTS Eval v1 (50 Prompts, Unseen Speakers, Dry 44.1 kHz Refs)",
+      "metric": "Held-Out Expressive Acoustic Loss (nats/frame)",
+      "value": 6.261
+    },
+    {
+      "task": "Text-to-Speech (Bulgarian + English Code-Switching)",
+      "dataset": "GovorBG TTS Eval v1 (50 Prompts, Unseen Speakers, Dry 44.1 kHz Refs)",
+      "metric": "Suspected Premature Cutoffs",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

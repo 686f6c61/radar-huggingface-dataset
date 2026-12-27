@@ -2,83 +2,91 @@
 
 ## Resumen
 
-Alea Dory 1.16B es una vista previa de investigación de un modelo de lenguaje recurrente publicado por alea-institute en el Hub de Hugging Face. Con 1.158.184.960 parámetros almacenados y un tamaño de repositorio de 4,6 GB, el modelo se distribuye en formato safetensors para la librería `transformers` y la tarea de generación de texto de tipo conversacional.
+ALEA Dory 1.16B es un modelo de lenguaje recurrente en fase de *research preview*, desarrollado por Alea Institute y publicado en Hugging Face con el identificador `alea-institute/alea-dory-1b-phase0-one-loop-replay`. Utiliza el tokenizador SW64K y una arquitectura que ejecuta una única pasada por los bloques intermedios compartidos en cada *forward pass*, lo que lo aparta de un transformer denso convencional. El checkpoint corresponde al paso 17.202, tras procesar 8.999.999.934 posiciones de entrada.
 
-La característica diferencial es su arquitectura Dory, recurrente, en la que cada pasada hacia delante atraviesa una sola vez los bloques intermedios compartidos, a diferencia de la ejecución de dos bucles del run original. Según la model card, se inicializó desde el paso 21.000 del run Dory de dos bucles y se reentrenó sobre el currículo de apertura de 9.000 millones de posiciones de ese mismo run, con una mezcla de material fundacional, texto natural y ejemplos de tarea.
+El modelo se inicializó a partir del paso 21.000 de la ejecución original de dos bucles (*two-loop Dory*) y se reentrenó sobre el currículo inicial de 9B posiciones de esa misma ejecución. La mezcla de datos incluye material fundacional, texto natural y ejemplos de tareas, con enmascarado de respuestas (*response masking*) en los casos especificados. Con 1.158.184.960 parámetros según los metadatos del Hub y un repositorio de 88,0 GB, su relevancia radica en ser una ventana pública al entrenamiento recurrente de Dory y en servir como referencia reproducible para investigar arquitecturas no estándar.
 
-El checkpoint corresponde al paso 000000, es decir, a 0 posiciones de entrada, y se entrenó con el tokenizador SW64K. Su interés actual es acotado: es un artefacto de investigación con 0 descargas y 0 likes, sin licencia declarada ni idiomas especificados, por lo que sirve para estudiar la variante recurrente de un solo bucle, no como modelo listo para producción.
+La información pública disponible es escasa: no se declaran licencia, idiomas ni resultados de benchmarks, y los resultados de búsqueda web no contienen fuentes relacionadas con el modelo (los enlaces devueltos corresponden a entidades homónimas sin relación). Esta ficha refleja únicamente los datos verificables de la model card y los metadatos del Hub.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer recurrente (Dory), con un paso por los bloques intermedios compartidos en cada forward pass |
-| Parámetros totales | 1.158.184.960 |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponibles (solo se distribuyen pesos en safetensors) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Arquitectura | Recurrente tipo Dory (una pasada por los bloques intermedios compartidos por forward pass) |
+| Parametros totales | 1.158.184.960 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Dory, de tipo recurrente: en lugar de apilar capas únicas con pesos independientes, comparte los bloques intermedios y los recorre repetidamente. En esta variante de un solo bucle, cada pasada hacia delante atraviesa esos bloques compartidos una única vez, lo que reduce el coste computacional por token frente al esquema de dos bucles del que deriva. Se tokeniza con el vocabulario SW64K.
+El modelo emplea una arquitectura recurrente denominada Dory, en la que los bloques intermedios se comparten y se ejecuta un único bucle por *forward pass* en esta variante *one-loop*. El checkpoint derivado se inicializó desde el paso 21.000 de la ejecución original de dos bucles y se reentrenó sobre el currículo de apertura de 9B posiciones de esa ejecución, alcanzando el paso 17.202 con 8.999.999.934 posiciones de entrada procesadas.
 
-El entrenamiento es un reentrenamiento parcial: el checkpoint parte del paso 21.000 del run Dory original de dos bucles y se somete de nuevo al currículo de apertura de ese run, compuesto por 9.000 millones de posiciones (9B positions). La mezcla de datos incluye material fundacional, texto natural y ejemplos de tarea, con enmascaramiento de respuestas (response masking) en los casos especificados. El manifiesto de datos y los ajustes de entrenamiento se publican en el archivo `training_progress.json` del repositorio. No se documenta en la información disponible el uso de RLHF, DPO ni otras etapas de alineamiento.
+La mezcla de entrenamiento combina material fundacional, texto natural y ejemplos de tareas, aplicando *response masking* donde se especifica. No se documentan en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni el uso de RLHF o DPO. El tokenizador es SW64K. La carga debe realizarse con el soporte estándar de Transformers para Dory y con `trust_remote_code=False`, y el manifiesto de datos y los ajustes de entrenamiento se encuentran en el archivo `training_progress.json` del repositorio.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en modo conversacional (`pipeline_tag: text-generation`, etiqueta `conversational`).
-- Aprendizaje y ejecución en tareas de formato instruccional: la mezcla de entrenamiento incluye ejemplos de tarea con enmascaramiento de respuestas.
-- Compatibilidad con endpoints estándar del Hub (etiqueta `endpoints_compatible`).
-- Ejecución con `trust_remote_code=False`, conforme a la model card.
-- No se documentan capacidades de visión, audio, tool calling, agentes, matemáticas avanzadas ni modo de razonamiento explícito.
+- Generación de texto en modo conversacional (`pipeline_tag: text-generation`, etiqueta `conversational`).
+- Entrenamiento con ejemplos de tareas y enmascarado de respuestas, orientado a seguir instrucciones en formato de conversación.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Capacidades multilingües: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre arquitecturas recurrentes: la variante de un solo bucle permite medir el efecto de reducir pasadas por los bloques compartidos frente al run original de dos bucles, comparando ambos checkpoints con el mismo currículo de 9B posiciones.
-- Reproducción de experimentos de currículo de apertura: con `training_progress.json` disponible, es posible replicar la mezcla de datos, el enmascaramiento de respuestas y los ajustes de entrenamiento sobre un modelo de ~1,16B parámetros.
-- Estudio de tokenizadores de vocabulario SW64K: el modelo sirve de banco de pruebas para analizar el impacto de este vocabulario en la eficiencia y la calidad de la generación en modelos pequeños.
-- Experimentos de ajuste fino de bajo coste en una sola GPU consumer: con ~1,16B parámetros en safetensors, cabe en tarjetas de 16-24 GB con técnicas de memoria eficiente (LoRA, QLoRA, carga en 8 bits), lo que facilita prototipar variantes locales.
-- Evaluación comparativa de checkpoints intermedios: al tratarse del paso 000000 (0 posiciones de entrada), sirve como línea base para medir la evolución del entrenamiento en pasos posteriores del mismo run.
-- Docencia y demostraciones de modelos recurrentes compartidos: la carga con `transformers` sin código remoto (`trust_remote_code=False`) simplifica su uso en entornos de aula o laboratorio con controles de seguridad en la ejecución.
+- Investigación en arquitecturas recurrentes: el checkpoint permite reproducir y analizar el comportamiento de una variante *one-loop* de Dory frente a la ejecución original de dos bucles, comparando curvas de entrenamiento a partir de `training_progress.json`.
+- Experimentos de *scaling* y currículos de entrenamiento: al haberse reentrenado sobre un currículo de apertura de 9B posiciones, sirve como punto de partida controlado para estudiar el efecto de la inicialización desde el paso 21.000.
+- Evaluación de tokenizadores: el uso del tokenizador SW64K lo convierte en una referencia para medir eficiencia de tokenización y su impacto en tareas de generación.
+- Prototipado de asistentes conversacionales en entornos de laboratorio: su formato conversacional y su tamaño de 1,16B permiten desplegar demos internas con requisitos de hardware moderados.
+- Generación de texto con enmascarado de respuestas: útil en pipelines de ajuste supervisado donde se necesita un modelo base ya expuesto a ejemplos de tareas con máscara.
+- Análisis de eficiencia computacional: al ejecutar una sola pasada por los bloques compartidos, es un candidato para medir latencia y consumo de memoria frente a transformers densos de tamaño comparable.
+- Reproducibilidad académica: el repositorio incluye manifiesto de datos, lo que facilita auditorías de entrenamiento en publicaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en mitad de precisión (FP16/BF16): en torno a 2,3 GB solo de pesos, más la caché KV de los bloques recurrentes; el consumo real depende de la longitud de contexto, que no está documentada.
-- VRAM en cuantización de 8 bits: aproximadamente 1,2-1,5 GB de pesos; en 4 bits, en torno a 0,7-0,9 GB de pesos, aunque no se publican checkpoints cuantizados.
-- Cabe en GPU consumer: cualquier tarjeta con 8 GB o más (RTX 3060 8 GB, RTX 4060 Ti, RTX 3080, RTX 4070, RTX 4090) debería poder cargarlo en FP16 con contexto moderado.
-- GPU de centro de datos: A100, H100 y L40S sobran para este tamaño; resultan útiles para entrenamiento o para lotes grandes.
-- Opciones de despliegue: la vía documentada es `transformers` (la model card indica soporte estándar de Dory y `trust_remote_code=False`). No se ha confirmado soporte en vLLM, llama.cpp, Ollama ni TGI, y al no haber pesos GGUF publicados no se puede indicar conversión directa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (FP16/BF16): aproximadamente 2,3 GB solo para pesos, más memoria de activaciones y caché KV; el valor exacto depende de la longitud de contexto, que no está documentada.
+- En cuantización de 8 bits: del orden de 1,2 GB de pesos; en 4 bits: en torno a 0,6 GB, sin contar activaciones.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 con contextos cortos; GPU de datacenter (A100, H100) solo necesarias si se amplía el contexto o el *batch*.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares, siempre que el contexto no sea muy largo.
+- Opciones de despliegue: Transformers con soporte Dory (`trust_remote_code=False`); vLLM, llama.cpp, Ollama y TGI no están confirmados para esta arquitectura en la información disponible.
+- Latencia y throughput: no disponible. El repositorio ocupa 88,0 GB, lo que sugiere la presencia de múltiples artefactos además de los pesos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Alea Dory 1.16B (phase0 one-loop replay) | 1.158.184.960 | No disponible | Recurrente Dory, un bucle | No disponible | Hub de Hugging Face, 0 descargas |
-| Run original Dory de dos bucles (paso 21.000) | No disponible | No disponible | Recurrente Dory, dos bucles | No disponible | Referenciado en la model card; checkpoint no localizado en la información disponible |
-| Alternativas de ~1B tipo transformer no recurrente | No disponible en la información proporcionada | No disponible | Transformer estándar | No disponible | No disponible |
+No se dispone de datos de rendimiento ni de especificaciones de contexto que permitan una comparación cuantitativa fiable. Como referencia estructural, se contrasta únicamente con modelos de tamaño similar:
 
-No se dispone de datos comparativos de rendimiento entre el modelo y alternativas; la comparación se limita a la arquitectura y a la disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ALEA Dory 1.16B (one-loop replay) | 1.158.184.960 | no disponible | no disponible | Hugging Face, 398 descargas |
+| Llama 3.2 1B | 1.240.000.000 (aprox.) | 128K | Llama 3.2 Community License | Hugging Face |
+| Qwen2.5 1.5B | 1.540.000.000 (aprox.) | 32K | Apache 2.0 (variantes) | Hugging Face |
+| SmolLM2 1.7B | 1.710.000.000 (aprox.) | 8K | Apache 2.0 | Hugging Face |
+
+La comparación de rendimiento no está disponible porque el modelo no publica benchmarks; los datos de los modelos alternativos se incluyen solo como referencia de categoría y deben verificarse en sus respectivas fichas.
 
 ## Limitaciones y advertencias
 
-- Es una vista previa de investigación en el paso 000000, es decir, con 0 posiciones de entrada procesadas: no hay evidencia publicada de calidad de generación.
-- No se declara licencia, por lo que no puede asumirse permiso de uso comercial; cualquier uso en producción requiere contactar con el autor.
-- No se especifican idiomas soportados; no puede garantizarse el comportamiento en castellano ni en otros idiomas.
-- No se documenta la longitud de contexto, lo que impide planificar escenarios de contexto largo.
-- Riesgo de alucinación y sesgos desconocidos: no hay evaluación ni filtros de seguridad documentados.
-- Con 0 descargas y 0 likes, el modelo no ha sido validado por la comunidad; el soporte de la arquitectura Dory en versiones concretas de `transformers` puede requerir comprobar la versión mínima.
-- El checkpoint depende de un run previo (paso 21.000 del Dory de dos bucles) cuyos pesos y configuración no se detallan en la información disponible, lo que complica la reproducción completa.
+- Es una *research preview*: no hay garantía de estabilidad, soporte ni mantenimiento.
+- Licencia no disponible: no puede asumirse uso comercial; debe consultarse al autor antes de cualquier despliegue productivo.
+- Idiomas no declarados: se desconoce el soporte multilingüe real.
+- Longitud de contexto no documentada: no se puede planificar el uso en conversaciones largas sin medirla empíricamente.
+- Riesgo de alucinación: al no haber benchmarks públicos ni evaluación de seguridad, el comportamiento en dominios sensibles es desconocido.
+- Sesgos: no hay información sobre la composición del dataset ni evaluaciones de sesgo.
+- Dependencia de soporte específico de Transformers para Dory: herramientas de inferencia habituales (vLLM, llama.cpp, Ollama) pueden no ser compatibles.
+- El tamaño del repositorio (88,0 GB) implica costes de descarga y almacenamiento muy superiores a los de los pesos del modelo.
+- Los resultados de búsqueda web no aportan información sobre el modelo; los enlaces encontrados corresponden a entidades homónimas sin relación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alea-institute/alea-dory-1b-phase0-one-loop-replay
-- Archivo de manifiesto de datos y ajustes de entrenamiento: `training_progress.json` dentro del repositorio del modelo
-- No se han localizado otros enlaces relevantes (papers, blogs, repositorios o demos) en la búsqueda web; los resultados devueltos corresponden a entidades homónimas sin relación con el modelo.
+- Archivo de manifiesto de entrenamiento: `training_progress.json` dentro del repositorio de Hugging Face
+- Paper, blog, repositorio de código y demos: no disponibles en la información proporcionada

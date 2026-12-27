@@ -46,5 +46,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Rolling Shutter: MEV Protection Built Into Layer 2",
+      "url": "https://blog.shutter.network/announcing-rolling-shutter/",
+      "snippet": "Apr 4, 2022 · We’re announcing Rolling Shutter to bring MEV protection to rollups on Ethereum. It builds upon our previous efforts of …Read more"
+    }
+  ]
 }

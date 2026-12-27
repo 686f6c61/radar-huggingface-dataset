@@ -27,9 +27,9 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 391,
+  "likes": 422,
   "downloads_30d": 4769,
-  "trending_score": 348,
+  "trending_score": 355,
   "parameters": 220257630765,
   "parameters_human": "220.26B",
   "storage_bytes": 440536118384,
@@ -57,7 +57,7 @@
     {
       "title": "Tencent — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Tencent",
-      "snippet": "La Tencent Tower, qui abrite le siège de Tencent. Tencent Holdings Limited est une entreprise chinoise créée en 1998, spécialisée …Read more"
+      "snippet": "Tencent ... La Tencent Tower, qui abrite le siège de Tencent. Tencent Holdings Limited est une entreprise chinoise créée en 1998, …Read more"
     },
     {
       "title": "Tencent - Wikipedia",
@@ -65,14 +65,14 @@
       "snippet": "Tencent (Chinese: 腾讯; pinyin: Téngxùn) is a Chinese multinational technology conglomerate and holding company headquartered …Read more"
     },
     {
-      "title": "Tencent Games",
-      "url": "https://www.tencent.com/products/tencent-games/",
-      "snippet": "Tencent Games was launched in 2003, and has since grown into the leading global platform for game developer, publishing and …Read more"
+      "title": "Tencent - Tencent 腾讯",
+      "url": "https://www.tencent.com/en-us/about.html.html",
+      "snippet": "About Us Tencent is a world-leading internet and technology company that develops innovative products and services to improve the …Read more"
     },
     {
-      "title": "Tencent Cloud",
-      "url": "https://www.tencentcloud.com/",
-      "snippet": "Backed by Tencent Cloud, we have achieved a remarkable business performance, and secured a leading position in the online …Read more"
+      "title": "Tencent Exmail",
+      "url": "https://en.exmail.qq.com/",
+      "snippet": "Tencent Exmail box, the only enterprise mailbox that can send and receive emails in WeChat. Purchase a paid version of corporate …Read more"
     }
   ]
 }

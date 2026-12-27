@@ -2,101 +2,100 @@
 
 ## Resumen
 
-LFM2.5-Encoder-230M es un encoder bidireccional multilingue de 230 millones de parametros desarrollado por LiquidAI sobre la columna vertebral hibrida LFM2 (convoluciones cortas con compuerta y atencion de consultas agrupadas). Este repositorio concreto es la conversion a LiteRT (`.tflite`) realizada por la comunidad `litert-community`, pensada para inferencia totalmente offline en CPU de dispositivos moviles y de escritorio.
+LFM2.5-Encoder-230M es un encoder bidireccional multilingue de 230 millones de parametros desarrollado por LiquidAI sobre la columna vertebral hibrida LFM2, y esta ficha describe la conversion a LiteRT (`.tflite`) publicada por la comunidad `litert-community` para inferencia en dispositivo. El modelo original esta pensado para generar representaciones vectoriales (embeddings), recuperacion de informacion, cabezas de clasificacion y prediccion de tokens enmascarados, con un vocabulario de 65.536 tokens y una dimension de estado oculto de 1024.
 
-El modelo resuelve tareas de representacion de texto: generacion de embeddings para recuperacion y similitud semantica, cabezas de clasificacion y prediccion de tokens enmascarados (fill-mask). Su interes actual radica en que ofrece un encoder bidireccional de 15 idiomas con pesos cuantizados en int8 de 246 MB que se ejecuta en un iPhone 17 Pro en torno a 27 ms para `encode_128` y 93 ms para `encode_512`, sin GPU ni conexion de red.
+La version distribuida aqui es un artefacto cuantizado orientado a movil y escritorio: incluye un archivo int8 de rango dinamico (246 MB) y uno fp16 (463 MB), ambos con firmas de formas estaticas batch-1 y longitud fija de 64, 128, 256 y 512 tokens. Su relevancia actual radica en que permite ejecutar un encoder multilingue de 15 idiomas completamente offline sobre CPU, sin GPU ni conexion, con latencias de decenas de milisegundos en un iPhone 17 Pro o un Apple M4 Max.
 
-Esta variante de 230M es el hermano ligero del modelo de 350M, orientado a presupuestos de latencia y memoria mas ajustados. La dimension oculta de los estados de salida es 1024 y el vocabulario del cabezal MLM es de 65536 tokens.
+Es el hermano ligero del LFM2.5-Encoder-350M, enfocado en presupuestos de memoria y latencia mas ajustados. El pipeline declarado es `feature-extraction` y el repo ocupa 2,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder bidireccional sobre backbone hibrido LFM2 (convoluciones cortas con compuerta + atencion de consultas agrupadas) |
-| Parametros totales | 230M (segun el nombre del modelo; no se detalla el desglose) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | No es autoregresivo; las firmas exportadas cubren secuencias estaticas de 64, 128, 256 y 512 tokens |
-| Tipos de cuantizacion | int8 dynamic-range (`wi8fc`: lineales y embedding en int8, convoluciones en float) y fp16 (pesos fp16, computo float) |
-| Idiomas soportados | 15: en, de, es, fr, it, nl, pl, pt, ar, hi, ja, ru, tr, vi, zh |
-| Licencia | lfm1.0 (etiquetada como `other` en la model card) |
-| Formato de pesos | LiteRT `.tflite` (int8 dynamic-range de 246 MB y fp16 de 463 MB); tokenizer en `tokenizer.json` |
+| Arquitectura | Encoder bidireccional sobre backbone hibrido LFM2 (convoluciones cortas con compuerta + atencion grouped-query) |
+| Parametros totales | 230M (aproximadamente, segun el nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (firmas estaticas `encode_64`, `encode_128`, `encode_256`, `encode_512`; `mlm_128` limitada a 128) |
+| Tipos de cuantizacion | int8 de rango dinamico (`wi8fc`: lineales y embedding en int8, convoluciones en float; 246 MB) y fp16 (463 MB) |
+| Idiomas soportados | en, de, es, fr, it, nl, pl, pt, ar, hi, ja, ru, tr, vi, zh (15 idiomas) |
+| Licencia | other (`lfm1.0`) |
+| Formato de pesos | `.tflite` (LiteRT); tokenizador en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder bidireccional construido sobre el backbone hibrido LFM2, que combina convoluciones cortas con compuerta y atencion de consultas agrupadas (grouped-query attention). Al ser bidireccional, atiende tanto al contexto izquierdo como al derecho, lo que lo hace adecuado para representaciones de frase y para prediccion de tokens enmascarados.
+El modelo emplea una arquitectura hibrida LFM2 combinada con un encoder bidireccional. Incluye convoluciones cortas con compuerta y atencion grouped-query, lo que reduce coste computacional y memoria frente a un transformer puro de igual tamano. La dimension de estado oculto es 1024 y el vocabulario de 65.536 tokens, con logits de `mlm_128` de forma `[1, 128, 65536]`.
 
-La exportacion a LiteRT impone formas estaticas de batch 1 y relleno por la derecha: `input_ids` int32 `[1, S]` y `attention_mask` int32 `[1, S]`, con 1 para token real y 0 para relleno. Las posiciones de relleno se enmascaran por completo dentro del grafo, tanto en la ruta convolucional como en la de atencion, de modo que la salida en posiciones validas no depende de cuanta cola de relleno haya: `encode_64`, `encode_128` y `encode_256` coinciden bit a bit en la misma frase y con la referencia de PyTorch sin relleno.
-
-No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones de decodificacion especulativa, al no tratarse de un modelo generativo autoregresivo.
+La conversion a LiteRT anade un detalle tecnico relevante: las posiciones de relleno se enmascaran de forma completa dentro del grafo, tanto en la rama de convoluciones como en la de atencion, de modo que la salida en posiciones validas no depende del padding posterior. Las firmas `encode_64`, `encode_128` y `encode_256` coinciden bit a bit para la misma frase y con la referencia de PyTorch sin padding. Todas las firmas aceptan formas estaticas batch-1 con `input_ids` int32 `[1, S]` y `attention_mask` int32 `[1, S]` (1 = token real, 0 = pad). No se han publicado en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de embeddings de frase y documento mediante `last_hidden_state` float32 `[1, S, 1024]`, con posiciones de relleno puestas a cero.
-- Recuperacion y similitud semantica: las firmas `encode_64`, `encode_128`, `encode_256` y `encode_512` permiten emparejar consultas y candidatos por producto escalar o coseno.
-- Prediccion de tokens enmascarados (fill-mask) mediante la firma `mlm_128`, con logits float32 `[1, 128, 65536]`; se leen los logits en la posicion `[MASK]`.
-- Cabezas de clasificacion: los estados del encoder sirven como entrada a cabezas de clasificacion entrenadas o ajustadas por el usuario.
-- Capacidades multilingues en 15 idiomas: en, de, es, fr, it, nl, pl, pt, ar, hi, ja, ru, tr, vi y zh.
-- Inferencia totalmente offline en CPU con el runtime LiteRT y XNNPACK, sin GPU.
-- Compatibilidad con el tokenizer estandar de Hugging Face `tokenizer.json`, legible por los bindings de Rust, Swift y Kotlin.
-- No se mencionan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
+- Generacion de embeddings de frase y documento: salida `last_hidden_state` float32 `[1, S, 1024]`, con pooling de media sobre los tokens reales para obtener un vector normalizado.
+- Recuperacion y ranking por similitud semantica (busqueda semantica, RAG en dispositivo).
+- Prediccion de token enmascarado (masked-LM) mediante la firma `mlm_128`, leyendo los logits en la posicion `[MASK]`.
+- Cabezas de clasificacion: representaciones reutilizables para clasificacion de texto, etiquetado y reranking.
+- Multilingue en 15 idiomas: ingles, aleman, espanol, frances, italiano, neerlandes, polaco, portugues, arabe, hindi, japones, ruso, turco, vietnamita y chino.
+- Inferencia completamente offline sobre CPU, con ejecucion en movil y escritorio.
+- Soporte de tool calling / function calling: no disponible (es un encoder, no un modelo generativo).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Busqueda semantica local en aplicaciones moviles: el modelo genera embeddings de consultas y documentos en el dispositivo con `encode_128` o `encode_256` y se ordenan por similitud coseno. El ejemplo de la model card muestra una consulta sobre politica de devoluciones puntuando 0.717 frente a la frase relevante, 0.668 frente a una frase de recuperacion de contrasenas y 0.576 frente a una frase sobre el clima.
-- Deduplicacion y agrupamiento de contenido offline: al ejecutarse en CPU con 246 MB de pesos int8, permite agrupar noticias, tickets o mensajes por similitud sin enviar datos a la nube, lo que resulta util en escenarios con requisitos de privacidad.
-- Clasificacion de texto con cabezas propias: los estados de 1024 dimensiones se usan como entrada a una cabeza de clasificacion ajustada para moderacion de contenido, enrutado de tickets o etiquetado de resenas en los 15 idiomas soportados.
-- Rellenado de huecos y asistencia de escritura (fill-mask): la firma `mlm_128` permite predecir tokens enmascarados en tareas de completado o correccion, con latencia de 36,2 ms en Apple M4 Max.
-- Filtrado y recuperacion previa en asistentes de voz o chatbots de dispositivo: un primer paso de recuperacion local con embeddings reduce el contexto que se envia a un modelo generativo mayor, ahorrando latencia y coste.
-- Indexado semanticamente de notas y correo en escritorio: con la variante fp16 de 463 MB en equipos de escritorio y la int8 de 246 MB en movil, se puede mantener un indice vectorial actualizado incrementalmente sin servicios externos.
-- Procesamiento de documentos multilingues en el borde: el soporte de arabe, hindi, japones, ruso, chino y nueve idiomas europeos permite construir pipelines de extraccion de caracteristicas para documentos en entornos sin conectividad.
+- Busqueda semantica en aplicaciones moviles sin conexion: el modelo indexa y consulta documentos localmente con la firma `encode_128` o `encode_256`, evitando enviar texto del usuario a la nube y funcionando en un iPhone 17 Pro a unos 27 ms por codificacion.
+- RAG en el borde para asistentes de privacidad: los fragmentos de base de conocimiento se codifican con `encode_512` (93 ms en iPhone) y se recuperan por producto escalar frente a la consulta, sin GPU ni servidor.
+- Enrutamiento y deteccion de intenciones en dispositivos: mediante una cabeza de clasificacion entrenada sobre los estados del encoder, se clasifica cada turno entrante en el propio telefono antes de decidir si requiere una llamada a un modelo mayor en la nube.
+- Moderacion y clasificacion de contenido multilingue en el cliente: las representaciones en 15 idiomas permiten detectar spam, toxicidad o idioma en el terminal, con una latencia interior a 50 ms.
+- Deduplicacion y agrupacion de tickets de soporte: se codifican las entradas de un sistema de ticketing y se agrupan por similitud coseno para detectar duplicados en entornos sin conectividad o con requisitos de residencia de datos.
+- Relleno de huecos (`[MASK]`) en herramientas editoriales o de autocompletado: la firma `mlm_128` devuelve logits sobre un vocabulario de 65.536 tokens para sugerir la palabra enmascarada en una plantilla de 128 tokens como maximo.
+- Filtrado de candidatos en pipelines de busqueda: como primera etapa de reranking barata, `encode_64` (28,1 ms en M4 Max con 8 hilos) reduce un conjunto de candidatos antes de pasar a un reranker de mayor coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, MTEB, GLUE u otros) en la informacion disponible. Los unicos datos de rendimiento son mediciones de latencia en CPU con el fichero int8 (`wi8fc`):
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento publicados son mediciones de latencia en CPU con el archivo int8 (`wi8fc`):
 
 | Dispositivo | Hilos | `encode_128` | `encode_512` | `mlm_128` |
 |---|---|---|---|---|
 | Apple M4 Max (macOS) | 8 | 28,1 ms | 87,4 ms | 36,2 ms |
 | iPhone 17 Pro | 6 | 27 ms | 93 ms | 47 ms |
 
-Las cifras de Mac son la mediana de 20 ejecuciones en caliente con `ai-edge-litert` 2.1.6 y XNNPACK. Las de iPhone provienen de la comprobacion en dispositivo con la API C de TFLite, SignatureRunner y XNNPACK, y corresponden a la ultima de tres mediciones consecutivas, no a una mediana. La primera inferencia tras cargar el modelo paga una preparacion del grafo: 592 ms en Mac frente a 28,1 ms en regimen estable, y en iPhone las tres mediciones consecutivas de `encode_128` fueron 43, 29 y 27 ms, y las de `encode_512` 109 y 93 ms (la tercera no aparece en la informacion disponible).
+Las cifras de Mac son la mediana de 20 ejecuciones en caliente con `ai-edge-litert` 2.1.6 y XNNPACK. Las de iPhone proceden de la comprobacion en dispositivo con la API C de TFLite, SignatureRunner y XNNPACK, y corresponden a la ultima de tres mediciones consecutivas. Se documenta una penalizacion de primera llamada: 592 ms en Mac frente a 28,1 ms en regimen estable, y en iPhone mediciones consecutivas de 43, 29 y 27 ms para `encode_128`.
 
 ## Requisitos de hardware
 
-- VRAM/tamano en disco: 246 MB para el fichero int8 dynamic-range (`LFM2.5-Encoder-230M_wi8fc.tflite`) y 463 MB para el fp16 (`LFM2.5-Encoder-230M_fp16.tflite`). El repositorio completo ocupa 2,2 GB.
-- Inferencia en CPU: el modelo esta disenado para ejecutarse sin GPU mediante LiteRT y XNNPACK.
-- GPU recomendadas: no aplica; no se documenta ejecucion en GPU.
-- Compatibilidad con hardware de consumo: si, cabe en moviles y equipos de escritorio. La variante fp16 se recomienda para escritorio porque el desempaquetado fp32 por firma de XNNPACK excede los limites de memoria del iPhone.
-- Opciones de despliegue: runtime LiteRT (`ai-edge-litert` en Python, API C de TFLite en dispositivo, SignatureRunner en Android e iOS) con XNNPACK. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un encoder `.tflite`.
-- Latencia y throughput: 28,1 ms por llamada `encode_128` en Apple M4 Max con 8 hilos y 27 ms en iPhone 17 Pro con 6 hilos; 87,4 ms y 93 ms respectivamente para `encode_512`; 36,2 ms y 47 ms para `mlm_128`. El throughput no se reporta de forma explicita.
-- Dependencias: `ai-edge-litert`, `numpy`, `tokenizers<1` y `huggingface_hub`.
+- VRAM/peso en disco: 246 MB para el archivo int8 de rango dinamico y 463 MB para el fp16. El repo completo ocupa 2,2 GB.
+- Ejecucion en CPU: las mediciones publicadas son solo CPU (Apple M4 Max y iPhone 17 Pro con XNNPACK), por lo que no se requiere GPU.
+- GPU recomendadas: no disponible; no hay datos de ejecucion en GPU en la informacion proporcionada.
+- Cabe en hardware de consumo: si, incluso en moviles de gama alta (iPhone 17 Pro) y en cualquier portatil o equipo de escritorio, con 1 GB de RAM disponible de sobra para el archivo int8.
+- Opciones de despliegue: LiteRT (`ai-edge-litert` en Python, runtime de LiteRT con SignatureRunner en Android e iOS), con enlaces `tokenizers` de Rust, Swift y Kotlin para leer `tokenizer.json`. No hay soporte documentado para vLLM, Ollama, llama.cpp ni TGI, ya que no es un modelo generativo en formato GGUF.
+- Consideracion de memoria en movil: el archivo fp16 descomprime fp32 por firma en XNNPACK y supera los limites de memoria de iPhone, por lo que en iOS solo recomienda el archivo int8.
+- Latencia: entre 27 y 93 ms por codificacion en CPU movil y de escritorio, segun la longitud de secuencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/secuencia | Idiomas | Licencia | Formato y despliegue |
-|---|---|---|---|---|---|
-| litert-community/LFM2.5-Encoder-230M | 230M | Firmas estaticas de 64 a 512 tokens | 15 | lfm1.0 | LiteRT `.tflite`, CPU on-device |
-| litert-community/LFM2.5-Encoder-350M | 350M | no disponible | no disponible | lfm1.0 (heredada del modelo base) | LiteRT `.tflite`, CPU on-device |
-| LiquidAI/LFM2.5-Encoder-230M | 230M | no disponible | 15 (segun el repo derivado) | lfm1.0 | Pesos originales (no LiteRT); detalles no disponibles |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue | Rendimiento publicado |
+|---|---|---|---|---|---|---|
+| litert-community/LFM2.5-Encoder-230M | 230M | 512 tokens (firmas estaticas) | 15 | other (lfm1.0) | `.tflite` LiteRT, on-device CPU | 27-93 ms por encode en iPhone 17 Pro / M4 Max |
+| litert-community/LFM2.5-Encoder-350M | 350M | no disponible | no disponible | no disponible | `.tflite` LiteRT | no disponible en esta ficha |
+| LiquidAI/LFM2.5-Encoder-230M | 230M | no disponible | 15 (segun model card base) | lfm1.0 | pesos no especificados (base PyTorch) | no disponible en esta ficha |
 
-La comparativa se limita a las variantes de la misma familia presentes en la informacion proporcionada. No hay datos de benchmarks que permitan comparar calidad frente a encoders de terceros, y no se dispone de especificaciones de modelos alternativos en el material consultado.
+La comparativa con modelos de terceros de la misma categoria (encoders multilingues de ~200-300M para embeddings) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks de calidad en la informacion disponible, por lo que no hay evidencia cuantitativa de su rendimiento en tareas de recuperacion o clasificacion frente a alternativas.
-- El pooling por media de los estados en bruto es la representacion mas simple y es la usada en el ejemplo de la model card; para recuperacion de calidad el propio autor indica que lo normal es entrenar una cabeza de pooling o ajustar el modelo con pares propios.
-- Las firmas exportadas tienen batch 1 y formas estaticas: no admiten lotes mayores ni longitudes arbitrarias, solo 64, 128, 256 o 512 tokens. Las entradas mas largas deben truncarse o rechazarse.
-- El relleno debe ser por la derecha y las posiciones de relleno se enmascaran en el grafo; un uso incorrecto de la mascara de atencion degrada la salida.
-- La primera inferencia tras cargar el modelo incurre en una preparacion de grafo de aproximadamente 592 ms en Apple M4 Max, muy superior al regimen estable; hay que presupuestarlo en aplicaciones interactivas.
-- La variante fp16 no es adecuada para iPhone segun la model card, por el desempaquetado fp32 por firma de XNNPACK.
-- La licencia es `lfm1.0`, etiquetada como `other` en Hugging Face; las condiciones de uso comercial no se detallan en la informacion disponible y deben consultarse en el fichero LICENSE del repositorio.
-- Riesgo de sesgos y de alucinacion en tareas de fill-mask no cuantificado: no hay informacion sobre evaluaciones de sesgo ni sobre la composicion del corpus de entrenamiento.
-- El soporte de 15 idiomas esta declarado, pero no se aportan metricas por idioma que permitan asumir calidad uniforme, especialmente en arabe, hindi, japones, ruso, turco, vietnamita y chino.
-- El modelo no es generativo ni conversacional: no dispone de tool calling, agentes ni modo de razonamiento, por lo que no debe emplearse como sustituto de un LLM en tareas de dialogo.
+- Las firmas de LiteRT exigen batch-1 y formas estaticas: una secuencia que supere `--seq-len` provoca error y hay que truncar previamente. Las longitudes disponibles son 64, 128, 256 y 512.
+- La prediccion de token enmascarado (`mlm_128`) esta limitada a 128 tokens de longitud de secuencia.
+- El pooling de media sobre los estados brutos es la representacion mas simple; la propia model card advierte de que para recuperacion con calidad real conviene entrenar una cabeza de pooling o ajustar finamente el modelo con pares propios.
+- No es un modelo generativo: no genera texto libre, no hace tool calling ni razonamiento multi-paso.
+- Riesgo de alucinacion: no aplica como modelo generativo, pero si existe el riesgo de falsos positivos o negativos en recuperacion y clasificacion si las representaciones no se ajustan al dominio.
+- La cuantizacion int8 de rango dinamico mantiene las convoluciones en float y cuantiza lineales y embedding; no hay datos publicados de la degradacion de calidad frente al modelo base.
+- El archivo fp16 no es adecuado para iPhone segun la propia model card.
+- Licencia `lfm1.0` bajo etiqueta `license: other`: las condiciones de uso comercial no se detallan en la informacion disponible y deben revisarse en el archivo `LICENSE` del repo antes de desplegar en produccion.
+- La primera inferencia tras cargar el grafo paga una preparacion unica de unos 592 ms en Mac; hay que presupuestarlo en aplicaciones interactivas.
+- Sesgos conocidos: no se han publicado analisis de sesgos en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/litert-community/LFM2.5-Encoder-230M
-- Modelo base original: https://huggingface.co/LiquidAI/LFM2.5-Encoder-230M
-- Hermano de mayor tamano en LiteRT: https://huggingface.co/litert-community/LFM2.5-Encoder-350M
-- Licencia (fichero LICENSE del repositorio): https://huggingface.co/litert-community/LFM2.5-Encoder-230M/blob/main/LICENSE
+- [litert-community/LFM2.5-Encoder-230M en Hugging Face](https://huggingface.co/litert-community/LFM2.5-Encoder-230M)
+- [LiquidAI/LFM2.5-Encoder-230M (modelo base)](https://huggingface.co/LiquidAI/LFM2.5-Encoder-230M)
+- [litert-community/LFM2.5-Encoder-350M (hermano de mayor tamano)](https://huggingface.co/litert-community/LFM2.5-Encoder-350M)
+- Licencia: archivo `LICENSE` del repositorio (licencia `lfm1.0`, enlace declarado en la model card)

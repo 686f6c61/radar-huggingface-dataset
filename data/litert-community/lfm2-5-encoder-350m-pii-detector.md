@@ -2,100 +2,100 @@
 
 ## Resumen
 
-LFM2.5-Encoder-350M-PII-Detector es un modelo de clasificación de tokens (token-classification) desarrollado por LiquidAI y distribuido en formato LiteRT (`.tflite`) por la comunidad litert-community. Su tarea es la detección de información personal (PII) mediante etiquetado de spans en estilo BIOES, cubriendo aproximadamente 40 categorías de datos personales en 16 idiomas y funcionando de forma completamente offline.
+LFM2.5-Encoder-350M-PII-Detector es un modelo encoder de 350 millones de parámetros desarrollado por LiquidAI para la detección de información personal identificable (PII) en texto, tarea que resuelve mediante token classification con esquema BIOES. La versión aquí descrita, publicada por la comunidad litert-community, es una conversión a LiteRT (`.tflite`) del modelo original de LiquidAI, diseñada para inferencia totalmente offline en dispositivos móviles y de escritorio sin que el texto salga del dispositivo.
 
-La relevancia de esta versión LiteRT radica en que está pensada para inferencia en dispositivo (on-device / edge), de modo que el texto que se analiza nunca abandona el teléfono o el equipo local. Esto la hace adecuada para pipelines de redacción (redaction) de PII en aplicaciones móviles o de escritorio con requisitos estrictos de privacidad. El modelo base es un encoder de 350 millones de parámetros, con dos recetas de cuantización publicadas (int8 dynamic-range y fp16) y dos firmas de entrada de longitud fija: `pii_128` y `pii_512`.
+El modelo detecta aproximadamente 40 tipos de información personal en 16 idiomas y se distribuye en dos artefactos: uno cuantizado en int8 dynamic-range (364 MB) orientado a móvil y escritorio, y otro en fp16 (712 MB) para escritorio con máxima fidelidad. El interés actual radica en que permite construir pipelines de redacción y anonimización de datos sensibles en el propio dispositivo, un requisito habitual en aplicaciones de salud, finanzas o cumplimiento normativo donde el envío de texto a la nube no es aceptable.
+
+La arquitectura es de tipo encoder (no generativa), con dos firmas de longitud fija, `pii_128` y `pii_512` (128 y 512 tokens, batch 1), lo que simplifica el despliegue en runtimes móviles como LiteRT con XNNPACK.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder (familia LFM2.5 Encoder de LiquidAI), exportado a LiteRT/TFLite |
-| Parametros totales | 350M (según el nombre del modelo) |
+| Arquitectura | Encoder (familia LFM2.5 Encoder de LiquidAI), token classification con esquema BIOES |
+| Parametros totales | 350M (según nombre del modelo; no se detalla desglose en la información disponible) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128 y 512 tokens (dos firmas fijas: `pii_128`, `pii_512`, batch 1, right-padded) |
-| Tipos de cuantizacion | int8 dynamic-range (`wi8fc`, 364 MB) y fp16 (712 MB) |
-| Idiomas soportados | 16 idiomas (según la model card; no se detalla la lista) |
-| Licencia | lfm1.0 (etiquetada como `other` con `license_name: lfm1.0`) |
+| Longitud de contexto | 128 o 512 tokens según firma (`pii_128` / `pii_512`), forma fija |
+| Tipos de cuantizacion | int8 dynamic-range (wi8fc: linears + embedding int8, convoluciones float) y fp16 |
+| Idiomas soportados | 16 idiomas (lista concreta no disponible) |
+| Licencia | lfm1.0 (identificador `other`, `license_name: lfm1.0`) |
 | Formato de pesos | `.tflite` (LiteRT); tokenizer en `tokenizer.json`; esquema en `label_schema.json` |
-| Pipeline | token-classification (etiquetado BIOES) |
-| Numero de etiquetas | 109 definidas (ids 0–108); el eje de logits tiene 161 columnas, el resto sin usar |
-| Tamano del repo | 3.1 GB |
-| Libreria | litert |
+
+Otros datos de la ficha: biblioteca `litert`, pipeline `token-classification`, tamaño del repositorio 3.1 GB, modelo base `LiquidAI/LFM2.5-Encoder-350M-PII-Detector` (relación `quantized`), 520 descargas y 1 like en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de la familia LFM2.5 de LiquidAI, adaptado a una tarea de etiquetado de secuencias (NER/PII) con esquema BIOES. La salida es un tensor `output_0` de forma `[1, S, 161]` con logits float32, que se decodifican tomando el argmax por token y reconstruyendo los spans BIOES. Las entradas son `input_ids` (int32, `[1, S]`) y `attention_mask` (int32, `[1, S]`), con el tokenizador anteponiendo el token especial de inicio de texto.
+El modelo base es un encoder de 350 millones de parámetros de la familia LFM2.5 de LiquidAI, adaptado como clasificador de tokens con etiquetado BIOES (Begin, Inside, Outside, End, Single) para identificar entidades de información personal. La cabeza de clasificación produce 161 logits por token, de los cuales solo los identificadores 0 a 108 están definidos en `label_schema.json` (109 etiquetas, con el id 0 correspondiente a `O`, "no es información personal"); el resto de columnas son slots sin uso y el argmax debe restringirse a las 109 primeras.
 
-La versión publicada por litert-community es una conversión cuantizada del modelo base `LiquidAI/LFM2.5-Encoder-350M-PII-Detector`. Se ofrecen dos recetas: int8 dynamic-range (lineales y embedding en int8, convoluciones en float) orientada a móvil y escritorio, y fp16 con cómputo en float orientada a escritorio. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La conversión a LiteRT mantiene dos firmas de forma fija: `input_ids` (int32, `[1, S]`), `attention_mask` (int32, `[1, S]`) y `output_0` (float32, `[1, S, 161]`), con S igual a 128 o 512 y relleno a la derecha. El tokenizador añade el token `<|startoftext|>` al inicio. No se detalla en la información disponible el corpus de entrenamiento (número de tokens, composición, si hubo ajuste fino con RLHF/DPO ni técnicas como decodificación especulativa), más allá de la referencia a 16 idiomas y 40 tipos de PII del modelo original.
 
 ## Capacidades
 
-- Detección y etiquetado de información personal (PII) en texto, con aproximadamente 40 tipos de entidades (correo electrónico, teléfono, nombres, etc.).
-- Etiquetado a nivel de token con esquema BIOES, lo que permite reconstruir spans multi-token (por ejemplo, direcciones de correo o números de teléfono completos).
-- Funcionamiento completamente offline en dispositivo, sin envío de texto a servidores externos.
-- Soporte multilingüe: 16 idiomas según la model card (la lista concreta no está disponible).
-- Dos ventanas de contexto fijas (128 y 512 tokens) seleccionables mediante firma del modelo.
-- Inferencia determinista en tiempo: al ser firmas de forma fija, la latencia no depende del idioma ni del contenido de la entrada.
-- No es un modelo generativo: no produce texto ni razonamiento; su única salida es la clasificación de tokens.
+- Detección y etiquetado de aproximadamente 40 tipos de información personal identificable (correo electrónico, teléfono, nombres y otras entidades, según el esquema del modelo base).
+- Token classification con spans BIOES: soporta entidades de varios tokens (por ejemplo, direcciones de correo o números de teléfono completos).
+- Procesamiento offline en dispositivo: no requiere conexión de red ni envío de datos a servidores.
+- Soporte multilingüe: 16 idiomas (lista exacta no disponible en la información proporcionada).
+- Inferencia de longitud fija con dos ventanas de 128 y 512 tokens.
+- Redacción/anonimización como caso de uso derivado: identificar entidades para ocultarlas antes de registrar o compartir texto.
+
+No se documenta soporte de tool calling, agentes, modo de razonamiento extendido (etiquetas think), visión ni audio: es un encoder de clasificación, no un modelo generativo.
 
 ## Casos de uso
 
-- Redacción de PII en aplicaciones móviles: el modelo se ejecuta en el propio dispositivo con LiteRT, de modo que los datos personales del usuario nunca salen del teléfono; se usaría para enmascarar correos, teléfonos y nombres antes de registrar o enviar texto a un backend.
-- Cumplimiento de RGPD en formularios y chats: integrado en el cliente, permite detectar y ocultar datos personales antes de persistirlos en logs o bases de datos, reduciendo la exposición regulatoria.
-- Preprocesado de datasets para entrenamiento: se emplea para anonimizar corpus antes de compartirlos o publicarlos, etiquetando spans de PII con BIOES para su sustitución por marcadores.
-- Filtrado en pipelines de atención al cliente: detecta datos sensibles en transcripciones o tickets antes de pasarlos a modelos generativos o a sistemas de analítica.
-- Anonimización de documentos en escritorio: con la variante fp16 (712 MB) se procesan documentos locales en equipos de sobremesa con fidelidad completa respecto a la referencia en PyTorch.
-- Verificación de cumplimiento en herramientas de desarrollo: como paso previo en pipelines de CI/CD que revisan que los artefactos o fixtures no contengan PII real.
-- Detección en entornos con conectividad limitada o air-gapped: al no requerir red, es adecuado para sistemas industriales o sanitarios con restricciones de salida de datos.
+- Redacción en el propio dispositivo: una app móvil ejecuta `pii_128` sobre mensajes o formularios antes de almacenarlos o sincronizarlos, garantizando que el texto sensible nunca abandona el teléfono.
+- Cumplimiento normativo (RGPD y similares): detección de PII en borradores de correos o tickets antes de enviarlos a sistemas de terceros, usando `pii_512` para textos más largos.
+- Anonimización de registros de salud o finanzas: etiquetado de nombres, correos y teléfonos en notas clínicas o extractos para generar datasets de investigación pseudonimizados.
+- Filtrado previo a sistemas de IA generativa: pipeline que ejecuta el detector y sustituye entidades por marcadores antes de pasar el texto a un LLM en la nube.
+- Enmascarado en clientes de chat o correo: aviso en tiempo real al usuario cuando el mensaje contiene datos personales, con latencia de decenas de milisegundos en CPU.
+- Procesamiento de documentos en kioscos o dispositivos edge sin conectividad: escaneo de formularios en lugares sin red fiable, con el modelo int8 de 364 MB ejecutándose en CPU con XNNPACK.
+- Auditoría de logs de aplicaciones: detección masiva de PII en registros antes de su retención o exportación, aprovechando la forma fija de las firmas para predecir el coste por lote.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, F1 sobre corpus etiquetados, etc.) en la información disponible. La model card incluye únicamente mediciones de latencia y una nota de paridad cualitativa:
+No se han publicado resultados de benchmarks sobre corpus etiquetados en la información disponible. Lo único documentado es una comprobación puntual de paridad de tareas contra la referencia en PyTorch sobre una frase con nombre, correo y teléfono: fp32 y fp16 reproducen exactamente las etiquetas de entidad; int8 mantiene intactos todos los spans multi-token y perdió una sola etiqueta (un token de fin de entidad con margen de decisión de 0,53 logits en fp32). No es un benchmark, sino un control de una sola frase.
+
+Rendimiento medido (una pasada sobre secuencia con relleno, solo CPU, archivo int8 `wi8fc`):
 
 | Dispositivo | Hilos | `pii_128` | `pii_512` |
 |---|---|---|---|
 | Apple M4 Max (macOS) | 8 | 34,9 ms | 111,9 ms |
 | iPhone 17 Pro | 6 | 52 ms | no medido |
 
-- Las cifras de Mac son la mediana de 20 ejecuciones en caliente (ai-edge-litert 2.1.6, XNNPACK).
-- La cifra del iPhone es una única ejecución, no una mediana.
-- Primera inferencia tras la carga: 376 ms en Mac frente a 34,9 ms en régimen estable (preparación del grafo). La carga del modelo en iPhone fue de 0,38 s.
-- Latencia estable independiente del idioma: 36,4 / 37,3 / 36,6 ms en `pii_128` para frases en inglés, japonés y árabe de 17, 21 y 27 tokens.
-- Paridad de precisión (comprobación puntual de una sola frase, no un benchmark): fp32 y fp16 reproducen exactamente las etiquetas de la referencia PyTorch; int8 mantiene intactos los spans multi-token y perdió una única etiqueta de fin de entidad con margen de 0,53 logits.
+En Mac las cifras son la mediana de 20 ejecuciones en caliente (`ai-edge-litert` 2.1.6, XNNPACK, máquina en reposo); la del iPhone es una sola ejecución. La primera inferencia tras cargar el modelo paga una preparación de grafo de 376 ms en Mac frente a un estado estable de 34,9 ms; las firmas posteriores no repiten ese coste (`pii_512` midió 110 ms en frío). La carga del modelo fue de 0,38 s en el iPhone. Al ser firmas de forma fija, el idioma y el contenido no alteran el tiempo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: 364 MB para el archivo int8 (`wi8fc`) y 712 MB para el fp16, más el overhead del runtime LiteRT y del tokenizador.
-- GPU recomendadas: no aplica; la inferencia medida es en CPU con XNNPACK. No se documenta aceleración por GPU.
-- Cabe en GPU de consumo: no es el escenario objetivo; el modelo está orientado a CPU móvil y de escritorio. En cualquier caso, el tamaño (364–712 MB) es manejable en equipos de consumo.
-- Opciones de despliegue: runtime LiteRT (`ai-edge-litert` en Python, APIs SignatureRunner en Android/iOS con C API, Rust/Swift/Kotlin para el tokenizador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput estimados: 34,9 ms (`pii_128`) y 111,9 ms (`pii_512`) en Apple M4 Max con 8 hilos; 52 ms (`pii_128`) en iPhone 17 Pro con 6 hilos. Al ser batch 1 y forma fija, el throughput equivale a una inferencia por cada intervalo indicado.
+- Modelo int8 (`wi8fc`): 364 MB de pesos; cabe en móviles y GPU de consumo, ejecutado en CPU con XNNPACK según las mediciones publicadas.
+- Modelo fp16: 712 MB de pesos; pensado para escritorio. En teléfono se advierte de límites de memoria por el desempaquetado fp32 por firma de XNNPACK.
+- GPU recomendadas: no se especifican; las mediciones publicadas son en CPU (Apple M4 Max e iPhone 17 Pro). No hay datos para A100, H100 ni RTX 4090.
+- Despliegue: runtime LiteRT (`ai-edge-litert` 2.1.6 en Python, TFLite C API con SignatureRunner en dispositivo) más `tokenizers` (<1) y `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser un `.tflite` de clasificación no son aplicables directamente.
+- Latencia: 34,9 ms (`pii_128`) y 111,9 ms (`pii_512`) en M4 Max con 8 hilos; 52 ms (`pii_128`) en iPhone 17 Pro; carga del modelo 0,38 s en iPhone y primera llamada en frío de 376 ms en Mac.
+- Throughput: aproximadamente 28,6 inferencias por segundo para `pii_128` y 8,9 por segundo para `pii_512` en M4 Max a partir de las cifras medidas (cálculo derivado de la latencia, no publicado).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de alternativas en la información proporcionada, por lo que la comparación se limita a características estructurales.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Despliegue on-device |
 |---|---|---|---|---|---|
-| LFM2.5-Encoder-350M-PII-Detector (LiteRT) | 350M | 128 / 512 tokens (fijo) | `.tflite` | lfm1.0 | On-device, ~40 tipos de PII, 16 idiomas |
-| LiquidAI/LFM2.5-Encoder-350M-PII-Detector (base) | 350M | no disponible | PyTorch (referencia) | lfm1.0 | Modelo original del que deriva esta conversión |
-| Alternativas de detección de PII | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos comparables |
+| litert-community/LFM2.5-Encoder-350M-PII-Detector | 350M | 128 / 512 tokens (forma fija) | PII token classification, 40 tipos, 16 idiomas | lfm1.0 | `.tflite` LiteRT, CPU móvil y escritorio |
+| LiquidAI/LFM2.5-Encoder-350M-PII-Detector | 350M | no disponible | PII token classification (modelo base) | lfm1.0 | PyTorch (referencia); no es artefacto LiteRT |
+| Modelos NER genéricos tipo BERT-encoder (no se especifica ninguno concreto en la información) | no disponible | no disponible | Reconocimiento de entidades nombradas | variable | no disponible |
+
+La información disponible no facilita datos de modelos comparables concretos con parámetros, contexto o resultados de benchmarks, por lo que la comparativa se limita al par original y a la versión LiteRT de esta ficha. Cualquier otra comparación se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- La comprobación de precisión publicada es una única frase de prueba, no un benchmark sobre un corpus etiquetado; la recall en casos límite no está cuantificada.
-- La cuantización int8 puede perder etiquetas en decisiones con margen bajo (se documentó una pérdida de una etiqueta de fin de entidad con margen de 0,53 logits).
-- El eje de logits tiene 161 columnas pero solo 109 están definidas; es necesario restringir el argmax a las primeras 109 para evitar lecturas incorrectas.
-- Longitud de contexto fija (128 o 512 tokens) con batch 1 y padding a la derecha; los textos más largos deben trocearse, con el riesgo de partir entidades en los límites.
-- La lista concreta de los 16 idiomas soportados no está disponible en la información proporcionada.
-- La licencia lfm1.0 (`other`) puede imponer restricciones al uso comercial; deben revisarse los términos del archivo LICENSE antes de desplegar en producción.
-- El modelo solo etiqueta tokens; no genera texto ni explica sus decisiones, y no se han documentado sesgos específicos.
-- La variante fp16 está orientada a escritorio: en móvil, los límites de memoria y el desempaquetado fp32 por firma de XNNPACK la hacen menos adecuada.
-- La primera inferencia tras la carga tiene un coste adicional de preparación del grafo (376 ms medidos en Mac).
+- No se han documentado sesgos específicos ni evaluations sesgadas en la información disponible.
+- Riesgo de alucinación no aplica como en un modelo generativo, pero sí hay riesgo de falsos positivos y falsos negativos en la clasificación de bordes: la cuantización int8 ya mostró una pérdida de una etiqueta en un caso con margen de 0,53 logits.
+- El argmax debe restringirse a las columnas 0–108; las 161 columnas incluyen slots sin uso y no restringir puede producir etiquetas inválidas.
+- La longitud está limitada a 128 o 512 tokens según la firma; textos más largos requieren partición previa. La forma es fija y el relleno se realiza a la derecha.
+- En móviles se recomienda el archivo int8; el fp16 puede exceder límites de memoria por el desempaquetado fp32 de XNNPACK.
+- La licencia lfm1.0 es "other" y requiere revisar `LICENSE` antes de uso comercial o redistribución; no se ofrecen aquí los términos detallados.
+- La comprobación de precisión publicada es una sola frase; no hay benchmark sobre corpus etiquetado que garantice la cobertura de los 40 tipos de PII ni de los 16 idiomas.
+- Para máxima exhaustividad en tokens límite se recomienda fp16 en escritorio; en dispositivos móviles el artefacto disponible es int8.
+- La lista de idiomas y el listado completo de los 40 tipos de PII no están disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/LFM2.5-Encoder-350M-PII-Detector
-- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-Encoder-350M-PII-Detector
+- Página del modelo en Hugging Face: https://huggingface.co/litert-community/LFM2.5-Encoder-350M-PII-Detector
+- Modelo base en Hugging Face: https://huggingface.co/LiquidAI/LFM2.5-Encoder-350M-PII-Detector
 - Demo Space: https://huggingface.co/spaces/LiquidAI/pii-detection

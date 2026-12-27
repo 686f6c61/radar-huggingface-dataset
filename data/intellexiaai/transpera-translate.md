@@ -2,54 +2,54 @@
 
 ## Resumen
 
-Transpera-Translate es un modelo de traduccion multimodal desarrollado por IntellexiaAI, obtenido mediante ajuste fino (fine-tuning) de google/gemma-3-4b-it. Su proposito principal es la traduccion entre ingles e hindi, apoyandose en la arquitectura Gemma 3 de 4.300 millones de parametros, que incluye capacidad de procesamiento de imagen y texto (pipeline image-text-to-text). El modelo esta publicado en Hugging Face bajo acceso restringido (gated), lo que obliga a aceptar las condiciones de uso antes de descargarlo.
+Transpera-Translate es un ajuste fino (fine-tune) del modelo google/gemma-3-4b-it desarrollado por IntellexiaAI, orientado a tareas de traduccion y generacion de texto conversacional entre ingles e hindi. Se distribuye en Hugging Face como un modelo de tipo image-text-to-text dentro de la familia Gemma 3, con 4.300.079.472 parametros y pesos en formato safetensors de 17,2 GB en el repositorio.
 
-Al estar construido sobre Gemma 3 4B, hereda la ventana de contexto y las capacidades conversacionales del modelo base, orientadas a tareas de generacion de texto y traduccion. Es relevante para desarrolladores que necesitan un modelo compacto, desplegable en hardware modesto, especializado en el par de idiomas ingles-hindi, un par con alta demanda en aplicaciones de atencion al cliente, localizacion y procesamiento de documentos en el mercado indio. El numero de descargas (4) y likes (2) indica que es un modelo muy reciente y de nicho, con validacion comunitaria limitada.
+El modelo hereda la arquitectura transformer multimodal de Gemma 3-4B y anade especializacion en traduccion y conversacion bilingue en y hi. Su relevancia practica radica en que ofrece una alternativa ligera (4B parametros) para pipelines de traduccion y atencion al cliente en entornos con recursos limitados, aunque su adopcion es todavia muy incipiente (6 descargas y 2 likes en el momento de la consulta).
+
+El acceso al repositorio esta restringido (gated): requiere aceptar las condiciones de uso en Hugging Face antes de poder descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 3, image-text-to-text) |
-| Parametros totales | 4.300.079.472 (aproximadamente 4,3 mil millones) |
+| Arquitectura | Transformer multimodal (familia Gemma 3), image-text-to-text |
+| Parametros totales | 4.300.079.472 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF no confirmada) |
-| Idiomas soportados | en, hi |
-| Licencia | gemma (Gemma Terms of Use) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos nativos en safetensors; cuantizaciones GGUF/4-bit no publicadas en la informacion disponible) |
+| Idiomas soportados | ingles (en), hindi (hi) |
+| Licencia | Gemma Terms of Use (etiqueta "gemma") |
 | Formato de pesos | safetensors |
 | Tamano del repositorio | 17,2 GB |
 | Modelo base | google/gemma-3-4b-it |
-| Acceso | restringido (gated) |
-| Libreria | transformers |
-| Pipeline | text-generation |
+| Biblioteca | transformers |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en google/gemma-3-4b-it, un transformer multimodal de aproximadamente 4.300 millones de parametros que procesa entradas de imagen y texto y genera texto. La arquitectura concreta de capas, dimensiones y mecanismo de atencion no se detalla en la informacion disponible; se conoce unicamente la etiqueta de arquitectura `gemma3` y el pipeline `image-text-to-text`.
+El modelo parte de google/gemma-3-4b-it, un transformer multimodal de 4.300 millones de parametros que procesa texto e imagenes (pipeline image-text-to-text). Sobre esa base, IntellexiaAI aplico un ajuste fino orientado a traduccion y generacion de texto conversacional en el par de idiomas ingles-hindi, segun indican las etiquetas del repositorio (translation, hindi, text-generation, conversational).
 
-El entrenamiento de Transpera-Translate consiste en un ajuste fino supervisado sobre el modelo base instructivo, orientado a la tarea de traduccion ingles-hindi y hindi-ingles. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o preferencia adicional. Tampoco se documentan innovaciones tecnicas propias mas alla de las heredadas del modelo base.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, la metodologia de ajuste (SFT, RLHF, DPO) ni innovaciones tecnicas especificas del fine-tune. Tampoco se documenta si el ajuste fue de parametros completos o mediante LoRA/QLoRA, ni la longitud de contexto efectiva tras el ajuste.
 
 ## Capacidades
 
-- Traduccion entre ingles e hindi (el proposito declarado del modelo, segun la etiqueta `translation` y los idiomas `en, hi`).
-- Generacion de texto conversacional multi-turno, heredada del modelo base instructivo.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que permite entrada multimodal.
-- Capacidades de razonamiento y codigo derivadas de Gemma 3 4B (no verificadas especificamente para este fine-tune).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues limitadas a los idiomas declarados (en, hi); no se documenta soporte de otros idiomas.
-- Modo de pensamiento (etiquetas think): no disponible en la informacion proporcionada.
+- Traduccion entre ingles e hindi (objetivo declarado del fine-tune).
+- Generacion de texto conversacional y multi-turno en en y hi.
+- Procesamiento de imagenes como entrada (image-text-to-text), heredado de la base Gemma 3-4B.
+- Soporte de etiquetas think si la plantilla de chat de Gemma 3 las aplica (heredado de la base; no confirmado en la model card del fine-tune).
+- Capacidades de razonamiento, codigo y matematicas: heredadas de la base Gemma 3-4B-it, sin evaluación específica tras el ajuste.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y multi-step reasoning: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Traduccion automatica de documentacion tecnica y manuales entre ingles e hindi: el modelo puede traducir bloques de texto preservando terminologia, aprovechando su ajuste especifico en el par de idiomas.
-- Atencion al cliente en el mercado indio: gestion de conversaciones bilingues ingles-hindi en soporte por chat, con capacidad conversacional multi-turno heredada de Gemma 3 4B.
-- Localizacion de interfaces y contenidos de producto: traduccion de cadenas de texto y descripciones de producto en pipelines de localizacion.
-- Traduccion de contenido multimodal: al aceptar imagen y texto, puede procesar capturas o documentos escaneados con texto en ingles o hindi y traducir el contenido extraido.
-- Generacion de subtitulos o transcripciones traducidas: combinado con un sistema de ASR, el modelo puede traducir transcripciones del ingles al hindi o viceversa.
-- Prototipado rapido en entornos con recursos limitados: al ser un modelo de 4,3B parametros, puede desplegarse en una unica GPU consumer para pruebas de traduccion y evaluacion de calidad antes de escalar a modelos mayores.
-- Investigacion en traduccion automatica de bajo recurso: util como linea base ajustada para comparar tecnicas de fine-tuning sobre Gemma 3 4B en el par ingles-hindi.
+- Traduccion automatica ingles-hindi en aplicaciones web: el modelo puede traducir cadenas de texto y contenido de interfaces entre ambos idiomas aprovechando el ajuste especifico para ese par linguistico.
+- Atencion al cliente bilingue: conversaciones multi-turno en ingles o hindi con respuestas generadas por un modelo de 4B parametros, desplegable en GPUs de gama media.
+- Localizacion de documentacion tecnica: traduccion de manuales y guias del ingles al hindi manteniendo formato conversacional.
+- Preprocesado de contenido para analitica: traduccion de resenas o comentarios de usuarios en hindi al ingles para su posterior clasificacion o analisis de sentimiento.
+- Asistentes educativos para estudiantes indios: generacion de explicaciones y material de estudio en hindi e ingles a partir de texto o imagenes (fotos de ejercicios).
+- Prototipado rapido de chatbots con entrada de imagen: al heredar la naturaleza multimodal de Gemma 3-4B, permite describir imagenes o extraer texto traducido en flujos conversacionales.
+- Traduccion de soporte interno: conversion de tickets y correos entre equipos angloparlantes y hindiparlantes en pipelines de mensajeria.
 
 ## Benchmarks y rendimiento
 
@@ -57,35 +57,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 9-10 GB en precision bf16 (4,3B parametros x 2 bytes, mas overhead de activaciones y cache KV); alrededor de 5-6 GB en cuantizacion de 8 bits; aproximadamente 3-4 GB en cuantizacion de 4 bits (estimaciones orientativas, no confirmadas por el autor).
-- GPU recomendadas: A100 40GB, H100, L40S para produccion; RTX 4090, RTX 3090 y RTX 4080 para inferencia en bf16.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas en cuantizacion de 4-8 bits (por ejemplo RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070). En bf16 completo requiere al menos 12 GB.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`). No se confirma soporte de vLLM, llama.cpp u Ollama, aunque al ser safetensors de Gemma 3 es probable la conversion a GGUF.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada en fp16/bf16: aproximadamente 8,6 GB solo para pesos (4,3B parametros x 2 bytes), mas overhead de activaciones y KV cache; se recomienda reservar 12-16 GB de VRAM.
+- VRAM estimada en cuantizacion 8-bit: en torno a 4,5-5 GB de pesos, con 8-10 GB totales recomendados.
+- VRAM estimada en cuantizacion 4-bit: en torno a 2,5-3 GB de pesos, con 5-6 GB totales recomendados (requiere generar cuantizaciones propias; no se publican GGUF en la informacion disponible).
+- GPU recomendadas en bf16: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para inferencia holgada.
+- Cabe en GPUs consumer: si, en RTX 3090/4090 (24 GB) sin problemas en bf16; en tarjetas de 8-12 GB sera necesario cuantizar a 8-bit o 4-bit.
+- Opciones de despliegue: soporta text-generation-inference y endpoints compatibles; tambien puede cargarse con la biblioteca transformers y, tras conversion a GGUF, con llama.cpp u Ollama (la conversion no esta verificada en la informacion disponible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Transpera-Translate | 4,3B | no disponible | en, hi | gemma | restringido (gated) |
-| google/gemma-3-4b-it | 4,3B | no disponible en esta ficha | multilingue (segun model card de Google) | gemma | gated |
-| IndicTrans2 (AI4Bharat) | no disponible | no disponible | indicios, en | no disponible en esta ficha | abierto |
-| NLLB-200 (Meta) | hasta 54,5B (distribuido) | no disponible | 200 idiomas | CC-BY-NC (uso no comercial en versiones grandes) | abierto |
+| Transpera-Translate | 4,3B | no disponible | en, hi | Gemma Terms of Use | gated |
+| google/gemma-3-4b-it | 4,3B | no disponible | multilingue (base) | Gemma Terms of Use | gated |
+| Gemma 3 12B-it | ~12B | no disponible | multilingue | Gemma Terms of Use | gated |
+| Modelos de traduccion en-hi de la comunidad en HF | no disponible | no disponible | en, hi | variable | variable |
 
-Nota: los datos de los modelos comparables provienen de conocimiento general y no de la informacion proporcionada en esta busqueda; deben verificarse en sus respectivas model cards. La comparativa se ofrece como referencia orientativa de categoria (traduccion ingles-hindi y modelos Gemma 3 de 4B).
+La ventaja diferencial de Transpera-Translate frente a google/gemma-3-4b-it es el ajuste especifico en traduccion en-hi y conversacion en esos dos idiomas; como contrapartida, es un modelo de un solo autor con 6 descargas y sin benchmarks publicados, por lo que su rendimiento real frente a la base no es verificable con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; al derivar de Gemma 3 4B, hereda los sesgos del modelo base y de los datos de entrenamiento de Google.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; en tareas de traduccion puede producir traducciones plausibles pero incorrectas, especialmente con terminologia especializada o textos largos.
-- Limitaciones de contexto o idioma: solo se declaran los idiomas en e hi; no hay garantia de calidad en otros idiomas. La longitud de contexto no esta documentada en la ficha.
-- Restricciones de licencia: licencia Gemma Terms of Use, que impone obligaciones de uso (incluida la prohibicion de usos prohibidos y requisitos de atribucion). El acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face. Es necesario revisar la licencia antes de uso comercial.
-- Caveat para produccion: el modelo tiene solo 4 descargas y 2 likes, lo que indica validacion comunitaria muy limitada. No se han publicado benchmarks ni evaluaciones de calidad de traduccion. No se recomienda su uso en produccion sin evaluacion propia.
-- El tamano del repositorio (17,2 GB) es notablemente superior al peso esperado de un modelo de 4,3B en bf16 (aproximadamente 8,6 GB), lo que sugiere la presencia de multiples archivos o pesos adicionales; conviene revisar el contenido del repositorio antes de descargarlo.
-- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse su funcionamiento en flujos agenticos sin verificacion.
+- Sesgos conocidos: no documentados en la informacion disponible; al heredar de Gemma 3, puede reflejar los sesgos del dataset original de la base.
+- Riesgo de alucinacion: presente como en todo modelo generativo de 4B parametros, especialmente en traduccion de dominios especializados no cubiertos por el ajuste.
+- Limitaciones de idioma: el ajuste esta declarado solo para ingles e hindi; el comportamiento en otros idiomas es incierto y no debe asumirse.
+- No hay benchmarks publicados que validen la calidad de traduccion tras el fine-tune.
+- Licencia: Gemma Terms of Use; existen restricciones de uso comercial y responsabilidades derivadas del acuerdo de Gemma, que deben revisarse antes de produccion.
+- Acceso restringido (gated): hay que aceptar condiciones en Hugging Face y autenticarse para descargar los pesos.
+- El repositorio supera los 17 GB pese a tener 4,3B parametros, lo que sugiere posible contenido adicional (checkpoints, archivos intermedios) que conviene inspeccionar antes de duplicar el almacenamiento.
+- Madurez baja del proyecto: 6 descargas y 2 likes, sin garantias de mantenimiento por parte del autor.
+- No se dispone de informacion sobre la longitud de contexto, lo que impide planificar escenarios de documentos largos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IntellexiaAI/Transpera-Translate
+- Hugging Face: https://huggingface.co/IntellexiaAI/Transpera-Translate
 - Modelo base: https://huggingface.co/google/gemma-3-4b-it
-- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Licencia Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Informacion adicional del autor o papers: no disponible

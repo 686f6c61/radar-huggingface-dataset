@@ -1,83 +1,78 @@
 # gmstechmaster/aurdio-ai-models
 
 ## Resumen
+Aurdio AI models es un conjunto de clasificadores de intenciones de texto derivados por ajuste fino de la familia E5 de intfloat (e5-small-v2, e5-large-v2 y multilingual-e5-large). Los publica el usuario gmstechmaster en el repositorio gmstechmaster/aurdio-ai-models con el propósito de alimentar «Ask Aurdio», la función de peticiones en lenguaje natural del reproductor de música Aurdio para Android. El modelo reconoce peticiones cortas del tipo «more bass» o «save this as Car» y está pensado para ejecutarse íntegramente en el teléfono, sin enviar las peticiones a ningún servidor.
 
-Aurdio AI models es una colección de clasificadores de intenciones en formato ONNX int8 pensados para ejecutarse íntegramente en dispositivos Android. Los publica el usuario gmstechmaster bajo el paraguas del reproductor de música Aurdio, y su función es reconocer peticiones cortas del tipo "more bass" o "save this as Car" para activar acciones de la aplicación sin enviar datos a ningún servidor. Se construyen mediante ajuste fino supervisado de dos modelos de embeddings de la familia E5 de intfloat: `intfloat/e5-small-v2` para la variante Lite (solo inglés) y `intfloat/multilingual-e5-large` para las variantes Smart, con un vocabulario reducido específico por grupo lingüístico.
+El repositorio (7,0 GB, con fecha de creación 2026-12-24 y última actualización 2026-12-26) se organiza en diez carpetas: una variante lite en inglés, una smart en inglés y ocho variantes smart multilingües por regiones (Europa Occidental, Europa del Norte, Europa del Este, Asia Oriental, Sudeste Asiático, India, Oriente Medio y África). Cada carpeta contiene un modelo ONNX cuantizado a int8, sus etiquetas y su vocabulario, junto con un fichero SHA256SUMS de sumas de comprobación.
 
-La relevancia práctica del proyecto radica en su enfoque de privacidad y despliegue en el borde: en lugar de un LLM generativo, emplea encoders tipo transformer para clasificación cerrada de intenciones, lo que reduce drásticamente el coste computacional y permite inferencia local en un móvil. El repositorio se organiza en nueve carpetas regionales (`lite`, `west_europe`, `north_europe`, `east_europe`, `east_asia`, `se_asia`, `india`, `middle_east`, `africa`), cada una con su modelo ONNX cuantizado a int8, sus etiquetas y su vocabulario, más un fichero `SHA256SUMS` con las sumas de verificación. La información pública disponible es escasa: no se detallan hiperparámetros de entrenamiento, métricas ni tamaño exacto de cada submodelo.
+La relevancia de la publicación es acotada: no es un modelo generativo, sino una librería de clasificación de intenciones bajo una licencia de uso restringido (aurdio-app-only), por lo que su interés técnico resida en la estrategia de reducir el vocabulario por grupo de idiomas para miniaturizar un encoder multilingüe de 560 millones de parámetros hasta hacerlo viable en inferencia local móvil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer basado en E5 (fine-tuned de `intfloat/e5-small-v2` y `intfloat/multilingual-e5-large`) |
-| Parametros totales | No disponible (el repo pesa 2,9 GB en total, repartido entre 9 submodelos) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no especificada en la model card) |
-| Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | Lite: inglés. Smart: por grupo (west_europe: en, de, fr, es, it, nl, pt, ca, gl, af; north_europe: en, sv, da, no, fi, et, lv, lt; east_europe: en, pl, cs, sk, hu, ro, hr, sl, sr, bg, ru, uk, el; east_asia: en, ja, ko, zh; se_asia: en, th, vi, id, ms, fil, km, lo, my; india: en, hi, ta, te, bn, gu, kn, ml, mr, or, pa, as, ne, si, ur; middle_east: en, ar, fa, he, tr, az, hy, ka, kk, uz; africa: en, sw, ha, yo, zu, am) |
-| Licencia | MIT |
-| Formato de pesos | ONNX (int8), con vocabulario y etiquetas por carpeta |
+| Arquitectura | Transformer encoder (E5: family e5-small-v2 / e5-large-v2 / multilingual-e5-large) exportado a ONNX |
+| Parametros totales | no disponible (repo de 7,0 GB en int8; tres modelos base distintos) |
+| Parametros activos | no se aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (unico formato ofrecido) |
+| Idiomas soportados | Variantes por carpeta: lite y smart_en (en); west_europe (en, de, fr, es, it, nl, pt, ca, gl, af); north_europe (en, sv, da, no, fi, et, lv, lt); east_europe (en, pl, cs, sk, hu, ro, hr, sl, sr, bg, ru, uk, el); east_asia (en, ja, ko, zh); se_asia (en, th, vi, id, ms, fil, km, lo, my); india (en, hi, ta, te, bn, gu, kn, ml, mr, or, pa, as, ne, si, ur); middle_east (en, ar, fa, he, tr, az, hy, ka, kk, uz); africa (en, sw, ha, yo, zu, am) |
+| Licencia | aurdio-app-only (etiqueta license: other); uso exclusivamente dentro de la app Aurdio, otro uso requiere permiso escrito previo; los modelos base E5 originales eran MIT |
+| Formato de pesos | ONNX int8, con etiquetas y vocabulario por carpeta y SHA256SUMS |
 
 ## Arquitectura y entrenamiento
+Cada variante es un clasificador de intenciones obtenido por ajuste fino de un encoder de la familia E5: la variante lite parte de intfloat/e5-small-v2, la smart en inglés de intfloat/e5-large-v2 y los ocho grupos de idiomas de intfloat/multilingual-e5-large, presumiblemente aplicando una capa de clasificación sobre las representaciones del encoder. El material publicado no detalla número de capas, dimensión oculta, cabezas de atención ni la cabeza de clasificación final.
 
-Los modelos son adaptaciones de los encoders E5 de intfloat, que originalmente están entrenados para generar embeddings de frases con recuperación contrastiva. En este proyecto se reutilizan como backbone y se ajustan para una tarea de clasificación de intenciones cortas orientadas al reproductor Aurdio. La variante Lite deriva de `intfloat/e5-small-v2`, mientras que las variantes Smart parten de `intfloat/multilingual-e5-large` y aplican una reducción de vocabulario por grupo lingüístico, lo que permite mantener el modelo compacto en cada región sin perder cobertura idiomática. Los pesos se exportan a ONNX y se cuantizan a int8 para su ejecución en Android.
-
-No se ha publicado información sobre el conjunto de datos de entrenamiento, el número de ejemplos, la composición del dataset, si hubo técnicas de alineación como RLHF o DPO, ni hiperparámetros concretos. Tampoco se documentan innovaciones técnicas adicionales más allá de la cuantización int8 y la reducción de vocabulario por grupo. Es razonable inferir que el entrenamiento consistió en ajuste fino supervisado sobre pares de petición corta y etiqueta de intención, pero este extremo no está confirmado en la información disponible.
+En cuanto al entrenamiento, la informacion disponible solo indica que hay ajuste fino sobre los modelos E5; no se publican tamaños de dataset, número de tokens, composición de las muestras ni procedimientos de RLHF o DPO. La innovación técnica declarada es operativa: una reducción de vocabulario por grupo de idiomas aplicada al modelo multilingüe, lo que diminuye el tamaño de la matriz de embeddings y permite generar artefactos ONNX int8 adecuados para ejecución en el dispositivo. El objetivo declarado de privacidad es que las peticiones no salgan del teléfono.
 
 ## Capacidades
-
-- Clasificación de intenciones cortas en inglés y en múltiples idiomas según la carpeta regional seleccionada.
-- Reconocimiento de peticiones habituales en un reproductor de música: ajustes de sonido ("more bass"), gestión de listas o ajustes ("save this as Car"), y similares.
-- Ejecución completamente local en el dispositivo Android, sin envío de datos a servidores.
-- Cobertura multilingüe amplia mediante paquetes regionales (Europa occidental, norte, este, Asia oriental, sudeste asiático, India, Oriente Medio y África).
-- Despliegue ligero en formato ONNX int8, adecuado para entornos con recursos limitados.
-- No se ha documentado soporte de tool calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento.
+- Clasificación de intenciones sobre peticiones cortas de control de un reproductor de música (por ejemplo, ajustes de ecualización o guardar configuraciones).
+- Reconocimiento de comandos textuales muy breves («more bass», «save this as Car»), no de instrucciones largas.
+- Cobertura multilingüe mediante variantes regionales separadas: hasta 9 idiomas en Europa Occidental, 14 en Europa del Este, 20 en la India y 8 en Oriente Medio, siempre con inglés incluido.
+- Ejecución local en Android mediante ONNX, sin llamadas a servidor.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes: el modelo es un clasificador, no un generador.
+- No se documentan modos especiales (thinking, audio, multimodalidad).
 
 ## Casos de uso
-
-- Control por voz o texto de un reproductor de música en Android: el modelo clasifica peticiones cortas como "more bass" o "save this as Car" y dispara la acción correspondiente en la app, funcionando sin conexión y sin enviar la petición a ningún servidor.
-- Privacidad por diseño en aplicaciones de consumo: al ejecutarse íntegramente en el dispositivo, encaja en productos donde el usuario no quiere que sus comandos salgan del teléfono, como reproductores, asistentes domésticos o apps de accesibilidad.
-- Aplicaciones multilingües regionalizadas: el paquete `west_europe` cubre diez idiomas (en, de, fr, es, it, nl, pt, ca, gl, af) con un único modelo int8, útil para apps que se distribuyen en varios países europeos sin multiplicar el tamaño de la app.
-- Integración en apps Android con recursos limitados: el formato ONNX int8 y el vocabulario reducido por grupo permiten embeber el modelo en el APK y ejecutarlo en CPU sin GPU ni aceleradores dedicados.
-- Clasificación de comandos en asistentes de dispositivos de bajo consumo: el mismo enfoque sirve para reconocer intenciones cerradas en wearables, altavoces o sistemas empotrados donde no cabe un LLM generativo.
-- Filtrado y enrutado previo en pipelines de voz: el modelo puede actuar como primera etapa que decide si una transcripción corresponde a una intención conocida antes de invocar un componente más costoso, reduciendo el consumo energético.
+- Clasificación de órdenes musicales en la app Aurdio: el modelo asigna una etiqueta a frases cortas como «realza los graves» o «guarda esta configuración como Coche», y el reproductor actúa en consecuencia; es la aplicación para la que fue entrenado y la única permitida por su licencia.
+- Procesamiento en el dispositivo con privacidad: al ejecutarse sobre ONNX int8 en el teléfono, ninguna consulta del usuario sale del terminal, lo que encaja con escenarios de control por voz o texto sin infraestructura de servidor.
+- Cobertura internacional de la app: la disponibilidad de variantes regionales permite ofrecer la misma función de comandos en lenguas europeas, asiáticas, indias, de Oriente Medio y africanas seleccionadas, reduciendo el tamaño de cada paquete frente a un único modelo multilingüe completo.
+- Enrutado ligero de comandos en interfaces táctiles: dentro de Aurdio, la variante lite (int8 de e5-small) sirve para identificar intenciones simples en dispositivos de gama baja con poca memoria disponible.
+- Base de experimentación para desarrolladores de apps de música: estudiar cómo un encoder E5 con vocabulario reducido rinde en clasificación de frases cortas, siempre tramitando permiso escrito por la licencia.
+- Integración en un pipeline móvil con verificación de integridad: el repositorio incluye SHA256SUMS, útil para comprobar que los artefactos ONNX, etiquetas y vocabularios desplegados en la app son los esperados.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- El repositorio completo ocupa 2,9 GB, pero cada submodelo int8 es sustancialmente menor y está pensado para ejecutarse en un teléfono Android.
-- Al derivar de `e5-small-v2` (variante Lite) y `e5-large` (variante Smart), el modelo Lite es apto para dispositivos de gama baja y media; la variante Smart requiere más memoria, aunque la cuantización int8 reduce el consumo.
-- No se especifican cifras de VRAM ni de RAM necesaria por submodelo en la información disponible.
-- Despliegue previsto mediante runtime ONNX en Android; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo de clasificación.
-- No se han publicado datos de latencia ni throughput.
+- VRAM estimada: no disponible de manera exacta por variante; el repo completo pesa 7,0 GB. Los modelos están cuantizados a int8 y el autor indica que se ejecutan íntegramente en teléfonos Android.
+- GPU recomendadas: no se publican recomendaciones; el despliegue objetivo es CPU/NPU móvil con ejecución ONNX, no GPU de servidor.
+- Cabe en GPU de consumo: no es necesario para el caso de uso, pero los artefactos int8 podrían ejecutarse en CPU; no hay datos sobre compatibilidad con aceleración GPU.
+- Opciones de despliegue: runtime ONNX (ONNX Runtime Mobile) en Android; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un clasificador de este tipo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Aurdio AI models (Lite) | No disponible (base `e5-small-v2`) | No disponible | Clasificación de intenciones en inglés | MIT | Hugging Face, ONNX int8 |
-| Aurdio AI models (Smart) | No disponible (base `multilingual-e5-large`) | No disponible | Clasificación de intenciones multilingüe por región | MIT | Hugging Face, ONNX int8 |
-| `intfloat/e5-small-v2` | ~33 M | 512 tokens (según documentación pública del modelo base) | Embeddings de frases | MIT | Hugging Face |
-| `intfloat/multilingual-e5-large` | ~560 M | 512 tokens (según documentación pública del modelo base) | Embeddings multilingües | MIT | Hugging Face |
-
-No se dispone de comparativas de rendimiento publicadas frente a otros clasificadores de intenciones para apps Android.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Aurdio AI models (gmstechmaster) | Clasificador de intenciones ONNX int8 sobre E5 | no disponible | no disponible | no disponible | aurdio-app-only (uso restringido) | Hugging Face, repo de 7,0 GB |
+| intfloat/e5-small-v2 | Encoder de embeddings | ~118 M | no disponible en la informacion | no disponible | MIT | Abierto en Hugging Face |
+| intfloat/e5-large-v2 | Encoder de embeddings | ~335 M | no disponible en la informacion | no disponible | MIT | Abierto en Hugging Face |
+| intfloat/multilingual-e5-large | Encoder de embeddings multilingüe | ~560 M | no disponible en la informacion | no disponible | MIT | Abierto en Hugging Face |
 
 ## Limitaciones y advertencias
-
-- El alcance es muy restringido: está entrenado para peticiones cortas relacionadas con el reproductor Aurdio, no como asistente general ni como modelo de generación.
-- No hay métricas publicadas de precisión, cobertura ni evaluación por idioma, por lo que el rendimiento real en cada región es desconocido.
-- La reducción de vocabulario por grupo lingüístico puede degradar la calidad en idiomas con menor representación dentro de cada paquete.
-- Riesgo de alucinación no aplica en sentido estricto al ser un clasificador, pero sí existe riesgo de clasificación errónea cuando la petición está fuera de las intenciones cubiertas o es ambigua.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación externa o uso contrastado.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones de los modelos base (`intfloat/e5-small-v2` y `intfloat/multilingual-e5-large`), también MIT según la model card.
-- No se detalla la longitud máxima de entrada admitida ni el comportamiento ante textos largos o fuera de dominio.
+- Licencia restrictiva: la licencia aurdio-app-only impide cualquier uso fuera de la app Aurdio sin permiso escrito previo, incluido el uso comercial o la redistribución; la nota MIT de los modelos base no levanta esta restricción sobre los artefactos derivados.
+- Ámbito funcional muy limitado: es un clasificador de intenciones, no un modelo general; no genera texto ni razona, y docenas de otras tareas no tienen soporte.
+- Sin datos de evaluación: no hay benchmarks, métricas de precisión, cobertura de etiquetas ni matriz de confusión, de modo que el rendimiento real no puede verificarse.
+- Alucinación: no se haya documentado expresamente, pero al ser un clasificador debe esperarse asignación errónea de etiquetas ante frases fuera de dominio o ambiguas; conviene añadir umbrales de confianza en la app.
+- Idiomas: cada variante solo cubre la lista de lenguas de su carpeta; conviene validar el reparto exacto por nivel de calidad, que no se detalla; el inglés est presente en todas las variantes.
+- Riesgo de sobreajuste a las expresiones de ejemplo («more bass», «save this as Car»): no hay información sobre datasets de entrenamiento ni sobre la variedad de frases usadas.
+- Privacidad: el modelo no está pensado para enviar datos fuera del dispositivo, pero conviene verificar que la app integradora cumpla esa promesa; el repo no incluye información sobre el pipeline de voz a texto previo.
+- Tamaño y vocabularios reducidos: el autor indica una reducción de vocabulario por grupo de idiomas, lo que puede degradar la cobertura de palabras raras o dialectos.
+- Madurez: el repositorio es muy nuevo (creado el 24 de diciembre de 2026, sin descargas ni «likes» registrados) y no tiene pipeline declarado, por lo que su soporte futuro es incierto.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/gmstechmaster/aurdio-ai-models
-- Modelo base Lite: https://huggingface.co/intfloat/e5-small-v2
-- Modelo base Smart: https://huggingface.co/intfloat/multilingual-e5-large
+- intfloat/e5-small-v2: https://huggingface.co/intfloat/e5-small-v2
+- intfloat/e5-large-v2: https://huggingface.co/intfloat/e5-large-v2
+- intfloat/multilingual-e5-large: https://huggingface.co/intfloat/multilingual-e5-large

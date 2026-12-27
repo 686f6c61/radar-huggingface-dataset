@@ -2,111 +2,100 @@
 
 ## Resumen
 
-`paysan/cohere-transcribe-2.0-vulkan-gguf` es una conversión a GGUF del modelo de reconocimiento automático del habla Cohere Transcribe 2.0 (2.147 millones de parámetros, aproximadamente 2B), publicada por el usuario paysan para su uso con `cohere-vulkan`, un fork de `transcribe.cpp` orientado a GPUs Vulkan. El paquete incluye el modelo principal cuantizado en Q3_K_M (1.05 GB, encoder en 3 bits y decoder en 4 bits) y dos cabezas draft opcionales de 23 MB para decodificación especulativa en inglés, una para el modelo 2B y otra para la variante Nano.
+`paysan/cohere-transcribe-2.0-vulkan-gguf` es un repositorio de pesos GGUF cuantizados del modelo de reconocimiento automatico del habla Cohere Transcribe 2.0 (y su variante Nano), preparado para ejecutarse con cohere-vulkan, un fork de transcribe.cpp que optimiza el consumo de memoria y la velocidad en GPU Vulkan. El modelo original lo desarrolla CohereLabs; esta conversion la mantiene el usuario paysan y se publica con licencia Apache-2.0.
 
-El problema que resuelve es doble: por un lado, reduce el peso del modelo (de los 1.40 GB de la build Q4_K_M anterior a 1.05 GB) y el consumo de memoria en GPUs Vulkan; por otro, incorpora decodificación especulativa mediante una cabeza CTC draft que propone texto que el modelo verifica, reduciendo el número de pasadas de decodificación. La precisión en LibriSpeech se mantiene prácticamente idéntica entre Q4_K_M y Q3_K_M (1.389 % frente a 1.397 % de WER en test-clean), lo que hace de esta cuantización una opción viable para despliegues con restricciones de VRAM.
+El repositorio resuelve un problema muy concreto para desarrolladores: permitir la transcripcion de voz en local con requisitos de memoria muy reducidos (1,05 GB para el modelo de 2B en Q3_K_M y 335 MB para Nano en Q4_K_M), empleando Vulkan en lugar de CUDA. Incluye ademas cabezas de decodificacion especulativa (draft head) opcionales de 23 MB, restringidas a ingles, que reducen el numero de pasadas del decodificador.
 
-Es relevante ahora porque demuestra que es posible ejecutar un modelo ASR de 2B con cuantización agresiva y aceleración Vulkan en hardware de consumo, manteniendo una tasa de error por debajo del 2.6 % en test-other, con licencia Apache-2.0 y un ecosistema de herramientas abierto (`transcribe.cpp`).
+Su relevancia actual radica en que los pesos completos tienen 456 millones de parametros (zona 0,5B segun metadatos del Hub, aunque la model card etiqueta el archivo principal como "2B"), lo que permite desplegar transcripcion de voz en GPUs de consumo y equipos con poca VRAM, con una tasa de error de palabras de 1,397 % en LibriSpeech test-clean.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo ASR encoder-decoder (según el modelo base Cohere Transcribe 2.0; detalles internos no disponibles en la información proporcionada) |
-| Parametros totales | 2.147.302.279 (aproximadamente 2B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Modelo de reconocimiento automatico del habla con codificador y decodificador (encoder/decoder) en formato GGUF para transcribe.cpp |
+| Parametros totales | 456.018.823 (metadatos del Hub; la model card denomina "2B" al archivo principal y "Nano" al segundo) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q3_K_M (encoder 3 bits, decoder 4 bits), Q4_K_M (build anterior, 1.40 GB), Q8_0 (cabezas draft) |
-| Idiomas soportados | Inglés confirmado en pruebas; multilingüe no disponible |
+| Tipos de cuantizacion | Q3_K_M (encoder en 3 bits y decoder en 4 bits), Q4_K_M, Q8_0 (draft heads) |
+| Idiomas soportados | no disponibles como lista oficial; solo ingles validado en los benchmarks; las draft heads son solo en ingles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
-
-Archivos incluidos en el repositorio:
-
-| Archivo | Tamano | Descripcion |
-|---|---|---|
-| `cohere-transcribe-2.0-Q3_K_M.gguf` | 1.05 GB | Modelo 2B, encoder 3 bits y decoder 4 bits |
-| `cohere-transcribe-2.0-draft-en-Q8_0.gguf` | 23 MB | Cabeza draft opcional para el 2B, solo inglés |
-| `cohere-transcribe-2.0-nano-draft-en-Q8_0.gguf` | 23 MB | Cabeza draft opcional para Nano, solo inglés |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Cohere Transcribe 2.0 (tipo de transformer, número de capas, atención, etc.); se sabe que es un modelo de pipeline `automatic-speech-recognition` con 2.147 millones de parámetros y que existe una variante Nano más pequeña. La conversión a GGUF parte de una conversión F16 realizada por handy-computer, y la cuantización Q3_K_M se generó desde ese F16.
+El modelo base es Cohere Transcribe 2.0, de CohereLabs, del que no se publica en la informacion disponible la arquitectura interna ni los datos de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO). Los metadatos del Hub indican 456.018.823 parametros en los pesos completos y una variante Nano. La conversion a GGUF para el 2B fue realizada por handy-computer desde el formato F16, y este repositorio la cuantiza: el archivo de 1,05 GB usa 3 bits en el codificador y 4 bits en el decodificador (Q3_K_M).
 
-La innovación técnica destacable de este paquete es la decodificación especulativa mediante una cabeza draft: una cabeza CTC (para el 2B, tomada de `d-s-b/cohere-transcribe-ctc-spec` y convertida a GGUF con capas lineales en Q8_0; para Nano, entrenada sobre LibriSpeech train-clean-100, CC BY 4.0) propone texto que el modelo principal verifica, de modo que la decodificación requiere menos pasadas. Según la model card, la cabeza draft necesita Vulkan, inglés y estilo verbatim, sin timestamps por palabra; el modelo principal funciona sin ella. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
+La innovacion destacable es el soporte de decodificacion especulativa mediante draft heads opcionales de 23 MB (Q8_0 para las capas lineales). Una draft head propone texto que el modelo verifica, de modo que el decodificado requiere menos pasadas. Las draft heads funcionan solo en ingles, en estilo literal (verbatim) y sin timestamps por palabra. La draft head del 2B proviene de d-s-b/cohere-transcribe-ctc-spec (Deepesh Bansal); la de Nano parte de esos pesos y se entreno para este fork sobre LibriSpeech train-clean-100 (CC BY 4.0). El flujo de ejecucion se apoya en cohere-vulkan, fork de transcribe.cpp.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto) en inglés, con estilos verbatim y sin timestamps por palabra cuando se usa la cabeza draft.
-- Decodificación especulativa opcional con cabeza draft CTC para acelerar la inferencia en GPUs Vulkan.
-- Ejecución con `transcribe.cpp` y su fork `cohere-vulkan`, con menor memoria y mayor velocidad en GPUs Vulkan.
-- Cuantización Q3_K_M que reduce el tamaño a 1.05 GB manteniendo el WER prácticamente igual al de Q4_K_M.
-- Funciona con o sin la cabeza draft (la cabeza es opcional).
-- Capacidades multilingües: no disponible en la información proporcionada (solo se ha probado inglés).
-- Tool calling, agentes, visión, audio de salida o modo thinking: no disponibles; es un modelo exclusivamente ASR.
+- Transcripcion de voz (automatic speech recognition) a texto en ingles, con metricas de precisión publicadas en LibriSpeech.
+- Decodificacion especulativa opcional con draft head, que reduce el numero de pasadas del decodificador.
+- Inicio con el modelo aislado: los archivos GGUF funcionan sin la draft head.
+- Funcionamiento sobre GPU con Vulkan, no limitado a CUDA.
+- Estilo verbatim (texto literal) y transcripcion en ingles para las draft heads.
+- Modelo principal y variante Nano (335 MB) para distintos presupuestos de memoria.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling / function calling, agentes o multimodalidad: no disponible.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas en tiempo casi real en equipos con GPU de consumo: el modelo Q3_K_M de 1.05 GB cabe en VRAM modesta y, con la cabeza draft en inglés, reduce las pasadas de decodificación para bajar la latencia.
-- Subtitulado de vídeo en inglés: la precisión de 1.397 % de WER en LibriSpeech test-clean lo hace adecuado para generar subtítulos de calidad en contenido con habla clara.
-- Dictado por voz en aplicaciones de escritorio: al ejecutarse vía Vulkan con `transcribe.cpp`, puede integrarse en apps locales sin depender de la nube, con licencia Apache-2.0 para uso comercial.
-- Procesamiento por lotes de archivos de audio en servidores con GPUs Vulkan: el tamaño reducido permite cargar el modelo junto a otros procesos y procesar colas de grabaciones.
-- Transcripción de grabaciones de atención al cliente: el modelo puede convertir llamadas en texto para análisis posterior, con la ventaja de que el paquete es ligero y desplegable en infraestructura propia.
-- Evaluación de pipelines ASR en investigación: la disponibilidad de Q3_K_M, Q4_K_M y cabezas draft permite comparar precisión y velocidad bajo distintas configuraciones de cuantización.
-- Integración en pipelines de accesibilidad (transcripción de audio a texto para personas con discapacidad auditiva) en inglés, con control total sobre los datos al ejecutarse localmente.
+- Subtitulado de video en ingles sobre GPUs de consumo: con 1,05 GB de pesos en Q3_K_M y Vulkan, un portatil o un PC con RTX 3060 puede transcribir audio en local sin depender de CUDA ni de la nube.
+- Transcripcion desatendida en servidores sin GPU NVIDIA: al emplear Vulkan, funciona sobre GPUs AMD o Intel integradas, util en entornos de despliegue heterogeneos.
+- Procesado por lotes de corpus de audio en investigacion: la variante Nano (335 MB en Q4_K_M) permite encajar la inferencia en equipos muy limitados y experimentar con WER de 1,599 % en test-clean.
+- Aplicaciones de accesibilidad para voz en productos de escritorio: el modelo cabe en memoria de una aplicación cliente y no requiere conexion a un servicio externo.
+- Comparacion experimental de cuantizaciones: el repo incluye dos tamaños (Q3_K_M de 1,05 GB y Q4_K_M de 1,40 GB de una build anterior) con rendimiento casi idéntico (1,397 % frente a 1,389 % en test-clean), lo que facilita decisiones de compromiso entre huella de memoria y precisión.
+- Investigacion en decodificacion especulativa para ASR: las draft heads de 23 MB y la integracion con transcribe.cpp ofrecen un entorno realista para medir aceleracion en Vulkan con el detector `TRANSCRIBE_COHERE_V2_DRAFT`.
+- Integracion en pipelines de aplicaciones de dictado o toma de notas: la CLI `transcribe-cli -m ... -l en audio.wav` se puede invocar desde scripts o servicios locales.
 
 ## Benchmarks y rendimiento
 
-Word error rate en LibriSpeech (inglés), según la model card:
+LibriSpeech WER en ingles:
 
-| Modelo / archivo | test-clean | test-other |
+| Modelo | test-clean | test-other |
 |---|---|---|
-| 2B `Q4_K_M` (1.40 GB, build anterior) | 1.389 % | 2.590 % |
-| 2B `Q3_K_M` (1.05 GB) | 1.397 % | 2.595 % |
-| 2B `Q3_K_M` con cabeza draft | 1.397 % | 2.595 % |
-| Nano `Q4_K_M` sin cabeza draft | 1.599 % | 3.298 % |
-| Nano `Q4_K_M` con cabeza draft | 1.599 % | 3.296 % |
+| 2B Q4_K_M (1,40 GB, build anterior) | 1,389 % | 2,590 % |
+| 2B Q3_K_M (1,05 GB) | 1,397 % | 2,595 % |
+| 2B Q3_K_M + draft head | 1,397 % | 2,595 % |
+| Nano Q4_K_M sin draft head | 1,599 % | 3,298 % |
+| Nano Q4_K_M con draft head | 1,599 % | 3,296 % |
 
-La model card indica que el archivo de 3 bits se creó desde la conversión F16 y que solo se probó en inglés. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es exclusivamente ASR.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Solo se ha probado ingles, y el archivo de 3 bits se genero a partir de la conversion F16. Los datos de velocidad, memoria y errores por palabra de cada configuracion se remiten al archivo COHERE_VULKAN.md del fork.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q3_K_M ocupa 1.05 GB en disco; la VRAM necesaria será algo superior por los buffers de inferencia, pero no se proporciona una cifra concreta en la información disponible.
-- GPU recomendadas: tarjetas con soporte Vulkan; el fork `cohere-vulkan` está orientado a GPUs Vulkan. No se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la información disponible.
-- Cabe en GPU de consumo: sí, por el tamaño del archivo (1.05 GB), aunque no se detallan modelos concretos.
-- Opciones de despliegue: `transcribe.cpp` y el fork `cohere-vulkan` (CLI `transcribe-cli`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: no disponibles en la información proporcionada; la model card remite a `COHERE_VULKAN.md` del repositorio del fork para datos de velocidad y memoria.
+- VRAM estimada: alrededor de 1,05 GB para el 2B en Q3_K_M, 1,40 GB para Q4_K_M, 335 MB para Nano Q4_K_M y 23 MB extra por draft head. El tamaño del repo completo es 1,4 GB.
+- GPUs recomendadas: al ejecutarse mediante Vulkan, sirve cualquier GPU compatible con Vulkan; no se dispone de listado de modelos recomendados ni de cifras de VRAM pico en la informacion proporcionada.
+- GPU de consumo: cabe en GPUs integradas y de gama baja gracias al tamaño reducido; no disponible el detalle de qué modelos concretos se han probado (RTX 4090, A100, H100 u otros no figuran en la informacion).
+- Opciones de despliegue: cohere-vulkan (fork de transcribe.cpp), CLI `transcribe-cli`, con soporte para `TRANSCRIBE_COHERE_V2_DRAFT`; vLLM, llama.cpp, Ollama o TGI: no disponible (son motores orientados a LLM, no a este encoder/decoder de ASR).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la model card remite a COHERE_VULKAN.md del fork.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER LibriSpeech (test-clean / test-other) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2.0 (este paquete, Q3_K_M) | 2.147 M (aprox. 2B) | no disponible | 1.397 % / 2.595 % | Apache-2.0 | GGUF |
-| Cohere Transcribe 2.0 Nano (Q4_K_M) | no disponible (variante Nano) | no disponible | 1.599 % / 3.298 % | Apache-2.0 | GGUF |
-| Cohere Transcribe 2.0 original (F16) | 2.147 M (aprox. 2B) | no disponible | no disponible en la información proporcionada | Apache-2.0 | no disponible |
+| paysan/cohere-transcribe-2.0-vulkan-gguf (2B Q3_K_M) | 456 M en pesos completos (etiquetado 2B) | no disponible | WER 1,397 % test-clean / 2,595 % test-other | Apache-2.0 | GGUF, Hugging Face |
+| CohereLabs/cohere-transcribe-2.0-nano | no disponible | no disponible | WER 1,599 % / 3,298 % (via Nano GGUF) | Apache-2.0 | Hugging Face |
+| handy-computer/cohere-transcribe-2.0-nano-gguf | no disponible | no disponible | mismos resultados de Nano | Apache-2.0 | GGUF, Hugging Face |
 
-No se dispone de datos de otros modelos ASR comparables (Whisper, etc.) en la información proporcionada.
+Otras alternativas de ASR de la misma categoria no se han facilitado en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo se ha probado en inglés; el rendimiento en otros idiomas no está documentado.
-- La cabeza draft requiere Vulkan, inglés y estilo verbatim, y no admite timestamps por palabra; sin ella, el modelo funciona pero sin la aceleración especulativa.
-- La cuantización Q3_K_M se generó desde la conversión F16 y no se han publicado evaluaciones en otros idiomas ni en dominios distintos de LibriSpeech.
-- Riesgo de alucinación en transcripciones de audio con ruido o habla solapada: no se documentan tasas de error fuera de LibriSpeech.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución del modelo base y de los créditos (Cohere, handy-computer, Deepesh Bansal, LibriSpeech CC BY 4.0 para la cabeza draft de Nano).
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es una conversión reciente (creada en diciembre de 2026) y de un autor individual, por lo que la madurez del soporte es limitada.
-- Para producción, verificar la compatibilidad de Vulkan en el hardware objetivo y consultar `COHERE_VULKAN.md` para datos de memoria y velocidad antes de desplegar.
+- Solo se ha probado en ingles; el comportamiento en otros idiomas no esta documentado.
+- Las draft heads son exclusivamente en ingles y requieren estilo verbatim y sin timestamps por palabra; con la draft head el WER no mejora (1,397 % frente a 1,397 % en el 2B), solo el numero de pasadas.
+- El archivo Q3_K_M se genero desde la conversion F16 en lugar de un modelo original en alta precisión, lo que puede introducir diferencias frente al modelo oficial.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; como todo modelo ASR, la transcripcion de audio con ruido o dominios no vistos puede degradar la precisión, como muestran las diferencias test-clean frente a test-other.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y conservacion del aviso de licencia; se recomienda revisar tambien las condiciones de los artefactos de terceros (draft head de d-s-b, pesos de handy-computer y LibriSpeech CC BY 4.0 en el entrenamiento de la draft head de Nano).
+- Para produccion, verificar el soporte de Vulkan del hardware objetivo y la compatibilidad de versiones de transcribe.cpp; la paralelizacion, latencia y estabilidad en cargas concurrentes no estan documentadas en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/paysan/cohere-transcribe-2.0-vulkan-gguf
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Modelo base Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Conversión F16 de handy-computer: https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf
-- Modelo Nano GGUF: https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf
-- Cabeza draft CTC: https://huggingface.co/d-s-b/cohere-transcribe-ctc-spec
-- Fork cohere-vulkan: https://github.com/PaysanCorrezien/cohere-vulkan
-- Datos de velocidad y memoria: https://github.com/PaysanCorrezien/cohere-vulkan/blob/cohere-vulkan/COHERE_VULKAN.md
-- transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
-- LibriSpeech: https://www.openslr.org/12
+- https://huggingface.co/paysan/cohere-transcribe-2.0-vulkan-gguf
+- https://github.com/PaysanCorrezien/cohere-vulkan
+- https://github.com/PaysanCorrezien/cohere-vulkan/blob/cohere-vulkan/COHERE_VULKAN.md
+- https://github.com/handy-computer/transcribe.cpp
+- https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf
+- https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+- https://huggingface.co/d-s-b/cohere-transcribe-ctc-spec
+- https://www.openslr.org/12

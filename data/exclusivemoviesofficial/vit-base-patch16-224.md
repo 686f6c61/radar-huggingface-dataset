@@ -1,84 +1,101 @@
 # ExclusiveMoviesOfficial/vit-base-patch16-224
 
 ## Resumen
-`ExclusiveMoviesOfficial/vit-base-patch16-224` es una réplica byte a byte de los pesos de `google/vit-base-patch16-224`, el Vision Transformer (ViT) de tamaño base publicado por Google Research y convertido a PyTorch por Ross Wightman desde el repositorio `timm`. El modelo aplica un encoder de tipo BERT sobre una secuencia de parches de imagen de 16x16 píxeles a resolución 224x224, más un token [CLS] y embeddings posicionales absolutos, y devuelve logits sobre las 1.000 clases de ImageNet-1k.
+Este repositorio contiene una copia de los pesos de `google/vit-base-patch16-224`, el Vision Transformer de tamano base de Google Research, republicada por EXCLUSIVE MOVIES LTD. Segun la propia model card, todos los archivos compartidos con el repositorio original (salvo la tarjeta) son identicos byte a byte, verificado por sha256 el 2026-12-09, y la organizacion no ha entrenado, ajustado ni evaluado el modelo.
 
-El autor de este repositorio concreto, ExclusiveMoviesOfficial (EXCLUSIVE MOVIES LTD.), no ha entrenado, ajustado, evaluado ni modificado el modelo: se limita a republicar los ficheros originales, verificados por sha256 el 9 de diciembre de 2026 (6 ficheros comparados, ninguno diferente). La licencia declarada, Apache 2.0, es la del modelo fuente.
+El modelo resuelve clasificacion de imagenes en 1.000 clases de ImageNet: es un encoder tipo BERT que divide la imagen en parches de 16x16, los proyecta linealmente y anade un token CLS para la prediccion. Con 86.567.656 parametros y entrada fija de 224x224, es relevante como referencia clasica de vision por computador, base para fine-tuning y extraccion de caracteristicas, y como ejemplo de reempaquetado de pesos con cambio de licencia que conviene auditar antes de usarlo en produccion.
 
-Es relevante como referencia histórica y como backbone de visión ligero y bien soportado en `transformers`, útil para extracción de características, clasificación de imágenes y fine-tuning con una capa lineal sobre el token [CLS]. Con 86.567.656 parámetros y 1,4 GB de repositorio, es un modelo pequeño que cabe en cualquier GPU de consumo y se despliega con las herramientas estándar del ecosistema Hugging Face.
+La model card declara que la licencia subyacente es `apache-2.0`, mientras que los metadatos del Hub asignan `proprietary-exclusive-movies-ltd`; esta discrepancia es el punto critico de la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT), encoder de tipo BERT sobre parches de 16x16 píxeles |
-| Parametros totales | 86.567.656 (metadatos del Hub) |
+| Arquitectura | Vision Transformer (ViT-Base), encoder transformer con parches de 16x16 |
+| Parametros totales | 86.567.656 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de 224x224 píxeles; 196 parches de 16x16 más token [CLS], según la descripción de la arquitectura) |
-| Tipos de cuantizacion | no disponible en la información proporcionada (pesos en safetensors, PyTorch, TensorFlow y JAX) |
-| Idiomas soportados | no disponible (la model card no declara idiomas; la salida son etiquetas de clase de ImageNet-1k) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (también pytorch, tf y jax según los tags del repositorio) |
+| Longitud de contexto | no aplica: secuencia fija de 197 tokens (196 parches + CLS) a resolucion 224x224 |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | `other` / `proprietary-exclusive-movies-ltd` en metadatos; la model card declara `apache-2.0` como licencia del modelo fuente |
+| Formato de pesos | safetensors, PyTorch, TensorFlow y JAX |
+| Tarea / pipeline | image-classification |
+| Resolucion de entrada | 224x224, normalizacion media (0.5, 0.5, 0.5) y desviacion (0.5, 0.5, 0.5) |
+| Datasets | ImageNet-21k (preentrenamiento), ImageNet-1k (fine-tuning) |
+| Tamano del repositorio | 1.4 GB |
+| Descargas / likes | 193 descargas, 0 likes |
+| Fecha de creacion / actualizacion | 2026-12-06 / 2026-12-25 |
 
 ## Arquitectura y entrenamiento
-El modelo sigue la arquitectura ViT descrita en el artículo "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale" (Dosovitskiy et al., arXiv:2010.11929). La imagen se divide en parches fijos de 16x16 píxeles que se embeben linealmente y se tratan como tokens de una secuencia; se añade un token [CLS] al inicio y embeddings posicionales absolutos antes de pasar la secuencia por las capas del encoder Transformer. Para clasificación se utiliza la representación final del token [CLS], y para tareas posteriores basta con colocar una capa lineal sobre él.
+Vision Transformer base: un encoder transformer al estilo BERT que recibe la imagen como una secuencia de parches fijos de 16x16 resueltos linealmente, con un token CLS al inicio y embeddings posicionales absolutos antes de pasar por las capas del encoder. La representacion final del token CLS se usa como vector de la imagen completa para clasificacion o extraccion de caracteristicas. Los pesos proceden de la conversion del repositorio timm (Ross Wightman) desde JAX a PyTorch.
 
-El preentrenamiento se realizó de forma supervisada sobre ImageNet-21k (14 millones de imágenes, 21.843 clases) a 224x224, seguido de un ajuste fino sobre ImageNet 2012 / ILSVRC2012 (1 millón de imágenes, 1.000 clases) también a 224x224. El entrenamiento original usó TPUv3 (8 núcleos), tamaño de lote de 4096, calentamiento de tasa de aprendizaje de 10.000 pasos y recorte de gradiente por norma global 1 para ImageNet. El preprocesado redimensiona a 224x224 y normaliza los canales RGB con media (0,5, 0,5, 0,5) y desviación estándar (0,5, 0,5, 0,5). Los pesos de este repositorio proceden de la conversión JAX a PyTorch publicada en `timm`, no de un reentrenamiento.
+Segun la model card del autor original, el modelo se preentreno de forma supervisada en ImageNet-21k (14 millones de imagenes, 21.843 clases) y se ajusto en ImageNet-1k (1 millon de imagenes, 1.000 clases), ambos a 224x224. El entrenamiento se realizo en TPUv3 (8 nucleos) con batch size de 4096, warmup de 10.000 pasos y, para ImageNet, recorte de gradiente por norma global 1. No se documentan RLHF, DPO ni tecnicas de alineacion, ni innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Clasificación de imágenes en las 1.000 clases de ImageNet-1k mediante la cabeza de clasificación incluida.
-- Extracción de características visuales: la última capa oculta del token [CLS] sirve como representación global de la imagen para entrenar clasificadores lineales o cabezas específicas.
-- Ajuste fino supervisado sobre conjuntos etiquetados propios, sustituyendo o ampliando la cabeza de clasificación.
-- Procesamiento de imágenes a resolución 224x224 con parches de 16x16; la model card indica que el ajuste fino con resolución mayor (384x384) mejora los resultados.
-- Soporte en la librería `transformers` mediante `ViTImageProcessor` y `ViTForImageClassification`.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso, visión generativa ni audio: es un modelo exclusivamente discriminativo de visión.
+- Clasificacion de imagenes en las 1.000 clases de ImageNet-1k mediante la cabeza lineal sobre el token CLS.
+- Extraccion de caracteristicas visuales para downstream: congelar el encoder y anadir una capa lineal para tareas etiquetadas propias.
+- Fine-tuning completo o parcial sobre nuevos dominios de imagen, ya que el repositorio publica pesos en safetensors, PyTorch, TensorFlow y JAX.
+- Inferencia reproducible con `ViTImageProcessor` y `ViTForImageClassification` de Transformers.
+- Entrada fija de 224x224: cualquier otra resolucion debe redimensionarse.
+- No soporta texto, tool calling, function calling, agentes, razonamiento multi-paso, idiomas, audio, vision generativa ni modo de razonamiento explicito.
 
 ## Casos de uso
-- Moderación y etiquetado automático de imágenes: clasificar entradas de un catálogo o de contenido subido por usuarios en las 1.000 categorías de ImageNet como paso previo de filtrado, aprovechando que el modelo cabe en una GPU de consumo y la inferencia es de milisegundos por imagen.
-- Búsqueda visual por similitud: extraer el vector del token [CLS] de cada imagen de una base de datos y usar la distancia coseno para recuperar imágenes parecidas, sin necesidad de entrenar un modelo nuevo.
-- Fine-tuning para clasificación de dominio específico: sustituir la cabeza de 1.000 clases por una capa lineal adaptada a un conjunto etiquetado propio (por ejemplo, defectos en una línea de producción o especies vegetales) aprovechando que el backbone ya está preentrenado en ImageNet-21k.
-- Clasificación de documentos escaneados y formularios: distinguir tipos de página o de formulario en un pipeline de digitalización, usando el modelo como clasificador de bajo coste antes de aplicar OCR.
-- Etiquetado asistido para curación de datasets: preetiquetar grandes lotes de imágenes para que anotadores humanos solo revisen o corrijan las predicciones, acelerando la construcción de conjuntos propios.
-- Prototipado docente y de investigación: servir como referencia canónica de ViT para comparar arquitecturas convolucionales frente a transformers de visión con un coste computacional muy bajo.
-- Servicio de inferencia ligero en el borde: desplegar el modelo con cuantización o exportación ONNX en dispositivos con recursos limitados para clasificación en tiempo casi real, dado el tamaño reducido de la red (86,6 millones de parámetros).
+- Clasificacion automatica de imagenes en catalogos: el modelo devuelve logits sobre 1.000 clases de ImageNet utiles como taxonomia generica para moderar, etiquetar o enrutar imagenes antes de un revisor humano.
+- Extraccion de embeddings para busqueda visual por similitud: usando la salida del token CLS (768 dimensiones, no confirmado en la informacion proporcionada) se pueden indexar imagenes y recuperar vecinos cercanos con un motor vectorial.
+- Fine-tuning para verticales concretas: con un dataset etiquetado propio se sustituye la cabeza de 1.000 clases por una de N clases y se ajusta el encoder, aprovechando que los pesos base son los del ViT-Base original.
+- Screening de imagenes en pipelines de datos: como filtro previo y barato (86,5 millones de parametros, entrada 224x224) para descartar imagenes irrelevantes antes de modelos mas costosos.
+- Docencia y reproduccion de resultados: sirve como baseline para replicar las tablas 2 y 5 del paper de ViT en tareas de clasificacion de imagen.
+- Integracion en servicios con Transformers o TF: al existir pesos en PyTorch, TensorFlow y JAX, puede servirse via un endpoint HTTP con FastAPI o un contenedor de inferencia.
+- Auditoria de licencias y procedencia en organizaciones: como caso de estudio de un reempaquetado que mantiene los pesos pero cambia los metadatos de licencia, obligando a revisar el origen.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a las tablas 2 y 5 del artículo original (arXiv:2010.11929) para las métricas de clasificación de imágenes, pero no incluye cifras concretas en el texto proporcionado.
+La model card no publica resultados numericos de benchmarks; remite a las tablas 2 y 5 del paper de ViT (arxiv:2010.11929), y senala que el mejor rendimiento de fine-tuning se obtiene a mayor resolucion (384x384).
+
+| Benchmark | Resultado | Fuente |
+|---|---|---|
+| ImageNet-1k (top-1) | no disponible en la informacion proporcionada (remite a tablas 2 y 5 del paper) | model card |
+| Fine-tuning a 384x384 | no disponible en la informacion proporcionada | model card |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp32: aproximadamente 0,35 GB solo para pesos (86,6 millones de parámetros x 4 bytes), más activaciones para un lote pequeño; en la práctica, menos de 1 GB en total.
-- VRAM estimada en fp16/bf16: aproximadamente 0,17 GB para los pesos, alrededor de 0,5-1 GB contando activaciones.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de memoria; el modelo se entrenó en TPUv3 (8 núcleos), y para inferencia funciona en A100, H100, L4, T4, RTX 3090, RTX 4090 y similares.
-- Cabe sin problema en GPU de consumo: GTX 1060 6 GB, RTX 2060, RTX 3050, RTX 4060 y modelos superiores pueden ejecutar inferencia y fine-tuning en fp16 con lotes moderados.
-- Opciones de despliegue: `transformers` (PyTorch, TensorFlow y JAX según los formatos del repositorio), exportación a ONNX Runtime, TorchScript y `timm`. La model card no menciona vLLM, llama.cpp, Ollama ni TGI, que no son herramientas pensadas para este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 350 MB solo de pesos (86,5 millones de parametros x 4 bytes) mas activaciones de las 197 posiciones de secuencia; con fp16/bf16 baja a unos 175 MB de pesos.
+- Cabe en practicamente cualquier GPU consumer: GTX 1060, RTX 3060, RTX 4090; tambien en CPU para lotes pequenos.
+- GPUs de datacenter (A100, H100) solo justifican su uso para fine-tuning con lotes grandes o para procesar millones de imagenes.
+- El entrenamiento original se hizo en TPUv3 (8 nucleos) con batch size de 4096; el fine-tuning en una sola GPU consumer es viable si se reduce el batch.
+- Opciones de despliegue: Transformers con PyTorch, TensorFlow o JAX; exportacion a ONNX para servidores de inferencia; no se mencionan integraciones con vLLM, llama.cpp u Ollama, que no aplican a un encoder de vision.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Tamano del repositorio: 1.4 GB, que incluye los pesos en cuatro formatos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ExclusiveMoviesOfficial/vit-base-patch16-224 (este) | 86.567.656 | 224x224, parches 16x16 | apache-2.0 | Hub, réplica de google/vit-base-patch16-224 | Clasificación en 1.000 clases de ImageNet; sin cambios respecto al original |
-| google/vit-base-patch16-224 | 86.567.656 | 224x224, parches 16x16 | apache-2.0 | Hub (repositorio fuente) | Mismo modelo, mismo SHA256 por fichero; la model card original es la referencia |
-| google/vit-large-patch16-224 | no disponible en la información proporcionada | 224x224, parches 16x16 | no disponible en la información proporcionada | Hub | La model card menciona que aumentar el tamaño del modelo mejora el rendimiento |
-| Modelos convolucionales tipo ResNet-50 | no disponible en la información proporcionada | no disponible | no disponible | ampliamente disponibles | Alternativa habitual en clasificación de imágenes; la comparación cuantitativa no está en la información proporcionada |
+| `ExclusiveMoviesOfficial/vit-base-patch16-224` (este repo) | 86.567.656 | 224x224 fijo, 197 tokens | Clasificacion ImageNet-1k | `other` / `proprietary-exclusive-movies-ltd` en metadatos; la card declara `apache-2.0` del fuente | Hub, 193 descargas |
+| `google/vit-base-patch16-224` (origen) | 86.567.656 | 224x224 fijo, 197 tokens | Clasificacion ImageNet-1k | `apache-2.0` | Hub |
+| `google/vit-base-patch16-384` | no disponible en la informacion proporcionada | 384x384 | Clasificacion ImageNet-1k | no disponible en la informacion proporcionada | Hub |
+| Otras variantes ViT de timm / Google Research | no disponible en la informacion proporcionada | 224x224 o 384x384 | Clasificacion | no disponible en la informacion proporcionada | GitHub, Hub |
+
+El dato objetivo es que los pesos son identicos a los del repositorio de Google; la diferencia practica es exclusivamente la licencia declarada y la identidad del publicador.
 
 ## Limitaciones y advertencias
-- Este repositorio no ha sido evaluado ni modificado por su autor: todas las afirmaciones sobre entrenamiento y rendimiento son del repositorio fuente `google/vit-base-patch16-224` y deben verificarse allí.
-- La salida está restringida a las 1.000 clases de ImageNet-1k; fuera de ese vocabulario de etiquetas el modelo no responde de forma útil sin ajuste fino.
-- Riesgo de alucinación en sentido clasificatorio: siempre asigna una etiqueta con una confianza, incluso a imágenes fuera de dominio; conviene calibrar umbrales y validar con datos propios.
-- Sesgos de los datos: preentrenado y ajustado con ImageNet, cuyas anotaciones y distribución de clases contienen sesgos históricos; el rendimiento puede degradarse en dominios alejados de las fotografías de ImageNet.
-- La model card no declara idiomas soportados ni licencias por uso; la única indicación de licencia es Apache 2.0.
-- No incluye mecanismos de generación, razonamiento ni herramientas; cualquier caso de uso conversacional o multimodal generativo queda fuera del alcance del modelo.
-- La documentación del modelo original no fue escrita por el equipo que lo creó, sino por el equipo de Hugging Face, según indica la propia model card.
+- Discrepancia de licencia: los metadatos del Hub indican `other / proprietary-exclusive-movies-ltd`, mientras que la model card afirma `apache-2.0` como licencia del modelo fuente. En produccion hay que resolver esta ambiguedad por escrito antes de redistribuir o usar comercialmente el repositorio; la via segura es descargar el original `google/vit-base-patch16-224`.
+- El publicador no ha entrenado, ajustado ni evaluado el modelo; ninguna afirmacion de rendimiento se respalda desde este repositorio, solo desde el origen.
+- Clasificacion limitada a las 1.000 clases de ImageNet-1k: fuera de esa taxonomia las predicciones no son significativas; para nuevas clases hace falta fine-tuning.
+- Entrada fija a 224x224; las imagenes de alta resolucion pierden detalle al redimensionarse y el paper indica que el fine-tuning a 384x384 mejora los resultados.
+- Sesgos conocidos de ImageNet-21k/1k en la seleccion de clases y en la representacion de categorias (no cuantificados en la informacion proporcionada).
+- Riesgo de alucinacion / falsa confianza: el modelo siempre devuelve una de las 1.000 clases con una distribucion de probabilidad; no existe una clase "desconocida", por lo que hay que aplicar umbrales sobre la confianza.
+- Sin capacidades de texto, multimodalidad, agentes ni razonamiento; no debe usarse como VLM.
+- No hay informacion sobre cuantizacion, latencia ni throughput verificados.
+- El repositorio ocupa 1.4 GB por incluir pesos en varios formatos, lo que puede no ser necesario si solo se usa safetensors.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/vit-base-patch16-224
-- Repositorio fuente: https://huggingface.co/google/vit-base-patch16-224
-- Registro de procedencia fichero a fichero: https://huggingface.co/ExclusiveMoviesOfficial/vit-base-patch16-224/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
-- Artículo original (arXiv:2010.11929): https://arxiv.org/abs/2010.11929
-- Artículo citado en tags (arXiv:2006.03677): https://arxiv.org/abs/2006.03677
-- Repositorio oficial de Google Research: https://github.com/google-research/vision_transformer
-- Repositorio `timm`: https://github.com/rwightman/pytorch-image-models
-- Documentación de ViT en `transformers`: https://huggingface.co/transformers/model_doc/vit.html
-- Conjunto de datos ImageNet-21k: http://www.image-net.org/
-- Conjunto de datos ImageNet / ILSVRC2012: http://www.image-net.org/challenges/LSVRC/2012/
+- Repositorio en el Hub: https://huggingface.co/ExclusiveMoviesOfficial/vit-base-patch16-224
+- Fuente original: https://huggingface.co/google/vit-base-patch16-224
+- Revision citada del original: `3f49326eb077187dfe1c2a2bb15fbd74e6ab91e3`
+- Documento de procedencia: https://huggingface.co/ExclusiveMoviesOfficial/vit-base-patch16-224/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+- Paper de ViT: https://arxiv.org/abs/2010.11929
+- Paper referenciado adicionalmente (arxiv:2006.03677): https://arxiv.org/abs/2006.03677
+- Repositorio de Google Research (vision_transformer): https://github.com/google-research/vision_transformer
+- Repositorio de timm (conversion de pesos): https://github.com/rwightman/pytorch-image-models
+- Documentacion de ViT en Transformers: https://huggingface.co/transformers/model_doc/vit.html
+- ImageNet: http://www.image-net.org/ y reto ILSVRC 2012: http://www.image-net.org/challenges/LSVRC/2012/
+- Imagenes de ejemplo del widget: https://huggingface.co/datasets/mishig/sample_images/resolve/main/tiger.jpg

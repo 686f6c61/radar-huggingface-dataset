@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Hamzaa112/egx30-marbert-sentiment",
+  "slug": "hamzaa112-egx30-marbert-sentiment",
+  "author": "Hamzaa112",
+  "url": "https://huggingface.co/Hamzaa112/egx30-marbert-sentiment",
+  "created_at": "2026-12-26T23:50:22.000Z",
+  "updated_at": "2026-12-26T23:51:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 162843651,
+  "parameters_human": "162.8M",
+  "storage_bytes": 651398148,
+  "storage_human": "651 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

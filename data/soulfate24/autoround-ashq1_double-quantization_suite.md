@@ -2,106 +2,110 @@
 
 ## Resumen
 
-Paretrix Quantization Suite (v3.4.0) es un conjunto de herramientas y recetas de cuantización publicadas por el usuario Soulfate24, distribuidas como repositorio de Hugging Face asociado al modelo base `wepiqx/ASHQ1`. No es un modelo de lenguaje entrenado, sino una metodología empírica de cuantización "activation-aware" orientada a modelos GGUF para llama.cpp, que cubre tanto modelos de decisión como módulos de decodificación especulativa, visión y audio.
+AutoRound-ASHQ1_Double-Quantization_Suite es un repositorio de Hugging Face publicado por el usuario Soulfate24 que empaqueta la Paretrix Quantization Suite (version 3.4.1), una metodologia empirica de cuantizacion activation-aware para modelos GGUF orientada a llama.cpp. No es un modelo de lenguaje en sentido estricto, sino un conjunto de artefactos cuantizados y las herramientas de planificacion asociadas (matrices de sensibilidad, escaleras de niveles, modulos de decodificacion especulativa) construidas sobre el modelo base `wepiqx/ASHQ1`.
 
-La propuesta resuelve el problema clásico de la cuantización uniforme, que aplica una sola familia de bitwidths a toda la red. Paretrix mide la respuesta de cada clase de tensor ante cada tipo de cuantización frente a los logits BF16 del modelo original, y después planifica cada escalón de compresión mediante un problema de mochila exacto (knapsack) que maximiza el retorno de la inversión en calidad.
+El enfoque combina planificacion tipo Pareto con un problema de knapsack exacto: en lugar de aplicar una unica familia de bitwidth a toda la red, se mide la respuesta de cada clase de tensor ante cada tipo de cuantizacion frente a los logits BF16, y el presupuesto de bits se reparte donde las mediciones muestran mayor retorno. Cada nivel ("rung") de la escalera se expresa como un porcentaje del peso GPU del modelo BF16 original, en multiplos de 3 puntos porcentuales, con nombres que van de Fidelity (48 %) a Zepto (18 %).
 
-Cada modelo se despliega en una escalera ("Mod-3 Ladder") de niveles nombrados por su porcentaje de peso GPU respecto al BF16 original, desde Fidelity (48%) hasta Zepto (18%), con reglas de parada basadas en KL-divergence (KLD) y top-p sobre 16.384 tokens. La relevancia actual radica en que ofrece un marco reproducible y auditable para comparar cuantizaciones con métricas empíricas en lugar de intuiciones.
+La relevancia actual del repositorio es practica: publica artefactos listos para ejecutar en llama.cpp con cuantizacion hibrida, modulo de decodificacion especulativa (draft), soporte declarado de vision y audio y modelos de decision, todo bajo licencia Apache 2.0. Sin embargo, el repositorio no declara parametros, contexto ni idiomas del modelo subyacente, y no incluye resultados de benchmarks comparativos con otros modelos, por lo que la evaluacion debe apoyarse en los datos citados en la propia model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica como modelo: suite de cuantización para modelos GGUF (llama.cpp / gguf-py); no describe aquí la arquitectura del modelo base |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
-| Longitud de contexto | Régimen de veredicto: ctx 4096 × 8 (32.768 tokens efectivos de evaluación) |
-| Tipos de cuantización | Q8_0, Q6_K-imx, IQ4_XS-imx, Q4_K-pure como bases; tipos mixtos planificados tipo Paretrix-<Tier>-<XX>pc.gguf |
+| Arquitectura | No disponible (el repositorio describe el esquema de cuantizacion, no la arquitectura del modelo base `wepiqx/ASHQ1`) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible (el regimen de evaluacion se mide a ctx 4096 x 8, pero no se declara como contexto maximo del modelo) |
+| Tipos de cuantizacion | Escalera Paretrix en multiplos de 3 pp del peso GPU BF16: Fidelity 48 %, Precision 42 %, Quality 36 %, Compact 33 %, Mini 30 %, Nano 27 %, Pico 24 %, Femto 21 %, Atto 19.5 %, Zepto 18 %. Bases de planificacion: Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure; mezcla hibrida por clase de tensor (imatrix) |
 | Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (engine llama.cpp, gguf-py) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (engine llama.cpp, build 12420), con `model-paretrix.json` como cache de matrices y planes |
 
 ## Arquitectura y entrenamiento
 
-Paretrix no entrena pesos nuevos: es un sistema de cuantización post-hoc. Su núcleo metodológico descompone el proceso en tres capas. La primera es la matriz de sensibilidad (`model-paretrix.json`), que almacena la respuesta de cada clase de tensor (embeddings, atención, MLP, capas de salida, etc.) ante cada tipo de cuantización, expresada en unidades de σ = KLD(IQ4_XS-imx) − KLD(Q8_0), lo que permite compartir escala entre modelos de distinto tamaño y fidelidad. La segunda es la planificación por knapsack: dado un presupuesto de peso GPU, se resuelve un problema de mochila exacto sobre esas celdas de sensibilidad para asignar tipos de cuantización a cada clase. La tercera es el veredicto por duelo a ctx 4096 × 8 contra el campeón del escalón y contra la línea stock (Q8_0, Q6_K-imx, IQ4_XS-imx, Q4_K-pure), con una pasada local de ±1 notch por clase cuando el campeón se mantiene.
+El repositorio no describe la arquitectura del modelo base `wepiqx/ASHQ1` (transformer, MoE, hibrido u otra). Lo que documenta es el procedimiento de cuantizacion. Se parte de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure); alrededor de cada una, cada clase de tensor se mueve de forma aislada a cada tipo de cuantizacion y se mide la divergencia de logits frente a la fuente BF16. Esas mediciones se almacenan en unidades de la sensibilidad del modelo, definida como σ = KLD(IQ4_XS-imx) − KLD(Q8_0), de modo que checkpoints de distinto tamano comparten una misma escala.
 
-El sistema incorpora un mecanismo de transferencia de conocimiento: lo que mide un modelo, los modelos siguientes de su familia lo heredan como priors. Las métricas de decisión usan KL-divergence (verificación por debajo de un techo de 0,045) y top-p sobre 16.384 tokens con un objetivo de 91,5%, con márgenes basados en errores estándar binomiales (0,31 puntos porcentuales a 91,5%). Los modelos de decisión se evalúan en cambio con dos estrellas (⭐⭐ conserva las respuestas BF16; ⭐ conserva la calidad) y se validan primero en dev set y luego en arena. Las reglas de "earned rungs" solo permiten planificar Femto, Atto y Zepto si el escalón superior está por debajo de ese techo de KLD, lo que la versión 3.4.0 formaliza respecto a versiones anteriores.
+Con esas celdas se resuelve un knapsack exacto que planifica cada nivel, y el plan se enfrenta a un duelo contra el campeon del nivel a ctx 4096 x 8; si el campeon aguanta, se ejecuta un pase local de una muesca arriba y abajo por clase, y la linea se cierra contra los cuantizados stock. La cache `model-paretrix.json` almacena matrices, planes, leyes y campeones, y puede heredarse entre modelos de la misma familia o servir como prior para un finetune.
+
+La seleccion del nivel recomendado (marcado con estrella en la card) se define como el nivel con KLD por debajo de 0.045 cuyo top-p este mas cerca de 91.5 %, con margen del 18 % sobre el KLD del propio nivel y tratamiento del error estandar binomial sobre 16.384 tokens. Los niveles Femto, Atto y Zepto son "ganados": solo se planifican cuando el nivel superior lee un KLD bajo el techo. La card cita los articulos arXiv:2604.18556, arXiv:2605.00649 y arXiv:2503.01840 como referencias metodologicas.
 
 ## Capacidades
 
-- Cuantización activación-consciente (activation-aware) de modelos GGUF para llama.cpp.
-- Soporte de cuantización híbrida por clase de tensor, con asignación óptima por mochila exacta.
-- Cuantización con matriz de importancia (imatrix) integrada para bases IQ4_XS-imx y Q6_K-imx.
-- Planificación de módulos de decodificación especulativa (drafts) dentro de la misma suite.
-- Aplicación a modelos de decisión, visión y audio, no solo a modelos de texto.
-- Escalera automática con tiers nombrados y bandas de peso declaradas en el nombre del archivo.
-- Verificación automática mediante duelo a régimen de veredicto (ctx 4096 × 8) frente a BF16 y frente a la línea stock.
-- Subcomando `Paretrix.py star` para recalcular las estrellas de recomendación en escaleras terminadas.
-- Transferencia de matriz entre modelos de la misma familia como priors.
-- No se declaran capacidades de generación de texto, código, matemáticas, tool calling ni agentes: la suite es infraestructura de cuantización, no un modelo de razonamiento.
+- Generacion de texto mediante llama.cpp en formato GGUF, con cuantizacion hibrida activada por imatrix.
+- Cuantizacion por clase de tensor con planificacion knapsack y validacion por duelo de logits, en lugar de bitwidth uniforme.
+- Decodificacion especulativa: el repositorio incluye modulos draft, con tags dedicados `speculative-decoding` y `draft`.
+- Soporte declarado de vision y audio en los tags del repositorio (`vision`, `audio`).
+- Modelos de decision (`decision-models`), evaluados con dos criterios: conservar las respuestas del BF16 y conservar su calidad.
+- Evaluacion de fidelidad: medicion de KLD y top-p frente al BF16 a contexto fijo 4096 x 8.
+- Herramienta `Paretrix.py star` para recalcular y registrar las marcas de los niveles ya cerrados.
+- Compatibilidad con llama.cpp build 12420 y `gguf-py`.
 
 ## Casos de uso
 
-- Despliegue de modelos en GPU consumer: el usuario elige el tier que quepa en su VRAM (por ejemplo, Mini para modelos de 9B o más en 8 GB) y la escalera garantiza que el tier fue validado con KLD y top-p medidos.
-- Servido en producción con vLLM o llama.cpp: los tiers Compact o Quality ofrecen pesos de archivo conocidos y una métrica de fidelidad declarada para decidir entre calidad y latencia sin reentrenar.
-- Pipeline de CI/CD para cuantización reproducible: la suite puede ejecutarse sobre nuevos checkpoints y generar el `model-paretrix.json` correspondiente, versionando los planes y sus duelos.
-- Ajuste fino posterior (finetune): un finetune puede heredar la caché del modelo original como prior, evitando repetir toda la matriz de sensibilidad.
-- Modelos de decisión en producción: la evaluación por estrellas (⭐⭐ y ⭐) sobre dev set y arena permite aceptar o rechazar un tier sin re-entrenar ni re-evaluar manualmente.
-- Decodificación especulativa con draft cuantizado: la suite planifica el módulo draft con las mismas reglas de knapsack, manteniendo la aceptación de tokens bajo verificación KLD.
-- Modelos de visión y audio embebidos: la suite permite elegir tier según VRAM disponible en dispositivos de borde, donde 8 GB o menos son la restricción dominante.
-- Auditoría de cuantizaciones ajenas: el marco de matriz y duelo puede usarse para comparar técnicas de terceros contra la línea stock y el campeón del escalón.
+- Despliegue de modelos GGUF en GPU de consumo: las escaleras Compact (33 %), Mini (30 %) y Nano (27 %) permiten servir modelos de un tamano dado en presupuestos de VRAM reducidos, eligiendo el nivel segun el KLD medido en lugar de asumir que un cuantizado uniforme es suficiente.
+- Servicio de produccion con control de fidelidad: el nivel Quality (36 %) esta pensado como tier general de produccion, con KLD medido de 0.0139 en OvisOCR3, y permite justificar la eleccion del cuantizado con datos de divergencia frente a BF16.
+- Codigo y matematicas: el nivel Precision (42 %), planificado desde Q8_0 y Q6_K-imx, orienta la carga de bits a las clases de tensor mas sensibles en tareas de alta entropia.
+- Archivo reproducible: el nivel Fidelity (48 %) preserva la salida del BF16 con KLD 0.0025 sobre la referencia citada, util para lotes de evaluacion y comparaciones entre versiones de un modelo.
+- Decodificacion especulativa en llama.cpp: los modulos draft incluidos permiten montar un par draft/target y medir el beneficio en throughput sin reentrenar el modelo.
+- Evaluacion de modelos de vision y audio: los tags y el soporte declarado habilitan el despliegue de variantes multimodales cuantizadas en el mismo runtime, siempre que el modelo base concreto sea compatible.
+- Automatizacion de la tuberia de cuantizacion: la cache `model-paretrix.json` y el esquema de matrices en unidades de σ permiten heredar las mediciones entre tamano de modelo de la misma familia y reducir el coste de exploracion.
+- Investigacion en compresion: los datos de sensibilidad por clase de tensor y los duelos por nivel son material directo para estudiar la asignacion de bits en redes grandes.
 
 ## Benchmarks y rendimiento
 
-| Tier | Ratio | Planificado desde | KLD (OvisOCR3, 0.8B) |
-|---|---:|---|---:|
-| Fidelity | 48% | Q8_0 | 0,0025 |
-| Precision | 42% | Q8_0 · Q6_K-imx | 0,0047 |
-| Quality | 36% | Q8_0 · Q6_K-imx | 0,0139 |
-| Compact | 33% | Q8_0 · IQ4_XS-imx | 0,0292 |
-| Mini | 30% | Q8_0 · IQ4_XS-imx | 0,0527 |
-| Nano | 27% | Q8_0 · IQ4_XS-imx | 0,0824 |
-| Pico | 24% | Q8_0 | 0,1702 |
-| Femto | 21% | Q8_0 | 0,2947 |
-| Atto | 19,5% | Q8_0 | — |
-| Zepto | 18% | Q8_0 | — |
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares). Los unicos datos numericos disponibles son metricas de fidelidad de cuantizacion medidas sobre OvisOCR3 (0.8B):
 
-Datos adicionales reportados en la model card: 33 dominaciones estrictas Pareto; build de llama.cpp 12420; veredicto a ctx 4096 × 8. La referencia Nanbeige4.3-3B tiene Q8_0 en 0,0340 KLD como suelo referencial. No hay MMLU, HumanEval ni GSM8K en la información disponible.
+| Nivel | Ratio | KLD (OvisOCR3) |
+|---|---|---|
+| Fidelity | 48 % | 0.0025 |
+| Precision | 42 % | 0.0047 |
+| Quality | 36 % | 0.0139 |
+| Compact | 33 % | 0.0292 |
+| Mini | 30 % | 0.0527 |
+| Nano | 27 % | 0.0824 |
+| Pico | 24 % | 0.1702 |
+| Femto | 21 % | 0.2947 |
+| Atto | 19.5 % | no disponible |
+| Zepto | 18 % | no disponible |
+
+Ademas, la card indica que en las escaleras medidas con el modo de niveles de la version 15, sobre modelos de 1.5B a 15B, las respuestas se mantienen hasta un KLD cercano a 0.045 y se pierden a partir de aproximadamente 0.075, con independencia del tamano.
 
 ## Requisitos de hardware
 
-- La VRAM depende del tier elegido y del tamaño del modelo base; la model card no ofrece cifras absolutas de VRAM para este repositorio.
-- Ejemplo declarado: Mini (30% del peso GPU del BF16) está pensado para modelos ≥ 9B en 8 GB de VRAM.
-- Mini en 8 GB sugiere que tiers superiores (Quality 36%, Precision 42%, Fidelity 48%) requieren proporcionalmente más VRAM, pero no se publican cifras concretas por GPU.
-- El input embedding se mantiene en CPU independientemente de `-ngl`; el output layer se guarda en disco/RAM, nunca en VRAM dentro del presupuesto del tier.
-- Despliegue: llama.cpp (build 12420) y gguf-py como engine de referencia; no se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma absoluta, ya que no se declaran los parametros del modelo base. El presupuesto se expresa como porcentaje del peso GPU del BF16: de 48 % (Fidelity) a 18 % (Zepto).
+- Peso GPU frente a peso en disco: desde 3.4.0, el embedding de entrada permanece en CPU independientemente de `-ngl`, y la capa de salida del modelo se guarda a Q8_0 fuera del presupuesto; por tanto el archivo en disco y la RAM son mayores que la VRAM.
+- GPU recomendadas: no disponibles en la informacion proporcionada. La card menciona explicitamente un objetivo de modelos de 9B o mas en 8 GB de VRAM para el nivel Mini (30 %).
+- Cabe en GPU de consumo: si, segun la propia card, para el caso de 9B o mas en 8 GB con el nivel Mini; el nivel Compact (33 %) se presenta como opcion diaria para arquitecturas de 2B a 4B.
+- Opciones de despliegue: llama.cpp (build 12420) con `gguf-py`; la evaluacion se realiza a contexto 4096 x 8. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El repositorio incluye modulos de decodificacion especulativa orientados a mejorar el throughput, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Suite / técnica | Enfoque | Planificación | Verificación | Licencia |
-|---|---|---|---|---|
-| Paretrix v3.4.0 | Cuantización híbrida activation-aware | Knapsack exacto por clase de tensor | Duelo a ctx 4096 × 8 + KLD + top-p | apache-2.0 |
-| Cuantización uniforme (stock llama.cpp) | Un bitwidth por red | Ninguna | No aplica | MIT (llama.cpp) |
-| imatrix clásico | Importancia por tensor | Ninguna | No aplica | MIT (llama.cpp) |
-| AWQ / GPTQ | Cuantización activation-aware | Heurística por capa | Perplejidad | Variable |
-| No disponible | — | — | — | — |
+No se dispone de datos de parametros, contexto ni rendimiento del modelo base `wepiqx/ASHQ1`, por lo que una comparativa con modelos de la misma categoria no puede construirse con rigor. La unica comparacion interna documentada es frente a los cuantizados stock de llama.cpp: cada plan se enfrenta en duelo a los cuantizados de referencia y a la linea stock, y un cuantizado stock que domine al campeon o lo iguale con menor peso toma el nivel. La card informa de 33 dominaciones estrictas de Pareto en el conjunto medido.
+
+| Criterio | Paretrix (este repositorio) | Cuantizacion uniforme stock (llama.cpp) |
+|---|---|---|
+| Asignacion de bits | Hibrida por clase de tensor, planificada con knapsack exacto | Unica familia de bitwidth para toda la red |
+| Criterio de seleccion | KLD y top-p frente a BF16, con techo de KLD 0.045 | No aplica |
+| Presupuesto | Expresado como % del peso GPU BF16 (18 %-48 %) | Expresado por tipo nominal (Q4_K, IQ4_XS, etc.) |
+| Herencia entre modelos | Cache `model-paretrix.json` reutilizable | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo entrenado: es una suite de cuantización. No debe evaluarse por capacidades generativas propias.
-- El techo de KLD (0,045) se calibró en modelos de 1,5B a 15B; su generalización fuera de ese rango de tamaños no está verificada en la información disponible.
-- La model card advierte que por encima de KLD ≈ 0,075 las respuestas se degradan aunque el tamaño del modelo sea grande.
-- El modelo base `wepiqx/ASHQ1` tiene 0 descargas y 5 likes; no hay evidencia pública de adopción o validación independiente.
-- El margen de 18% en el KLD conlleva decisiones límite: 0,0548 se considera dentro del techo y 0,0549 no.
-- La escalera se planifica desde Q8_0 y bases stock dentro de ×0,85–1,10; tiers fuera de ese rango no están cubiertos.
-- El input embedding permanece en CPU por diseño de llama.cpp; el rendimiento de extremo a extremo depende de esa porción.
-- La licencia apache-2.0 se declara en el repo, pero este dato debe verificarse para distribuciones derivadas, ya que la licencia del modelo base puede diferir.
-- Los benchs publicados son exclusivamente KLD y top-p sobre 16.384 tokens en OvisOCR3; no hay MMLU, HumanEval ni evaluaciones de tareas.
+- El repositorio tiene 0 descargas y 5 likes en el momento de la consulta; no hay evidencia publica de adopcion ni de validacion externa.
+- No se declaran parametros, contexto maximo, idiomas ni datos de entrenamiento del modelo base, lo que impide estimar requisitos de hardware y cobertura linguistica.
+- El techo de KLD 0.045 y el objetivo de top-p 91.5 % se derivan de mediciones propias del autor sobre su catalogo; no hay validacion independiente publicada.
+- El autor advierte de que un modelo cuyo Q8_0 ya lee por encima de 0.003 arrastra ese exceso en todos los niveles (caso citado: Nanbeige4.3-3B con Q8_0 en 0.0340), de modo que las escaleras de modelos con Q8_0 degradado no son comparables con las del resto.
+- Los niveles Femto, Atto y Zepto solo se planifican si el nivel superior pasa el techo; en modelos que no lo pasan, esos niveles sencillamente no existen y la escalera termina antes.
+- El soporte de vision y audio depende de que el modelo base concreto sea multimodal; los tags del repositorio no garantizan esa capacidad para `wepiqx/ASHQ1`.
+- El uso comercial esta permitido por la licencia Apache 2.0, pero conviene verificar las condiciones del modelo base `wepiqx/ASHQ1`, no detalladas en la informacion disponible.
+- Al tratarse de un conjunto de artefactos de cuantizacion, cualquier degradacion de calidad respecto al BF16 es acumulativa con el nivel elegido; los KLD publicados corresponden a un unico modelo de referencia (OvisOCR3, 0.8B) y no deben extrapolarse sin medir.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Soulfate24/AutoRound-ASHQ1_Double-Quantization_Suite
-- Modelo base: `wepiqx/ASHQ1` (https://huggingface.co/wepiqx/ASHQ1)
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Artículos referenciados en tags: arxiv:2604.18556, arxiv:2605.00649, arxiv:2503.01840
+- Modelo base: https://huggingface.co/wepiqx/ASHQ1
+- Motor llama.cpp: https://github.com/ggml-org/llama.cpp
+- Referencia arXiv:2604.18556 (citada en los tags)
+- Referencia arXiv:2605.00649 (citada en los tags)
+- Referencia arXiv:2503.01840 (citada en los tags)

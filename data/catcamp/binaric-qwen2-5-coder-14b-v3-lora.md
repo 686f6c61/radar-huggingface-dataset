@@ -1,77 +1,100 @@
 # CATCamp/binaric-qwen2.5-coder-14b-v3-lora
 
 ## Resumen
-CATCamp/binaric-qwen2.5-coder-14b-v3-lora es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base Qwen/Qwen2.5-Coder-14B-Instruct. Lo desarrolla el usuario CATCamp y se distribuye a traves de Hugging Face mediante la libreria PEFT. Su proposito es especializar el modelo base de 14 000 millones de parametros en el dominio "binaric", presumiblemente un corpus o tarea concreta del autor, manteniendo intactos los pesos originales y anadiendo un adaptador de bajo rango.
 
-El adaptador se publica el 23 de diciembre de 2026, ocupa 0,6 GB en el repositorio y no registra descargas ni likes en el momento de la consulta. Es relevante en la medida en que permite evaluar rapidamente tecnicas de (SFT) sobre un coder de 14B con licencia permisiva en el modelo base, aunque la escasa documentacion disponible limita las conclusiones que pueden extraerse.
+Binaric Qwen2.5-Coder-14B-Instruct LoRA (v3) es un adaptador LoRA publicado por CATCamp sobre el modelo base Qwen/Qwen2.5-Coder-14B-Instruct. Su objetivo es enseñar al modelo a escribir programas en Binaric, un lenguaje intermedio basado en grafos RVSDG (Regionalized Value-State Dependence Graphs) con representacion en expresiones S `.sexpr`, verificado por el compilador del proyecto Binaric. El adaptador se distribuye con la libreria PEFT, en precision bf16 pura y con un tamano de repositorio de aproximadamente 0,6 GB.
 
-Este tipo de artefactos son utiles para investigadores y desarrolladores que quieren reproducir pipelines de fine-tuning de bajo coste con TRL y PEFT, o incorporar el adaptador a un modelo base ya desplegado sin duplicar el almacenamiento de pesos completos.
+El problema que resuelve es muy concreto: el modelo base apenas produce codigo Binaric funcional (0 de 25 tareas en el conjunto de evaluacion del autor), mientras que el adaptador v3 eleva la tasa de exito a 23 de 25 pruebas funcionales en el mejor modo, con un promedio de 1,12 intentos. Es relevante ahora porque demuestra que un fine-tuning de bajo coste (rank 32 sobre 9.020 ejemplos verificados) puede convertir un modelo de codigo generico en un generador fiable de un lenguaje de IR poco habitual, lo que resulta util para prototipar pipelines de compilacion asistidos por LLM.
+
+Se trata de un adaptador, no de un modelo completo: requiere cargar el base de 14 mil millones de parametros y aplicar el LoRA encima. No hay informacion sobre idiomas soportados ni sobre datos adicionales de arquitectura mas alla de lo indicado en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con adaptador LoRA (PEFT) sobre Qwen/Qwen2.5-Coder-14B-Instruct |
-| Parametros totales | 14B en el modelo base; tamano del adaptador no disponible (repo de 0,6 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en esta ficha (heredada del modelo base, no declarada por el autor) |
-| Tipos de cuantizacion | no disponible (el autor no publica versiones cuantizadas; el adaptador puede cuantizarse al fusionarse) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-14B-Instruct |
+| Parametros totales | 14B en el modelo base; adaptador LoRA con r=32 y alpha=64 (tamano del adaptador no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens durante el entrenamiento (max_seq_len=4096); contexto nativo del base no indicado en la informacion |
+| Tipos de cuantizacion | bf16 (adaptador en bf16); GGUFs cuantizados publicados en CATCamp/binaric-qwen2.5-coder-gguf |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el campo licence de la model card aparece como "license" sin identificar; el modelo base Qwen2.5-Coder-14B-Instruct usa Apache-2.0, pero el adaptador no lo declara) |
-| Formato de pesos | safetensors (PEFT/LoRA); libreria peft en el repo de Hugging Face |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors via PEFT; GGUF disponible en repositorio separado |
 
 ## Arquitectura y entrenamiento
-El elemento publicado es un adaptador LoRA sobre el transformer decoder-only Qwen2.5-Coder-14B-Instruct. La model card indica unicamente que se entreno con SFT (supervised fine-tuning) usando TRL 1.20.0, PEFT 0.22.0, Transformers 5.27.1, Datasets 5.2.0, Tokenizers 0.23.3 y PyTorch 2.15.0+rocm10.2.0. Esos datos revelan que el entrenamiento se ejecuto sobre hardware AMD ROCm, pero no se especifican hiperparametros LoRA (rango r, alpha, dropout, modulos objetivo), tamano del dataset, numero de pasos ni composicion de los datos.
 
-No se documenta en la informacion disponible el uso de RLHF, DPO, destilacion, decodificacion especulativa ni otras innovaciones tecnicas. Tampoco se aportan detalles sobre el corpus "binaric" que da nombre al adaptador ni sobre el motivo del sufijo "v3", mas alla de sugerir que existen versiones previas.
+El adaptador se entrena con LoRA SFT en bf16 puro sobre Qwen2.5-Coder-14B-Instruct, con perdida solo en completaciones (`completion_only_loss=True`). Hiperparametros: r=32, alpha=64, dropout=0.05, modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. La programacion usa lr=8e-5 con decaimiento coseno, 2 epocas, tamano de batch efectivo de 16 y `max_seq_len=4096`. El entrenamiento se realizo en AMD Instinct MI325X (256 GB, ROCm). En el paso 1032 se registra eval_loss=0,04283 y eval_mean_token_accuracy=0,9873; la perdida final de entrenamiento es 0,03386.
+
+Los datos son 9.020 ejemplos `.sexpr` de RVSDG Binaric verificados por compilador, publicados en `CATCamp/binaric-rvsdg-sft-v3`. No se menciona el uso de RLHF ni DPO. Las frameworks empleadas son PEFT 0.22.0, TRL 1.20.0, Transformers 5.27.1 y PyTorch 2.15.0+rocm10.2.0. El adaptador esta pensado para invocarse con una tarjeta de referencia compacta (`binaric skill --compact --effects <csv>`) como mensaje de sistema, que mejora la tasa de acierto. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Generacion de texto conversacional y de codigo, heredada del modelo base Qwen2.5-Coder-14B-Instruct (el autor no publica una evaluacion especifica del adaptador).
-- El modelo base soporta tool calling y function calling, agentes multi-paso y razonamiento asistido; el adaptador LoRA no declara cambios en estas capacidades, pero tampoco garantiza su preservacion.
-- Capacidad multilingue presumiblemente heredada del modelo base, aunque la model card no lista idiomas.
-- Especializacion en el dominio "binaric" (definicion no disponible).
-- No se documenta thinking mode, vision, audio ni capacidades multimodales.
+
+- Generacion de programas en Binaric RVSDG en formato `.sexpr`, con formato controlado por bloque de codigo cercado `sexpr`.
+- Razonamiento sobre efectos y reparacion de programas (categoria `repair` con 4/4 en evaluacion funcional).
+- Sintesis de estructuras de control (`control_if_theta`), manejo de bytes y cadenas (`bytes_str`), buffers (`buf`) y funciones matematicas puras (`pure_math`, 4/4).
+- Capacidades generales del base Qwen2.5-Coder-14B-Instruct: generacion de codigo y texto, conversacion; no confirmadas de forma especifica tras el ajuste.
+- No hay evidencia de soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
-- Evaluacion de tecnicas LoRA sobre modelos coder: el adaptador sirve como ejemplo reproducible de fine-tuning con TRL y PEFT para comparar resultados frente al modelo base y entender el impacto de SFT de bajo rango.
-- Investigacion academica en ajuste eficiente: investigadores que estudien LoRA o SFT pueden combinarlo con el base Qwen2.5-Coder-14B-Instruct para replicar experimentos con 0,6 GB de pesos adicionales en lugar de duplicar 28 GB del modelo completo.
-- Despliegue ligero de versiones personalizadas: en entornos donde ya se sirve Qwen2.5-Coder-14B-Instruct (por ejemplo vLLM), se puede cargar el adaptador en caliente sin reemplazar el modelo base, aprovechando la API de LoRA dinamico.
-- Integracion en pipelines de generacion de codigo especializados: si el dominio "binaric" corresponde a un formato o lenguaje concreto del usuario, el adaptador podria aplicarse a tareas de transformacion o generacion de codigo en ese dominio, aunque la falta de documentacion obliga a validar el comportamiento antes de produccion.
-- Prototipado rapido de asistentes conversacionales con codigo: gracias al pipeline de transformers del autor, se puede arrancar una demo con `pipeline("text-generation")` y `device_map="auto"` en una sola GPU de 24-48 GB.
-- Experimentacion con adaptadores encadenados: el formato PEFT permite cargar multiples adaptadores sobre el mismo base y comparar cual produce mejores resultados en tareas de codigo, lo que resulta util en procesos de seleccion de adaptadores.
+
+- Generacion de IR para el compilador Binaric: usar el modelo para traducir descripciones en lenguaje natural a programas `.sexpr` que luego se validan con el compilador; es adecuado porque el adaptador se entreno con ejemplos verificados y alcanza 92% en pruebas funcionales.
+- Reparacion automatica de programas IR: la categoria `repair` obtiene 4/4, lo que permite usarlo en bucles de correccion de errores detectados por el verificador del compilador.
+- Prototipado de passes de optimizacion: generar variantes de un programa Binaric para comprobar su equivalencia funcional antes de implementar passes nativos.
+- Generacion de benchmarks y casos de prueba en RVSDG: crear programas cortos por categoria (matematica pura, cadenas, buffers) para alimentar baterias de test del compilador.
+- Asistente dentro de un IDE o CLI: invocar el adaptador mediante PEFT desde un script de Python con system prompt que incluya la tarjeta de referencia compacta, para obtener candidatos de codigo Binaric en pocos intentos.
+- Educacion y documentacion del lenguaje Binaric: generar ejemplos comentados de `.sexpr` que ilustren efectos y regiones RVSDG.
+- Despliegue en local con GGUF/Ollama si se necesita baja latencia en estaciones de trabajo, usando los modelos cuantizados publicados en el repositorio GGUF.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye estimaciones de MMLU, HumanEval, GSM8K, MBPP ni comparaciones con el modelo base. Tampoco se aportan datos de perplexity del corpus de entrenamiento.
+
+Conjunto de 25 tareas retenidas, sin fuga de datos.
+
+| Modo | Acierto 1er intento | Acierto final | Test funcional | Intentos medios | Caracteres medios |
+|---|---:|---:|---:|---:|---:|
+| Base 14B sin tarjeta | 0/25 (0%) | 0/25 (0%) | 0/25 (0%) | 1,00 | 274 |
+| Base 14B con tarjeta, r2 | 6/25 (24%) | 7/25 (28%) | 7/25 (28%) | 2,52 | 378 |
+| v3 LoRA sin tarjeta, 1-shot | 21/25 (84%) | 21/25 (84%) | 20/25 (80%) | 1,00 | 255 |
+| v3 LoRA sin tarjeta, r2 | 21/25 (84%) | 22/25 (88%) | 21/25 (84%) | 1,28 | 255 |
+| v3 LoRA con tarjeta, 1-shot | 23/25 (92%) | 23/25 (92%) | 22/25 (88%) | 1,00 | 259 |
+| v3 LoRA con tarjeta, r2 | 23/25 (92%) | 24/25 (96%) | 23/25 (92%) | 1,12 | 257 |
+
+Desglose funcional con tarjeta y r2: `pure_math` 4/4, `control_if_theta` 3/4, `bytes_str` 4/4, `buf` 3/3, `sum_match` 2/3, `linear_caps` 3/3, `repair` 4/4. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el modelo base Qwen2.5-Coder-14B-Instruct en bf16 o fp16 ronda los 28 GB de VRAM; el adaptador LoRA anade 0,6 GB adicionales, por lo que se situa en torno a 29-30 GB.
-- En cuantizacion 8 bits, aproximadamente 15-16 GB; en 4 bits, alrededor de 8-9 GB, siempre que el adaptador se fusione y se cuantice posteriormente (el adaptador PEFT no se puede cuantizar directamente con bitsandbytes sin fusion previa).
-- GPU recomendadas: A100 40/80 GB, H100, L40S, RTX A6000 o 2x RTX 4090 en configuracion tensor-parallel para bf16. Una unica RTX 4090 de 24 GB solo admite la version cuantizada a 4 u 8 bits.
-- Cabe en GPU consumer (RTX 3090, RTX 4090, RTX 4070 Ti Super) si se cuantiza a 4 bits y se usa llama.cpp, Ollama o vLLM con AWQ/GPTQ tras fusionar el adaptador.
-- Opciones de despliegue: transformers (con PEFT), vLLM (con soporte multi-LoRA), TGI (con adaptadores PEFT), llama.cpp/Ollama (previa fusion y conversion a GGUF), SGLang.
-- Latencia y throughput estimados: no disponibles; el autor no publica mediciones.
+
+- Inferencia en bf16: el base de 14B en bf16 necesita alrededor de 28 GB de VRAM solo para pesos, mas memoria de activaciones y KV cache; en la practica requiere GPUs de 32-40 GB o superiores (A100 40/80 GB, H100, L40S, MI250/MI325X).
+- Cuantizado: las versiones GGUF del repositorio `CATCamp/binaric-qwen2.5-coder-gguf` permiten reducir el requisito; la VRAM exacta no esta disponible, pero un 14B en Q4 ronda los 8-10 GB, lo que cabe en una RTX 4090 (24 GB), RTX 3090 (24 GB) o incluso GPUs de 12 GB con cuantizaciones mas agresivas.
+- Despliegue: PEFT + Transformers (ejemplo incluido en la model card), vLLM para servicio de alto rendimiento tras fusionar el adaptador, llama.cpp u Ollama para los GGUF; el ejemplo usa `do_sample=False` para generacion determinista.
+- Segunda opcion mas ligera: adaptador de 7B en `CATCamp/binaric-qwen2.5-coder-7b-v3-lora`, para entornos con menos memoria.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| CATCamp/binaric-qwen2.5-coder-14b-v3-lora | 14B base + LoRA (0,6 GB) | no disponible | no disponible | Adaptador SFT sobre Qwen2.5-Coder-14B-Instruct, sin documentacion |
-| Qwen/Qwen2.5-Coder-14B-Instruct | 14B | 128K (segun el modelo base) | Apache-2.0 | Modelo base de referencia, ampliamente documentado y con evaluaciones publicadas |
-| Qwen/Qwen2.5-Coder-7B-Instruct | 7B | 128K (segun el modelo base) | Apache-2.0 | Alternativa mas ligera y desplegable en GPU consumer sin cuantizacion agresiva |
-| DeepSeek-Coder-V2-Lite-Instruct | 16B MoE (2,4B activos) | 128K | Licencia DeepSeek | Alternativa MoE de tamano similar con buen rendimiento en codigo |
+| Modelo | Base | Parametros | Contexto | Rendimiento en Binaric | Licencia | Formato |
+|---|---|---|---:|---|---|---|
+| Binaric Qwen2.5-Coder-14B v3 LoRA | Qwen2.5-Coder-14B-Instruct | 14B + LoRA r=32 | 4096 (ent.) | 23/25 funcional (92%) | Apache 2.0 | PEFT safetensors / GGUF |
+| Qwen2.5-Coder-14B-Instruct | - | 14B | contexto nativo del base | 0/25 sin tarjeta; 7/25 con tarjeta | Apache 2.0 | safetensors |
+| Binaric Qwen2.5-Coder-7B v3 LoRA | Qwen2.5-Coder-7B-Instruct | 7B + LoRA | no disponible | no disponible | no disponible | PEFT safetensors |
+
+No se han identificado otros adaptadores publicos para el lenguaje Binaric en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Documentacion insuficiente: no se describe el dataset, el regimen de entrenamiento, hiperparametros LoRA ni la finalidad del dominio "binaric", lo que impide evaluar la calidad y el alcance del adaptador.
-- Licencia no declarada explicitamente para el adaptador; el modelo base Qwen2.5-Coder-14B-Instruct usa Apache-2.0, pero el campo licence de la model card queda sin especificar, lo que supone un riesgo para uso comercial hasta que el autor lo aclare.
-- Riesgo de alucinacion: no evaluado; al ser un LoRA de bajo rango puede degradar capacidades del modelo base si el dataset SFT es reducido o sesgado.
-- Al heredar el modelo base, el adaptador arrastra posibles sesgos de Qwen2.5-Coder-14B-Instruct, no mitigados de forma documentada.
-- Longitud de contexto no declarada en la model card; no hay garantia de que el adaptador se haya entrenado con secuencias largas ni de que preserve el contexto nativo del base.
-- Idiomas soportados no declarados; si el dataset SFT es monolingue, podria degradar el rendimiento multilingue del base.
-- Con 0 descargas y 0 likes, no hay evidencia publica de uso ni de validacion independiente; debe tratarse como un experimento y validarse antes de produccion.
-- No existe version cuantizada publicada; el usuario debe realizar la fusion del adaptador y la cuantizacion manualmente.
+
+- El adaptador esta especializado en el dominio Binaric RVSDG; no se ha evaluado su impacto en las capacidades generales del modelo base, como programacion en otros lenguajes o conversacion general.
+- Riesgo de alucinacion: el modelo puede emitir programas sintacticamente validos pero semanticamente incorrectos; por diseno, los programas deben validarse con el compilador Binaric y las pruebas funcionales antes de usarse.
+- El mejor rendimiento se obtiene con la tarjeta de referencia compacta en el system prompt y, opcionalmente, con reintentos (`r2`), lo que aumenta el coste de inferencia.
+- Ventana de contexto de entrenamiento limitada a 4096 tokens; tareas con IR largos pueden quedar fuera.
+- Idiomas soportados no documentados.
+- Licencia Apache 2.0, compatible con uso comercial, pero las condiciones deben verificarse tambien respecto al modelo base Qwen y a los GGUF derivados.
+- Repositorio reciente (creado en diciembre de 2026) con pocas descargas y sin validacion independiente por terceros.
+- El entrenamiento se realizo en ROCm; el comportamiento exacto en CUDA puede variar minimamente, aunque el formato PEFT/bfloat16 es portable.
 
 ## Enlaces
-- [Modelo en Hugging Face](https://huggingface.co/CATCamp/binaric-qwen2.5-coder-14b-v3-lora)
-- [Modelo base Qwen/Qwen2.5-Coder-14B-Instruct](https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct)
-- [Repositorio TRL](https://github.com/huggingface/trl)
-- [Repositorio PEFT](https://github.com/huggingface/peft)
+
+- Repositorio del adaptador: https://huggingface.co/CATCamp/binaric-qwen2.5-coder-14b-v3-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct
+- Versiones GGUF y Modelfiles de Ollama: https://huggingface.co/CATCamp/binaric-qwen2.5-coder-gguf
+- Adaptador de 7B: https://huggingface.co/CATCamp/binaric-qwen2.5-coder-7b-v3-lora
+- Conjunto de datos: https://huggingface.co/datasets/CATCamp/binaric-rvsdg-sft-v3
+- Proyecto Binaric (compilador y codigo fuente): https://github.com/lpreimesberger/Binaric

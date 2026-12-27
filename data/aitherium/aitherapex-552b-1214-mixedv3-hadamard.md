@@ -2,104 +2,102 @@
 
 ## Resumen
 
-AitherApex-552B-1214-MixedV3-Hadamard es una cuantizacion de precision mixta del modelo MoE deepseek-ai/DeepSeek-V4.1-Flash-1214 publicada por Aitherium el 16 de diciembre de 2026. Con 552B parametros nominales y un total de 249,43 GB en disco, el artefacto combina rotacion Fast Walsh-Hadamard por bloques de 128 elementos (H_128), asignacion convexa Zipf de precision por expertos (MCKP en tres niveles) y una tabla Engram comprimida a 2,50 bits con PTQ2_A32. Incluye 10.704 expertos "calientes" en MXFP4 nativo sin perdida, 992 en H_128 + PTQ2_A32 y 34.384 en H_128 + PTQ2_0, sin ningun experto a 1 bit.
+AitherApex-552B-1214-MixedV3-Hadamard es una cuantizacion de precision mixta de tipo MoE del modelo DeepSeek-V4.1-Flash-1214, publicada por Aitherium como el exponente "frontier" de su familia de pesos comprimidos para el backbone de 552B. El modelo base pertenece a la familia DeepSeek V4/V4.1 de deepseek-ai, con arquitectura de mezcla de expertos y soporte para razonamiento y generacion de texto en ingles y chino.
 
-El objetivo declarado es ofrecer maxima fidelidad frente al modelo BF16 teacher en un espacio de disco restringido: segun el autor, 0,0884 KLD (desviacion estandar 0,0029), 5,6435 de perplejidad y 88,28% de Top-1 coincidente frente a BF16, con 0 NaNs, superando a Unsloth UD-IQ1_M en todas las metricas con 0,97 GB menos de disco. Su relevancia actual es practica: permite desplegar un modelo MoE de la familia DeepSeek V4.1 en entornos con alrededor de 64 GB de RAM por slab y GPU H100 o Graviton 5, siempre mediante el runtime propio awzeal-core.
+La relevancia del modelo radica en su estrategia de compresion: combina rotacion Fast Walsh-Hadamard de bloque de 128 elementos, una asignacion Zipf de tres niveles mediante MCKP para los expertos enrutados y una tabla Engram cuantizada a 2,50 bits (PTQ2_A32). El resultado ocupa 249,43 GB en disco y reporta una divergencia KL de 0,0884 y un 88,28 % de coincidencia Top-1 frente al maestro BF16, con una perdida de perplejidad del 3 % sobre 5,4768.
+
+Se distribuye en formato GGUF y requiere el motor `awzeal-core`, propiedad de Aitherium, para su ejecucion. No es un modelo entrenado desde cero, sino un artefacto de cuantizacion optimizado para despliegues de gran memoria con aceleracion GPU o heap de 64 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) derivada de DeepSeek V4.1, con cuantizacion de precision mixta y rotacion Hadamard por bloques de 128 |
-| Parametros totales | 552B |
+| Arquitectura | MoE (mezcla de expertos); backbone de DeepSeek-V4.1-Flash-1214 con rotacion Hadamard H_128 y tabla Engram |
+| Parametros totales | 552B (segun identificador del modelo) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la evaluacion empírica usa una ventana de 512 tokens por chunk) |
-| Tipos de cuantizacion | MXFP4 nativo, PTQ2_A32 (2,50 bits, asimetrico 4 x g=32, ggml_type 145), PTQ2_0, H_128 + PTQ2_A32, H_128 + PTQ2_0; tabla Engram PTQ2_A32 |
-| Idiomas soportados | en, zh |
-| Licencia | orrl-1.0 (categoria "other") |
-| Formato de pesos | GGUF (biblioteca gguf, runtime awzeal-core) |
+| Longitud de contexto | no disponible (la evaluacion usa fragmentos de 512 tokens) |
+| Tipos de cuantizacion | MXFP4 nativo (sin perdida) para expertos calientes, H_128 + PTQ2_A32, H_128 + PTQ2_0 y tabla Engram PTQ2_A32 de 2,50 bits (ggml_type 145) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | orrl-1.0 (licencia propia, "other") |
+| Formato de pesos | GGUF (`library_name: gguf`) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado desde cero, sino de una cuantizacion post-entrenamiento (PTQ) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, que es un transformer MoE. El proceso de compresion se estructura en tres componentes. Primero, una rotacion Fast Walsh-Hadamard por bloques de 128 elementos (H_128) aplicada con un kernel fusionado de 1 warp y flag LB2_FLAG_HADAMARD_128 = 8, que ecualiza los valores y reduce el error de cuantizacion. Segundo, una asignacion convexa Zipf global de tres niveles mediante MCKP, que reparte los bits entre los expertos enrutados segun su sensibilidad medida.
+El modelo es una cuantizacion post-entrenamiento (PTQ) del checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1214`, un transformer con mezcla de expertos enrutados. La compresion emplea tres tecnicas combinadas: rotacion Fast Walsh-Hadamard de bloque 128 (`H_128`), que ecualiza la distribucion de valores previa a la cuantizacion; una asignacion convexa Zipf de tres niveles (MCKP) que decide el coste de bits por experto (10.704 expertos calientes en MXFP4 nativo sin perdida, 992 en H_128 + PTQ2_A32 y 34.384 en H_128 + PTQ2_0, sin ningun experto a 1 bit); y una cuantizacion de la tabla Engram a 2,50 bits con formato asimetrico de 40 bytes por bloque de 128.
 
-Los 384/384 expertos se mantienen sin poda: 10.704 reciben MXFP4 nativo sin perdida, 992 reciben H_128 + PTQ2_A32 y 34.384 reciben H_128 + PTQ2_0. La tabla Engram se comprime a 2,50 bits (PTQ2_A32, 61,45 GB) frente a los 208,90 GB de Q8_0; el autor afirma en una ablacion controlada que este cambio solo anade +0,0013 KLD (0,2 sigma) y libera 49,15 GB que se reinvierten en los expertos enrutados. Los componentes del backbone y la tabla Engram suman 187,98 GB y 61,45 GB respectivamente. No se informa del numero de tokens de entrenamiento, de la composicion del dataset ni de si hubo RLHF o DPO; en las etiquetas del repositorio aparecen tecnicas como imatrix, io-uring y dspark.
+El proceso de entrenamiento del modelo base (tokens, composicion del dataset, RLHF o DPO) no se detalla en la informacion disponible. La evaluacion de calidad se ha realizado sobre un corpus de 12 dominios (Python, CUDA, demostraciones matematicas, prosa tecnica en chino, JSON con tool calling, fisica, Wikipedia, SQL, redes Linux, logica, logs de contexto largo y codigo Rust/C/Python), con 2.040 posiciones de token puntuadas sobre un contexto de 512 y el vocabulario completo de 129.280 tokens. Segun el autor, la cuantizacion Engram PTQ2_A32 anade solo 0,0013 de KLD (0,2 sigma) respecto a Q8_0, permitiendo ahorrar 147,45 GB frente a la variante sin cuantizar.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en un pipeline declarado `text-generation`, con soporte para contenido en razonamiento, matematicas, codigo y prosa tecnica segun el corpus de evaluacion empleado (Python, CUDA, pruebas matematicas, SQL, Rust, C, redes Linux, logica y prosa tecnica en chino).
-- Razonamiento tecnico y codigo: el autor evalua dominios de codigo y demostraciones matematicas.
-- Uso de herramientas: el corpus de evaluacion incluye JSON tool-calling; no se detallan formatos nativos de function calling.
-- Multilingue limitado a ingles y chino (en, zh) segun la model card.
-- Capacidad de contexto largo: no confirmada en la informacion disponible; la evaluacion de calidad usa ventanas de 512 tokens.
-- Formato GGUF desplegable con el runtime awzeal-core; el repo se anuncia optimizado para slabs de 64 GB de RAM.
-- No se declaran capacidades de vision ni de audio.
+- Generacion de texto autoregresiva en ingles y chino.
+- Razonamiento de codigo: el corpus de evaluacion cubre Python, CUDA, Rust y C, y la cuantizacion esta optimizada con imatrix sobre dominios tecnicos.
+- Soporte de JSON con tool calling, segun el dataset de evaluacion.
+- Razonamiento matematico (demostraciones) y logico.
+- Contexto largo con degradacion controlada (evaluado sobre logs de contexto largo y ventanas de 512 tokens en la prueba de KLD; la longitud maxima real no esta publicada).
+- Despliegue con decodificacion acelerada mediante el motor `awzeal-core`, que el autor enlaza en su repositorio.
 
 ## Casos de uso
 
-- Asistencia en ingenieria de software: generacion y revision de codigo en Python, Rust, C y CUDA, aprovechando el dominio y las capacidades MoE para respuestas largas y tecnicas; la evaluacion del autor cubre explicitamente estos lenguajes.
-- Razonamiento matematico y pruebas formales: el modelo se evalua con pruebas matematicas y logica, y su Top-5 del 99,71% frente a BF16 indica que las respuestas correctas suelen quedar dentro de las alternativas mas probables.
-- Atencion al cliente y soporte multilingue en ingles y chino: conversaciones tecnicas bilingues en dominios especializados.
-- Generacion de JSON y llamadas a herramientas: el corpus incluye tool-calling JSON, por lo que es adecuado como backend de funciones en pipelines de automatizacion.
-- Analisis de configuracion de redes y SQL: la evaluacion cubre SQL y redes Linux, util para asistentes de consultas y diagnostico.
-- Despliegues en hardware no-GPU de gran memoria: el formato GGUF y la etiqueta 64gb-ram indican compatibilidad con servidores de CPU con io-uring y slabs de 64 GB, para inferencia batch o entornos sin GPU.
-- Investigacion sobre tecnicas de cuantizacion: el modelo sirve como referencia reproducible de comparacion KLD/PPL frente a BF16 y frente a cuantizaciones IQ de terceros.
+- Asistencia en generacion de codigo de produccion: para tareas de Python, CUDA y Rust con precision cercana al maestro BF16 (88,28 % de coincidencia Top-1 y 99,71 % Top-5), util en pipelines donde un modelo de 552B solo es viable si ocupa menos de 250 GB.
+- Revision de codigo y refactorizacion asistida con contexto tecnico amplio: el modelo mantiene coherencia en dominios de ingenieria de software porque su cuantizacion fue calibrada con imatrix en 12 dominios.
+- Razonamiento matematico y demostraciones formales: el corpus incluye demostraciones matematicas; el modelo puede generar pasos intermedios y justificaciones, aunque la ausencia de benchmarks publicados obliga a validar el rendimiento antes de uso productivo.
+- Generacion de JSON y structured outputs para tool calling: el modelo fue evaluado en tareas de llamada a herramientas; es adecuado para orquestacion de APIs cuando se necesita un modelo grande con salida estructurada.
+- Atencion al cliente multilingue (ingles y chino): el modelo cubre los dos idiomas etiquetados y puede gestionar conversaciones multi-turno, aunque el contexto maximo real debe confirmarse antes de produccion.
+- Analisis de logs y documentacion tecnica: el corpus de evaluacion incluye logs de contexto largo y prosa tecnica, lo que lo hace util para resumen y extraccion sobre trazas de sistemas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 2.040 posiciones de tokens evaluadas contra el BF16 teacher (8 chunks x 512 de contexto, segunda mitad puntuada; PPL BF16 = 5,4768):
+Los benchmarks publicados se centran en calidad de cuantizacion frente al maestro BF16, no en tareas estandar (MMLU, HumanEval, GSM8K no aparecen). Se comparan las variantes del mismo modelo base:
 
-| Modelo | Disco total | PPL | KLD medio ± SE | Top-1 igual | Top-5 | NaNs |
+| Modelo (DeepSeek-V4.1-Flash-1214) | Disco total | PPL (BF16 = 5,4768) | KLD media | Top-1 | Top-5 | NaNs |
 |---|---|---|---|---|---|---|
-| BF16 teacher | 514,57 GB | 5,4768 | 0,0000 | 100,00% | 100,00% | 0 |
-| AitherApex-552B-1214-MixedV3-Hadamard (este) | 249,43 GB | 5,6435 | 0,0884 ± 0,0029 | 88,28% | 99,71% | 0 |
-| Unsloth UD-IQ1_M (Engram Q8_0) | 348,71 GB | 5,8731 | 0,1079 ± 0,0040 | 87,84% | no disponible | 0 |
-| Unsloth UD-IQ1_M (Engram IQ4_NL) | 250,40 GB | 5,8694 | 0,1093 ± 0,0040 | 87,45% | no disponible | 0 |
-| AitherApex v3.0 (PTQ2_A32 uniforme) | 243,20 GB | 5,7970 | 0,1213 ± 0,0048 | 86,27% | 98,38% | 0 |
-| Unsloth UD-IQ1_S | 232,98 GB | 6,1663 | 0,1437 ± 0,0052 | 84,46% | no disponible | 0 |
-| AitherApex-MixedImatrix-Full384 (v2) | 249,56 GB | 6,4583 | 0,2748 ± 0,0085 | 80,25% | 95,98% | 0 |
-| AitherApex-PTQ1_0-Full384 (v1) | 336,55 GB | 7,5497 | 0,4603 ± 0,0128 | 73,92% | 92,75% | 0 |
+| BF16 Teacher | 514,57 GB | 5,4768 | 0,0000 | 100,00 % | 100,00 % | 0 |
+| AitherApex-552B-1214-MixedV3-Hadamard (este repo) | 249,43 GB | 5,6435 | 0,0884 ± 0,0029 | 88,28 % | 99,71 % | 0 |
+| Unsloth UD-IQ1_M (ablacion Q8_0 Engram) | 348,71 GB | 5,8731 | 0,1079 ± 0,0040 | 87,84 % | — | 0 |
+| Unsloth UD-IQ1_M (headline <251 GB) | 250,40 GB | 5,8694 | 0,1093 ± 0,0040 | 87,45 % | — | 0 |
+| AitherApex v3.0 (Q8_0 Engram) | 390,66 GB | 5,8009 | 0,1199 ± 0,0045 | 85,98 % | 98,68 % | 0 |
+| Unsloth UD-IQ1_S | 232,98 GB | 6,1663 | 0,1437 ± 0,0052 | 84,46 % | — | 0 |
+| AitherApex MixedImatrix-Full384 (v2) | 249,56 GB | 6,4583 | 0,2748 ± 0,0085 | 80,25 % | 95,98 % | 0 |
+| AitherApex PTQ1_0-Full384 (v1) | 336,55 GB | 7,5497 | 0,4603 ± 0,0128 | 73,92 % | 92,75 % | 0 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Segun el autor, este modelo mejora a UD-IQ1_M en todas las metricas de calidad con 0,97 GB menos de disco, y reduce la degradacion de perplejidad en un 57,5 % frente a esa cuantizacion.
 
 ## Requisitos de hardware
 
-- Disco: 249,43 GB de pesos totales (187,98 GB de backbone y 61,45 GB de tabla Engram).
-- Memoria: el autor indica necesidad de alrededor de 64 GB de RAM para el slab frio y un tiempo de carga fria de 15,4 s.
-- GPU: el autor reporta decodificacion de 27,3-28,7 tok/s con 2 x H100, y 49,8 tok/s en Graviton 5.
-- GPU de consumo: no se declara soporte; el diseno apunta a servidores y hardware de gran memoria, no a GPUs de consumo.
-- Despliegue: runtime propio awzeal-core (repositorio github.com/Aitherium/awzeal-core), con GGUF y posibles etiquetas de io-uring y slabs de 64 GB; no se declaran compatibilidades con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y rendimiento: solo los datos de tok/s anteriores; no se informa del tiempo hasta el primer token.
+- VRAM/almacenamiento: el repo ocupa 249,43 GB; se necesita espacio suficiente para cargar pesos y cache. El autor menciona un heap de 64 GB con arranque en frio de 15,4 s.
+- Aceleracion recomendada: GPUs de datacenter como H100; el autor reporta 27,3–28,7 tokens/s con 2x H100 y 49,8 tokens/s en Graviton 5. Tambien cita la variante PTQ1_0-Full384 como opcion de mayor velocidad de decodificacion.
+- Consumer GPU: no cabe en GPUs de consumo individuales de 24–32 GB en una sola instancia; el modelo esta orientado a configuraciones multigraficas o de gran memoria.
+- Motor de inferencia: `awzeal-core` (repositorio del autor), imprescindible segun la model card; el formato GGUF sugiere compatibilidad con llama.cpp/ggml, aunque el soporte de los tipos `PTQ2_A32` y `H_128` depende de dicho motor.
+- Latencia y throughput: 27,3–28,7 tok/s en 2x H100 segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano en disco | KLD vs BF16 | Top-1 vs BF16 | Licencia | Disponibilidad |
+| Modelo | Disco | KLD | Top-1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AitherApex-552B-1214-MixedV3-Hadamard | 249,43 GB | 0,0884 | 88,28% | orrl-1.0 | Hugging Face + awzeal-core |
-| Unsloth UD-IQ1_M | 250,40 GB | 0,1093 | 87,45% | la del modelo base, no disponible | GGUF estandar |
-| Unsloth UD-IQ1_S | 232,98 GB | 0,1437 | 84,46% | la del modelo base, no disponible | GGUF estandar |
-| AitherApex-PTQ1_0-Full384 | 336,55 GB | 0,4603 | 73,92% | orrl-1.0 | Hugging Face |
+| AitherApex-552B-1214-MixedV3-Hadamard | 249,43 GB | 0,0884 | 88,28 % | orrl-1.0 | Hugging Face (0 descargas, 1 like) |
+| Unsloth UD-IQ1_M | 250,40 GB | 0,1093 | 87,45 % | depende del base | Hugging Face |
+| Unsloth UD-IQ1_S | 232,98 GB | 0,1437 | 84,46 % | depende del base | Hugging Face |
+| AitherApex-552B-1214-PTQ1_0-Full384 (v1) | 336,55 GB | 0,4603 | 73,92 % | orrl-1.0 | Hugging Face |
 
-La comparacion con DeepSeek-V4.1-Flash-1214 sin cuantizar no se detalla en la informacion disponible.
+Las cuantizaciones comparables son todas del mismo modelo base DeepSeek-V4.1-Flash-1214; no hay datos de benchmarks de tareas estandar para comparar con modelos de otros autores a ese tamano.
 
 ## Limitaciones y advertencias
 
-- Evaluacion autopublicada por el autor: los resultados KLD, PPL y Top-1 no han sido replicados de forma independiente.
-- El corpus de evaluacion es pequeno (2.040 posiciones de tokens, ventanas de 512) y no mide tareas generativas completas como HumanEval o MMLU.
-- Requiere el runtime propietario awzeal-core y, segun las etiquetas, kernels y formatos propios (por ejemplo PTQ2_A32, ggml_type 145); no es portable a llama.cpp estandar sin soporte adicional.
-- Licencia orrl-1.0 de categoria "other": es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial.
-- El modelo base solo declara ingles y chino; el rendimiento en castellano no esta documentado.
-- No se declara la longitud de contexto soportada, por lo que no se puede asumir contexto largo en produccion.
-- Al ser un proceso post-entrenamiento agresivo (2,50 bits en la tabla Engram) pueden aparecer errores especificos en dominios no representados en la evaluacion, pese a los 0 NaNs reportados.
-- Riesgo general de alucinacion propio de modelos MoE de texto; no se aportan datos sobre sesgos.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion comunitaria es minima.
+- Dependencia de un motor propietario: la model card indica que se necesita `awzeal-core`, lo que puede limitar el despliegue en infraestructuras estandar si ese motor no esta disponible o mantenido.
+- Licencia ORRL-1.0: licencia propia "other" que debe revisarse antes de uso comercial; no quedan claros los terminos de redistribucion y derivacion.
+- El modelo base es un checkpoint no publicado en detalle en esta informacion; el comportamiento en tareas reales depende de las capacidades del base DeepSeek-V4.1-Flash-1214.
+- Cobertura de idiomas limitada a ingles y chino; no hay soporte declarado para castellano ni otros idiomas.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de seguridad, sesgo o robustez.
+- Sin benchmarks estandar (MMLU, HumanEval, GSM8K): no se puede comparar con modelos frontera de otros fabricantes.
+- El modelo tiene 0 descargas y 1 like en el momento de la consulta: es un artefacto reciente y poco validado por la comunidad.
+- La evaluacion KLD se hizo con ventanas de 512 tokens y 2.040 posiciones; no cubre contextos largos reales ni el comportamiento con prompts largos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Aitherium/AitherApex-552B-1214-MixedV3-Hadamard
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Runtime awzeal-core: https://github.com/Aitherium/awzeal-core
-- Variante de velocidad alta: https://huggingface.co/Aitherium/AitherApex-552B-1214-PTQ1_0-Full384
-- Variante imatrix: https://huggingface.co/Aitherium/AitherApex-552B-1214-MixedImatrix-Full384
-- Modelo para una GPU (12-32 GB): https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
-- Modelo para una GPU (12-32 GB): https://huggingface.co/Aitherium/AitherCore-14B-Hadamard-PTQ2_A32
+- Repositorio del motor: https://github.com/Aitherium/awzeal-core
+- Variante PTQ1_0-Full384: https://huggingface.co/Aitherium/AitherApex-552B-1214-PTQ1_0-Full384
+- Variante MixedImatrix-Full384: https://huggingface.co/Aitherium/AitherApex-552B-1214-MixedImatrix-Full384
+- Modelo para GPU unica (alternativa): https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
+- Modelo 14B (alternativa): https://huggingface.co/Aitherium/AitherCore-14B-Hadamard-PTQ2_A32

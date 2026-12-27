@@ -2,92 +2,88 @@
 
 ## Resumen
 
-SZLHOLDINGS/szl-energy-attest es un repositorio de la organizacion SZLHOLDINGS etiquetado en Hugging Face como herramienta operativa del "estate" (conjunto de activos internos) de la organizacion, no como un modelo entrenado. La propia model card, generada por una auditoria interna ("LAP105 estate-wide model audit", 2026-12-06), lo declara explicitamente: "ESTATE TOOLING REPOSITORY (operational files, not a trainable model)". El repo ocupa 0.0 GB y contiene 10 ficheros, ninguno de ellos con pesos de modelo.
+SZLHOLDINGS/szl-energy-attest es un repositorio alojado en Hugging Face por la organizacion SZLHOLDINGS que, segun la propia model card, no contiene un modelo entrenado ni pesos publicados. Se trata de un repositorio de tooling interno del "estate" de SZL Holdings, con 10 ficheros de documentacion y configuracion y un tamano total de 0.0 GB, auditado el 6 de diciembre de 2026 mediante el proceso LAP105 y marcado como "card-only" en la auditoria del 21 de diciembre de 2026.
 
-El activo se publica bajo licencia Apache 2.0 y esta asociado a etiquetas de trazabilidad y gobernanza (`szl-estate`, `szl-kind:card-only`, `szl-audit:2026-12-21`) que documentan el estado de auditoria del repositorio. La model card remite al indice del estate en `SZLHOLDINGS/commander-bridge` y al codigo fuente en GitHub (`github.com/szl-holdings/szl-energy-attest`).
+El problema que resuelve no es de inferencia: forma parte de la gobernanza de activos internos del estate, con trazabilidad de procedencia ("measured truth doctrine") y un indice de activos en el dataset SZLHOLDINGS/commander-bridge. Su relevancia practica para desarrolladores e investigadores es minima: no es un modelo desplegable, y la propia documentacion advierte que llamar a `from_pretrained` fallara porque faltan los ficheros de pesos.
 
-Su relevancia es muy limitada para desarrolladores e investigadores externos: al no contener pesos, arquitectura ni documentacion tecnica de un modelo, no permite inferencia ni evaluacion de capacidades. Se incluye aqui para dejar constancia de que, pese a la apariencia de ficha de modelo en Hugging Face, se trata de un contenedor de ficheros operativos internos.
+No se dispone de informacion sobre arquitectura, parametros, contexto ni datos de entrenamiento, ya que no existe artefacto de modelo en el repositorio. A efectos de evaluacion, debe tratarse como un placeholder documental, no como un modelo candidato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene ningun modelo entrenable) |
+| Arquitectura | no disponible (el repositorio no contiene pesos de modelo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | sin ficheros de pesos (auditoria recursiva de arbol: "none found") |
-
-Datos adicionales del repositorio:
-
-| Campo | Valor |
-|---|---|
-| ID | SZLHOLDINGS/szl-energy-attest |
-| Autor | SZLHOLDINGS |
-| Tamano del repo | 0.0 GB |
-| Ficheros | 10 |
-| Descargas | 0 |
-| Likes | 0 |
-| Pipeline | no disponible |
-| Creado | 2026-11-26 |
-| Actualizado | 2026-12-21 |
-| Tipo declarado | `szl-kind:card-only` (repositorio de herramienta, no modelo) |
+| Formato de pesos | no disponible (no hay ficheros de pesos; 10 ficheros de documentacion y configuracion segun la auditoria) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento documentado. La auditoria del estate confirmo que no hay ficheros de pesos en el arbol del repositorio, por lo que no hay parametros, datos de entrenamiento, tokens consumidos ni tecnicas de optimizacion (RLHF, DPO, decodificacion especulativa) que describir.
+No hay arquitectura publicada. La auditoria recursiva del arbol del repositorio (2026-12-06) no encontro ningun fichero de pesos, y la model card lo describe explicitamente como "ESTATE TOOLING REPOSITORY (operational files, not a trainable model)". Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni fases de alineacion (RLHF/DPO u otras).
 
-La unica "innovacion" organizativa es el mecanismo de gobernanza: la model card actua como autoridad del activo ("the card is the authority") y se genera de forma automatizada por el sistema de auditoria LAP105 del estate, con recibos archivados en `SZLHOLDINGS/wave-logs`. Las etiquetas `szl-audit:2026-12-21` y el campo `szl-kind:card-only` sirven para distinguir este tipo de repositorios de modelos reales dentro del inventario.
+La unica informacion estructural disponible es de gobernanza: el repositorio esta indexado en SZLHOLDINGS/commander-bridge, su repositorio fuente es github.com/szl-holdings/szl-energy-attest y su contenido se limita a documentacion y configuracion. Las etiquetas incluyen `szl-estate`, `estate`, `tooling`, `szl-kind:card-only` y `szl-audit:2026-12-21`.
 
 ## Capacidades
 
-- No es un modelo de lenguaje: no genera texto, codigo, matematicas ni razonamiento.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues documentadas (idiomas: no disponibles).
-- No dispone de modo thinking, vision ni audio.
-- La unica funcion documentada es servir de repositorio de ficheros operativos y de trazabilidad dentro del estate de SZLHOLDINGS.
+- No ofrece capacidades de generacion de texto, razonamiento, codigo ni matematicas: no contiene pesos.
+- No hay soporte documentado de tool calling ni function calling.
+- No hay soporte documentado de agentes ni de razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- No se documentan capacidades especiales (modo de pensamiento, vision, audio).
+- La unica funcionalidad verificable es servir de registro documental y de procedencia dentro del estate de SZLHOLDINGS.
 
 ## Casos de uso
 
-- Inventario y trazabilidad interna: sirve como registro auditable de un activo del estate, con fecha de auditoria y recibo asociado, para que los procesos de gobernanza de SZLHOLDINGS puedan verificar su existencia y estado.
-- Auditoria de cumplimiento: las etiquetas `szl-kind:card-only` y `szl-audit` permiten a scripts internos clasificar el repo como herramienta y excluirlo de los controles aplicados a modelos con pesos.
-- Referencia de procedencia: la model card enlaza al indice `commander-bridge` y al repo GitHub, de modo que cualquier consumidor interno puede rastrear el origen de los ficheros operativos.
-- Documentacion de estado "sin modelo": util para evitar que pipelines automaticos intenten descargar pesos inexistentes, ya que la propia card declara la ausencia de ficheros de pesos.
-- Archivo historico: las notas de la card indican que el formato se aplica tambien a repositorios de linaje, tooling, canary e historicos, por lo que este repo funciona como ejemplo de plantilla de card para activos no modelables.
-- Integracion con el pipeline de scorecard del estate: el activo se puntua mediante el sistema de gobernanza de SZLHOLDINGS; no hay caso de uso externo ni de inferencia.
+- Inventario y trazabilidad de activos internos: el repositorio se usaria como registro de un componente del estate, consultable junto al indice SZLHOLDINGS/commander-bridge, porque la model card actua como autoridad documental.
+- Auditoria de procedencia: permite verificar mediante las etiquetas de auditoria (`szl-audit:2026-12-21`) cuando se reviso el activo y que no contiene artefactos binarios.
+- Documentacion de estado de publicacion: sirve para comunicar a consumidores del ecosistema Hugging Face que no hay pesos y que `from_pretrained` fallara, evitando intentos de despliegue.
+- Control de calidad de repositorios: puede usarse como ejemplo de plantilla de tarjeta "card-only" con aviso explicito de ausencia de pesos.
+- Seguimiento de cambios documentales: con fecha de creacion 2026-11-26 y actualizacion 2026-12-25, el historial del repo permite auditar la evolucion de la documentacion interna.
+- Enrutamiento a artefactos reales: la propia tarjeta remite a repositorios hermanos de la organizacion, por lo que este repo funcionaria como punto de entrada para localizar las publicaciones reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene artefacto de modelo, por lo que no existen medidas de calidad, latencia ni throughput que reportar.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; el repositorio no contiene pesos ni codigo de inferencia.
-- GPU recomendadas: ninguna; no hay proceso de ejecucion documentado.
+- VRAM para inferencia: no aplica; no existen pesos que cargar.
+- GPU recomendadas: no aplica.
 - Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables, al no existir artefacto de modelo.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): ninguna, porque no hay ficheros de pesos; `from_pretrained` esta documentado como fallo garantizado.
 - Latencia y throughput: no disponibles.
+- Requisito real de recursos: practicamente nulo; solo almacenamiento para documentacion y configuracion (tamano de repo 0.0 GB).
 
 ## Comparativa con modelos similares
 
-No disponible. No hay modelos comparables en la misma categoria porque el activo no es un modelo de IA, sino un repositorio de ficheros operativos. Cualquier comparacion con modelos de lenguaje, vision o audio carece de sentido tecnico.
+| Caracteristica | SZLHOLDINGS/szl-energy-attest | Modelos en la misma organizacion (repos hermanos) | Modelos reales del mismo rango de licencia Apache 2.0 |
+|---|---|---|---|
+| Parametros | no disponible (sin pesos) | no disponibles en la informacion proporcionada | no disponible (no se especifican candidatos concretos) |
+| Contexto | no disponible | no disponible | no disponible |
+| Rendimiento | no disponible | no disponible | no disponible |
+| Licencia | Apache 2.0 | no disponible | Apache 2.0 en muchos casos |
+| Disponibilidad de pesos | No (card-only) | Desconocida; la tarjeta invita a revisar repositorios hermanos | Si |
+
+No se dispone de datos suficientes para construir una comparativa tecnica con alternativas concretas. La diferencia sustantiva con cualquier modelo desplegable es que aqui no hay artefactos servibles.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenable ni ejecutable: intentar cargarlo con librerias de inferencia fallara porque no hay ficheros de pesos.
-- Cero descargas y cero likes: aunque la card justifica que "zero downloads is expected and not a defect" para repositorios de linaje o tooling, el dato indica que no ha habido consumo externo verificable.
-- Idiomas y pipeline no disponibles: no hay metadatos que permitan categorizarlo funcionalmente.
-- La licencia Apache 2.0 permite uso comercial de los ficheros presentes, pero estos no tienen valor de inferencia; conviene revisar el contenido real de los 10 ficheros antes de reutilizarlos.
-- La documentacion depende de referencias externas (GitHub de szl-holdings y dataset commander-bridge); si esos enlaces desaparecen, la trazabilidad del activo se pierde.
-- No hay garantia de soporte ni mantenimiento mas alla de las actualizaciones de auditoria del estate.
+- No contiene pesos: cualquier integracion que intente cargar el modelo fallara. La propia model card lo califica como placeholder "card-only" (nota LAP281).
+- No debe citarse como un modelo ejecutable; la documentacion remite al indice de familia para encontrar artefactos reales.
+- Ausencia total de especificaciones tecnicas: sin arquitectura, parametros, contexto, idiomas ni datos de entrenamiento.
+- Metadatos incompletos en Hugging Face: `pipeline` no disponible, idiomas no disponibles, 0 descargas y 0 likes en el momento de la consulta.
+- La licencia declarada es Apache 2.0, pero al no haber pesos no hay restricciones practicas de uso comercial asociadas a un artefacto inexistente; cualquier uso deberia verificar primero los repositorios hermanos y su licencia concreta.
+- Riesgo de confusion en pipelines automatizados que descubran repositorios por etiquetas: el tag `szl-estate` puede mezclar repositorios de tooling con posibles modelos reales.
+- La auditoria indica 0 descargas "esperado y no defectuoso" para repositorios internos, lo que confirma que el activo no esta pensado para uso externo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-energy-attest
-- Codigo fuente en GitHub: https://github.com/szl-holdings/szl-energy-attest
-- Indice del estate (dataset): https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Repositorio fuente en GitHub: https://github.com/szl-holdings/szl-energy-attest
 - Organizacion en GitHub: https://github.com/szl-holdings
+- Indice del estate (dataset): https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Auditoria referenciada en la model card: SZLHOLDINGS/wave-logs, ruta mesh/2026-12-06/ouroboros/lap105-model-audit/ (no se proporciona URL directa)

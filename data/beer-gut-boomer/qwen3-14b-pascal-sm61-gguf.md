@@ -2,93 +2,84 @@
 
 ## Resumen
 
-Qwen3-14B-Pascal-sm61-GGUF es una recuantización en formato GGUF del modelo Qwen/Qwen3-14B, publicada por el usuario Beer-Gut-Boomer dentro de su colección "Pascal Factory". El objetivo no es entrenar un modelo nuevo, sino producir pesos cuantizados de precisión controlada orientados específicamente a GPUs NVIDIA Pascal (`sm_61`: GTX 1050 Ti, 1060, 1070, 1080, 1080 Ti, Tesla P40, Quadro P6000) y a hosts x86 heredados con AVX1/F16C. El repositorio ocupa 21,2 GB e incluye variantes Q4_K (8,12 GiB) y Q6_K (11,64 GiB) en GGUF v3 estándar.
+Beer-Gut-Boomer/Qwen3-14B-Pascal-sm61-GGUF es una cuantizacion en formato GGUF del modelo Qwen3-14B de Alibaba Qwen, publicada por el usuario Beer-Gut-Boomer el 21 de diciembre de 2026. La particularidad de esta version es que esta optimizada especificamente para GPUs NVIDIA de arquitectura Pascal (compute capability SM 6.1), empleando instrucciones DP4A para acelerar operaciones de enteros de baja precision. El repo ocupa 21,2 GB y acumula 652 descargas.
 
-La relevancia de esta ficha radica en que documenta un pipeline de cuantización poco habitual: upcast a BF16 con escalas en FP64, adaptación QAT-LoRA con STE simulando Q4_K, calibración `llama-imatrix` sobre el maestro BF16 y cuantización lineal final orientada a las instrucciones `dp4a` (INT8×4) de Pascal. El autor afirma que este proceso mitiga la pérdida de precisión de cuantizaciones upstream tipo FP4/FP8 y permite ejecutar el modelo a 60-130+ tok/s en GPUs de 120-300 dólares.
+El modelo base, Qwen3-14B, es un transformer decoder-only denso de 14 mil millones de parametros con capacidad conversacional y soporte de razonamiento. Esta cuantizacion apunta a un nicho concreto: usuarios con tarjetas Pascal (GTX 1080, 1080 Ti, Titan Xp, P40) que quieren ejecutar un modelo de 14B en local sin renunciar a una licencia permisiva. Al valor de Qwen3-14B se suma el trabajo de "Pascal Factory", un pipeline de cuantizacion con imatrix y calibracion QLoRA que busca preservar calidad en hardware legacy donde las tecnicas modernas de attention optimizada (flash attention, kernels CUDA de ultima generacion) no estan disponibles.
 
-Al estar construido sobre Qwen3-14B, hereda la licencia Apache 2.0 del modelo base y es compatible con motores estándar como Ollama, llama.cpp y LM Studio, sin formatos propietarios ni tensores F64 en disco.
+La relevancia actual es doble: por un lado, demuestra que el ecosistema GGUF permite adaptar modelos recientes a hardware descatalogado; por otro, su condicion de repo con acceso restringido (gated) exige aceptar condiciones antes de la descarga, algo inusual en cuantizaciones comunitarias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3-14B; detalles finos no disponibles en la ficha) |
-| Parametros totales | No disponible (el recuento del Hub no esta verificado; el modelo base se denomina 14B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K, Q6_K, Q8_0; fallback automatico a Q4_1/Q8_0 cuando `ne[0] % 256 != 0 && ne[0] % 32 == 0`; routers, norms, SSM y matrices sensibles en F32 o Q8_0 |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 (pesos base); tooling GNU AGPL-3.0-or-later |
-| Formato de pesos | GGUF v3 estandar (sin F64 en disco) |
+| Arquitectura | Transformer decoder-only denso (modelo base Qwen3-14B) |
+| Parametros totales | 14B (segun identificador del modelo base; recuento no verificado) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF con cuantizacion potenciada por DP4A, imatrix y calibracion QLoRA |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (tamano de repo: 21,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen/Qwen3-14B, un transformer de la familia Qwen3. La model card no detalla la arquitectura interna (número de capas, cabezas de atención, tipo de atención o si incorpora componentes SSM/Mamba-2), aunque menciona que se mantienen en F32 los estados SSM/Mamba-2, routers, norms y controladores de bucle, lo que sugiere que el autor trabaja con variantes que incluyen esos componentes. No se especifican tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO en la información disponible.
+El modelo base Qwen3-14B sigue la arquitectura transformer densa estandar de Qwen3. Esta cuantizacion no entrena un modelo nuevo, sino que reempaqueta los pesos de Qwen3-14B en ficheros GGUF optimizados para que la inferencia utilice las instrucciones DP4A presentes en GPUs NVIDIA Pascal (SM 6.1). Las instrucciones DP4A realizan productos punto de enteros de 8 bits con acumulacion de 32 bits, lo que acelera las operaciones de matmul cuantizadas respecto a caminos genericos de CPU o CUDA en hardware antiguo.
 
-El proceso de recuantización se describe en cuatro etapas: (1) upcast sin pérdida a BF16 maestro, dequantizando entradas NVFP4/MXFP4/FP8 con escalas en FP64 y `NVIDIA_TF32_OVERRIDE=0`; (2) adaptación QAT-LoRA con STE simulando Q4_K (grupo 32) durante 40-64 pasos SFT sobre datos de código y razonamiento, con merge en FP64; (3) calibración `llama-imatrix` en BF16/F32 sobre un corpus de tres dominios (código, Python y general); y (4) cuantización lineal de pasada única con auditoría final. El autor afirma que este enfoque recupera error de redondeo de checkpoints upstream FP4/FP8 y que `IQ4_NL` degrada la divergencia KL 3,2× respecto a Q8_0 mientras cuesta 9 operaciones ALU por lookup en Pascal.
+El proceso incluye generacion de matriz de importancia (imatrix) para cuantizacion selectiva y una etapa de calibracion con QLoRA descrita por el autor como "Pascal Factory". No se han publicado en la informacion disponible los datos de entrenamiento originales de Qwen3-14B (tokens, composicion del dataset, uso de RLHF o DPO), por lo que no se pueden detallar aqui.
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones generales, según el autor orientado a "general instruction following".
-- Asistencia en programación (coding assistance), con datos de calibración específicos de código y Python.
-- Soporte de tool calling / function calling, mencionado explícitamente en los usos sugeridos.
-- Chat local de contexto largo (long-context chat), aunque la longitud exacta de contexto no se detalla.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades de razonamiento y modo "thinking": no se detallan en la ficha, aunque el modelo base Qwen3 las incorpora habitualmente; no se confirma su presencia efectiva en esta recuantización.
-- Visión y audio: no disponibles.
-- Ejecución en GPUs Pascal mediante instrucciones `dp4a` (IDP4A, INT8×4) y soporte de tensor-split en configuraciones de doble tarjeta.
+- Generacion de texto y conversacion multi-turno (tag `conversational`).
+- Razonamiento y capacidades conversacionales heredadas de Qwen3-14B.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling y agents: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistencia de programación en estación de trabajo local: el modelo puede integrarse en editores o CLIs sobre una GTX 1080 Ti (11 GB) con el archivo Q4_K de 8,12 GiB, ofreciendo sugerencias de código y refactorizaciones sin depender de la nube.
-- Chat conversacional multi-turno en hardware heredado: con Q4_K y `llama.cpp` u Ollama, se puede desplegar un asistente local en equipos con Pascal o x86 con AVX1/F16C, aprovechando el formato GGUF estándar.
-- Agentes con tool calling en entornos con presupuesto limitado: el soporte de function calling permite construir pipelines de automatización (consulta de APIs, ejecución de comandos) sobre GPUs de 120-300 dólares, con throughput declarado de 60-130+ tok/s.
-- Servicio de inferencia en Tesla P40 o Quadro P6000: con Q6_K (11,64 GiB) y cabecera KV, estas tarjetas de 16-24 GB pueden servir múltiples peticiones concurrentes mediante `llama.cpp` o `pf-engine`.
-- Despliegue con tensor-split en doble GTX 1080 Ti: usando `-sm row -ts 1,1` en `llama.cpp`, se reparte el modelo entre dos tarjetas de 11 GB para disponer de 22 GB agregados y ejecutar el Q6_K con margen.
-- Evaluación comparativa de cuantizaciones: investigadores pueden usar este repo para medir el impacto de QAT-LoRA + imatrix frente a cuantizaciones estándar (Q4_K_M, IQ4_NL) en tareas de código y razonamiento sobre Pascal.
-- Integración en pipelines de CI/CD para generación de documentación o revisión de código: el formato GGUF v3 estándar permite invocar el modelo desde scripts con `llama-cli` o mediante la API compatible de Ollama.
+- Inferencia local en GPUs Pascal: usuarios con GTX 1080 Ti (11 GB) o Tesla P40 (24 GB) pueden ejecutar un modelo de 14B en formato GGUF con aceleracion DP4A, cosa que las cuantizaciones genericas no explotan tan bien.
+- Prototipado offline en estaciones de trabajo con hardware antiguo: util para despliegues educativos o de investigacion sin acceso a GPU modernas.
+- Asistentes conversacionales autoalojados: al ser GGUF, se integra con llama.cpp y derivados (Ollama, LM Studio) para interfaces de chat locales.
+- Servidores de desarrollo sin conexion (air-gapped): licencia Apache 2.0 permite redistribucion interna en entornos corporativos.
+- Evaluacion comparativa de tecnicas de cuantizacion Pascal: util para investigadores que comparan DP4A frente a cuantizaciones estandar en la misma GPU.
+- Base para fine-tuning ligero posterior: los GGUF cuantizados sirven como referencia de inferencia, aunque para reentrenar habria que partir del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta cifras de rendimiento declaradas por el autor (60-130+ tok/s en GTX 1080 Ti, P40 y P6000) y una comparación cualitativa de divergencia KL entre IQ4_NL y Q8_0 (0,0095 frente a 0,0030 en "Inkling-2-Mini"), sin tablas de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K ocupa 8,12 GiB en disco, por lo que con cabecera KV se recomienda una tarjeta de 11-12 GB (GTX 1080 Ti, TITAN Xp). Q6_K ocupa 11,64 GiB, recomendado para 16 GB (Quadro P5000, doble GTX 1080) o más.
-- GPUs recomendadas por el autor: GT 1030, GTX 1050 Ti, 1060, 1070, 1080, 1080 Ti (simple o doble), Tesla P40, Quadro P6000, Quadro P5000, TITAN Xp.
-- Cabe en GPU consumer: sí, en GTX 1080 Ti (11 GB) con Q4_K y en configuraciones de doble GTX 1080/1080 Ti con Q6_K mediante tensor-split.
-- Opciones de despliegue: `pf-engine` / `strata-poly` (herramientas propias del autor), Ollama (`ollama run hf.co/Beer-Gut-Boomer/Qwen3-14B-Pascal-sm61-GGUF`), `llama.cpp` (`llama-cli -m ... -ngl 99`), LM Studio. Compatible con endpoints estándar.
-- Latencia y throughput estimados: 60-130+ tok/s según el autor en GTX 1080 Ti, Tesla P40 y Quadro P6000; no se aportan mediciones independientes.
-- Nota de precisión: el autor indica que el modelo cabe en VRAM Pascal (`<=44,5 GiB`) con tensor-split de una o dos tarjetas.
+- GPU objetivo: NVIDIA Pascal SM 6.1 (GTX 1050 Ti, GTX 1060, GTX 1070, GTX 1080, GTX 1080 Ti, Titan Xp, Tesla P40, Tesla P100).
+- VRAM estimada: dependiendo de la cuantizacion concreta de los ficheros GGUF (no detalladas aqui), un 14B en Q4 suele requerir del orden de 8-10 GB; en Q5/Q6 ronda 10-12 GB; en Q8 hasta 16 GB. Confirmar con los tamanos reales de los ficheros del repo antes de elegir.
+- Cabe en consumer GPU Pascal: GTX 1080 Ti (11 GB) si se usa una cuantizacion Q4; Tesla P40 (24 GB) admite cuantizaciones mayores sin problema.
+- Opciones de despliegue: llama.cpp con soporte DP4A, Ollama y derivados GGUF. vLLM y TGI no consumen GGUF directamente y requeririan conversion a safetensors.
+- Latencia y throughput: no disponibles. En Pascal el rendimiento estara limitado por ancho de banda de memoria y la disponibilidad de kernels DP4A compilados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3-14B-Pascal-sm61-GGUF (este) | No disponible (base 14B) | No disponible | GGUF v3 (Q4_K, Q6_K) | Apache 2.0 | Cuantizacion optimizada para Pascal sm_61 con QAT-LoRA e imatrix |
-| Qwen/Qwen3-14B (upstream) | 14B (segun denominacion) | No disponible en esta ficha | Safetensors (BF16/FP8 segun checkpoint) | Apache 2.0 | Modelo base original de Qwen |
-| Cuantizaciones GGUF estandar de Qwen3-14B (p. ej. Q4_K_M, IQ4_NL) | 14B | No disponible | GGUF | Apache 2.0 | Cuantizacion generica sin optimizacion Pascal ni QAT |
+| Qwen3-14B-Pascal-sm61-GGUF (este) | 14B (no verificado) | no disponible | Apache 2.0 | GGUF optimizado SM 6.1 | Cuantizacion especifica Pascal, acceso gated |
+| Qwen/Qwen3-14B (base) | 14B | no disponible aqui | Apache 2.0 | safetensors | Modelo original de Alibaba Qwen |
+| Cuantizaciones GGUF genericas de Qwen3-14B | 14B | igual al base | Apache 2.0 | GGUF | Compatibles con hardware amplio, sin optimizacion DP4A especifica |
 
-La comparativa se limita a lo que la información proporcionada permite afirmar: el modelo base es Qwen/Qwen3-14B y las alternativas naturales son sus cuantizaciones GGUF estándar. No se dispone de datos de benchmarks que permitan comparar rendimiento numérico entre ellas.
+No se dispone de datos numericos comparativos de rendimiento en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al heredar Qwen3-14B, arrastra los sesgos del modelo base, no evaluados aquí.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas para esta recuantización; el proceso QAT-LoRA e imatrix busca preservar fidelidad, pero no elimina el riesgo inherente del modelo base.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados en la ficha; conviene verificar la model card de Qwen/Qwen3-14B antes de usarlo en producción multilingüe o con contextos extensos.
-- Restricciones de licencia: los pesos base son Apache 2.0 (uso comercial permitido), pero el tooling asociado (`pf-engine`, `strata-poly`) se distribuye bajo GNU AGPL-3.0-or-later, lo que puede afectar a integraciones que enlacen con esas herramientas.
-- Caveats de producción: las cifras de rendimiento (60-130+ tok/s) y las afirmaciones sobre mejora de fidelidad proceden del propio autor y no están verificadas de forma independiente. El proceso QAT-LoRA se describe como adaptación de 40-64 pasos SFT, no como un reentrenamiento completo; los beneficios deben validarse en la tarea concreta.
-- El repositorio tiene 594 descargas y 0 likes en el momento de la consulta, lo que indica una adopción limitada y poca validación comunitaria.
-- El autor advierte que el recuento de parámetros del Hub no está verificado; no deben inferirse tamaños de pesos ni VRAM a partir de él.
-- Requiere GPUs Pascal o arquitecturas compatibles para aprovechar las optimizaciones `dp4a`; en GPUs más modernas funcionará como GGUF estándar, pero sin las ventajas específicas descritas.
+- Repositorio con acceso restringido: hay que aceptar condiciones en Hugging Face antes de descargar. Verificar los terminos adicionales que imponga el autor, aunque la licencia listada sea Apache 2.0.
+- La cuantizacion introduce perdida de calidad frente al modelo base Qwen3-14B; a mayor compresion, mayor riesgo de degradacion en razonamiento y codigo.
+- No se han publicado datos de benchmarks ni de idiomas soportados: no se puede garantizar el rendimiento en castellano u otros idiomas sin evaluacion propia.
+- Riesgo de alucinacion inherente a los LLM de 14B; en produccion conviene validar con herramientas externas y no confiar en hechos sin verificacion.
+- No esta confirmado soporte especifico de tool calling en esta version cuantizada.
+- "Alcance del recuento de parametros sin verificar": el numero 14B proviene del identificador del modelo base, no de una inspeccion del repo.
+- Los ficheros GGUF no son directamente compatibles con vLLM o TGI; requieren llama.cpp o conversion previa.
+- Si se compila llama.cpp manualmente, activar flags de soporte DP4A y comprobar que los kernels Pascal se seleccionan en tiempo de ejecucion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Qwen3-14B-Pascal-sm61-GGUF
+- Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Qwen3-14B-Pascal-sm61-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Guía de arquitectura Pascal sm_61: https://huggingface.co/spaces/Beer-Gut-Boomer/Pascal-sm61-Architecture-Guide
-- Colección completa Pascal Factory: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
-- Colección GP104 Mid-Range (8-16 GB): https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-gp104-mid-range-tier-816-gb-6b28a1b99c724b64abd44f47
-- Estudio económico: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/economics.html
-- Documento de filosofía: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/philosophy.html
-- Monitor cloud en vivo: https://hypo30285.github.io/pascal-factory-monitor/
+- No se han encontrado más enlaces (paper, blog, repositorio adicional o demo) en la información proporcionada.

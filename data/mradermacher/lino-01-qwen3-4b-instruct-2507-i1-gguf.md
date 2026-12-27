@@ -1,87 +1,85 @@
 # mradermacher/Lino-01-Qwen3-4B-Instruct-2507-i1-GGUF
 
 ## Resumen
+Lino-01-Qwen3-4B-Instruct-2507-i1-GGUF es una distribucion en formato GGUF del modelo Lino-01-Qwen3-4B-Instruct-2507, un derivado "abliterated" y "uncensored" de Qwen3-4B-Instruct-2507 (familia Qwen3, licencia Apache 2.0). El repositorio lo publica mradermacher, autor habitual de cuantizaciones GGUF, y aplica cuantizacion con matriz de importancia (imatrix) sobre la version base.
 
-Lino-01-Qwen3-4B-Instruct-2507-i1-GGUF es un repositorio de cuantizaciones en formato GGUF generadas por el usuario mradermacher a partir del modelo base Lino-01-Qwen3-4B-Instruct-2507, publicado por la organizacion lino-watch. Se trata, por tanto, de una redistribucion optimizada para inferencia local de un modelo de 4B de parametros derivado de la familia Qwen3-4B-Instruct-2507, con ajustes especificos del autor original que no se detallan en la informacion disponible.
+El modelo cuenta con 4.022.468.096 parametros totales segun los metadatos del Hub y se distribuye en un unico repo de 48,0 GB que agrupa mas de veinte variantes de cuantizacion (desde i1-IQ1_S de 1,2 GB hasta i1-Q6_K de 3,4 GB). El objetivo es ofrecer una version con las capas de rechazo atenuadas ("heretic"/"abliterated") ejecutable en hardware modesto mediante llama.cpp u otros motores compatibles con GGUF.
 
-La relevancia de este repositorio radica en que ofrece variantes cuantizadas con metodos ponderados y con matriz de importancia (imatrix), lo que permite ejecutar el modelo en hardware de consumo con perdidas de calidad controladas. El conjunto de cuantizaciones cubre desde Q2_K e IQ1_S (extremo de compresion) hasta Q6_K (alta fidelidad), pasando por Q4_K_M e IQ4_XS, que suelen ser el punto de equilibrio habitual.
-
-No se dispone de informacion publicada sobre la licencia, los idiomas soportados, el pipeline ni los resultados de evaluacion del modelo base en los metadatos proporcionados. El repositorio aparece con cero descargas y cero likes en el momento de la consulta, y su tamano declarado es de 0.0 GB, lo que sugiere que los pesos pueden no estar completamente subidos o que los metadatos estan incompletos.
+Es relevante por su tamano reducido (4B) frente a alternativas de 7B-70B, por su amplia matriz de cuantizaciones para ajustarse a presupuestos de VRAM muy distintos y por la licencia Apache 2.0 heredada de Qwen3. El modelo base declara soporte solo para ingles ("en"); las capacidades multilingues del derivado no estan verificadas en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base derivado de Qwen3-4B-Instruct-2507) |
-| Parametros totales | no disponible (metadatos del Hub: 1.920.204 parametros de pesos completos) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL (small) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | No aplica (dense) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | En (ingles) segun la model card; multilingue no verificado |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (tambien repo de pesos transformers en el modelo base) |
 
 ## Arquitectura y entrenamiento
+El modelo es un derivado de lino-watch/Lino-01-Qwen3-4B-Instruct-2507, a su vez basado en Qwen3-4B-Instruct-2507. La arquitectura subyacente es un transformer decoder-only denso de 4.022.468.096 parametros. Los tags "heretic", "abliterated", "uncensored" y "decensored" indican una modificacion orientada a reducir las capas de rechazo frente a peticiones sensibles; el README no documenta el procedimiento exacto (por ejemplo, ablacion de direcciones de rechazo o fine-tuning selectivo).
 
-La informacion disponible no describe la arquitectura interna del modelo base Lino-01-Qwen3-4B-Instruct-2507. Por el nombre del repositorio se infiere que parte de Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4B de parametros de la familia Qwen3, pero no se confirman detalles como el numero de capas, la dimension del modelo, el tipo de atencion ni la ventana de contexto efectiva.
-
-Respecto al proceso de cuantizacion, la model card indica que se trata de cuantizaciones ponderadas y con imatrix (weighted/imatrix quants) generadas con convert_type hf y quantize_version 2, y que el modelo de origen es https://huggingface.co/lino-watch/Lino-01-Qwen3-4B-Instruct-2507. No se especifica el dataset de calibracion utilizado para la imatrix, ni el proceso de entrenamiento o ajuste del modelo base (datos, tokens, RLHF, DPO u otras tecnicas).
+La cuantizacion se ha realizado con matriz de importancia (imatrix) generada sobre el modelo base, lo que preserva mejor la perplejidad en cuantizaciones agresivas (IQ2/IQ3) frente a cuantizacion estatica. El README incluye el fichero imatrix (0,1 GB) para que el usuario pueda generar sus propias cuantizaciones. No hay informacion publicada sobre volumen de datos de entrenamiento, composicion del dataset ni uso de RLHF, DPO o tecnicas de razonamiento extendido.
 
 ## Capacidades
-
-- Generacion de texto en formato GGUF, ejecutable con llama.cpp y derivados.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen3-4B-Instruct-2507, aunque no se documentan resultados especificos para Lino-01.
-- Soporte de cuantizaciones de baja precision (hasta IQ1_S) para entornos con memoria muy limitada.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto en ingles y conversacion multi-turno (tag "conversational").
+- Razonamiento y generacion de codigo heredados del modelo base Qwen3-4B-Instruct-2507 (no cuantificado presente, sino inferido por ascendencia).
+- Modo "desbloqueado": respuesta a peticiones habitualmente rechazadas (tag "uncensored"/"abliterated").
+- Compatibilidad con endpoints de inferencia (tag "endpoints_compatible").
+- Sin soporte de vision, audio ni multimodal declarado.
+- Tool calling y agentes: no documentado en la model card; la ascendencia Qwen3 lo admite parcialmente, pero no esta verificado en este derivado.
+- Etiquetas think de razonamiento: no documentadas expresamente en esta ficha.
 
 ## Casos de uso
-
-- Inferencia local en portatiles y equipos de sobremesa: las variantes Q4_K_M e IQ4_XS permiten ejecutar un modelo de ~4B en GPUs de consumo con 6-8 GB de VRAM o en CPU con llama.cpp, manteniendo una calidad cercana al modelo original.
-- Prototipado de asistentes conversacionales offline: al ser un GGUF autocontenido, se puede integrar en aplicaciones de escritorio o moviles sin depender de APIs externas, usando Ollama o llama.cpp como backend.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye un rango amplio de niveles (de IQ1_S a Q6_K), lo que facilita estudiar la curva de degradacion de calidad frente a tamano para este modelo concreto.
-- Despliegue en entornos con restricciones de memoria: las variantes Q2_K o IQ2_M permiten cargar el modelo en dispositivos con 2-4 GB de RAM/VRAM, utiles para pruebas de concepto o entornos embebidos.
-- Generacion de texto por lotes en CPU: con llama.cpp y cuantizaciones Q4_0 o Q4_K_S se pueden procesar tareas de resumen, clasificacion o extraccion de informacion en servidores sin GPU.
-- Fines educativos y de investigacion: permite reproducir experimentos de cuantizacion y estudiar el impacto de imatrix en modelos de ~4B sin necesidad de infraestructura de alto rendimiento.
+- Inferencia local en portatiles con 8-16 GB de RAM: la cuantizacion i1-Q4_K_M (2,6 GB) cabe sin GPU discreta con llama.cpp, permitiendo prototipado offline de asistentes conversacionales.
+- Generacion de codigo en entornos sin conexion: usar i1-Q5_K_M (3,0 GB) para autocompletado o explicacion de funciones en IDE offline donde no se permite enviar codigo a APIs externas.
+- Servicios de chat con requisitos de baja latencia: desplegar i1-Q4_K_S (2,5 GB) en una RTX 3060/4070 o en una CPU moderna con Ollama para respuestas en tiempo real en aplicaciones internas.
+- Investigacion academica sobre seguridad y alineamiento: el tag "abliterated" permite comparar respuestas frente a la version Qwen3 original para estudiar deriva de comportamiento o utilidad en tareas que requieren contenido no filtrado.
+- Generacion de contenido creativo sin restricciones de filtro: escritura de ficcion o redaccion tecnica de dominios sensibles (por ejemplo, seguridad ofensiva documentada) donde los guardarrailes de modelos comerciales resultan problematicos.
+- Despliegue multiinstancia en servidores modestos: por el tamano (2-3 GB por cuantizacion Q4/Q5), se pueden servir varias instancias en una misma GPU de 24 GB (A10G, L4, RTX 4090) hasta ocupar la VRAM con paralelizacion.
+- Pipeline de agentes locales con contexto largo: si el modelo base soporta contexto extendido (no confirmado en esta ficha), se puede emplear en agentes que consultan documentos largos; conviene verificar la longitud real antes de produccion.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia (aproximada, segun el tamano de ~4B y la cuantizacion; no confirmada en la informacion disponible):
-  - Q6_K: en torno a 3.5-4 GB.
-  - Q5_K_M: en torno a 3-3.5 GB.
-  - Q4_K_M / IQ4_XS: en torno a 2.5-3 GB.
-  - Q3_K_M: en torno a 2-2.5 GB.
-  - Q2_K / IQ2_M: en torno a 1.5-2 GB.
-  - IQ1_S: en torno a 1-1.5 GB.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, el modelo cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB) con margen amplio en todas las cuantizaciones; tambien en GPUs de gama de entrada con 6-8 GB usando Q4_K_M o inferiores.
-- Cabe en GPU de consumo: si, en la mayoria de modelos con 6 GB o mas para cuantizaciones Q4 y superiores; las variantes Q2/IQ2 caben en 4 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF (koboldcpp, text-generation-webui). vLLM y TGI no son compatibles directamente con GGUF sin conversion adicional.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada (inferencia): desde ~1,5 GB en i1-IQ2_XS hasta ~4 GB en i1-Q6_K; para uso conversacional se recomienda i1-Q4_K_M o i1-Q5_K_M (2,6-3,0 GB).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, RTX 4090); en datacenter funcionan A10G, L4, A100, H100 sin aprovechar su capacidad completa.
+- Cabe en consumer GPU: si, practicamente cualquier GPU de 4 GB o mas, e incluso en CPU con llama.cpp.
+- Despliegue: llama.cpp, Ollama, LM Studio, y motores compatibles con GGUF (vLLM tiene soporte GGUF experimental); el repo incluye el fichero imatrix para cuantizacion personalizada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al tratarse de 4B en cuantizaciones Q4-Q5 se esperan decenas de tokens/s en CPU moderna y cientos en GPU consumer, pero no hay medidas publicadas.
+- Almacenamiento: el repo completo pesa 48 GB; solo es necesario descargar la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Lino-01-Qwen3-4B-Instruct-2507-i1-GGUF | ~4B (no confirmado) | no disponible | no disponible | GGUF | Hugging Face (0 descargas) |
-| Qwen3-4B-Instruct-2507 (modelo base de referencia) | ~4B | no disponible en esta ficha | no disponible en esta ficha | safetensors / GGUF | Hugging Face |
-| Lino-01-Qwen3-4B-Instruct-2507 (modelo original) | ~4B (no confirmado) | no disponible | no disponible | safetensors (presumible) | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Lino-01-Qwen3-4B-Instruct-2507-i1-GGUF | 4,02B | no disponible | Apache 2.0 | Derivado abliterated/uncensored, GGUF imatrix |
+| Qwen/Qwen3-4B-Instruct-2507 | ~4B | no disponible en este ficha | Apache 2.0 | Modelo oficial con guardarrailes |
+| mradermacher/Lino-01-Qwen3-4B-Instruct-2507-GGUF | 4,02B | no disponible | Apache 2.0 | Cuantizaciones estaticas (sin imatrix) |
+| mradermacher/Lino-01-Qwen3-4B-Instruct-2507-i1-GGUF | 4,02B | no disponible | Apache 2.0 | Este repositorio (imatrix) |
 
-No se dispone de datos suficientes para comparar rendimiento, contexto o licencia con alternativas concretas. La comparativa se limita a la relacion entre este repositorio de cuantizaciones y el modelo original del que deriva.
+Los tres primeros comparten arquitectura de base; las diferencias sustanciales se concentran en el procedimiento de cuantizacion (imatrix frente a estatico) y en la modificacion "abliterated" del modelo base.
 
 ## Limitaciones y advertencias
-
-- La licencia no esta disponible en los metadatos; antes de un uso comercial es imprescindible consultar la licencia del modelo base Lino-01-Qwen3-4B-Instruct-2507 y la de Qwen3-4B-Instruct-2507.
-- El repositorio figura con 0 descargas, 0 likes y un tamano de 0.0 GB, lo que puede indicar que los archivos GGUF no estan completos o que el repositorio es muy reciente; conviene verificar la integridad de los pesos antes de usarlos.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad; no se recomiendan para produccion.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento multilingue especifico de este modelo.
-- Al ser una cuantizacion de terceros (mradermacher) sobre un modelo tambien de terceros (lino-watch), no hay garantia de que el proceso de ajuste del modelo original este documentado ni de que la cuantizacion preserve fielmente sus capacidades.
-- No se documenta soporte de tool calling ni de agentes; si el caso de uso los requiere, debe verificarse empiricamente.
+- La modificacion "abliterated"/"uncensored" degrada las capas de rechazo; puede producir contenido sensible o inadecuado sin aviso: no es apto para entornos publicos sin moderacion adicional.
+- Riesgo de alucinacion inherente a modelos de 4B; mayor que en 7B-70B.
+- Soporte multilingue no confirmado; la model card solo declara ingles. El castellano de Espana no esta garantizado.
+- Contexto maximo no documentado en esta ficha; conviene consultar la model card del modelo base antes de planificar tareas de documentos largos.
+- La licencia Apache 2.0 heredada permite uso comercial, pero la modificacion "abliterated" puede entrar en conflicto con las politicas de algunos proveedores y con la Ley de IA de la UE: revisar los requisitos de transparencia si el despliegue se realiza en la UE.
+- Cuantizaciones IQ1/IQ2 marcadas por el autor como "for the desperate" o "very low quality": no recomendadas para produccion.
+- El repo completo ocupa 48 GB; en entornos con cuota de almacenamiento reducida, descargar solo el fichero GGUF deseado mediante enlace directo (por ejemplo, resolve/main).
+- No se han publicado benchmarks que verifiquen el efecto de la cuantizacion imatrix sobre la calidad conversacional en la version abliterated.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/mradermacher/Lino-01-Qwen3-4B-Instruct-2507-i1-GGUF
-- Modelo original: https://huggingface.co/lino-watch/Lino-01-Qwen3-4B-Instruct-2507
+- Repositorio Hugging Face (este modelo): https://huggingface.co/mradermacher/Lino-01-Qwen3-4B-Instruct-2507-i1-GGUF
+- Modelo base: https://huggingface.co/lino-watch/Lino-01-Qwen3-4B-Instruct-2507
+- Version de cuantizaciones estaticas: https://huggingface.co/mradermacher/Lino-01-Qwen3-4B-Instruct-2507-GGUF
+- Modelo Qwen3-4B-Instruct-2507 oficial (licencia): https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
+- Modelo original Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Resumen de cuantizaciones y descargas: https://hf.tst.eu/model#Lino-01-Qwen3-4B-Instruct-2507-i1-GGUF
+- Guia sobre ficheros GGUF multi-parte (ejemplo de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

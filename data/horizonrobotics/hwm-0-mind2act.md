@@ -1,89 +1,85 @@
 # HorizonRobotics/HWM-0-Mind2Act
 
 ## Resumen
+HWM-0-Mind2Act es un checkpoint de politica robotica de tipo vision-language-action (VLA) desarrollado por Horizon Robotics dentro de la familia HWM-0 (world model). Controla un robot de doble brazo ARX X5 en el entorno de simulacion Mind2Act World, tomando como entrada imagenes de la cabeza y de las munecas, hasta 20 segundos de historial visual y un vector de estado de 32 dimensiones (20 caracteristicas de efector final y 12 posiciones articulares). El modelo predice secuencias de 48 pasos a 30 Hz; el cliente de evaluacion oficial ejecuta los primeros 30 pasos, usando las predicciones articulares para ambos brazos y los dos canales de apertura de pinza.
 
-HWM-0-Mind2Act es un modelo de política robótica (world model) publicado por HorizonRobotics bajo el identificador `HorizonRobotics/HWM-0-Mind2Act`. Se presenta como un snapshot de pesos HWM entrenados hasta 50k pasos con EMA, acompañado de un VAE de vídeo congelado, un codificador de texto congelado, la configuración de inferencia, normalizaciones de observación y acción, y la cinemática del enlace X5. El pipeline declarado es `robotics` y la librería es `hwm`.
+La propuesta tecnica combina un modelo de mundo de video con un modulo de accion: un codificador vision-lenguaje congelado interpreta la instruccion y las vistas de camara, y un transformer de acciones consume caracteristicas del modelo de prediccion de video para generar la trayectoria. Aprende a partir de videos humanos, demostraciones de robot e interacciones simuladas, un enfoque unificado que el informe tecnico presenta como via para escalar el aprendizaje robotico.
 
-El modelo está pensado para el entorno de benchmark Mind2Act: actúa como política de control que consume observaciones y texto y produce acciones, integrándose con el servicio XPolicyLab para lanzar cada caso de benchmark. Su relevancia es la de un world model de robótica open source con pesos y artefactos de inferencia completos, aunque la información pública es muy escasa.
+Su relevancia ahora es acotada pero clara: es un checkpoint abierto (Apache 2.0) para una tarea y un entorno concretos de manipulacion bimanual, con bundle completo de inferencia (transformer, VAE de video, procesador y scheduler) y un cliente de evaluacion reproducible. Con 45 descargas y 0 likes en el momento de la consulta, su uso es todavia de nicho investigador. El tamano del repositorio es de 27,4 GB y el numero exacto de parametros no esta publicado en la informacion disponible.
 
-El repositorio ocupa 17,3 GB y el snapshot se descarga en el directorio `model/` del checkout de inferencia, con verificación mediante `SHA256SUMS`. No se han publicado detalles sobre arquitectura interna, número de parámetros, licencia ni idiomas en la información disponible.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | World model HWM con VAE de vídeo congelado y codificador de texto congelado (detalles de la red no disponibles) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Transformer de acciones condicionado por un modelo de mundo de video, con codificador vision-lenguaje congelado y VAE de video |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | 20 segundos de historial visual (los tokens de contexto en lenguaje no estan indicados) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (también incluye `config.json`, `inference.yaml` y `SHA256SUMS`) |
-| Pipeline | robotics |
-| Librería | hwm |
-| Tamaño del repositorio | 17,3 GB |
-| Checkpoint | HWM 50k EMA |
-| Cinemática | X5 link kinematics |
-| Fecha de creación | 2026-12-04 |
-| Última actualización | 2026-12-15 |
-| Descargas | 23 |
-| Likes | 0 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 27,4 GB, con `model_index.json`, procesador y scheduler) |
 
 ## Arquitectura y entrenamiento
+HWM-0-Mind2Act se organiza en tres piezas: un codificador vision-lenguaje congelado que interpreta la instruccion en lenguaje natural junto con las imagenes de camara; un modelo de prediccion de video (con su VAE y scheduler propios) que aporta las caracteristicas visuales futuras; y un transformer de acciones que consume esas caracteristicas para emitir secuencias de acciones registradas a 30 Hz. La entrada de estado tiene 32 dimensiones (20 de efector final y 12 posiciones articulares) y la salida es un horizonte de 48 pasos, de los cuales el evaluador ejecuta 30; las posiciones articulares predichas se aplican a ambos brazos y los dos canales de apertura de pinza se usan para los grippers.
 
-La información disponible describe un world model denominado HWM que combina un VAE de vídeo congelado, un codificador de texto congelado y unos pesos de política entrenados hasta 50k pasos con EMA (media móvil exponencial). El snapshot incluye además la configuración de inferencia (`config.json` e `inference.yaml`), las normalizaciones de observación y acción, y la cinemática del enlace X5, lo que indica que el modelo opera sobre observaciones visuales y textuales y emite acciones en el espacio de control del robot.
-
-No se disponen datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se detallan innovaciones técnicas concretas más allá de la propia naturaleza de world model con VAE de vídeo y codificador de texto congelados. La librería `hwm` y el launcher propietario que lee `inference.yaml` son los mecanismos de ejecución documentados.
+Segun la model card, el entrenamiento combina videos humanos, demostraciones de robot e interacciones simuladas, lo que apunta a un esquema de aprendizaje por imitacion multi-fuente. No se detallan en la informacion disponible el numero de tokens o episodios, la composicion exacta del dataset, ni si se emplearon fases de RLHF o DPO. El informe tecnico (arXiv:2612.24933) y el repositorio de codigo son las referencias para esos detalles. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal en el material disponible.
 
 ## Capacidades
-
-- Generación de acciones robóticas a partir de observaciones y texto (pipeline `robotics`).
-- Integración con el servicio XPolicyLab para ejecutar casos de benchmark Mind2Act.
-- Uso de un VAE de vídeo congelado para codificar observaciones visuales.
-- Uso de un codificador de texto congelado para condicionar la política con instrucciones en lenguaje natural.
-- Aplicación de normalizaciones de observación y acción incluidas en el snapshot.
-- Uso de la cinemática del enlace X5 para la interpretación de acciones.
-- Tool calling, function calling, agentes multi-paso, capacidades multilingües, visión general, audio y modo de razonamiento: no disponible en la información proporcionada.
+- Prediccion de acciones de manipulacion bimanual para el robot ARX X5 en Mind2Act World, con horizonte de 48 pasos a 30 Hz.
+- Condicionamiento por instruccion en lenguaje natural mediante el codificador vision-lenguaje.
+- Percepcion multimodal a partir de imagenes de cabeza y munecas, con hasta 20 segundos de historial visual.
+- Uso de estado propioceptivo de 32 dimensiones (20 caracteristicas de efector final y 12 posiciones articulares).
+- Generacion de trayectorias articulares para ambos brazos y comandos de apertura de pinza (dos canales).
+- Prediccion de video como modulacion de la generacion de acciones (modelo de mundo).
+- Enfoque unificado de aprendizaje desde videos humanos, demostraciones de robot y simulacion.
+- No se documentan en la informacion disponible capacidades de tool calling, razonamiento multi-paso explicito, agentes de texto ni soporte multilingue.
 
 ## Casos de uso
-
-- Evaluación de políticas robóticas en benchmark Mind2Act: el modelo se descarga en el directorio `model/` del checkout de inferencia y se lanza con XPolicyLab para cada caso de benchmark, lo que permite reproducir resultados de forma estandarizada.
-- Control de un robot con cinemática X5: el snapshot incluye la cinemática del enlace X5 y las normalizaciones de acción, de modo que las acciones emitidas pueden mapearse directamente al espacio de control del robot.
-- Investigación en world models de robótica: al incluir VAE de vídeo y codificador de texto congelados, el modelo sirve como base para experimentar con representaciones visuales y textuales en tareas de manipulación.
-- Generación de trayectorias condicionadas por texto: el codificador de texto congelado permite condicionar la política con instrucciones en lenguaje natural para tareas de manipulación.
-- Reproducción de checkpoints intermedios: al ser un snapshot de 50k pasos con EMA, es útil para comparar el efecto del entrenamiento y del promediado EMA frente a otros checkpoints del mismo proyecto.
-- Integración en pipelines de investigación con verificación de integridad: el snapshot incluye `SHA256SUMS`, lo que permite validar los pesos antes de ejecutar inferencia en entornos de laboratorio.
-- Prototipado de servicios de inferencia robótica: el launcher lee `inference.yaml` y `config.json`, lo que facilita desplegar el modelo como servicio XPolicyLab en un entorno controlado.
+- Evaluacion estandarizada en Mind2Act World: usar `hwm-serve` y el cliente oficial con calibracion de escena y especificaciones de tarea para reproducir resultados del informe tecnico y comparar variantes de HWM-0 bajo el mismo protocolo.
+- Investigacion en manipulacion bimanual: el modelo sirve como politica base para tareas de coordinacion entre dos brazos con pinzas, aportando predicciones articulares y comandos de pinza ya alineados con el controlador del entorno.
+- Aprendizaje robotico desde multiples fuentes de datos: reutilizar el checkpoint como inicializacion para experimentos de imitation learning que mezclen videos humanos, demostraciones y simulacion, aprovechando que el pipeline ya integra la prediccion de video.
+- Generacion de datos sinteticos y planificacion con modelo de mundo: las caracteristicas del modelo de prediccion de video pueden emplearse para anticipar la evolucion visual ante las acciones propuestas antes de ejecutarlas en simulacion.
+- Benchmarking de arquitecturas VLA: servir de referencia abierta (Apache 2.0) con bundle completo para medir tasas de exito en tareas de manipulacion dentro de un harness publico.
+- Prototipado de servidores de politica robotica: el layout `model_index.json` y el servidor `hwm-serve` permiten probar integraciones cliente-servidor, incluido el handshake RPC que valida el digest del transformer.
+- Verificacion de integridad en despliegue: descargar con la CLI de Hugging Face y validar con `SHA256SUMS` antes de montar el servidor, un flujo util en entornos de laboratorio con varias maquinas.
+- Educacion y experimentacion en simulacion: el entorno Mind2Act World y un checkpoint abierto permiten inspeccionar el comportamiento de un sistema VLA real sin requerir hardware robotico fisico.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al informe tecnico (arXiv:2612.24933) para las metricas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 17,3 GB, por lo que se requiere al menos espacio en disco equivalente y VRAM suficiente para cargar los pesos en el formato safetensors.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: servicio XPolicyLab mediante el launcher que lee `inference.yaml`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial. Como referencia, el repositorio pesa 27,4 GB y el bundle incluye transformer, codificador vision-lenguaje congelado, VAE de video, procesador y scheduler; esto sugiere un requisito de memoria considerablemente superior al de un VLM pequeno, aunque no se publican cifras.
+- GPU recomendadas: no indicadas por el autor. Por el tamano del bundle, el despliegue realista se situa en GPU de servidor (por ejemplo, A100 o H100), aunque no hay recomendacion oficial.
+- GPU de consumo: no se documenta compatibilidad con tarjetas de consumo; no disponible.
+- Opciones de despliegue: el unico procedimiento oficial es el paquete HWM con `hwm-serve --model HorizonRobotics/HWM-0-Mind2Act`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y rendimiento: no disponibles; el modelo predice 48 pasos a 30 Hz y el cliente ejecuta los 30 primeros, pero no se publican tiempos de inferencia por paso.
+- Verificacion de descarga: `hf download` mas `sha256sum --check SHA256SUMS`. El procesador incluye el digest del transformer para el handshake RPC.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (world models de robótica con pipeline `robotics` y librería `hwm`).
+| Modelo | Parametros | Contexto / horizonte | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HWM-0-Mind2Act (Horizon Robotics) | no disponible | 20 s de historial visual; 48 pasos de accion @ 30 Hz | Politica VLA bimanual en Mind2Act World (ARX X5) | Apache 2.0 | Hugging Face + codigo + informe |
+| Alternativas en la categoria VLA robotico abierto | no disponible | no disponible | manipulacion robotica general | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos fiables sobre modelos comparables concretos de la misma categoria, tamano y tarea para rellenar la tabla sin inventar cifras.
 
 ## Limitaciones y advertencias
-
-- La licencia no está disponible, por lo que no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- No se documentan los idiomas soportados ni el comportamiento multilingüe del codificador de texto.
-- No se dispone de información sobre sesgos, alucinación o robustez fuera del dominio de entrenamiento.
-- El modelo está acoplado a la librería `hwm` y al servicio XPolicyLab, lo que limita su portabilidad a otros frameworks de inferencia.
-- El snapshot está diseñado para descargarse en el directorio `model/` del checkout de inferencia del código fuente emparejado; usarlo fuera de ese contexto puede requerir ajustes no documentados.
-- La cinemática X5 y las normalizaciones incluidas están específicamente calibradas para el robot X5, por lo que no son directamente transferibles a otras plataformas.
-- El número de descargas (23) y de likes (0) indica una adopción muy baja y poca validación comunitaria.
-- No hay resultados de benchmarks publicados que permitan evaluar el rendimiento frente a alternativas.
+- Entorno acotado: la model card indica que el checkpoint controla un ARX X5 en Mind2Act World; no hay evidencia de generalizacion a otros robots, sensores o escenas fuera de ese perfil.
+- Dependencia del cliente y del evaluador oficiales, de la calibracion de escena y de las especificaciones de tarea; el despliegue fuera de ese harness no esta documentado.
+- No se publican parametros, datos de entrenamiento, benchmarks ni requisitos de hardware, lo que dificulta estimar coste, rendimiento y comparaciones.
+- Idiomas no disponibles: no se especifica el soporte lingueistico del codificador vision-lenguaje ni el idioma de las instrucciones.
+- Riesgo de ejecucion incorrecta de acciones: al ser una politica de control fisico en simulacion, errores en la trayectoria articular o en la apertura de pinza pueden provocar fallos de tarea; no se documentan mecanismos de seguridad.
+- Licencia: Apache 2.0 con obligaciones de atribucion y NOTICE.md; los avisos de activos de Mind2Act aplican por separado y el snapshot del perfil X5 no concede derechos adicionales de redistribucion.
+- El `SHA256SUMS` y el digest del transformer en el procesador se incluyen para integridad, pero no se documenta un esquema de actualizacion o versionado de riesgos.
+- Repositorio muy reciente (creado en diciembre de 2026) con pocas descargas; sin comunidad que haya validado el despliegue.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/HorizonRobotics/HWM-0-Mind2Act
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Informe tecnico (arXiv:2612.24933): https://arxiv.org/abs/2612.24933
+- Proyecto HWM: https://horizonrobotics.github.io/HWM/
+- Codigo HWM: https://github.com/HorizonRobotics/HWM
+- Coleccion HWM en Hugging Face: https://huggingface.co/collections/HorizonRobotics/hwm
+- Mind2Act World: https://github.com/Mind2Act-Benchmark/Mind2Act_World
+- Avisos de terceros de Mind2Act (fichero THIRD_PARTY.md, commit 04f838e): https://github.com/Mind2Act-Benchmark/Mind2Act_World/blob/04f838e8d90ae08c55eab45d7b219b707a7d2895/THIRD_PARTY.md

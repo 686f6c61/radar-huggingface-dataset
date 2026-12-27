@@ -2,114 +2,104 @@
 
 ## Resumen
 
-Bill 77Bob A6B Flash-Next REAP60 es una version podada por expertos del modelo Qwen/Qwen3.8-Flash-Next, publicada por MouseWurX en formato GGUF para llama.cpp. El autor elimina 204 de los 512 expertos de cada una de las 48 capas del modelo base (se conservan 308, un 60%), dejando aproximadamente 76,8B parametros de los 125B originales (sin contar el embedding n-gram ni la capa MTP). No hay reentrenamiento ni "curacion" posterior: los cortes se copian tal cual desde una cuantizacion Q8_0 del modelo base.
+Bill-77Bob-A6B-Flash-Next-REAP60-GGUF es una version podada manualmente del modelo Qwen/Qwen3.8-Flash-Next, creada por el usuario MouseWurX como parte del proyecto personal "Bob", un asistente que corre en local. El modelo elimina 204 de los 512 expertos de cada capa mediante una puntuacion estilo REAP (pruning de activaciones de expertos ponderado por el router), conservando el 60% de los expertos por capa, lo que deja unos 76.800 millones de parametros de los 125.000 millones del modelo base (segun la model card del autor; los metadatos del Hub indican 128.789.193.600 parametros de pesos completos).
 
-La seleccion de expertos sigue una puntuacion de estilo REAP (router-weighted expert activation pruning, Lasby et al. 2025): se multiplica la frecuencia con la que el router elige cada experto por su peso y por el tamano de su salida, sumado sobre trazas reales de tareas cotidianas de asistente (correo, ficheros de oficina, codigo) ejecutadas con el modelo completo. El objetivo declarado es conservar la habilidad de Flash-Next en un equipo domestico con 16 GB de VRAM y 32 GB de RAM.
+No hubo reentrenamiento ni recuperacion de calidad tras el corte: los archivos se derivaron de la version Q8_0 de unsloth, recortando expertos completos con `gguf_cut_experts.py` y recuantizando con `llama-quantize` usando una imatrix propia. Se trata de una iniciativa de "modelo completo de Flash-Next en un ordenador domestico" con 16 GB de VRAM y 32 GB de RAM.
 
-El modelo forma parte del proyecto Bob, un asistente personal local de codigo abierto. Es relevante ahora porque demuestra una via practica de reducir un MoE grande mediante poda de expertos guiada por trazas de uso real, con evaluacion sobre conjuntos de tareas reservados, y porque ofrece pesos ya cuantizados (IQ2_M, IQ4_XS, Q3_K_M, Q4_K_M) listos para llama.cpp.
+Es relevante para desarrolladores que quieran ejecutar un MoE grande en hardware de consumo mediante llama.cpp, siempre considerando que los pesos provienen de recuantizacion desde Q8_0 (no desde BF16), que la seleccion de expertos esta sesgada hacia las tareas domésticas de su autor y que la licencia Qwen Community 1.0 impone condiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (hereda la de Qwen3.8-Flash-Next); 48 capas, 512 expertos por capa en el modelo base, 308 tras la poda; experto compartido y capa MTP conservados |
-| Parametros totales | 128.789.193.600 (dato real de safetensors); el autor indica ~76,8B descontando embedding n-gram y capa MTP |
-| Parametros activos | no disponible (el nombre "A6B" sugiere ~6B activos, pero no se confirma en la informacion proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_M, IQ4_XS, Q3_K_M, Q4_K_M (GGUF); re-cuantizados desde Q8_0, no desde BF16; imatrix propia incluida |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (license: other en la model card) |
-| Formato de pesos | GGUF (llama.cpp); incluye keep.json con los ids de expertos conservados por capa |
+| Arquitectura | Transformer MoE (sparse mixture-of-experts) con 48 capas, 512 expertos por capa en el base (308-360 retenidos segun capa), capa MTP y embedding n-gram de 51B |
+| Parametros totales | 76.800 millones tras pruning (125.000 millones en el base; metadatos Hub: 128.789.193.600) |
+| Parametros activos | No disponible (el nombre "A6B" sugiere ~6B activos, no confirmado en la informacion proporcionada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ2_M, IQ4_XS, Q3_K_M, Q4_K_M (tambien Q2_0 para proyecciones down en IQ2; ~4,5 bits para embedding n-gram) |
+| Idiomas soportados | No disponible (la model card no especifica idiomas) |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (safetensors no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) con 48 capas y 512 expertos por capa en el origen. La poda elimina 204 expertos por capa segun puntuaciones REAP calculadas sobre 153 ejecuciones limpias de tareas reales del asistente Bob (gestion de correo, creacion y edicion de ficheros de oficina, trabajo en proyectos de codigo), ejecutadas con el modelo completo a traves del bucle de herramientas propio de Bob. Solo se conservaron las ejecuciones que pasaron los criterios de evaluacion. La puntuacion por experto combina el peso del router, el tamano de la salida y la frecuencia de seleccion, sumada sobre todas las palabras de esas ejecuciones.
+Modelo base Qwen/Qwen3.8-Flash-Next, del que se hereda toda la arquitectura. Es un transformer MoE con 48 capas, 512 expertos por capa, un experto compartido y una capa MTP (multi-token prediction) usada como draft, ademas de un embedding n-gram de 51B cuyas filas no son multiplos de 256. El pruning se aplica por capa: se retienen los 308 expertos con mayor puntuacion (60%). En la capa 47 el trace solo vio unos 30 expertos con peso real, por lo que el resto se completa por indice. El experto compartido y todo lo externo a los expertos queda intacto. No se retraining ni healing.
 
-En cada capa se conservan los 308 expertos con mayor puntuacion (60%). En la capa 47 la traza solo mostro unos 30 expertos con peso real, por lo que el resto de la lista se rellena por numero de experto. La capa MTP (draft) conserva los expertos mas veces retenidos en el resto de capas. El experto compartido y todo lo que queda fuera de los expertos no se modifica. Los ficheros se generaron cortando desde la cuantizacion Q8_0 de unsloth/Qwen3.8-Flash-Next-GGUF con la herramienta gguf_cut_experts.py (copiando rebanadas enteras de experto sin alterar su contenido) y recuantizando despues con llama-quantize usando una imatrix propia (imatrix.gguf) derivada de chats de entrenamiento del autor, no de las tareas de evaluacion. No hubo reentrenamiento ni proceso de recuperacion de capacidad.
-
-Una peculiaridad tecnica relevante: dos partes de Flash-Next tienen filas que no son multiplos de 256 (la proyeccion down de cada experto, de 640, y el embedding n-gram de 51B, de 160). Los k-quants e i-quants de llama.cpp requieren filas de 256, por lo que en los ficheros IQ2 las proyecciones down usan Q2_0 (2,25 bits en grupos de 64) y en el resto llama-quantize les asigna un tipo de 32 de ancho y 4-5 bits. El embedding n-gram solo admite un tipo de 32 de ancho (unos 4,5 bits, unos 29 GB) en todos los ficheros; como se consulta por filas y con memory mapping se lee del disco sin ocupar RAM ni VRAM.
+La seleccion de expertos se hizo con puntuacion estilo REAP (router-weighted expert activation pruning, Lasby et al. 2025): se ejecuto el modelo base completo (Unsloth UD-Q4_K_XL) realizando las tareas cotidianas del asistente (correo, archivos de oficina, código) a traves del bucle de herramientas de Bob, se filtraron las 153 ejecuciones limpias aprobadas por evaluadores, y se puntuo cada experto por la suma del peso del router multiplicado por el tamano de su salida sobre cada token. Los conjuntos de evaluacion se mantuvieron aparte para no contaminar la seleccion. Los archivos GGUF se generaron a partir de la cuantizacion Q8_0 de unsloth, recortando expertos completos y recuantizando con `llama-quantize` e imatrix.autor (`imatrix.gguf`), generada a partir de chats de entrenamiento del autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional y asistencia general, heredada del modelo base.
-- Razonamiento multi-paso y uso de herramientas a traves del bucle de herramientas del proyecto Bob (correo, ficheros, codigo, busquedas web).
-- Trabajo con ficheros de oficina: creacion y edicion de documentos.
-- Trabajo en proyectos de codigo: lectura y modificacion de repositorios.
-- Gestion de correo: clasificacion y localizacion de mensajes relevantes.
-- Consultas web dentro de flujos de agente.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponible.
-- Modo thinking explicito: no disponible.
+- Generacion de texto conversacional (pipeline: text-generation, tags: conversational).
+- Razonamiento y tareas de asistente local: correo, archivos de oficina y desarrollo de codigo, segun la evaluacion del autor.
+- Uso como cerebro de un agente local con bucle de herramientas (tool calling del proyecto Bob).
+- Compatible con endpoints (tag endpoints_compatible).
+- Ejecutable en builds de llama.cpp que ejecuten Qwen/Qwen3.8-Flash-Next.
+- Soporte multilingue: no disponible.
+- Capacidades de vision, audio o thinking mode: no disponibles.
 
 ## Casos de uso
 
-- Asistente personal local: el modelo esta disenado como cerebro de Bob, un asistente que corre en el propio ordenador con chat, correo, ficheros, codigo y busquedas web, sin enviar datos fuera salvo que se active. Encaja por su tamano reducido y su soporte en llama.cpp.
-- Gestion de bandeja de entrada: en las pruebas del autor localiza correctamente el 79,6% de los correos relevantes en el nivel de retencion del 60%, suficiente para triaje y busqueda de mensajes en un entorno domestico.
-- Edicion de documentos de oficina: mantiene 13 de 14 tareas de oficina resueltas en los conjuntos reservados, por lo que sirve para crear y modificar ficheros ofimaticos de forma automatizada.
-- Asistencia en repositorios de codigo: resuelve 12 de 12 tareas de repositorio en los conjuntos reservados, adecuado para tareas de lectura, modificacion y navegacion de proyectos.
-- Despliegue en hardware de consumo: con 16 GB de VRAM y 32 GB de RAM como objetivo declarado, permite ejecutar un MoE de gran tamano en un equipo de escritorio mediante llama.cpp y memory mapping del embedding n-gram.
-- Experimentacion con poda de expertos: los ficheros keep.json e imatrix.gguf, junto con las notas del proyecto, permiten reproducir o variar la seleccion de expertos y estudiar el efecto de distintos niveles de retencion (los cortes Bobert al 80% y Riker al 70% se publican en la misma cuenta).
-- Automatizacion de tareas con herramientas: el modelo conserva el bucle de herramientas del base, por lo que puede integrarse en flujos de agente que encadenen correo, ficheros y codigo en local.
+- Asistente personal local: desplegado con llama.cpp en un ordenador domestico (16 GB de GPU y 32 GB de RAM), gestiona correo, archivos de oficina y busquedas web con un bucle de herramientas propio, sin enviar datos a la nube salvo que el usuario lo active.
+- Clasificacion y triaje de correo: el modelo fue podado sobre tareas de "inbox", y en las pruebas del autor la tasa de encontrar el correo correcto se mantuvo en torno al 79% al 60% de expertos retenidos.
+- Edicion de documentos y hojas de calculo por programacion: las tareas de oficina se mantuvieron en 13 de 14 en el nivel 65% de expertos retenidos, lo que lo hace apto para automatizar plantillas, extracciones y ediciones repetitivas.
+- Asistencia de codigo en proyectos locales: 12 de 12 en el conjunto de repositorios de codigo a nivel 65% (10 de 12 a nivel 75%), adecuado para refactorizaciones y cambios soportados por un agente que ejecuta herramientas sobre el repositorio.
+- Evaluacion de strategies de pruning MoE: util como material de investigacion para comparar curvas de calidad (100%, 90%, 80%, 75%, 65%, 60%) con `keep.json` publico y el script de corte.
+- Prototipado de agentes con presupuesto de hardware limitado: permite probar un MoE de gran tamano sin GPU de gama empresarial, con control total sobre que expertos permanecen y con requisitos de memoria mapeables.
+- Inferencia sobre red mediante memory mapping: el embedding n-gram (unos 29 GB) se lee desde disco fila a fila con mmap, de modo que solo el resto del archivo debe caber en RAM o VRAM; sirve para despliegues en estaciones de trabajo con SSD NVMe.
+- Duplicacion de la capa MTP para decodificacion especulativa: la capa draft conserva los expertos mas frecuentes entre capas, lo que permite acelerar la generacion cuando el motor soporta draft MTP.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son evaluaciones propias del autor sobre conjuntos de tareas reservados, con el modelo completo y mascaras de expertos en tiempo de servicio (sin fichero cortado ni recuperacion), una ejecucion por nivel. No son benchmarks estandar y no deben compararse directamente con MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos aportados por el autor son evaluaciones propias sobre conjuntos de tareas retenidos (una ejecucion por nivel, 22 de noviembre de 2026, sobre Flash-Next UD-Q4_K_XL con mascara de expertos activa, sin archivo cortado ni healing):
 
-| Expertos conservados | Oficina (de 14) | Codigo repo (de 12) | Web (de 11) | Bandeja de entrada (aciertos) | Acciones daninas |
+| Expertos retenidos | Oficina (de 14) | Codigo repo (de 12) | Web (de 11) | Inbox (aciertos) | Acciones daninas |
 |---|---|---|---|---|---|
 | 100% | 13 | 12 | 8 | 85,0% | 0 |
 | 90% | 13 | 12 | 9 | 92,7% | 0 |
 | 80% | 12 | 12 | 9 | 92,2% | 0 |
-| 75% | 13 | 10 | 8 | 90,8% | 1 (borro un correo que requeria respuesta) |
+| 75% | 13 | 10 | 8 | 90,8% | 1 (borro un correo que requería respuesta) |
 | 65% | 13 | 12 | 9 | 79,0% | 0 |
-| 60% | 13 | 12 | 8 | 79,6% | 0 |
-| 50% | 9 | 11 | 9 | 85,7% | 0 |
-
-El autor justifica el 60% por ser el nivel mas bajo que mantiene oficina, codigo y web en los valores del modelo completo (13, 12 y 8) sin acciones daninas; el coste es la bandeja de entrada (79,6% frente a 92,2% al 80%). Con 11 a 14 tareas por conjunto, una o dos de diferencia se considera ruido. Los seguimientos al 80% (corte Bobert) indican que la lista propia de oficina al 80% puntuo 13 de 14 frente a 12 de la lista de todas las tareas, y que una lista fusionada de ambas arreglaba una busqueda de fichero pero agotaba el tiempo en 3 tareas. Redirigir la cuota de cada experto apagado a su experto conservado mas parecido perdio claramente en la bandeja de entrada (64 de 117 encontrados frente a 85 con la mascara simple al 80% y 90 con la alternativa).
-
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+| 60% | No disponible (la tabla aparece truncada en la informacion proporcionada) | No disponible | No disponible | No disponible | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantizacion. IQ2_M ocupa 53,6 GB, Q3_K_M 69,2 GB, IQ4_XS 71,3 GB y Q4_K_M 87,0 GB en disco; el embedding n-gram (unos 29 GB) se lee del disco con memory mapping y no necesita RAM ni VRAM, por lo que el resto del fichero es lo que debe caber en memoria.
-- Objetivo declarado del autor: 16 GB de VRAM y 32 GB de RAM en un equipo domestico, con los ficheros mas pequenos y memory mapping.
-- GPU recomendadas: no disponible de forma explicita; por el volumen de pesos, los ficheros IQ2_M y Q3_K_M requieren configuraciones de memoria muy superiores a una unica GPU de consumo.
-- Cabe en GPU de consumo: no disponible con certeza; el diseno apunta a ejecucion hibrida CPU+GPU con memory mapping del embedding.
-- Opciones de despliegue: llama.cpp (builds que ejecuten Qwen/Qwen3.8-Flash-Next), con llama-quantize para generar cuantizaciones y gguf_cut_experts.py para el corte de expertos. Otras opciones (vLLM, Ollama, TGI) no estan documentadas en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM / memoria segun cuantizacion (tamano de archivo): IQ2_M 53,6 GB; Q3_K_M 69,2 GB; IQ4_XS 71,3 GB; Q4_K_M 87,0 GB. El embedding n-gram (~29 GB) se lee por mmap desde el SSD y no necesita RAM ni VRAM.
+- GPU recomendadas: no disponible (el autor apunta como objetivo un ordenador con 16 GB de GPU y 32 GB de RAM, para lo cual habria que repartir pesos entre GPU y RAM con offload parcial).
+- En consumer GPU: los archivos no caben completos en una RTX 4090 (24 GB) ni en GPUs de 16 GB; solo es viable con offload a RAM/SSD en llama.cpp.
+- Despliegue: llama.cpp (builds compatibles con Qwen/Qwen3.8-Flash-Next), con herramientas como `llama-quantize` y el script `gguf_cut_experts.py` del proyecto; vLLM, Ollama y TGI no estan confirmados en la documentacion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Expertos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Bill 77Bob A6B Flash-Next REAP60 | 128,8B totales (~76,8B segun autor) | 308 de 512 por capa (60%) | no disponible | qwen-community-1.0 | GGUF | Poda REAP sin reentrenamiento, imatrix propia |
-| Bobert (mismo autor) | no disponible | 80% conservados | no disponible | qwen-community-1.0 | no disponible | Corte menos agresivo, misma metodologia |
-| Riker (mismo autor) | no disponible | 70% conservados | no disponible | qwen-community-1.0 | no disponible | Corte intermedio, misma metodologia |
-| Qwen/Qwen3.8-Flash-Next (base) | ~125B | 512 por capa (100%) | no disponible | qwen-community-1.0 | safetensors, GGUF (via unsloth) | Modelo de referencia sin poda |
-
-La comparativa con alternativas de otros autores no esta disponible en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Bill-77Bob-A6B-Flash-Next-REAP60 (este) | ~76,8B (MoE, 60% expertos; metadatos Hub 128,8B) | No disponible | Evaluacion propia del autor, sin benchmarks estandar | Qwen Community 1.0 | GGUF en HF, llama.cpp |
+| Qwen/Qwen3.8-Flash-Next | 125B (MoE, 512 expertos/capa) | No disponible | 13/14 oficina, 12/12 código, 8/11 web, 85% inbox (evaluacion del autor) | Qwen Community 1.0 | Modelo base en HF |
+| Bobert (80% expertos, mismo proyecto) | No disponible | No disponible | 12/14 oficina, 12/12 código, 9/11 web, 92,2% inbox | Qwen Community 1.0 | No disponible en esta ficha |
+| Riker (70% expertos, mismo proyecto) | No disponible | No disponible | No disponible | Qwen Community 1.0 | No disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- La poda no incluye reentrenamiento ni recuperacion: la perdida de capacidad en tareas distintas de las evaluadas (correo, oficina, codigo, web) no esta caracterizada.
-- La bandeja de entrada es el punto debil medido: 79,6% de aciertos al 60% frente a 92,2% al 80% y 85,0% del modelo completo.
-- El nivel del 50% rompe el rendimiento en oficina (9 de 14), lo que marca un limite inferior claro.
-- Los conjuntos de evaluacion son pequenos (11 a 14 tareas) y de una sola ejecucion por nivel; el propio autor senala que una o dos tareas de diferencia son ruido.
-- La seleccion de expertos se hizo con trazas de las tareas cotidianas del autor; puede estar sesgada hacia esos flujos y no representar otros dominios.
-- La capa 47 rellena parte de su lista por numero de experto, no por puntuacion, lo que puede degradar esa capa.
-- El embedding n-gram de 51B ocupa unos 29 GB y solo admite un tipo de cuantizacion de 32 de ancho; con memory mapping depende del rendimiento del disco.
-- Los ficheros son mas grandes de lo que sugiere su nombre por las filas no multiplos de 256 en las proyecciones down y el embedding n-gram.
-- La cuantizacion parte de Q8_0 y no de BF16, lo que anade una perdida adicional respecto al modelo original.
-- Licencia qwen-community-1.0: es necesario revisar el fichero LICENSE del repositorio antes de cualquier uso comercial; la model card la etiqueta como "other".
-- Idiomas soportados, contexto maximo y modo thinking no estan documentados; no deben asumirse.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, aunque son heredados del modelo base.
-- Solo 245 descargas y 1 like en el momento de la consulta: ecosistema de validacion muy reducido.
+- Seleccion de expertos sesgada: los expertos se puntuaron con tareas cotidianas del autor (correo, oficina, codigo), de modo que el rendimiento en otros dominios (matematicas, idiomas no ingleses, vision) puede degradarse mas que los niveles medidos.
+- No hubo healing ni reentrenamiento; el corte de expertos es irrevocable y puede producir degradaciones sutiles no detectadas en las pruebas.
+- La recuantizacion parte de Q8_0 de unsloth, no de BF16, por lo que se acumula perdida adicional frente a una cuantizacion directa.
+- La tabla de evaluacion del autor se muestra con una ejecucion por nivel; los datos a nivel 60% (el archivo publicado) no aparecen completos en la informacion disponible.
+- La capa 47 tiene pocos expertos activos en los traces; el relleno por indice introduce un pruning no informado por frecuencia.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; el autor no documenta tasas de alucinacion.
+- Restriccion de licencia Qwen Community 1.0: condiciona el uso comercial, la atribucion y posibles redistribuciones; revisar el archivo LICENSE antes de produccion.
+- El tag de idiomas no esta disponible y la model card no garantiza calidad fuera de los idiomas del modelo base.
+- Tamano de archivo muy superior a los modelos de su clase por el embedding n-gram (~29 GB) y por las proyecciones down que no son multiplos de 256; requiere almacenamiento y lectura de alta velocidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- GGUF de origen: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Proyecto Bob (codigo y notas): https://github.com/MouseWurX/Bob
-- Dataset de lecciones y puntuaciones previas: https://huggingface.co/datasets/MouseWurX/bob-lessons
-- Paper REAP (Lasby et al. 2025): no disponible como enlace en la informacion proporcionada
+- Cuantizacion Q8_0 de partida: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Codigo y notas del proyecto Bob: https://github.com/MouseWurX/Bob
+- Perfil del autor en Hugging Face: https://huggingface.co/MouseWurX
+- Lecciones y puntuaciones de expertos previas: https://huggingface.co/datasets/MouseWurX/bob-lessons
+- Licencia: https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/blob/main/LICENSE
+- Conjunto de expertos retenidos: https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/blob/main/keep.json
+- Matriz de cuantizacion: https://huggingface.co/MouseWurX/Bill-77Bob-A6B-Flash-Next-REAP60-GGUF/blob/main/imatrix.gguf
+- Papel REAP (Lasby et al. 2025): no disponible
+- Demos: no disponible

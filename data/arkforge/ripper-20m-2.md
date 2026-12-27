@@ -2,83 +2,104 @@
 
 ## Resumen
 
-ArkForge/ripper-20m es un modelo de ArkForge derivado mediante fine-tuning de microsoft/MiniLM-L12-H384-uncased, presentado en su model card con las etiquetas "encoder", "decision-model" y "custom-architecture". Con unos 20 millones de parametros implicados por el nombre del repositorio, se posiciona como un modelo pequeno orientado a tareas de codificacion y toma de decisiones, con soporte de cuantizacion q4 y f32 y ejecucion en CPU. El repositorio ocupa aproximadamente 0,1 GB.
+Ripper 20M es un modelo de decision de aproximadamente 20 millones de parametros desarrollado por ArkForge. Su objetivo es responder preguntas sobre un mensaje de texto en una sola pasada, con un diseno orientado a la maxima eficiencia en tamano y rendimiento. Se apoya en la arquitectura del encoder `microsoft/MiniLM-L12-H384-uncased`, del que parte como modelo base afinado.
 
-Su relevancia actual es limitada pero concreta: se trata de un encoder compacto, con licencia Apache 2.0, pensado para despliegue en entornos con recursos muy restringidos (CPU, dispositivos embebidos o servicios de baja latencia) donde un modelo de 20M de parametros puede ofrecer inferencia casi instantanea y un coste de memoria minimo. El acceso al repositorio esta restringido (gated) en Hugging Face y requiere aceptar condiciones, y el modelo no registra descargas ni likes en el momento de redactar esta ficha.
+A diferencia de un modelo generativo convencional, Ripper no produce texto libre: evalua consultas tipificadas (`choice`, `noul`, `score`, `span`) sobre un mensaje de entrada, devolviendo probabilidades, indices seleccionados y extracciones de fragmentos. El modelo fue entrenado en su totalidad en un portatil con un coste inferior a 50 USD y un plazo de dos semanas, segun el autor.
 
-La informacion publica disponible es escasa: no se detallan la longitud de contexto, los idiomas soportados ni resultados de benchmarks, por lo que las secciones correspondientes se completan con "no disponible" cuando procede.
+Su relevancia actual radica en la combinacion de un tamano reducido (11,45 MB en cuantizacion 4 bits) con ejecucion en CPU x86-64 y en WebAssembly directamente en el navegador, lo que lo hace idoneo para despliegues en el borde, entornos sin GPU y aplicaciones cliente-side. La licencia Apache 2.0 y la inclusion de un paquete de entrenamiento permiten reentrenarlo o afinarlo para casos de uso concretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder basado en transformer (fine-tuning de microsoft/MiniLM-L12-H384-uncased), etiquetado como "custom-architecture" |
-| Parametros totales | Aproximadamente 20M (segun el nombre del modelo); cifra exacta no disponible |
+| Arquitectura | Transformer encoder post-norm, 12 capas, 320 unidades ocultas, 10 cabezas de atencion (dimension de cabeza 32), FFN de 1024; arquitectura personalizada segun el autor |
+| Parametros totales | Aproximadamente 20 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | q4 y f32 (segun tags del repositorio) |
-| Idiomas soportados | Ingles (tag "en"); resto no disponible |
+| Longitud de contexto | 1024 tokens para el mensaje de entrada y 256 tokens por pregunta |
+| Tipos de cuantizacion | q4 (4 bits, exportacion de despliegue) y f32 (precision completa) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (tamano del repo: 0,1 GB) |
+| Formato de pesos | `model.bin` (q4: 11,45 MB, f32: 80,19 MB) |
+| Vocabulario | 20.000 tokens |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de microsoft/MiniLM-L12-H384-uncased, un transformer encoder de 12 capas y dimension oculta 384, disenado originalmente para tareas de representacion de texto y recuperacion de informacion. Sobre esa base, ArkForge ha realizado un fine-tuning que la model card etiqueta como "decision-model", lo que sugiere un ajuste orientado a clasificacion o toma de decisiones binarias o multiclase a partir de representaciones de texto. La etiqueta "custom-architecture" indica que el repositorio incorpora alguna modificacion o envoltorio propio respecto al modelo base, aunque no se documenta en detalle en la informacion disponible.
+Ripper emplea una arquitectura.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset de fine-tuning, ni sobre el uso de tecnicas como RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La presencia de cuantizacion q4 y f32 sugiere que el modelo esta pensado para inferencia en CPU con pesos de baja precision, lo que es coherente con su tamano reducido.
+El modelo base es `microsoft/MiniLM-L12-H384-uncased`, sobre el que ArkForge aplica un afinado y una arquitectura personalizada etiquetada como `custom-architecture`. La configuracion descrita por el autor es de 12 capas post-norm con 320 unidades ocultas, 10 cabezas de atencion de 32 dimensiones, una red feed-forward de 1024 unidades y un vocabulario de 20.000 tokens, lo que suma unos 20 millones de parametros.
+
+El entrenamiento completo, desde el conjunto de datos hasta el modelo final, se realizo en un solo portatil con un coste inferior a 50 USD y dos semanas de trabajo, segun la model card. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El repositorio incluye un paquete autocontenido de entrenamiento, y el autor anima explicitamente a reentrenar y afinar el modelo para casos de uso propios.
+
+Una caracteristica funcional relevante es que todas las preguntas se responden en una unica pasada (one pass) y no se ven entre si, es decir, cada consulta se resuelve de forma independiente sobre el mismo mensaje, sin contexto compartido entre preguntas.
 
 ## Capacidades
 
-- Codificacion de texto (encoder) para obtener representaciones vectoriales de secuencias.
-- Toma de decisiones o clasificacion, segun la etiqueta "decision-model" de la model card.
-- Ejecucion en CPU con cuantizacion q4 y f32.
-- Idiomas: ingles (tag "en"); no se documenta soporte multilingue.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Evaluacion de mensajes de texto mediante cuatro tipos de consulta: `choice` (seleccion de una opcion de una lista con probabilidades), `noul` (probabilidad de que una afirmacion sea cierta), `score` (puntuacion sobre niveles ordenados de 0 a 1) y `span` (extraccion de un fragmento del mensaje o ausencia de texto).
+- Respuesta de todas las preguntas en una sola pasada, sin dependencias entre ellas.
+- Extraccion de informacion estructurada con probabilidades asociadas: probabilidades por opcion, confianza e indices (`pick`, `tok`, `char`).
+- Procesamiento de mensajes de hasta 1024 tokens y consultas de hasta 256 tokens.
+- Registro de tokens procesados y estado de truncado (`tokens.state`, `tokens.total`, `truncated`).
+- Ejecucion en backend PyTorch, en backend nativo Rust (x86-64 con AVX2 + FMA) y en WebAssembly para navegador.
+- Soporte de correcciones de prototipos en tiempo de ejecucion (`protos=...`) en los backends `torch` y `numpy`, no en el backend Rust.
+- Capacidad de afinado y reentrenamiento mediante el paquete `train`.
+- No se documentan capacidades de generacion libre, razonamiento multi-paso, tool calling, agentes, vision, audio ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Clasificacion de tickets de soporte en tiempo real: al ser un encoder de unos 20M de parametros, puede ejecutarse en CPU y clasificar mensajes entrantes por categoria o prioridad con latencia muy baja, integrándose en un backend sin GPU.
-- Filtrado de contenido en pipelines de datos: el modelo puede etiquetar documentos o fragmentos como relevantes o no relevantes antes de pasarlos a un modelo generativo mayor, reduciendo el coste computacional del pipeline.
-- Enrutamiento de consultas en un sistema RAG: como "decision-model", puede decidir si una consulta debe responderse con recuperacion documental o con generacion directa, actuando como clasificador ligero previo.
-- Deteccion de intencion en asistentes conversacionales: con cuantizacion q4 y ejecucion en CPU, es adecuado para desplegar en dispositivos con recursos limitados o en servicios edge donde no hay GPU disponible.
-- Moderacion previa en plataformas de contenido: su tamano permite procesar grandes volumenes de texto en paralelo en servidores CPU, actuando como primera capa de filtrado antes de modelos mas costosos.
-- Clasificacion de documentos en flujos de back-office: extraccion de etiquetas o categorias sobre formularios y correos en entornos empresariales donde el coste de infraestructura es una restriccion critica.
+- Clasificacion de intenciones en atencion al cliente: usando preguntas de tipo `choice` con una lista de intenciones predefinidas, el modelo asigna probabilidades a cada opcion sobre el mensaje del usuario, lo que permite encaminar la conversacion a un departamento o flujo concreto.
+- Enrutado de peticiones en aplicaciones moviles: la variante q4 (11,45 MB) se ejecuta en CPU o en el navegador via WebAssembly, permitiendo decidir a que funcion o pantalla corresponde un texto del usuario sin depender de una llamada a red.
+- Extraccion de entidades por `span`: para mensajes como reservas o recordatorios, el modelo devuelve el fragmento concreto (por ejemplo, una hora) junto con su probabilidad de presencia y sus indices de token y caracter.
+- Linguisticamente, analisis de sentimiento y deteccion de emociones: las preguntas `score` y `choice` permiten puntuar sentimiento en niveles ordenados o seleccionar entre categorias como `joy`, `sadness`, `anger` y `fear`.
+- Filtrado y moderacion de contenido en el cliente: la consulta `noul` ofrece la probabilidad de que una afirmacion sobre el mensaje sea cierta, util para senales de urgencia o riesgo evaluadas localmente antes de enviar el texto a un servidor.
+- Sistemas de formularios y encuestas en el borde: con `score` sobre niveles ordenados, el modelo puede convertir texto libre en una valoracion estructurada sin GPU y con baja latencia, al ejecutarse en un portatil o en una CPU de servidor.
+- Investigacion y prototipado rapido: por su tamano reducido, su licencia Apache 2.0 y la inclusion del paquete de reentrenamiento, sirve como base para experimentos de modelos de decision reentrenados sobre datasets propios, en poca malla de datos y computo.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card incluye un ejemplo de salida sobre un mensaje en concreto (probabilidades de 0,9063 para la opcion `joy` en una consulta `choice`, 0,7775 en una consulta `noul`, 0,9600 en la opcion `positive` de una consulta `score` y extraccion exacta de `7:30` en una consulta `span`), pero se trata de un ejemplo cualitativo, no de una evaluacion estandarizada.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; con aproximadamente 20M de parametros, en f32 ocupa del orden de 80 MB y en q4 del orden de 10-20 MB (estimacion basada en el tamano, no confirmada por la model card).
-- GPU recomendadas: no aplica; el modelo esta etiquetado para CPU.
-- Cabe en cualquier GPU consumer y en practicamente cualquier CPU moderna, incluidos dispositivos embebidos.
-- Opciones de despliegue: no se documentan frameworks concretos (vLLM, llama.cpp, Ollama, TGI); al ser un encoder pequeno, es compatible en principio con bibliotecas de inferencia estandar de transformers, aunque no se confirma en la informacion disponible.
-- Latencia y throughput estimados: no disponibles; por tamano, se espera latencia de milisegundos en CPU, pero no hay mediciones publicadas.
+- Variante q4: 11,45 MB de pesos, inferencia en CPU x86-64 (objetivo x86-64-v3 con AVX2 y FMA) y en WebAssembly; no requiere GPU.
+- Variante f32: 80,19 MB de pesos, destinada a afinado e inferencia en precision completa, por lo que conviene una GPU para entrenar o ajustar.
+- Cabe en cualquier GPU de consumo, dado el tamano; el diseno esta orientado explicitamente a CPU segun las etiquetas `q4` y `cpu`.
+- Opciones de despliegue: ejecucion nativa en Rust (CLI compilada con Cargo, sin binarios precompilados), wrapper de Python con backends `torch`, `numpy` y `rust`, y demo en el navegador via WebAssembly.
+- Plataformas del motor Rust: Linux, Windows e Intel macOS x86-64, compilando en la plataforma destino.
+- Latencia y throughput: no disponible. La model card no publica cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ArkForge/ripper-20m | ~20M | No disponible | Apache 2.0 | Gated en Hugging Face |
-| microsoft/MiniLM-L12-H384-uncased | ~33M | 512 tokens (modelo base estandar) | MIT | Publico en Hugging Face |
-| Modelos encoder pequenos tipo DistilBERT | ~66M | 512 tokens | Apache 2.0 | Publico en Hugging Face |
+No hay datos de benchmarks que permitan comparar el rendimiento de Ripper 20M con alternativas. Se ofrece una comparacion estructural con el modelo base y con un modelo de la misma categoria de tamano.
 
-La comparativa se limita al modelo base y a encoders pequenos de la misma familia; no se dispone de datos de rendimiento de ripper-20m que permitan una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ripper 20M | ~20 M | 1024 tokens mensaje + 256 por pregunta | Modelo de decision con consultas tipificadas (`choice`, `noul`, `score`, `span`) | Apache 2.0 | Hugging Face (ArkForge/ripper-20m), demo en navegador |
+| microsoft/MiniLM-L12-H384-uncased | ~33 M | 512 tokens | Encoder para embeddings y tareas de clasificacion | Apache 2.0 | Hugging Face (modelo base de Ripper) |
+| Modelos encoder de ~20-30 M para clasificacion de texto | ~20-30 M | Variable segun modelo | Clasificacion por clases fijas | Variable | No disponible en la informacion proporcionada |
+
+La diferencia funcional clave respecto a un encoder de clasificacion al uso es el mecanismo de consulta parametrizada: Ripper admite listas de opciones, puntuaciones ordenadas y extraccion de fragmentos en una misma pasada, en lugar de una cabeza de clasificacion fija. No se dispone de mediciones que permitan afirmar superioridad de rendimiento frente a esos modelos.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar su uso en pipelines automatizados.
-- Informacion muy escasa: no se documentan contexto maximo, dataset de entrenamiento, idiomas completos ni benchmarks, lo que dificulta evaluar su calidad antes de adoptarlo.
-- Sesgos conocidos: no disponibles; al derivar de MiniLM, hereda potencialmente los sesgos del corpus de entrenamiento original, no documentados aqui.
-- Riesgo de alucinacion: al ser un encoder orientado a clasificacion, no genera texto libre, por lo que el riesgo de alucinacion en el sentido generativo es bajo; sin embargo, puede producir clasificaciones erroneas con alta confianza.
-- Limitaciones de idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; conviene revisar las condiciones adicionales del acceso gated.
-- Caveat para produccion: al no haber benchmarks ni documentacion de entrenamiento, se recomienda una evaluacion propia exhaustiva antes de desplegarlo en un sistema critico.
+- Idioma: la model card declara unicamente ingles (`en`); no hay datos sobre comportamiento en castellano ni en otros idiomas.
+- Ventana de contexto limitada: 1024 tokens para el mensaje y 256 tokens por pregunta; los mensajes mas largos se truncan (campo `truncated`).
+- Las preguntas se resuelven de forma independiente y no se ven entre si, por lo que no es posible realizar razonamiento encadenado ni consultas dependientes del resultado de otra.
+- Tipo de tarea restringido: no es un modelo generativo; solo admite los cuatro tipos de consulta documentados.
+- Backend Rust: no soporta correcciones de prototipos en tiempo de ejecucion (`protos=...`); para esa funcionalidad hay que usar `torch` o `numpy`.
+- El motor Rust no se distribuye con binarios precompilados; hay que compilarlo localmente con Cargo en la plataforma destino (x86-64-v3 con AVX2 y FMA).
+- Riesgo de alucinacion: no se documenta ninguna evaluacion; en tareas de `span` el modelo puede devolver ausencia de texto o una extraccion incorrecta, por lo que conviene acotar umbrales de confianza.
+- Sesgos: no se proporciona informacion sobre el dataset de entrenamiento ni sobre sesgos conocidos.
+- Licencia Apache 2.0: permite uso comercial, pero no se especifican clausulas adicionales; para servicios de consultoria o licencias especializadas el autor remite a un contacto de negocio.
+- Repo con 0 descargas en el momento de la consulta y creado en diciembre de 2026: ecosistema nuevo, con soporte comunitario escaso y sin terceros que hayan publicado validaciones independientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ArkForge/ripper-20m
+- Modelo en Hugging Face: https://huggingface.co/ArkForge/ripper-20m
+- Demo en navegador (Space): https://huggingface.co/spaces/ArkForge/ripper-20m
 - Modelo base: https://huggingface.co/microsoft/MiniLM-L12-H384-uncased
+- Documentacion de la API: `docs/api.md` del repositorio
+- Motor Rust y CLI: `engine/README.md` del repositorio
+- Contacto del autor: info@arkforge.net

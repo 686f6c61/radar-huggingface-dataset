@@ -2,97 +2,102 @@
 
 ## Resumen
 
-RTMPose es un framework de estimación de pose humana (human pose estimation) en tiempo real, con enfoque top-down (primero se detectan las personas y después se estiman los keypoints de cada una). Lo desarrolla el proyecto OpenMMLab/MMPose y esta variante concreta la publica Ambarella, que ha convertido los pesos originales a formatos optimizados para sus SoC de visión (N1-655, X7, CV7, CV72, CV75) mediante su SDK Cooper. El modelo resuelve la detección de keypoints corporales (17 puntos del esqueleto en el esquema COCO) con latencias compatibles con vídeo en directo.
+RTMPose es un modelo de estimacion de pose humana en tiempo real desarrollado dentro del ecosistema MMPose (OpenMMLab) y redistribuido por Ambarella en versiones optimizadas para sus propios SoC de vision (N1-655, CV7, CV72, CV75 y X7). El repositorio corresponde concretamente a la variante RTMPose-M, que equilibra precision y velocidad de inferencia mediante un backbone eficiente y cabezas de keypoints optimizadas.
 
-La variante alojada en este repositorio es RTMPose-M, el punto medio de la familia RTMPose (tiny, s, m, l, x), entrenada sobre COCO con la estrategia SimCC (Simulated Coordinate Classification) y una resolución de entrada de 3x256x192. Frente a los detectores de pose de una etapa, el enfoque top-down de RTMPose permite mayor precisión por persona a costa de depender de un detector de personas previo.
+El modelo resuelve la deteccion de keypoints humanos en imagen (top-down, un individuo por recorte) bajo restricciones estrictas de latencia, lo que lo hace util en interaccion persona-computadora, analitica deportiva, videovigilancia y sistemas de IA en el borde. Se ha entrenado sobre COCO con resolucion de entrada 256x192 (3 canales) y usa SimCC como formulacion de la cabeza.
 
-Su relevancia actual radica en que es una de las implementaciones de referencia para estimación de pose en el edge: los binarios incluidos están compilados y optimizados para NPU de Ambarella, lo que permite desplegar análisis de movimiento, interacción persona-ordenador o videovigilancia en cámaras y dispositivos embebidos sin GPU dedicada. No es un modelo de lenguaje: no genera texto ni soporta tool calling.
+Su relevancia actual es sobre todo practica: no es un modelo de lenguaje, sino un blob de vision ya compilado para hardware Ambarella con Cooper SDK 3.0.0, lo que permite desplegarlo directamente en camaras y dispositivos edge sin pasar por un pipeline de exportacion propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN top-down con backbone CSPNeXt y cabeza SimCC (clasificación de coordenadas simulada) |
-| Parametros totales | no disponible (variante M de RTMPose; el paper reporta ~13,6 M para RTMPose-M, dato no confirmado en la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | Pesos optimizados "Amba_optimized" y variante con activaciones fp16 ("Activation_fp16") para NPU Ambarella |
-| Idiomas soportados | no aplica (no procesa lenguaje) |
+| Arquitectura | CNN top-down de estimacion de pose con cabeza SimCC (RTMPose-M) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 3x256x192) |
+| Tipos de cuantizacion | variantes precompiladas "Amba_optimized" y "Activation_fp16"; detalles numericos no disponibles |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | no disponible |
-| Formato de pesos | .bin propietario por SoC (N1-655, X7, CV7, CV72, CV75); pesos originales .pth de MMPose referenciados |
-| Resolucion de entrada | 3x256x192 |
-| Dataset de referencia | COCO (17 keypoints) |
-| Libreria | mmpose |
-| Tamano del repositorio | 0,1 GB |
+| Formato de pesos | pesos originales .pth (OpenMMLab) y blobs .bin optimizados para SoC Ambarella |
+| Framework / libreria | MMPose (referenciado como `library_name: mmpose`), Cooper SDK 3.0.0 / Cooper Foundry 3.0 |
+| Tamano del repositorio | ~0,1 GB |
+| Entrada | imagen RGB, 3x256x192 |
+| Dataset de entrenamiento | COCO (configuracion AIC+COCO, 420 epocas) |
 
 ## Arquitectura y entrenamiento
 
-RTMPose emplea un esquema top-down: un detector de personas (típicamente RTMDet u otro detector de la familia MMPose) localiza bounding boxes y, para cada recorte, el modelo estima los keypoints. El backbone es una CSPNeXt de tamaño medio y la cabeza de keypoints usa SimCC, que reformula la regresión de coordenadas como dos clasificaciones 1D (eje X y eje Y) sobre bins discretizados, lo que estabiliza el entrenamiento y mejora la precisión frente a la regresión directa de heatmaps.
+RTMPose es un framework top-down: primero se detecta el recorte de cada persona y despues el modelo estima sus keypoints. La variante M emplea un backbone convolucional ligero junto con una cabeza SimCC (SimCC: clasificacion de coordenadas por separado en los ejes x e y en lugar de mapas de calor). El diseno conjunto de arquitectura y estrategia de entrenamiento busca maximizar precision bajo presupuestos de latencia muy ajustados.
 
-El entrenamiento se realizó sobre COCO con el esquema de anotaciones AIC-COCO, con 420 épocas según el nombre del checkpoint original (`rtmpose-m_simcc-aic-coco_pt-aic-coco_420e-256x192`). El prefijo "pt" indica preentrenamiento previo sobre el conjunto AIC antes del ajuste fino en COCO. No se detalla en la model card el uso de RLHF/DPO (no aplica a este tipo de modelo) ni la composición exacta del dataset más allá de COCO y AIC.
-
-La aportación de Ambarella no es arquitectónica sino de despliegue: los pesos se han convertido y optimizado para las NPU de sus chips, con dos variantes por dispositivo (optimización completa "Amba_optimized" y versión con activaciones en fp16), lo que permite elegir entre máxima aceleración o mayor fidelidad numérica.
+El modelo original se entreno sobre COCO (con la configuracion AIC+COCO indicada en los enlaces) durante 420 epocas a resolucion 256x192. Ambarella redistribuye pesos derivados de `rtmpose-m_simcc-aic-coco_pt-aic-coco_420e-256x192`, compilados para distintos chips de su familia de SoC y con dos modos de compresion: "Amba_optimized" y "Activation_fp16". No se documentan en la informacion disponible detalles de RLHF, ajuste fino adicional ni composicion exacta del dataset mas alla de COCO.
 
 ## Capacidades
 
-- Estimación de pose humana multi-persona en modo top-down (17 keypoints del esquema COCO).
-- Detección de keypoints de cuerpo completo: nariz, ojos, orejas, hombros, codos, muñecas, caderas, rodillas y tobillos.
-- Inferencia en tiempo real sobre hardware embebido Ambarella (N1-655, X7, CV7, CV72, CV75).
-- Dos modos de precisión por dispositivo: pesos optimizados para NPU y variante con activaciones fp16.
-- Integración con el ecosistema MMPose (configuraciones, pipelines de inferencia y visualización).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
-- No incluye detección de personas integrada; requiere un detector previo para el pipeline top-down.
+- Estimacion de pose humana por individuo (top-down) con salida de keypoints corporales.
+- Inferencia en tiempo real sobre hardware Ambarella (N1-655, X7, CV7, CV72, CV75) mediante blobs precompilados.
+- Integracion con el ecosistema MMPose para ejecucion en GPU/CPU con pesos `.pth`.
+- Soporte en Cooper SDK 3.0.0 y Cooper Foundry 3.0.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni vision generalista; es un modelo especifico de vision para pose.
+- Capacidades multilingues: no aplica.
 
 ## Casos de uso
 
-- Análisis deportivo en directo: estimación de la postura de atletas fotograma a fotograma para calcular ángulos articulares, zancada o técnica de tiro, aprovechando la latencia baja en NPU Ambarella.
-- Interacción persona-ordenador sin contacto: seguimiento de gestos y postura corporal en kioscos o paneles interactivos embebidos con SoC CV7/CV72.
-- Videovigilancia inteligente en cámara: detección de caídas, posturas anómalas o aglomeraciones procesando el vídeo en el propio dispositivo, sin enviar imágenes a la nube.
-- Rehabilitación y fisioterapia: comparación de la pose del paciente con patrones de referencia para evaluar la ejecución de ejercicios en sesiones guiadas por cámara.
-- Robótica y drones: estimación de la pose de operarios o personas en el entorno para planificación de movimiento y seguridad, ejecutada a bordo en el SoC.
-- Análisis de ergonomía en entornos industriales: monitorización de posturas de trabajadores en líneas de producción para detectar riesgos posturales.
-- Animación y captura de movimiento de bajo coste: extracción de esqueletos 2D a partir de vídeo convencional como paso previo a rigging o retargeting.
+- Videovigilancia y analitica de afluencia: deteccion y seguimiento de posturas de personas en camaras Ambarella, aprovechando las variantes `amba_optimized` para ejecucion a baja latencia en el propio dispositivo.
+- Interaccion persona-computadora (HCI): control gestual o seguimiento corporal para interfaces, donde la resolucion 256x192 y la cabeza SimCC ofrecen un compromiso entre precision y coste computacional.
+- Analitica deportiva: extraccion de keypoints por fotograma para calcular angulos articulares, velocidad de movimiento o tecnica de ejecucion en video.
+- Seguridad laboral y ergonomia: deteccion de posturas de riesgo o caidas en entornos industriales con inferencia en el borde, sin enviar video a la nube.
+- Robots y sistemas autonomos: percepcion de personas para navegacion social o seguimiento de operarios en lineas de produccion.
+- Investigacion y prototipado en vision: punto de partida reproducible en MMPose (configuracion oficial RTMPose-M) para experimentar con keypoints antes de portar a hardware Ambarella.
+- Rehabilitacion y telemedicina: seguimiento de rangos de movimiento articulares en dispositivos empotrados con Cooper SDK.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de AP (Average Precision) sobre COCO ni comparativas numéricas de latencia o throughput para los distintos SoC. El paper original de RTMPose (arXiv:2303.07399) contiene las métricas oficiales de la familia, pero no se reproducen aquí al no estar incluidas en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo está empaquetado para NPU de Ambarella (N1-655, X7, CV7, CV72, CV75), no para GPU de propósito general en el formato distribuido en este repositorio.
-- Para ejecutar los pesos originales de MMPose se requiere el entorno estándar de PyTorch/MMPose; la VRAM estimada para RTMPose-M a 256x192 es modesta (del orden de 1-2 GB en fp32), aunque este dato no se confirma en la model card.
-- GPU recomendadas para la versión MMPose: cualquier GPU con soporte CUDA moderna (RTX 3060 en adelante) es suficiente; el modelo está pensado para tiempo real incluso en hardware modesto.
-- Cabe en GPU de consumo; el cuello de botella en producción suele ser el detector de personas del pipeline top-down, no el estimador de keypoints.
-- Opciones de despliegue: SDK Cooper 2.5.4 y Cooper Foundry 2.3 para los binarios Ambarella; MMPose/PyTorch para los pesos originales.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Dispositivos objetivo documentados: SoC Ambarella N1-655, X7, CV7, CV72 y CV75, con blobs especificos por chip.
+- VRAM estimada: no disponible en la informacion proporcionada. El tamano del repositorio es de ~0,1 GB, pero no se detalla el consumo en memoria de cada variante.
+- GPU recomendadas: no disponible. En el ecosistema MMPose la variante M se ejecuta en GPU convencionales, pero no se aportan cifras concretas.
+- Consumer GPU: no disponible; el modelo esta pensado para NPU/SoC Ambarella mas que para GPU de consumo.
+- Opciones de despliegue: Cooper SDK 3.0.0 / Cooper Foundry 3.0 (blobs `.bin` por dispositivo) y MMPose (pesos `.pth`).
+- Latencia y throughput: no disponible; el autor describe el modelo como apto para tiempo real, pero no se publican cifras de FPS ni milisegundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parametros | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RTMPose-M (esta ficha) | Top-down, SimCC | no disponible en la card (paper: ~13,6 M) | 256x192 | no disponible | Pesos Ambarella + original MMPose |
-| RTMPose-S / RTMPose-L | Top-down, SimCC | no disponible | 256x192 | Apache-2.0 en MMPose (no confirmado aquí) | MMPose |
-| YOLOv8-pose | Una etapa, keypoints | no disponible | 640x640 | AGPL-3.0 (Ultralytics) | Ultralytics |
-| MediaPipe Pose | Una etapa, landmarks | no disponible | variable | Apache-2.0 | MediaPipe |
+| Modelo | Enfoque | Resolucion de entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| RTMPose-M (Ambarella) | Top-down, SimCC, compilado para SoC Ambarella | 3x256x192 | no disponible | Hugging Face (Ambarella/RTMPose) |
+| RTMPose-M oficial (OpenMMLab) | Top-down, SimCC, pesos `.pth` | 256x192 | no disponible en esta ficha | GitHub open-mmlab/mmpose y download.openmmlab.com |
+| Otras variantes RTMPose (S/T/L) | Misma familia, distinto tamano y compromiso precision-latencia | 256x192 (segun variante) | no disponible | Proyecto RTMPose en MMPose |
 
-La comparación cuantitativa de precisión y latencia entre estas alternativas no está disponible en la información proporcionada; el paper de RTMPose incluye comparativas con YOLO-Pose y otros métodos, pero no se reproducen aquí.
+No se dispone en la informacion proporcionada de comparativas con otros modelos de estimacion de pose (por ejemplo, YOLO-Pose o ViTPose); no disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada en la model card: no se puede asumir uso comercial sin verificar los términos del proyecto MMPose y de Ambarella.
-- Los binarios están ligados a SoC concretos de Ambarella; no son portables a otras plataformas sin reconversión.
-- El enfoque top-down depende de un detector de personas: fallos en la detección se propagan a la estimación de keypoints.
-- Solo cubre el esquema de 17 keypoints de COCO; no incluye keypoints de manos, cara detallada ni cuerpo entero (whole-body).
-- Rendimiento degradado en oclusiones severas, personas muy pequeñas en la imagen o posturas extremas fuera de la distribución de COCO.
-- Sesgos potenciales heredados del dataset COCO en cuanto a diversidad de cuerpos, vestimenta y contextos.
-- No es un modelo generativo: no hay riesgo de alucinación textual, pero sí de estimaciones erróneas de coordenadas en condiciones adversas.
-- No disponible información sobre cuantización a int8 ni métricas de precisión tras la optimización Ambarella, lo que dificulta estimar la pérdida de exactitud frente al modelo original.
-- El repositorio tiene un uso muy bajo (10 descargas, 0 likes) y fue creado recientemente; no hay validación comunitaria extensa.
+- Es un modelo de vision especializado en keypoints; no sirve para tareas de texto, generacion ni razonamiento.
+- El enfoque top-down requiere un detector de personas previo; los errores de deteccion se propagan a la estimacion.
+- La resolucion de entrada fija (256x192) limita la precision en personas muy pequenas o con oclusiones severas.
+- No se especifica la licencia del repositorio de Ambarella; verificar antes de uso comercial. Los pesos originales de RTMPose/MMPose tienen sus propias condiciones.
+- Los blobs `.bin` estan atados a chips Ambarella concretos y a Cooper SDK 3.0.0 / Foundry 3.0; no son portables a otra plataforma sin recompilar.
+- El repositorio tiene muy poca traccion (31 descargas, 0 likes) y su contenido se limita basicamente a los blobs y la model card; no hay documentacion adicional de rendimiento ni de sesgos.
+- No hay informacion sobre sesgos demograficos ni sobre el reparto de COCO en el entrenamiento; en produccion conviene validar el modelo en el dominio objetivo.
 
 ## Enlaces
 
-- [Hugging Face: Ambarella/RTMPose](https://huggingface.co/Ambarella/RTMPose)
-- [Paper: RTMPose: Real-Time Multi-Person Pose Estimation Based on MMPose (arXiv:2303.07399)](https://arxiv.org/abs/2303.07399)
-- [Repositorio oficial MMPose RTMPose](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose)
-- [Pesos originales rtmpose-m_simcc-aic-coco (OpenMMLab)](https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-aic-coco_pt-aic-coco_420e-256x192-63eb25f7_20230126.pth)
-- [Dataset COCO](https://cocodataset.org/#home)
+- Repositorio en Hugging Face: https://huggingface.co/Ambarella/RTMPose
+- Paper RTMPose: https://arxiv.org/abs/2303.07399
+- Implementacion oficial en MMPose: https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose
+- Pesos originales RTMPose-M: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-aic-coco_pt-aic-coco_420e-256x192-63eb25f7_20230126.pth
+- Dataset COCO: https://cocodataset.org/#home
+- Blobs Ambarella (N1-655, X7, CV7, CV72, CV75):
+  - https://huggingface.co/Ambarella/RTMPose/blob/main/n1-655_rtmpose_m_amba_optimized.bin
+  - https://huggingface.co/Ambarella/RTMPose/blob/main/n1-655_rtmpose_m_act16.bin
+  - https://huggingface.co/Ambarella/RTMPose/blob/main/x7_rtmpose_m_amba_optimized.bin
+  - https://huggingface.co/Ambarella/RTMPose/blob/main/x7_rtmpose_m_act16.bin
+  - https://huggingface.co/Ambarella/RTMPose/blob/main/cv7_rtmpose_m_amba_optimized.bin
+  - https://huggingface.co/Ambarella/RTMPose/blob/main/cv7_rtmpose_m_act16.bin
+  - https://huggingface.co/Ambarella/RTMPose/blob/main/cv72_rtmpose_m_amba_optimized.bin
+  - https://huggingface.co/Ambarella/RTMPose/blob/main/cv72_rtmpose_m_act16.bin
+  - https://huggingface.co/Ambarella/RTMPose/blob/main/cv75_rtmpose_m_amba_optimized.bin
+  - https://huggingface.co/Ambarella/RTMPose/blob/main/cv75_rtmpose_m_act16.bin

@@ -5,7 +5,7 @@
   "author": "LeonidasTGBU",
   "url": "https://huggingface.co/LeonidasTGBU/Temple-Tiny-SmolSwarm-9B-Complete",
   "created_at": "2026-12-25T16:28:08.000Z",
-  "updated_at": "2026-12-25T16:29:51.000Z",
+  "updated_at": "2026-12-26T05:56:32.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 154,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

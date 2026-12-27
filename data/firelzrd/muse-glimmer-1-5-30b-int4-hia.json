@@ -48,5 +48,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Jeux de sport : jouer en ligne avec l'Équipe.fr",
+      "url": "https://www.lequipe.fr/Jeux/",
+      "snippet": "Relevez le défi ! Une sélection de jeux de sport gratuits pour vous amuser et tester vos connaissances avec L'Équipe.fr."
+    }
+  ]
 }

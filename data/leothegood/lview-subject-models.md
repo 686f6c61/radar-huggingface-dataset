@@ -2,117 +2,111 @@
 
 ## Resumen
 
-`LeoTheGood/lview-subject-models` es un repositorio de modelos ONNX diseñados para ejecutarse directamente en el navegador mediante `onnxruntime-web`, con soporte para WebGPU y WebAssembly. El paquete agrupa ocho familias de modelos de visión por computador orientadas al procesamiento de imágenes en cliente: segmentación del sujeto principal (BiRefNet lite, BiRefNet lite 2K e ISNet), segmentación interactiva por clic (SlimSAM en dos fases), inpainting (LaMa), estimación de profundidad (Depth Anything V2 Small) y superresolución x4 (Real-ESRGAN).
+`LeoTheGood/lview-subject-models` es una coleccion de modelos ONNX pensada para ejecutarse directamente en el navegador mediante `onnxruntime-web`, con aceleracion WebGPU o WebAssembly. El repositorio agrupa tareas de vision por computador orientadas a edicion de imagen en cliente: eliminacion de fondo y segmentacion de objeto saliente (BiRefNet lite, BiRefNet lite 2K e ISNet), segmentacion interactiva por clic (SlimSAM), inpainting (LaMa), estimacion de profundidad (Depth Anything V2 Small), superresolucion x4 (Real-ESRGAN) y colorizacion (siggraph17).
 
-Lo relevante de este lanzamiento no es un modelo nuevo, sino el empaquetado y la adaptación de pesos existentes para su ejecución en navegador. Varios de los archivos incluyen modificaciones respecto a las exportaciones originales para evitar operadores incompatibles con WebGPU y desbordamientos de memoria en WebAssembly, lo que los hace directamente utilizables en aplicaciones web sin backend. El repositorio ocupa 1,1 GB y publica hashes SHA-256 de cada archivo.
+El problema que resuelve es la ausencia de una bateria coherente de modelos de vision ligeros, exportados y verificados para ejecucion local en el navegador, sin backend Python. Cada archivo ONNX ha sido exportado o adaptado con comprobaciones de diferencias numericas frente al modelo original en PyTorch y con hashes SHA-256 documentados, lo que permite un despliegue reproducible en aplicaciones web.
 
-La licencia es mixta: conviven componentes MIT (BiRefNet), Apache-2.0 (ISNet, SlimSAM, LaMa, Depth Anything, Real-ESRGAN) y BSD-3-Clause (Real-ESRGAN).
+Es relevante porque evita subir imagenes a un servidor: todo el procesado ocurre en el dispositivo del usuario. El repositorio ocupa 1,1 GB en total y los modelos individuales van desde 4,9 MB (Real-ESRGAN) hasta 245 MB (BiRefNet lite 2K), con variantes fp16 que reducen aproximadamente a la mitad el peso. No es un modelo de lenguaje ni tiene contexto, parametros activos ni capacidades conversacionales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Varias: BiRefNet (segmentación con decodificación dual), ISNet/DIS (segmentación dicotómica), SlimSAM (variante de SAM), LaMa (inpainting), Depth Anything V2 Small (estimación de profundidad), Real-ESRGAN (superresolución) |
-| Parámetros totales | No disponible (se publican tamaños de archivo, no recuentos de parámetros) |
-| Parámetros activos | No aplica (no son modelos MoE) |
-| Longitud de contexto | No aplica (modelos de visión; tamaño de entrada por archivo: 1024×1024, 1440×2560, etc.) |
-| Tipos de cuantización | FP32, FP16; pesos almacenados principalmente en 8 bits en `lama-fill.onnx` y `depth-anything-small.onnx`, y en 16 bits en `real-esrgan-general.onnx` |
-| Idiomas soportados | No disponible |
-| Licencia | Mixta: MIT, Apache-2.0 y BSD-3-Clause (`mit-apache-2.0-and-bsd-3-clause`) |
+| Arquitectura | Multiples arquitecturas de vision: BiRefNet (segmentacion con convoluciones deformables), ISNet/DIS, SlimSAM (variante destilada de Segment Anything), LaMa (inpainting), Depth Anything V2 Small (estimacion de profundidad), Real-ESRGAN (superresolucion), siggraph17 (colorizacion) |
+| Parametros totales | no disponible (no se declara el numero de parametros por modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelos de vision sin ventana de contexto textual) |
+| Tipos de cuantizacion | fp32 por defecto; variantes fp16 para BiRefNet lite, BiRefNet lite 2K e ISNet; pesos mayoritariamente en 8 bits en `lama-fill.onnx`, `depth-anything-small.onnx` y `siggraph17-color.onnx`; pesos mayoritariamente en 16 bits en `real-esrgan-general.onnx` |
+| Idiomas soportados | no disponibles (no aplica) |
+| Licencia | MIT, Apache-2.0, BSD-2-Clause y BSD-3-Clause segun el archivo (etiqueta agregada `mit-apache-2.0-and-bsd`) |
 | Formato de pesos | ONNX |
-
-Tamaños de archivo por componente:
-
-| Archivo | Modelo | Licencia | Bytes |
-|---|---|---|---|
-| `birefnet-lite-1024.onnx` | BiRefNet lite | MIT | 199.681.624 |
-| `birefnet-lite-2k.onnx` | BiRefNet lite 2K | MIT | 244.874.719 |
-| `isnet-1024.onnx` | ISNet (DIS) | Apache-2.0 | 178.648.008 |
-| `birefnet-lite-1024-fp16.onnx` | BiRefNet lite FP16 | MIT | 101.153.519 |
-| `birefnet-lite-2k-fp16.onnx` | BiRefNet lite 2K FP16 | MIT | 123.751.324 |
-| `isnet-1024-fp16.onnx` | ISNet FP16 | Apache-2.0 | 90.648.790 |
-| `slimsam-reader.onnx` | SlimSAM (codificador) | Apache-2.0 | 24.870.072 |
-| `slimsam-click.onnx` | SlimSAM (decodificador) | Apache-2.0 | 16.592.292 |
-| `lama-fill.onnx` | LaMa (big-lama) | Apache-2.0 | 59.225.192 |
-| `depth-anything-small.onnx` | Depth Anything V2 Small | Apache-2.0 | 26.918.249 |
-| `real-esrgan-general.onnx` | Real-ESRGAN | BSD-3-Clause | 4.882.337 |
+| Tamano del repositorio | 1,1 GB |
+| Libreria | onnx |
+| Pipeline | image-segmentation |
+| Resolucion de entrada | 1024x1024 (BiRefNet lite, ISNet), 2560x1440 (BiRefNet lite 2K), variable en el resto |
+| Salida | logits por pixel en segmentacion (aplicar sigmoid), imagenes en inpainting, superresolucion, profundidad y colorizacion |
 
 ## Arquitectura y entrenamiento
 
-Cada componente proviene de un modelo independiente con su propia arquitectura y proceso de entrenamiento. BiRefNet (Zheng Peng et al.) es una red de segmentación de alto rendimiento con módulos de decodificación bilateral y convoluciones deformables; la exportación presente reconstruye esas convoluciones mediante `GridSample` para que funcionen en WebGPU. ISNet implementa segmentación dicotómica dicotómica (DIS) orientada a recorte preciso de objetos. SlimSAM es una versión destilada de Segment Anything Model con codificador de imagen y decodificador de máscaras separados en dos archivos. LaMa utiliza una red generativa basada en inpainting para rellenar huecos. Depth Anything V2 Small es un estimador monocular de profundidad. Real-ESRGAN (`realesr-general-x4v3`) es una red de superresolución x4 con control ajustable de eliminación de ruido.
+El repositorio no entrena modelos propios: recopila, exporta y adapta pesos de terceros. BiRefNet (Zheng Peng et al.) es una red de segmentacion de objeto saliente que emplea convoluciones deformables; la exportacion se realizo con el script de `CoderViking/birefnet-lite-onnx`, que reconstruye dichas convoluciones mediante `GridSample` porque la exportacion estandar usa operadores que WebGPU no soporta y que desbordan la memoria de WebAssembly (issue 21968 de onnxruntime). La diferencia maxima frente al modelo PyTorch es de 1,2e-4 antes de la sigmoid en la variante lite y de 7,4e-4 en la variante 2K (2,4e-8 despues de la sigmoid).
 
-La documentación del autor indica que las exportaciones fueron verificadas numéricamente frente a los modelos PyTorch originales: para `birefnet-lite-1024.onnx` la mayor diferencia antes de la sigmoide es 1,2e-4; para `birefnet-lite-2k.onnx` es 7,4e-4 antes de la sigmoide y 2,4e-8 después. Los detalles de datos de entrenamiento, número de tokens/imágenes o uso de técnicas de refuerzo no se documentan en el repositorio, ya que los modelos originales provienen de otros autores.
+El resto de componentes proceden de modelos conocidos: ISNet (DIS) del conversor ONNX de `rembg`, sin cambios; SlimSAM, dividido en dos archivos (`slimsam-reader.onnx` para procesar la imagen y `slimsam-click.onnx` para responder a un clic); LaMa en su version `big-lama`; Depth Anything V2 Small; Real-ESRGAN `realesr-general-x4v3`, con un parametro de suavizado de grano; y siggraph17 para colorizacion de fotografia en blanco y negro. Varios archivos llevan la anotacion "changed, see below", lo que indica modificaciones respecto al original cuya descripcion completa no esta disponible en el extracto facilitado. No se documenta informacion sobre datasets de entrenamiento, numero de tokens ni procesos de RLHF/DPO, que no aplican en este tipo de modelos.
 
 ## Capacidades
 
-- Segmentación del sujeto principal en imágenes (personas, animales, objetos) con matas suaves que respetan pelo y pelaje.
-- Segmentación interactiva por punto: SlimSAM identifica el objeto situado en una coordenada concreta de la imagen.
-- Inpainting: rellenado de huecos en una imagen a partir del contexto circundante.
-- Estimación de profundidad monocular por píxel.
-- Superresolución x4 con control del grado de suavizado del grano.
-- Ejecución en navegador con WebGPU o WebAssembly mediante `onnxruntime-web`, sin backend servidor.
-- No dispone de capacidades de generación de texto, razonamiento, código, tool calling ni agentes.
+- Eliminacion de fondo y segmentacion de objeto saliente con matiz suave que respeta pelo y pelaje, mediante BiRefNet lite, BiRefNet lite 2K e ISNet.
+- Segmentacion interactiva por clic sobre un punto de la imagen, mediante SlimSAM en dos etapas (reader y click).
+- Inpainting: relleno de huecos en la imagen a partir del contexto circundante con LaMa.
+- Estimacion de profundidad por pixel con Depth Anything V2 Small.
+- Superresolucion x4 con Real-ESRGAN y control del suavizado de grano.
+- Colorizacion de imagenes en blanco y negro con siggraph17.
+- Ejecucion en navegador con WebGPU o WebAssembly a traves de `onnxruntime-web`.
+- Soporte de precision reducida (fp16) en los tres modelos de segmentacion de objeto, con reduccion aproximada del 50 % en peso.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, capacidades de agente ni multilingues.
 
 ## Casos de uso
 
-- Herramienta web de eliminación de fondo: BiRefNet lite o ISNet procesan la imagen del usuario directamente en el navegador, devolviendo una máscara de sujeto con bordes suaves sin enviar la imagen a un servidor, lo que protege la privacidad y evita costes de infraestructura.
-- Recorte preciso en fotografía de producto: `isnet-1024.onnx` o BiRefNet generan matas limpias para catálogos e-commerce ejecutándose en el cliente; la versión FP16 reduce el peso descargado a menos de 100 MB.
-- Segmentación interactiva tipo "clic para seleccionar": SlimSAM, con sus dos archivos (codificador y decodificador), permite al usuario elegir un punto sobre un objeto y obtener la máscara correspondiente en el navegador, útil en editores de imagen web.
-- Rellenado de zonas no deseadas: LaMa (`lama-fill.onnx`) rellena huecos o zonas eliminadas en una imagen para herramientas de retoque ligero en cliente, sin necesidad de servidor GPU.
-- Estimación de profundidad para efectos 2.5D: Depth Anything V2 Small (`depth-anything-small.onnx`) genera mapas de profundidad para parallax, desenfoque por profundidad o efectos de realidad aumentada en aplicaciones web.
-- Mejora de imágenes de baja resolución: Real-ESRGAN x4 como herramienta de upscaling en navegador para miniaturas, capturas o documentos, con 4,8 MB de peso.
-- Procesamiento de imágenes de alta resolución: BiRefNet lite 2K (1440×2560) ofrece bordes más finos en fotografías grandes, aunque requiere WebGPU obligatoriamente por límites de memoria de WebAssembly.
+- Editor de fotos en el navegador: eliminacion de fondo en cliente con BiRefNet lite (1024x1024) para avatares o productos de comercio electronico, sin enviar imagenes a servidores y con latencias de 7-12 s en hardware de escritorio.
+- Recorte de alta resolucion para prensa o catalogo: BiRefNet lite 2K a 2560x1440 obtiene bordes mas finos en fotos grandes y sujetos pequenos, pensado para equipos con WebGPU.
+- Herramienta de seleccion de objetos por clic: SlimSAM permite al usuario pulsar sobre un elemento de la imagen y obtener la mascara sin modelos de lenguaje ni prompts de texto, util en interfaces de anotacion o retoque.
+- Borrado de objetos no deseados: LaMa rellena la zona seleccionada con textura coherente del entorno, adecuado para quitar marcas de agua propias, personas al fondo o elementos distractorios en fotos de producto.
+- Restauracion y mejora de imagenes antiguas: Real-ESRGAN escala x4 con opcion de suavizado de grano, y siggraph17 anade color a fotografias en blanco y negro escaneadas.
+- Efectos de profundidad y paralaje: Depth Anything V2 Small genera mapas de profundidad que alimentan desenfoque de fondo simulado, bokeh o animaciones 2.5D en paginas web.
+- Procesado por lotes en el cliente para privacidad: un portal de documentos o tramites puede eliminar fondos y normalizar imagenes sin que los ficheros abandonen el dispositivo del usuario, cumpliendo con requisitos de privacidad estrictos.
+- Integracion en extensiones de navegador o PWA: el formato ONNX con `onnxruntime-web` permite empaquetar los modelos junto al frontend y actualizarlos por separado, con verificacion de integridad mediante los SHA-256 publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-Sí se documentan mediciones de velocidad del autor en un escritorio con GTX 1080 Ti e i7-7800X: `birefnet-lite-1024.onnx` tarda aproximadamente 7 s en WebGPU y 12 s en WebAssembly; `birefnet-lite-2k.onnx` tarda entre 12 y 18 s en WebGPU y no puede ejecutarse en WebAssembly por agotamiento de memoria (`std::bad_alloc`).
+Los unicos datos de rendimiento facilitados son tiempos de inferencia en un equipo de escritorio de 2017 (GTX 1080 Ti, i7-7800X) y diferencias numericas frente al modelo original:
+
+| Modelo | Precision de salida frente a PyTorch | Tiempo |
+|---|---|---|
+| `birefnet-lite-1024.onnx` | Diferencia maxima 1,2e-4 antes de sigmoid | ~7 s en WebGPU, ~12 s en WebAssembly |
+| `birefnet-lite-2k.onnx` | Diferencia maxima 7,4e-4 antes de sigmoid, 2,4e-8 despues | ~12-18 s en WebGPU; falla en WebAssembly (`std::bad_alloc`) |
 
 ## Requisitos de hardware
 
-- Ejecución en GPU mediante WebGPU o en CPU mediante WebAssembly; no requiere VRAM dedicada en el sentido de un servidor, sino memoria del navegador.
-- `birefnet-lite-2k.onnx` necesita WebGPU obligatoriamente: en WebAssembly falla por memoria (`std::bad_alloc`).
-- Las variantes FP16 reducen aproximadamente a la mitad el tamaño descargado y la memoria necesaria.
-- Funciona en GPU de consumo con WebGPU (el autor lo probó con GTX 1080 Ti) y en CPU moderna mediante WebAssembly.
-- Despliegue: `onnxruntime-web` con backend WebGPU o WebAssembly. No está orientado a vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelos.
-- Latencia documentada: 7 s (WebGPU) / 12 s (WebAssembly) para BiRefNet lite 1024; 12-18 s (WebGPU) para BiRefNet lite 2K. El resto de componentes no incluye mediciones en la documentación disponible.
+- Inferencia en cliente: no requiere GPU dedicada para los modelos lite; BiRefNet lite, ISNet, SlimSAM, LaMa, Depth Anything V2 Small, Real-ESRGAN y siggraph17 pueden ejecutarse sobre WebAssembly en CPU.
+- BiRefNet lite 2K exige WebGPU: en WebAssembly agota la memoria con `std::bad_alloc`.
+- Memoria estimada: los modelos fp32 de segmentacion ocupan entre 178 MB (ISNet) y 245 MB (BiRefNet lite 2K) en disco; las variantes fp16 bajan a 90-124 MB. La memoria de trabajo depende de la resolucion de entrada (1024x1024 o 2560x1440) y del backend.
+- GPU de referencia documentada: GTX 1080 Ti con WebGPU; no se han publicado requisitos para GPUs mas modernas.
+- No se especifican requisitos de VRAM ni compatibilidad con GPUs de datacenter (A100, H100) ni con RTX 4090, aunque al ser ONNX podrian ejecutarse con `onnxruntime` en servidor.
+- Despliegue: `onnxruntime-web` (WebGPU y WebAssembly) es el objetivo principal; los mismos archivos ONNX son compatibles con otros runtimes de ONNX, no documentados por el autor.
+- Throughput: no disponible; solo se documentan latencias puntuales para los dos modelos BiRefNet citados.
 
 ## Comparativa con modelos similares
 
-| Componente | Alternativa típica | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BiRefNet lite | REMBG (U2Net, ISNet) | 1024×1024 | MIT vs. modelos subyacentes | BiRefNet lite requiere exportación específica; rembg es más directo en servidor |
-| ISNet | U2Net | 1024×1024 | Apache-2.0 | ISNet proviene de rembg, ya listo para ONNX |
-| SlimSAM | SAM / MobileSAM | No aplica | Apache-2.0 | SlimSAM está adaptado a navegador en dos archivos; SAM original es demasiado grande para WebGPU en muchos equipos |
-| LaMa | PatchMatch / modelos generativos de inpainting | No aplica | Apache-2.0 | LaMa en ONNX es menos común que las versiones PyTorch |
-| Depth Anything V2 Small | MiDaS, ZoeDepth | No aplica | Apache-2.0 / MIT | Depth Anything V2 tiene buena disponibilidad en Hugging Face |
-| Real-ESRGAN general x4 | ESRGAN, SwinIR | No aplica | BSD-3-Clause | Real-ESRGAN está ampliamente disponible en formato ONNX y PyTorch |
+| Modelo | Tipo | Resolucion / peso | Licencia | Ejecucion en navegador | Notas |
+|---|---|---|---|---|---|
+| BiRefNet lite (este repo) | Segmentacion de objeto saliente | 1024x1024, 200 MB fp32 / 101 MB fp16 | MIT | Si (WebGPU y Wasm) | Exportacion adaptada con GridSample |
+| BiRefNet lite 2K (este repo) | Segmentacion de objeto saliente | 2560x1440, 245 MB fp32 / 124 MB fp16 | MIT | Solo WebGPU | Mejores bordes en imagenes grandes |
+| ISNet / DIS (este repo) | Segmentacion de objeto saliente | 1024x1024, 179 MB fp32 / 91 MB fp16 | Apache-2.0 | Si (WebGPU y Wasm) | Conversion estandar de rembg |
+| SlimSAM (este repo) | Segmentacion interactiva | Dos archivos, 41 MB en total | Apache-2.0 | Si | Version destilada de Segment Anything |
+| Segment Anything (SAM) original | Segmentacion interactiva | ~2,5 GB en ViT-H | Apache-2.0 | No practico en navegador | Referencia de la que deriva SlimSAM |
 
-No hay datos de benchmark comparativos publicados en el repositorio para estas alternativas.
+Para inpainting, profundidad, superresolucion y colorizacion no se proporcionan comparativas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Los modelos segmentan el sujeto "principal" asumido por el modelo; objetos secundarios o fondos complejos pueden segmentarse de forma imprecisa.
-- Riesgo de artefactos en bordes finos (pelo, transparencias) con las versiones ligeras; BiRefNet lite 2K mejora estos bordes pero exige WebGPU.
-- LaMa produce rellenos plausibles pero puede generar contenido incoherente en huecos grandes; no es un modelo generativo guiado por texto.
-- Depth Anything V2 Small ofrece profundidad relativa, no métrica; no debe usarse para mediciones absolutas.
-- `birefnet-lite-2k.onnx` no funciona en WebAssembly por límites de memoria; requiere WebGPU.
-- Licencias heterogéneas: conviene revisar el archivo `LICENSE-BiRefNet.txt` y las licencias de cada componente antes de redistribuir; el autor publica el término "other" con denominación `mit-apache-2.0-and-bsd-3-clause`.
-- El repositorio incluye pesos "cambiados" respecto a las exportaciones originales en varios archivos (SlimSAM, LaMa, Depth Anything, Real-ESRGAN); se recomienda verificar los hashes SHA-256 publicados antes de usar en producción.
-- No hay información sobre idiomas ni sobre sesgos étnicos o de género específicos de los componentes.
-- 0 descargas y 0 likes en el momento del registro; el proyecto está recién creado (17 de diciembre de 2026), por lo que la madurez de la comunidad y el soporte son limitados.
+- No hay datos sobre sesgos del modelo ni evaluaciones de robustez frente a distintos tipos de imagen.
+- Riesgo de artefactos: BiRefNet lite 2K no funciona en WebAssembly por falta de memoria; en equipos sin WebGPU solo estan disponibles los modelos lite a 1024x1024.
+- La exportacion de BiRefNet introduce diferencias numericas pequenas (hasta 7,4e-4 antes de sigmoid en la variante 2K), aceptables para matices pero no identicas al modelo PyTorch.
+- Las entradas deben normalizarse exactamente con media y desviacion de ImageNet (0,485, 0,456, 0,406 / 0,229, 0,224, 0,225) y rango 0-1; un preprocesado distinto degrada la salida.
+- La licencia es mixta: cada archivo tiene su propia licencia (MIT para BiRefNet, Apache-2.0 para ISNet, SlimSAM, LaMa y Depth Anything, BSD-2-Clause para siggraph17, BSD-3-Clause para Real-ESRGAN). Es obligatorio revisar la licencia del archivo concreto antes de uso comercial y conservar las atribuciones.
+- Varios archivos estan marcados como "changed, see below" y la descripcion detallada de los cambios no figura en el extracto disponible; conviene consultar la model card completa antes de usarlos en produccion.
+- El autor recomienda verificar el SHA-256 de cada archivo antes de su uso.
+- El repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha, por lo que no hay evidencia de uso en produccion ni de mantenimiento a largo plazo.
+- No se especifican idiomas, contexto ni parametros, ya que son modelos de vision y esos campos no aplican.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/LeoTheGood/lview-subject-models
 - Licencia BiRefNet: https://huggingface.co/LeoTheGood/lview-subject-models/blob/main/LICENSE-BiRefNet.txt
-- BiRefNet (código original): https://github.com/ZhengPeng7/BiRefNet
-- BiRefNet lite (pesos): https://huggingface.co/ZhengPeng7/BiRefNet_lite
-- BiRefNet lite 2K (pesos): https://huggingface.co/ZhengPeng7/BiRefNet_lite-2K
-- Script de exportación BiRefNet: https://huggingface.co/CoderViking/birefnet-lite-onnx
-- Issue relevante de ONNX Runtime: https://github.com/microsoft/onnxruntime/issues/21968
-- DIS / ISNet (código original): https://github.com/xuebinqin/DIS
-- Paper DIS (arXiv:2109.07161): https://arxiv.org/abs/2109.07161
-- Paper Depth Anything V2 (arXiv:2406.09414): https://arxiv.org/abs/2406.09414
-- Paper SAM (arXiv:2107.10833): https://arxiv.org/abs/2107.10833
+- BiRefNet (codigo): https://github.com/ZhengPeng7/BiRefNet
+- Pesos BiRefNet lite: https://huggingface.co/ZhengPeng7/BiRefNet_lite
+- Pesos BiRefNet lite 2K: https://huggingface.co/ZhengPeng7/BiRefNet_lite-2K
+- Script de exportacion BiRefNet ONNX: https://huggingface.co/CoderViking/birefnet-lite-onnx
+- Issue de onnxruntime sobre exportacion: https://github.com/microsoft/onnxruntime/issues/21968
+- Referencias arXiv citadas en las etiquetas: arXiv:2109.07161, arXiv:2406.09414, arXiv:2107.10833, arXiv:1705.02999

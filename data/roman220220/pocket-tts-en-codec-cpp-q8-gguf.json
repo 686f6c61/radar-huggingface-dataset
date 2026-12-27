@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "roman220220/pocket-tts-en-codec-cpp-Q8-GGUF",
+  "slug": "roman220220-pocket-tts-en-codec-cpp-q8-gguf",
+  "author": "roman220220",
+  "url": "https://huggingface.co/roman220220/pocket-tts-en-codec-cpp-Q8-GGUF",
+  "created_at": "2026-12-26T20:33:51.000Z",
+  "updated_at": "2026-12-26T20:34:00.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "codec.cpp",
+    "text-to-speech",
+    "en",
+    "base_model:kyutai/pocket-tts-without-voice-cloning",
+    "base_model:quantized:kyutai/pocket-tts-without-voice-cloning",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 28504226,
+  "parameters_human": "28.5M",
+  "storage_bytes": 179441728,
+  "storage_human": "179 MB",
+  "context_length": null,
+  "base_model": "kyutai/pocket-tts-without-voice-cloning",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

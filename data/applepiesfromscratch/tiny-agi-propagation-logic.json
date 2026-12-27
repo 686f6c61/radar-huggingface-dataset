@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "ApplePiesFromScratch/tiny-agi-propagation-logic",
+  "slug": "applepiesfromscratch-tiny-agi-propagation-logic",
+  "author": "ApplePiesFromScratch",
+  "url": "https://huggingface.co/ApplePiesFromScratch/tiny-agi-propagation-logic",
+  "created_at": "2026-03-30T06:29:57.000Z",
+  "updated_at": "2026-12-27T01:51:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "mechanism_base",
+    "propagation-logic",
+    "mechanism-first",
+    "abstract-reasoning",
+    "derivation-traces",
+    "boundary-conditions",
+    "en",
+    "dataset:ApplePiesFromScratch/dta-benchmark",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 11,
+  "trending_score": 0,
+  "parameters": 14352000,
+  "parameters_human": "14.4M",
+  "storage_bytes": 142116314,
+  "storage_human": "142 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

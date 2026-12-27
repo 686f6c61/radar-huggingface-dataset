@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "HWIB/Demo9raya-Maths-GGUF",
+  "slug": "hwib-demo9raya-maths-gguf",
+  "author": "HWIB",
+  "url": "https://huggingface.co/HWIB/Demo9raya-Maths-GGUF",
+  "created_at": "2026-12-26T21:14:58.000Z",
+  "updated_at": "2026-12-26T21:15:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "gguf",
+    "education",
+    "maths",
+    "text-generation",
+    "fr",
+    "base_model:openbmb/MiniCPM5-2B",
+    "base_model:quantized:openbmb/MiniCPM5-2B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2516756480,
+  "parameters_human": "2.52B",
+  "storage_bytes": 4241030272,
+  "storage_human": "4.2 GB",
+  "context_length": 131072,
+  "base_model": "openbmb/MiniCPM5-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,101 +1,89 @@
 # Ambarella/SmolVLM2
 
 ## Resumen
+Ambarella/SmolVLM2 es una distribucion portada y optimizada para los SoC de vision de Ambarella (familias X7 y CV7x) del modelo SmolVLM2-500M-Video-Instruct de Hugging Face. Se trata de un modelo vision-lenguaje compacto de aproximadamente 500 millones de parametros disenado para inferencia multimodal de baja latencia y bajo consumo de memoria en dispositivos edge, como camaras inteligentes, grabadores de video o asistentes multimodales embebidos.
 
-SmolVLM2 es una familia de modelos compactos de visión-lenguaje (VLM) desarrollada originalmente por Hugging Face, cuyo paper de referencia es "SmolVLM: Redefining small and efficient multimodal models" (arXiv:2504.05299). El repositorio `Ambarella/SmolVLM2` publicado en Hugging Face contiene una adaptación del modelo `SmolVLM2-500M-Video-Instruct` empaquetada para su despliegue sobre los SoC de visión de Ambarella (plataformas X7, CV7, CV72 y CV75), con dependencias de su SDK Cooper (versión 2.5.4) y Cooper Foundry (2.3).
+El modelo combina un encoder visual ligero con un modelo de lenguaje pequeno para realizar tareas como respuesta a preguntas visuales (VQA), generacion de descripciones de imagen, comprension de documentos y analisis de video. En esta variante, Ambarella publica los pesos compilados y empaquetados en archivos `.tar` especificos para su SDK Cooper (Cooper SDK 3.0.0 y Cooper Foundry 3.0 con Shepherd 1.6.14), lo que permite desplegar el modelo directamente sobre sus chips sin utilizar el stack estandar de PyTorch en produccion.
 
-El modelo combina un codificador visual ligero con un modelo de lenguaje pequeño, sumando aproximadamente 500 millones de parámetros, y está optimizado para inferencia multimodal de baja latencia en dispositivos de borde con memoria limitada. La entrada visual se procesa a una resolución de 3x512x512, lo que permite manejar vídeo e imagen con un coste computacional contenido.
+La relevancia actual de esta ficha reside en que muestra el caso de uso de SmolVLM2 en hardware especializado: un modelo de 500M originalmente pensado para GPUs y CPU puede ejecutarse en vision SoCs de Ambarella, lo que abre la puerta a aplicaciones multimodales en camaras IP, sistemas de vigilancia y dispositivos IoT con presupuesto de memoria muy limitado. El repo ocupa 2.7 GB y los archivos disponibles cubren las plataformas X7, CV7, CV72 y CV75.
 
-Su relevancia actual radica en la creciente demanda de capacidades de comprensión visual en cámaras y dispositivos empotrados sin depender de la nube. Este repositorio concreto no distribuye pesos en formato estándar (safetensors/GGUF) sino artefactos empaquetados por plataforma (archivos `.tar`) para el runtime de Ambarella, lo que limita su uso fuera de ese ecosistema de hardware.
-
-## Especificaciones técnicas
-
+## Especificaciones tecnicas
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM compacto (codificador visual ligero + modelo de lenguaje pequeño); detalles internos no disponibles |
+| Arquitectura | vision-lenguaje compacto (encoder visual + modelo de lenguaje); arquitectura interna exacta no disponible |
 | Parametros totales | ~500M (variante SmolVLM2-500M-Video-Instruct) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los artefactos publicados son paquetes `.tar` para el runtime de Ambarella) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | `.tar` empaquetados por plataforma (X7, CV7, CV72, CV75); no se publican safetensors ni GGUF en este repo |
-| Resolucion de entrada visual | 3x512x512 |
-| SDK requerido | Cooper SDK 2.5.4 / Cooper Foundry 2.3 |
-| Libreria declarada | pytorch |
-| Tamano del repositorio | 1.7 GB |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; los pesos van empaquetados en `.tar` para el SDK Cooper |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible (el repo no declara licencia) |
+| Formato de pesos | `.tar` con artefactos compilados para Ambarella Cooper; el modelo original es PyTorch y el repo usa `library_name: pytorch` |
+| Resolucion de vision | 3x512x512 |
+| SoC soportados | X7, CV7, CV72, CV75 |
+| Compatibilidad de SDK | Cooper SDK 3.0.0 + Shepherd 1.6.14; Cooper Foundry 3.0 + Shepherd 1.6.14 |
+| Tamano del repo | 2.7 GB |
+| Libreria | pytorch |
+| Paper asociado | arXiv:2504.05299 |
 
 ## Arquitectura y entrenamiento
+SmolVLM2 es una familia de modelos vision-lenguaje compactos que integra un encoder visual ligero con un modelo de lenguaje pequeno, tal y como describe el paper "SmolVLM: Redefining small and efficient multimodal models" (arXiv:2504.05299). La variante 500M-Video-Instruct esta orientada a la comprension multimodal en tiempo real, incluyendo video, con una resolucion de entrada de 3x512x512. La implementacion de referencia es el repositorio `huggingface/smollm`.
 
-El modelo sigue el diseño de SmolVLM2: un codificador visual de bajo coste conectado a un modelo de lenguaje pequeño, orientado a reducir el consumo de memoria y la latencia frente a VLMs de mayor tamano. La variante empaquetada aquí es la de 500M de parámetros en su versión "Video-Instruct", pensada para instrucciones multimodales sobre imagen y vídeo. La resolución de procesamiento visual es 3x512x512.
-
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas (atención lineal, decodificación especulativa, etc.) más allá de la referencia al paper original de SmolVLM, que es donde habría que consultar esos detalles. La adaptación de Ambarella consiste en la conversión y empaquetado del modelo original de Hugging Face (`HuggingFaceTB/SmolVLM2-500M-Video-Instruct`) para su ejecución sobre sus SoC de visión.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla la arquitectura interna del modelo de lenguaje (tipo transformer, atencion utilizada, etc.). La innovacion principal de esta publicacion concreta de Ambarella no es arquitectonica sino de despliegue: los pesos se compilan y empaquetan para el entorno Cooper/Shepherd de Ambarella, que actua como runtime especifico para sus SoC de vision.
 
 ## Capacidades
-
-- Comprensión de imagen y vídeo en un modelo de ~500M de parámetros.
-- Respuesta a preguntas visuales (visual question answering).
-- Generación de descripciones de imagen (image captioning).
-- Comprensión de documentos a partir de su representación visual.
-- Asistentes multimodales en tiempo real sobre dispositivos de borde.
-- Procesamiento de entrada visual a resolución 3x512x512.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo "thinking", audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generacion de texto a partir de imagen o video (respuesta a preguntas visuales, VQA).
+- Generacion de descripciones de imagen (image captioning).
+- Comprension de documentos a partir de imagenes.
+- Procesamiento de video multimodal en tiempo real, segun el sufijo Video-Instruct y la resolucion 3x512x512.
+- Capacidad multimodal orientada a dispositivos edge y sistemas con memoria restringida.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales adicionales (thinking mode, audio, etc.): no disponibles.
 
 ## Casos de uso
-
-- **Vigilancia y analítica de vídeo en cámara**: el modelo se ejecuta sobre los SoC CV7/CV72/CV75 de Ambarella y puede describir o responder preguntas sobre el flujo de vídeo directamente en el dispositivo, evitando enviar el vídeo a la nube y reduciendo el ancho de banda.
-- **Asistente multimodal de borde en tiempo real**: con ~500M de parámetros y entrada a 512x512, encaja en dispositivos con memoria limitada para interacción por voz o texto acompañada de imagen, con latencia baja al no requerir round-trip de red.
-- **Etiquetado y captioning automático de imágenes**: útil para generar metadatos descriptivos en pipelines de gestión de activos digitales o archivos fotográficos, ejecutándose localmente.
-- **Comprensión de documentos escaneados**: para extracción de información de facturas, formularios o tickets a partir de la imagen del documento en dispositivos de captura (escáneres, terminales de punto de venta).
-- **Accesibilidad**: descripción de escenas o imágenes para personas con discapacidad visual en dispositivos portátiles, aprovechando el bajo consumo del modelo.
-- **Inspección visual industrial**: verificación de piezas o lectura de indicadores en líneas de producción mediante cámaras con SoC Ambarella, respondiendo a preguntas sobre la imagen capturada sin infraestructura de servidor.
-- **Preprocesado multimodal en robótica y drones**: interpretación de la cámara a bordo para tareas de navegación asistida o detección guiada por lenguaje, donde el presupuesto de cómputo y energía es crítico.
+- Camaras IP y grabadores de video: el modelo puede ejecutarse en los SoC Ambarella X7/CV7x para generar descripciones o alertas a partir del flujo de video, aprovechando su tamano de ~500M parametros y su empaquetado nativo para Cooper.
+- Videovigilancia inteligente en edge: analisis local de video para deteccion de eventos con descripcion textual, evitando enviar el flujo a la nube y reduciendo latencia y ancho de banda.
+- Asistentes multimodales embebidos: respuesta a preguntas sobre lo que ve una camara en dispositivos de consumo o hogar conectado, con inferencia local en hardware Ambarella.
+- Comprension de documentos en equipo dedicado: lectura y resumen de documentos escaneados o capturas en dispositivos con recursos limitados, gracias a la resolucion 3x512x512.
+- Satisfaccion de requisitos de privacidad: procesamiento de imagen/video en el propio dispositivo (on-device), lo que permite aplicaciones reguladas donde los datos no pueden salir del equipo.
+- Prototipado con SmolVLM2 original: para desarrollar y validar la logica multimodal con PyTorch en GPU y posteriormente portar la solucion a los pesos `.tar` de Ambarella para produccion en X7, CV7, CV72 o CV75.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- **Plataformas soportadas**: SoC de visión de Ambarella X7, CV7, CV72 y CV75, mediante los paquetes `.tar` publicados en el repositorio.
-- **Software requerido**: Cooper SDK 2.5.4 y Cooper Foundry 2.3.
-- **VRAM estimada**: no disponible; el modelo está orientado a memoria unificada de SoC de borde, no a GPU de escritorio.
-- **GPU recomendadas (A100, H100, RTX 4090, etc.)**: no aplica según la información disponible; el repositorio no publica pesos en formato estándar para inferencia en GPU.
-- **¿Cabe en GPU de consumo?**: no disponible en el formato publicado; el modelo original de 500M sí es de tamano reducido, pero este repositorio no ofrece artefactos para ese uso.
-- **Opciones de despliegue**: runtime de Ambarella (Cooper SDK/Foundry) sobre X7/CV7/CV72/CV75. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI en este repositorio.
-- **Latencia y throughput**: no disponibles.
+- Entorno de produccion: SoC de vision Ambarella X7, CV7, CV72 o CV75, ejecutando Cooper SDK 3.0.0 / Cooper Foundry 3.0 con Shepherd 1.6.14.
+- VRAM/RAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el modelo original tiene ~500M parametros y el repo ocupa 2.7 GB, pero las cifras exactas de memoria en ejecucion para cada SoC no se indican.
+- GPU recomendadas: no disponibles; la distribucion de Ambarella no esta pensada para GPU sino para sus propios SoC. Para usar la version PyTorch original de SmolVLM2-500M hace falta el hardware soportado por la libreria `pytorch`.
+- Compatibilidad con consumer GPU: no disponible en la informacion proporcionada (los archivos publicados son `.tar` para Cooper, no checkpoints estandar).
+- Opciones de despliegue: Cooper SDK / Cooper Foundry de Ambarella con Shepherd. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI para estos pesos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Entrada visual | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ambarella/SmolVLM2 (esta ficha) | ~500M | no disponible | 3x512x512 | no disponible | Pesos `.tar` para SoC Ambarella |
-| HuggingFaceTB/SmolVLM2-500M-Video-Instruct | ~500M | no disponible | no disponible | no disponible | Pesos originales en Hugging Face |
-| Modelo VLM compacto de Liquid AI (~450M) citado en el Model Garden de Ambarella | ~450M | no disponible | no disponible | no disponible | Model Garden de Ambarella |
+| Ambarella/SmolVLM2 | ~500M | no disponible | no disponible | repo HF con `.tar` para X7/CV7/CV72/CV75 | Port para Cooper/Shepherd |
+| SmolVLM2-500M-Video-Instruct (HuggingFaceTB) | ~500M | no disponible | no disponible en esta ficha | HF, formato PyTorch estandar | Modelo original del que deriva este repo |
+| Otras alternativas de la misma categoria (VLM edge de ~0,5B) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos fiables para comparar sin inventar cifras |
 
-La comparación con alternativas de la misma categoría queda limitada por la ausencia de datos de contexto, licencia y benchmarks en la información proporcionada. La diferencia principal de este repositorio frente al modelo original de Hugging Face es el empaquetado para hardware Ambarella, no una mejora de capacidades.
+La comparativa se limita a la version original de SmolVLM2, ya que no se pueden confirmar datos de otros modelos edge de la misma categoria con la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- **Licencia no especificada**: el repositorio no declara licencia, por lo que no se puede confirmar el uso comercial; hay que verificar la licencia del modelo original `HuggingFaceTB/SmolVLM2-500M-Video-Instruct` antes de desplegarlo en producción.
-- **Dependencia de hardware propietario**: los pesos publicados son paquetes `.tar` para el runtime de Ambarella; no son utilizables directamente en GPU estándar ni con frameworks como transformers, vLLM o llama.cpp.
-- **Riesgo de alucinación**: como todo VLM de ~500M de parámetros, la precisión en descripciones detalladas y en lectura de texto en imágenes es limitada; conviene validar las salidas en aplicaciones críticas.
-- **Sesgos**: no se documentan evaluaciones de sesgo en la información disponible.
-- **Idiomas**: no se especifican los idiomas soportados; el modelo original está orientado principalmente al inglés, pero este dato no se confirma aquí.
-- **Contexto y resolución**: la entrada visual está fijada a 3x512x512, lo que puede degradar la lectura de documentos con texto pequeño o escenas muy detalladas.
-- **Madurez del repositorio**: 9 descargas y 0 likes sugieren poca adopción y validación por parte de la comunidad; el pipeline no está declarado.
-- **Trazabilidad**: la model card es mínima y remite al paper y al repositorio `smollm` de Hugging Face para detalles técnicos.
+- La licencia no esta declarada en el repo; antes de uso comercial hay que verificar la licencia del modelo original SmolVLM2-500M-Video-Instruct de HuggingFaceTB y los terminos del SDK Cooper/Shepherd de Ambarella.
+- Al tratarse de una portabilidad compilada a hardware concreto, los pesos `.tar` no son intercambiables con checkpoints PyTorch estandar; el modelo queda ligado a las plataformas y versiones de SDK indicadas.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos de esta variante; conviene asumir los del modelo base y validarlos.
+- El contexto maximo no esta publicado en la ficha del repo; no se debe asumir la misma ventana que la de la version original sin verificarlo.
+- El repo tiene un numero bajo de descargas (44) y 0 likes en el momento de redactar la ficha, por lo que conviene tratarlo como una publicacion reciente y validar su estabilidad en produccion.
+- La adaptacion a Cooper puede implicar diferencias de precision o de comportamiento frente al modelo original; no hay datos publicados sobre esa comparacion.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Ambarella/SmolVLM2
-- Árbol de archivos del repositorio: https://huggingface.co/Ambarella/SmolVLM2/tree/main
-- Paper de referencia (SmolVLM): https://arxiv.org/abs/2504.05299
+- Repositorio Hugging Face: https://huggingface.co/Ambarella/SmolVLM2
 - Modelo original: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
-- Implementación de referencia: https://github.com/huggingface/smollm
-- Código de SmolVLM2 en el repositorio smollm: https://github.com/huggingface/smollm/tree/main/vision/smolvlm2
-- Model Garden de Ambarella: https://www.ambarella.com/developer/model-garden/
-- Sitio de Ambarella: https://www.ambarella.com/
+- Paper: https://arxiv.org/abs/2504.05299
+- Implementacion de referencia SmolLM: https://github.com/huggingface/smollm
+- SDK Shepherd de Ambarella: https://github.com/Ambarella-Inc/cooper-shepherd
+- Pesos X7: https://huggingface.co/Ambarella/SmolVLM2/blob/main/x7_smolvlm2_video_instruct_500M.tar
+- Pesos CV7: https://huggingface.co/Ambarella/SmolVLM2/blob/main/cv7_smolvlm2_video_instruct_500M.tar
+- Pesos CV72: https://huggingface.co/Ambarella/SmolVLM2/blob/main/cv72_smolvlm2_video_instruct_500M.tar
+- Pesos CV75: https://huggingface.co/Ambarella/SmolVLM2/blob/main/cv75_smolvlm2_video_instruct_500M.tar

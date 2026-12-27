@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Ternary-Bonsai-2.5-27B-TH-GGUF es un ajuste fino en tailandés del modelo prism-ml/Ternary-Bonsai-2.5-27B-GGUF, creado por el usuario Gurawin (patch y evaluación atribuidos a Siwakorn Sukhsaran). El objetivo concreto es corregir la fuga de caracteres chinos (CJK) y de otros alfabetos extranjeros que el modelo base produce al responder en tailandés, un problema documentado en 31/100 y 24/100 de las pruebas del autor según la cuantización. La solución aplicada es un parche de espacio de pesos de rango 3 alineado con Hadamard, que repara la capa de lectura sin tocar el proyector de visión ni la cabeza MTP.
+Ternary-Bonsai-2.5-27B-TH-GGUF es un ajuste fino en formato GGUF del modelo base prism-ml/Ternary-Bonsai-2.5-27B-GGUF, publicado por Gurawin el 23 de diciembre de 2026. El modelo deriva de una arquitectura Qwen3.8-27B cuantizada en formato ternario (1.58 a 2 bits) y su objetivo es corregir la fuga de caracteres chinos (CJK) y de otros alfabetos extranjeros que el modelo base producía al responder en tailandés. El ajuste aplica una técnica denominada parcheo en espacio de pesos alineado con Hadamard (Hadamard-aligned Rank-3 weight-space readout repair) que, según la model card, elimina el 100 % de las fugas no intencionadas de escritura extranjera en 200 de 200 consultas de benchmarking en tailandés.
 
-El modelo base deriva de Qwen3.8-27B y emplea pesos ternarios (1,58 bits) o de 2 bits, lo que permite ejecutar un modelo de 27B en tarjetas gráficas de consumo con 8-16 GB de VRAM. Esta variante conserva las capacidades de texto, visión (image-text-to-text) y el mecanismo MTP, y se distribuye únicamente en formato GGUF para su uso con la bifurcación PrismML-Eng/llama.cpp. Es relevante para desarrolladores que necesitan un modelo local de tamaño medio con buen soporte de tailandés y sin contaminación de scripts externos en producción.
+El modelo conserva intactas las capacidades multimodal de visión (proyector mmproj en Q8_0) y la cabecera MTP (multi-token prediction) del modelo base. Se distribuye en dos cuantizaciones ternarias: PTQ1_0-mtp (7,31 GB) y PQ2_0-mtp (8,51 GB), ambas con licencia Apache 2.0. Está pensado para despliegue local en GPU de consumo con 12 a 16 GB de VRAM y para tareas de agente, chat, redacción y resumen en tailandés. Su relevancia radica en que aborda un problema concreto y medible de los modelos ternarios de bajo bit para idiomas de bajos recursos, donde la cuantización agresiva suele degradar la pureza lingüística.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.8-27B, con pesos ternarios/2 bits y cabeza MTP |
-| Parametros totales | 27B (metadatos del Hub: 373,760; el nombre del modelo indica 27B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens en la configuración recomendada por el autor (`-c 16384`); 8.192 en el benchmark |
-| Tipos de cuantizacion | PTQ1_0 (ternario, 1,58 bits) y PQ2_0 (2 bits); proyector de visión en Q8_0 |
-| Idiomas soportados | Tailandés (th) e inglés (en) |
+| Arquitectura | Transformer derivado de Qwen3.8-27B, con cuantizacion ternaria (PTQ1_0 y PQ2_0) y cabecera MTP |
+| Parametros totales | 27B (metadatos del Hub: 373,760; tamano del repo: 16,4 GB) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en metadatos; en la guia de uso se emplea -c 16384 y -c 8192 en las pruebas |
+| Tipos de cuantizacion | Ternaria PTQ1_0 y PQ2_0 (MTP); proyector de vision mmproj en Q8_0 |
+| Idiomas soportados | Tailandes (th) e ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint prism-ml/Ternary-Bonsai-2.5-27B-GGUF, que a su vez es una cuantización post-entrenamiento (PTQ) de Qwen3.8-27B a pesos ternarios y de 2 bits. La intervención del autor no es un reentrenamiento completo, sino un parche en el espacio de pesos ("Hadamard-aligned Rank-3 weight-space readout repair"): se aplica una corrección de rango 3 alineada con una transformada de Hadamard sobre la capa de lectura, calibrada con un conjunto de prompts en tailandés (`calibration_prompts.json`). El autor referencia como inspiración la técnica Wisp de centillex-labs/wisp y su modelo Qwen4-35B-A3B-TH-GGUF.
+El modelo parte de Ternary-Bonsai-2.5-27B, un modelo de 27B basado en Qwen3.8 que Prism ML ha cuantizado a precision ternaria (1,58 a 2 bits) mediante cuantizacion post-entrenamiento. Sobre esa base, Gurawin aplica un parche en el espacio de pesos denominado Hadamard-aligned Rank-3 weight-space readout repair, alineado con Hadamard, que actua sobre la capa de lectura (readout) para corregir la deriva hacia caracteres CJK y alfabetos extranjeros observada en la cuantizacion ternaria. Segun la model card, el parche se aplica sobre las cuantizaciones PTQ1_0-mtp y PQ2_0-mtp con conservacion integra de la cabecera MTP y del proyector de vision.
 
-No se documenta el número de tokens de entrenamiento ni la composición del dataset, porque el proceso es de cuantización y reparación de pesos, no de preentrenamiento. Se conservan intactos el proyector multimodal (mmproj en Q8_0) y la cabeza MTP (multi-token prediction), que permite decodificación especulativa. El autor menciona además compatibilidad opcional con un drafter DFlash 2 de z-lab (Qwen3.8-27B-DFlash2-GGUF, Q4_K_M, 1,14 GB) mediante `--spec-type draft-dflash`.
+Los datos de entrenamiento no se detallan en la informacion disponible (no se indica numero de tokens, composicion del dataset ni si hubo RLHF o DPO). El procedimiento de parcheo se documenta como reproducible mediante los ficheros incluidos en el repositorio: prompt de calibracion, activaciones GGUF, script de parcheo y el conjunto de evaluacion de 100 consultas tailandesas con sus resultados. La tecnica de "weight-space programming" con alineamiento de Hadamard y rango bajo (Rank-3) es la innovacion distintiva del ajuste; tambien se menciona el soporte de decodificacion especulativa mediante un drafter DFlash 2 (z-lab/Qwen3.8-27B-DFlash2-GGUF, Q4_K_M, 1,14 GB).
 
 ## Capacidades
 
-- Generación de texto en tailandés e inglés, con eliminación documentada de fugas de caracteres CJK y de otros alfabetos.
-- Comprensión de imágenes mediante el proyector multimodal (`Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf`), con pipeline image-text-to-text.
-- Razonamiento estructurado y tareas de escritura larga, según las categorías del benchmark del autor (Long-Form Writing, Tech & Science, B2B, Structured & Reasoning).
-- Soporte de agentes y uso local como AI Agent, según las etiquetas y la descripción del autor.
-- Decodificación especulativa mediante MTP y, opcionalmente, con drafter DFlash 2.
-- Capacidades multilingües limitadas a tailandés e inglés; no se documenta soporte de tool calling ni de function calling.
+- Generacion de texto en tailandes e ingles con pureza linguistica medida tras el parcheo (0 fugas de caracteres CJK o de otros alfabetos en 200 de 200 consultas).
+- Comprension de imagenes: el modelo admite entrada image-text-to-text mediante el proyector mmproj Q8_0.
+- Razonamiento multi-paso y uso como agente (AI Agent): la model card lo presenta como modelo local para agentes y chat.
+- Redaccion de texto largo (long-form writing), chat cotidiano, resumen de documentos, contenido tecnico y cientifico y tareas estructuradas de razonamiento.
+- Cabecera MTP (multi-token prediction) conservada, util para decodificacion especulativa y velocidad de generacion.
+- Uso en escenarios B2B y de negocio en tailandes.
+- No se acredita soporte explicito de tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Atención al cliente en tailandés: el modelo mantiene conversaciones multi-turno con hasta 16.384 tokens de contexto y, gracias al parche, evita insertar caracteres chinos en respuestas de cara al usuario, un fallo habitual en modelos cuantizados multilingües.
-- Generación de contenido editorial en tailandés: redacción de artículos y textos largos (categoría Long-Form Writing del benchmark) sin contaminación de scripts externos, adecuado para medios y agencias.
-- Resumen de documentos con imágenes: el proyector de visión permite procesar capturas, escaneos o diapositivas y resumirlas en tailandés, útil en flujos administrativos y B2B.
-- Asistentes locales para PYMES tailandesas: al caber en GPU de consumo de 8-16 GB, permite desplegar un asistente privado sin enviar datos a la nube, por ejemplo en talleres industriales o imprentas (los patrocinadores del autor pertenecen a esos sectores).
-- Procesamiento de documentación técnica y científica: la categoría Tech & Science del benchmark sugiere uso en explicación de conceptos y resúmenes técnicos en tailandés.
-- Agentes locales de automatización: con la cabeza MTP y la integración en llama-server, puede servir como backend de agentes que ejecutan tareas estructuradas y razonamiento en varios pasos en un entorno aislado.
-- Evaluación y desarrollo de técnicas de reparación de pesos: el repositorio incluye scripts (`patch_bonsai_thai.py`, `eval_100.json`) reproducibles para investigadores que estudian mitigación de fugas de idioma en modelos cuantizados.
+- Redaccion de articulos y contenido en tailandes: el modelo mantiene la pureza linguistica (así lo indica el benchmark de 0/100 fugas CJK frente a las 31 y 24 por cada 100 del modelo base) y dispone de ventana de contexto de hasta 16.384 tokens en la configuracion recomendada, adecuada para informes largos.
+- Chatmultiturno en atención al cliente en tailandes: al corregir la fuga de caracteres extranjeros, las respuestas son legibles y coherentes en tailandes, y el modelo cabe en 12 a 16 GB de VRAM para despliegues locales con datos sensibles.
+- Resumen de documentos y actas en ingles y tailandes: el soporte bilingue y la ventana de contexto permiten condensar informes extensos sin mezclar alfabetos.
+- Asistencia B2B y documentacion tecnica: la model card cita explicitamente casos de negocio B2B y de artes graficas (impresion), donde la terminologia tailandesa precisa es critica.
+- Analisis de imagenes con el proyector de vision (OCR o descripcion de capturas en tailandes): se puede cargar junto con --mmproj para respuestas image-text-to-text en local.
+- Integracion como agente local de codigo o automatizacion: el tag ai-agent y el soporte de MTP, junto a la ejecucion en llama.cpp, permiten pipelines locales con decodificacion acelerada.
+- Evaluacion y comparacion de metodos de cuantizacion ternaria: el repo incluye scripts, prompts de calibracion y resultados para reproducir el estudio de fugas lingüisticas.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación propia de 100 prompts en tailandés (Long-Form Writing 25, Everyday Thai 20, Tech & Science 20, B2B & Printing 20, Structured & Reasoning 15), ejecutada en una AMD Radeon RX 9070 XT (16 GB VRAM, Vulkan) con `temp=0.6`, `top_p=0.95`, `presence_penalty=1.5`, `min_p=0`, `max_tokens=1024` y `-c 8192`:
+Se han publicado resultados de un benchmark propio de 100 consultas en tailandes (Long-Form Writing 25, Everyday Thai 20, Tech & Science 20, B2B & Printing 20, Structured & Reasoning 15), ejecutado en AMD Radeon RX 9070 XT (16 GB VRAM, Vulkan) con temp=0,6, top_p=0,95, presence_penalty=1,5, min_p=0, max_tokens=1024 y -c 8192.
 
-| Variante | Estado | Prompts con fuga | Caracteres CJK | Otros scripts | Velocidad media |
+| Modelo | Estado | Consultas con fuga | Caracteres CJK | Otros alfabetos | Velocidad media |
 |---|---|---|---|---|---|
-| PTQ1_0-mtp | Antes | 31/100 | 118 | 28 | 63,14 tok/s |
-| TH-PTQ1_0-mtp | Después | 0/100 | 0 | 0 | 57,20 tok/s |
-| PQ2_0-mtp | Antes | 24/100 | 87 | 12 | 59,01 tok/s |
-| TH-PQ2_0-mtp | Después | 0/100 | 0 | 0 | 53,21 tok/s |
+| PTQ1_0-mtp | Antes del parche | 31/100 (31 %) | 118 | 28 | 63,14 tok/s |
+| TH-PTQ1_0-mtp | Despues del parche | 0/100 (0 %) | 0 (-100 %) | 0 (-100 %) | 57,20 tok/s |
+| PQ2_0-mtp | Antes del parche | 24/100 (24 %) | 87 | 12 | 59,01 tok/s |
+| TH-PQ2_0-mtp | Despues del parche | 0/100 (0 %) | 0 (-100 %) | 0 (-100 %) | 53,21 tok/s |
 
-Con el drafter DFlash 2 (Q4_K_M) en la misma RX 9070 XT con Vulkan se reportan 57,07 tok/s frente a 57,20 tok/s en decodificación directa, es decir, sin ganancia apreciable en ese entorno. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Con decodificacion especulativa DFlash 2 en RX 9070 XT Vulkan se obtiene 57,07 tok/s frente a 57,20 tok/s en decodificacion sin borrador. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,31 GB para el archivo PTQ1_0-mtp y 8,51 GB para PQ2_0-mtp, más 629 MB del proyector de visión; con contexto de 16.384 tokens y caché KV el consumo real ronda los 10-12 GB.
-- GPU recomendadas: RX 9070 XT (16 GB, validada por el autor con Vulkan); tarjetas NVIDIA de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080) son suficientes para PTQ1_0; para PQ2_0 se recomienda 16 GB o más.
-- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o superiores; en 8 GB solo con contexto reducido y sin visión.
-- Opciones de despliegue: PrismML-Eng/llama.cpp (build `prism-b12389-d9963a7` o superior), con `llama-server` y `--mmproj` para visión; no se documenta compatibilidad con vLLM, Ollama ni TGI.
-- Latencia y throughput: 57,20 tok/s (PTQ1_0) y 53,21 tok/s (PQ2_0) en RX 9070 XT con Vulkan y contexto de 8.192 tokens; el autor indica `-ngl 99 -np 1 -fa on` para maximizar el offload.
+- VRAM estimada: los pesos PTQ1_0-mtp ocupan 7,31 GB y PQ2_0-mtp 8,51 GB; con el proyector de vision mmproj Q8_0 (629 MB) el uso total se mantiene dentro de 12 a 16 GB de VRAM, lo que coincide con las recomendaciones del autor.
+- GPU recomendadas indicadas por el autor: AMD Radeon RX 9070 XT (16 GB VRAM, Vulkan). No se especifican otras GPU.
+- Cabe en GPU de consumo: si, en tarjetas de 12-16 GB de VRAM; no se detalla compatibilidad con tarjetas de menor capacidad.
+- Opciones de despliegue: runtime PrismML-Eng/llama.cpp (build prism-b12389-d9963a7 o superior), con llama-server y --mmproj para vision. Ejemplo recomendado: -ngl 99, -c 16384, -np 1, -fa on, --min-p 0, --temp 0,6, --top-p 0,95, --presence-penalty 1,5.
+- Decodificacion especulativa opcional con z-lab/Qwen3.8-27B-DFlash2-GGUF (Q4_K_M, 1,14 GB) y --spec-type draft-dflash.
+- Rendimiento: 57,20 tok/s (TH-PTQ1_0-mtp) y 53,21 tok/s (TH-PQ2_0-mtp) en RX 9070 XT Vulkan; la latencia no se reporta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Fugas CJK en benchmark tailandes | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary-Bonsai-2.5-27B-TH-GGUF | 27B | 16.384 (recomendado) | Apache 2.0 | GGUF, llama.cpp (fork PrismML) | Parche tailandés, visión y MTP |
-| prism-ml/Ternary-Bonsai-2.5-27B-GGUF | 27B | no disponible | Apache 2.0 | GGUF, llama.cpp (fork PrismML) | Modelo base; fuga CJK en 24-31/100 prompts tailandeses |
-| centillex/Qwen4-35B-A3B-TH-GGUF | 35B (MoE, activos no disponibles) | no disponible | no disponible | GGUF | Alternativa tailandesa con técnica Wisp, citada como referencia |
-| z-lab/Qwen3.8-27B-DFlash2-GGUF | 27B (drafter) | no disponible | no disponible | GGUF | Drafter especulativo opcional, no un modelo de chat |
+| Gurawin/Ternary-Bonsai-2.5-27B-TH-GGUF | 27B | No disponible (uso a 16k) | 0/100 (200/200 sin fuga) | Apache 2.0 | GGUF en Hugging Face |
+| prism-ml/Ternary-Bonsai-2.5-27B-GGUF (base) | 27B | No disponible | 31/100 (PTQ1_0), 24/100 (PQ2_0) | Apache 2.0 | GGUF en Hugging Face |
+| centillex/Qwen4-35B-A3B-TH-GGUF (referencia de parcheo Wisp) | 35B (parece MoE, no confirmado) | No disponible | No disponible | No disponible | GGUF en Hugging Face |
+| z-lab/Qwen3.8-27B-DFlash2-GGUF (drafter especulativo) | 27B | No disponible | No disponible | No disponible | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El parche se validó con 100 prompts propios del autor; no hay evaluación independiente ni benchmarks estándar que confirmen la ausencia de fugas en otros dominios.
-- El modelo solo declara soporte de tailandés e inglés; el comportamiento en otros idiomas no está documentado.
-- Al ser una cuantización ternaria/2 bits, la precisión puede degradarse en tareas sensibles (matemáticas, código, razonamiento complejo) frente al modelo original en precisión completa; no se aportan datos al respecto.
-- Riesgo de alucinación no cuantificado; no hay evaluaciones de fidelidad factual.
-- Requiere una bifurcación específica de llama.cpp (PrismML-Eng); no es compatible con builds estándar ni con Ollama, vLLM o TGI según la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el proyector multimodal deben cumplir también sus condiciones; el autor atribuye el base a Prism ML bajo Apache 2.0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria.
-- Los hashes SHA-256 publicados permiten verificar integridad, pero no hay auditoría de seguridad del parche de pesos.
+- El parcheo se ha validado solo sobre un conjunto de 100 consultas tailandesas en una unica GPU (RX 9070 XT, Vulkan); no hay garantia de que la pureza linguistica se mantenga en otros dominios o prompts.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; se trata de un modelo cuantizado ternario, con la perdida de precision que ello implica.
+- Idiomas oficialmente soportados: tailandes e ingles; no se acredita soporte para castellano.
+- Uso comercial permitido por la licencia Apache 2.0, pero se debe verificar el cumplimiento de las condiciones de atribucion y las licencias del modelo base y de los runtimes (llama.cpp de PrismML-Eng).
+- Requiere un build especifico de PrismML-Eng/llama.cpp; es posible que otros inferidores GGUF no soporten las cuantizaciones ternarias PTQ1_0/PQ2_0 ni la cabecera MTP.
+- La velocidad se ha medido en una sola configuracion; la latencia en produccion puede variar segun el backend y el hardware.
+- El uso de la decodificacion especulativa con DFlash 2 no aporta mejora en las pruebas reportadas (57,07 frente a 57,20 tok/s).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Gurawin/Ternary-Bonsai-2.5-27B-TH-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Gurawin/Ternary-Bonsai-2.5-27B-TH-GGUF
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Runtime llama.cpp (fork PrismML): https://github.com/PrismML-Eng/llama.cpp
-- Referencia Wisp (modelo): https://huggingface.co/centillex/Qwen4-35B-A3B-TH-GGUF
-- Referencia Wisp (repositorio): https://github.com/centillex-labs/wisp
+- Runtime llama.cpp (PrismML-Eng): https://github.com/PrismML-Eng/llama.cpp
 - Drafter DFlash 2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF
-- Patrocinador Wintertech: https://wintertech.co.th/
-- Patrocinador Wintertech Thru: https://www.wtthru.com/th/
+- Referencia de parcheo Wisp: https://huggingface.co/centillex/Qwen4-35B-A3B-TH-GGUF
+- Repositorio Wisp: https://github.com/centillex-labs/wisp
+- Wintertech: https://wintertech.co.th/
+- Wintertech Thru: https://www.wtthru.co.th/th/

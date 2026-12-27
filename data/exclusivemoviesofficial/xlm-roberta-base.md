@@ -2,93 +2,89 @@
 
 ## Resumen
 
-`ExclusiveMoviesOfficial/xlm-roberta-base` es una republicación de los pesos de `FacebookAI/xlm-roberta-base`, el encoder multilingüe de tipo RoBERTa presentado por Conneau et al. en el artículo "Unsupervised Cross-lingual Representation Learning at Scale" (arXiv:1911.02116). El autor de este repositorio, EXCLUSIVE MOVIES LTD., indica en su model card que los archivos son byte-idénticos al original (9 archivos comparados por sha256, incluidos los shards de pesos) y que no ha entrenado, ajustado ni evaluado el modelo. El pipeline declarado es `fill-mask` y los metadatos del Hub registran 278.885.778 parámetros de pesos completos.
+`ExclusiveMoviesOfficial/xlm-roberta-base` es una republicación de los pesos de `FacebookAI/xlm-roberta-base` en la revisión `e73636d4f797dec63c3081bb6ed5c7b0bb3f2089`, publicada por la organización EXCLUSIVE MOVIES LTD. Según la propia model card, los archivos compartidos con el repositorio de origen son idénticos byte a byte (9 archivos verificados por sha256 el 9 de diciembre de 2026) y la organización no entrenó, ajustó, evaluó ni modificó el modelo. Se trata, por tanto, de un espejo de pesos, no de un modelo nuevo.
 
-Se trata de un transformer bidireccional preentrenado con objetivo de masked language modeling sobre 2,5 TB de datos filtrados de CommonCrawl en 100 idiomas. No es un modelo generativo: su uso previsto es la extracción de representaciones y el fine-tuning en tareas supervisadas de clasificación de secuencia, etiquetado de tokens, respuesta a preguntas y recuperación.
+El modelo subyacente es XLM-RoBERTa en configuración base: un transformer bidireccional de tipo encoder con 278.885.778 parámetros de pesos completos según los metadatos del Hub, preentrenado con el objetivo de masked language modeling sobre 2,5 TB de datos CommonCrawl filtrados en 100 idiomas. Es relevante para desarrolladores que necesiten representaciones multilingües para tareas de clasificación de secuencias, etiquetado de tokens o question answering, así como para rellenar máscaras directamente con el pipeline `fill-mask`.
 
-Su relevancia práctica no está en la innovación arquitectónica —es un BERT/RoBERTa estándar de 12 capas— sino en su cobertura lingüística amplia y en su disponibilidad en formatos `transformers` (PyTorch, TF, JAX, ONNX) con licencia declarada MIT. La principal advertencia es que el propio repositorio reconoce que la licencia upstream se declara MIT sin texto de licencia ni titular explícito, y registra `other` en su lugar.
+La particularidad de esta ficha es la licencia: el repositorio declara `other` con el identificador `proprietary-exclusive-movies-ltd`, mientras que el upstream declara MIT sin texto de licencia adjunto ni titular de derechos identificado. Cualquier uso comercial debe evaluarse con cautela y, en la práctica, conviene referenciar el repositorio original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional tipo RoBERTa (base) |
-| Parámetros totales | 278.885.778 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | no disponible en la información proporcionada |
-| Idiomas soportados | 100 idiomas, incluidos es, ca, eu, gl, en, fr, de, it, pt, ar, hi, zh, ja, ru y el resto de la lista de etiquetas del repositorio |
-| Licencia | MIT en metadatos del tag; la model card del repositorio registra `other` y advierte de la ambigüedad de la licencia upstream |
-| Formato de pesos | safetensors, además de PyTorch, TensorFlow, JAX y ONNX |
-
-Datos adicionales del repositorio: tamaño total de 6,3 GB, 151 descargas, 0 likes, creado el 2026-12-09 y actualizado el 2026-12-24. El tag de librería es `transformers` y el repositorio está marcado como `endpoints_compatible`.
+| Arquitectura | Transformer encoder bidireccional (RoBERTa multilingue, XLM-RoBERTa base) |
+| Parametros totales | 278.885.778 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (el repo incluye pesos en safetensors, PyTorch, TF, JAX y ONNX; no se documentan cuantizaciones) |
+| Idiomas soportados | 100 idiomas (multilingual; lista completa en los tags: af, am, ar, as, az, be, bg, bn, br, bs, ca, cs, cy, da, de, el, en, eo, es, et, eu, fa, fi, fr, fy, ga, gd, gl, gu, ha, he, hi, hr, hu, hy, id, is, it, ja, jv, ka, kk, km, kn, ko, ku, ky, la, lo, lt, lv, mg, mk, ml, mn, mr, ms, my, ne, nl, no, om, or, pa, pl, ps, pt, ro, ru, sa, sd, si, sk, sl, so, sq, sr, su, sv, sw, ta, te, th, tl, tr, ug, uk, ur, uz, vi, xh, yi, zh) |
+| Licencia | `other` (identificador `proprietary-exclusive-movies-ltd` en este repositorio; MIT declarada en los metadatos del upstream, sin texto de licencia) |
+| Formato de pesos | safetensors, PyTorch (bin), TensorFlow, JAX y ONNX |
+| Tamano del repositorio | 6,3 GB |
+| Pipeline | fill-mask |
+| Libreria | transformers |
+| Descargas / likes | 233 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura transformer encoder bidireccional con 12 capas de atención completa, en la línea de RoBERTa. El preentrenamiento emplea masked language modeling: se enmascara el 15 % de los tokens de una secuencia y el modelo debe reconstruirlos usando contexto a izquierda y derecha, lo que le permite aprender representaciones contextuales de toda la oración en lugar de predicciones autorregresivas.
+XLM-RoBERTa es una versión multilingüe de RoBERTa preentrenada sobre 2,5 TB de datos CommonCrawl filtrados procedentes de 100 idiomas, según el artículo *Unsupervised Cross-lingual Representation Learning at Scale* (Conneau et al., arXiv:1911.02116). El preentrenamiento es auto-supervisado con masked language modeling: se enmascara aleatoriamente el 15 % de los tokens de entrada y el modelo predice los tokens enmascarados recorriendo la secuencia en ambos sentidos, lo que produce representaciones bidireccionales de la frase.
 
-Según la model card de origen, el entrenamiento se realizó sobre 2,5 TB de datos filtrados de CommonCrawl que cubren 100 idiomas. No se indican en la información disponible el número exacto de tokens, la composición por idioma del corpus ni si hubo fases de ajuste con RLHF o DPO; en un modelo de este tipo esas técnicas no forman parte del pipeline descrito. El repositorio republicado no añade entrenamiento alguno: la model card de EXCLUSIVE MOVIES LTD. afirma explícitamente que nada fue entrenado, ajustado, evaluado ni modificado por esa organización. La model card original fue redactada por el equipo de Hugging Face, no por los autores del artículo.
+Al ser un encoder no autoregresivo, el modelo no genera texto libre; su utilidad principal es producir características contextuales multilingües que se reutilizan en tareas posteriores (clasificación de secuencias, etiquetado de tokens, question answering) tras un ajuste fino supervisado. La model card indica explícitamente que para generación de texto deben considerarse modelos autoregresivos como GPT-2. La model card no documenta detalles de RLHF, DPO ni decodificación especulativa, y no se han indicado innovaciones técnicas adicionales por parte del publicador de este espejo.
 
 ## Capacidades
 
-- Representaciones contextuales bidireccionales multilingües en 100 idiomas, utilizables como características para clasificadores downstream.
-- Masked language modeling: predicción de tokens enmascarados mediante el pipeline `fill-mask`.
-- Fine-tuning en clasificación de secuencia (análisis de sentimiento, detección de tema, inferencia de lenguaje natural).
-- Etiquetado de tokens (NER, POS tagging, chunking).
-- Respuesta a preguntas extractiva y reranking de recuperación de información.
-- Transferencia entre idiomas: el preentrenamiento multilingüe permite afinar en un idioma y aplicar en otro.
-- Compatibilidad con las librerías `transformers` en PyTorch, TensorFlow y JAX, y exportación a ONNX.
-- No soporta generación de texto, tool calling, agentes, visión ni audio: la model card de origen remite explícitamente a modelos autoregresivos como GPT2 para generación.
+- Masked language modeling (relleno de máscaras) mediante el pipeline `fill-mask` de transformers.
+- Extracción de características contextuales multilingües para clasificación de secuencias y etiquetado de tokens tras ajuste fino.
+- Question answering extractivo tras ajuste fino, según los usos previstos declarados en la model card.
+- Soporte de 100 idiomas, incluidos los principales lenguajes europeos, asiáticos, africanos y de Oriente Medio.
+- No soporta generación de texto autoregresiva, tool calling, function calling ni razonamiento multi-paso con agentes: esas capacidades no se describen en la información proporcionada.
+- No se documentan capacidades de visión ni de audio.
 
 ## Casos de uso
 
-- Clasificación de sentimiento multilingüe: se añade una cabeza de clasificación sobre el embedding del token de inicio de secuencia y se afina con datos etiquetados; el modelo ofrece cobertura compartida en los 100 idiomas del preentrenamiento, lo que reduce la necesidad de un modelo por idioma.
-- Reconocimiento de entidades nombradas en entornos multilingües: el etiquetado de tokens sobre las representaciones del encoder funciona bien en corpus con mezcla de idiomas, por ejemplo tickets de soporte escritos en español, catalán e inglés.
-- Búsqueda semántica y reranking: los embeddings de secuencia sirven como vector de documento y de consulta en un pipeline de recuperación; el tamaño de 278 M parámetros permite indexar millones de fragmentos en infraestructura moderada.
-- Detección de contenido abusivo o moderación de comentarios: clasificación de secuencia afinada por idioma o de forma conjunta, con la ventaja de que el modelo comparte espacio representacional entre lenguas.
-- Extracción de información en documentos: respuesta a preguntas extractiva sobre contratos, formularios o artículos, localizando el span de respuesta dentro del contexto proporcionado.
-- Normalización y enriquecimiento de datos para analítica: uso de `fill-mask` y de las representaciones para imputar campos, agrupar registros similares o medir similitud entre descripciones breves.
-- Base para destilación o fine-tuning ligero: al ser un encoder estándar de 12 capas, se puede adaptar con LoRA o con cabezas específicas y desplegar en CPU para tareas de baja latencia.
+- Clasificación multilingüe de textos: el modelo puede ajustarse sobre un conjunto etiquetado para tareas como moderación de contenido o clasificación de tickets, aprovechando las representaciones compartidas entre los 100 idiomas y evitando entrenar un modelo por idioma.
+- Etiquetado de entidades nombradas (NER): al ser un encoder bidireccional, resulta adecuado para etiquetado a nivel de token; se ajusta en el idioma de interés o en una mezcla multilingüe para detectar personas, organizaciones y lugares.
+- Question answering extractivo sobre documentación: tras ajuste fino, permite localizar la respuesta a una pregunta dentro de un párrafo, con un coste computacional muy inferior al de un modelo generativo para el mismo paso de extracción.
+- Búsqueda semántica y embeddings de recuperación: las características de la última capa permiten construir embeddings multilingües para indexar documentos y comparar consultas en distintos idiomas.
+- Normalización y limpieza de corpus multilingües: el pipeline `fill-mask` puede usarse para validar o corregir tokens enmascarados en tareas de preprocesamiento de datos.
+- Prototipado de investigación en NLP multilingüe: al ser un modelo base de referencia con pesos disponibles en varios formatos (safetensors, ONNX, TF, JAX), es adecuado como línea base para comparativas de transferencia entre idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card original describe el preentrenamiento y el uso previsto, pero no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparativas de XNLI, XQuAD o Tatoeba; los datos de evaluación del artículo original no se reproducen en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de evaluación (MMLU, HumanEval, GSM8K ni similares) y el publicador declara explícitamente que no ha evaluado el modelo; las afirmaciones sobre entrenamiento y evaluación corresponden a los autores originales y deben consultarse en el repositorio de origen.
 
 ## Requisitos de hardware
 
-- Inferencia en precisión completa (fp32): aproximadamente 1,1 GB de VRAM solo para pesos (278,9 M × 4 bytes), más activaciones y KV de atención; en la práctica, unos 1,5-2 GB para secuencias cortas.
-- Inferencia en fp16/bf16: en torno a 0,55-0,6 GB de pesos, con un presupuesto realista de 1-1,5 GB.
-- Cuantización: no se documentan checkpoints cuantizados en el repositorio; el modelo es lo bastante pequeño para ejecutarse en fp32 en GPU consumer sin necesidad de cuantizar.
-- GPU: cabe con holgura en RTX 3060 12 GB, RTX 4070, RTX 4090, A10, A100 y H100; también funciona en CPU para lotes pequeños y tareas de clasificación.
-- Despliegue: `transformers` con `AutoModelForMaskedLM` y `AutoTokenizer`; exportación a ONNX disponible por los tags del repositorio; el uso con vLLM, llama.cpp o Ollama no está documentado en la información proporcionada, y estos motores están orientados a modelos generativos, no a encoders de `fill-mask`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: los pesos completos ocupan del orden de 1,1 GB en precisión fp32 (278,9 millones de parámetros a 4 bytes); en fp16 aproximadamente 560 MB, aunque esta última cifra es una estimación derivada del número de parámetros y no un dato documentado en la información proporcionada.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia en precisión fp32; no se documentan recomendaciones específicas de modelo de GPU (A100, H100, RTX 4090) en la información proporcionada.
+- Cabe en GPU consumer: sí, con margen amplio en tarjetas de gama media y baja, dado el tamaño del modelo; no se documentan pruebas concretas de despliegue.
+- Opciones de despliegue: transformers con los pipelines de PyTorch, TensorFlow, JAX y ONNX Runtime; el repositorio incluye exportaciones en estos formatos. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Notas |
 |---|---|---|---|---|---|
-| `ExclusiveMoviesOfficial/xlm-roberta-base` | 278,9 M | no disponible | 100 | MIT / `other` según metadatos | Hub, copia de FacebookAI |
-| `FacebookAI/xlm-roberta-base` | 278,9 M | no disponible | 100 | MIT declarada en metadatos | Hub, fuente original |
-| `xlm-roberta-large` | no disponible en esta búsqueda | no disponible | 100 | no disponible | Hub |
-| `google-bert/bert-base-multilingual-cased` | no disponible en esta búsqueda | no disponible | 104 | no disponible | Hub |
+| ExclusiveMoviesOfficial/xlm-roberta-base | 278.885.778 | No disponible | Encoder MLM multilingue | `other` (`proprietary-exclusive-movies-ltd`) | Espejo del upstream; 233 descargas, 0 likes |
+| FacebookAI/xlm-roberta-base | No disponible en la informacion proporcionada (es el mismo modelo base) | No disponible | Encoder MLM multilingue | MIT declarada en metadatos, sin texto de licencia | Repositorio de origen; revision e73636d4f797dec63c3081bb6ed5c7b0bb3f2089 |
+| No disponible | No disponible | No disponible | No disponible | No disponible | No se proporcionan datos de otros modelos comparables |
 
-La única diferencia sustantiva entre este repositorio y `FacebookAI/xlm-roberta-base` es la identidad del publisher y la redacción de la licencia; según la propia model card, los archivos de pesos son byte-idénticos. Para uso en producción se recomienda referenciar el repositorio upstream, que es la fuente canónica y mantiene la cadena de atribución. Los datos de los modelos alternativos no estaban en la información proporcionada y no se han completado.
+El único comparador identificable con la información proporcionada es el repositorio upstream de FacebookAI, del que este repositorio es copia byte a byte.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre, no hace tool calling ni razonamiento multi-paso; usarlo para generación es un error de uso documentado explícitamente por la model card.
-- El repositorio es una copia de terceros: EXCLUSIVE MOVIES LTD. no ha entrenado, evaluado ni modificado el modelo, por lo que las afirmaciones sobre entrenamiento y rendimiento proceden de los autores originales y no han sido verificadas por el publisher.
-- Ambigüedad de licencia: los metadatos declaran MIT, pero la model card señala que el modelo upstream no incluye texto de licencia ni titular y registra `other`; conviene revisar la licencia antes de un uso comercial en producción.
-- Sesgos: el entrenamiento sobre CommonCrawl filtrado de 100 idiomas hereda los sesgos de la web; los idiomas con menos presencia en el corpus tienen representaciones menos fiables.
-- Riesgo de alucinación en tareas extractivas: como cualquier masked LM, puede predecir tokens plausibles pero incorrectos; no debe usarse sin verificación en extracción de datos sensibles.
-- Cobertura idiomática desigual: los 100 idiomas declarados no implican calidad homogénea; los recursos bajos en datos (am, om, ha, yi, entre otros) son previsiblemente más débiles.
-- Sin resultados de benchmarks en el repositorio: no hay evidencia publicada aquí para justificar elecciones de modelo sin una evaluación propia.
-- Tamaño del repositorio de 6,3 GB por los múltiples formatos de pesos; en despliegue conviene descargar solo el formato necesario.
+- Es un espejo de pesos: el publicador no ha entrenado, ajustado ni evaluado el modelo, por lo que cualquier problema de calidad es atribuible al modelo original.
+- Licencia ambigua: el repositorio declara `other` con el identificador `proprietary-exclusive-movies-ltd`, mientras que el upstream declara MIT sin texto de licencia adjunto ni titular de derechos identificado. Para uso comercial conviene revisar la procedencia y dirigirse al repositorio original.
+- Riesgo de alucinación: al ser un modelo MLM, puede producir predicciones de máscaras plausibles pero incorrectas; no es un modelo generativo fiable para texto libre.
+- No adecuado para generación de texto: la model card indica explícitamente que para generación de texto deben considerarse modelos como GPT-2.
+- Sin ajuste fino supervisado, el modelo solo sirve para masked language modeling y extracción de características; su rendimiento en tareas concretas depende del ajuste posterior.
+- No se documentan sesgos específicos del modelo ni limitaciones por idioma más allá de los 100 idiomas listados.
+- No se documenta la longitud de contexto máxima del modelo en la información proporcionada; los benchmarks estándar de XLM-RoBERTa no aparecen en esta ficha para no inventar cifras.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/xlm-roberta-base
-- Repositorio original: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Artículo (paper): https://arxiv.org/abs/1911.02116
-- Código de referencia en Fairseq: https://github.com/pytorch/fairseq/tree/master/examples/xlmr
-- Hub de variantes afinadas: https://huggingface.co/models?search=xlm-roberta
+- Repositorio de origen: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Repositorio de Fairseq con la implementación original: https://github.com/pytorch/fairseq/tree/master/examples/xlmr
+- Artículo: *Unsupervised Cross-lingual Representation Learning at Scale* (Conneau et al., 2019): https://arxiv.org/abs/1911.02116
+- Busqueda de versiones ajustadas: https://huggingface.co/models?search=xlm-roberta

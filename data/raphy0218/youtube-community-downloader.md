@@ -2,102 +2,103 @@
 
 ## Resumen
 
-YouTube Community Downloader es una aplicacion de escritorio para Windows escrita en Rust que descarga en bloque las imagenes a tamano original de las publicaciones de la comunidad (pestana "Posts") de canales de YouTube. No es un modelo de inteligencia artificial: se distribuye a traves de Hugging Face como repositorio de software, con licencia GPL-3.0 y un tamano de repositorio de 0,0 GB (solo artefactos y documentacion, sin pesos).
+YouTube Community Downloader es una aplicación de escritorio para Windows, escrita en Rust con la librería egui, que descarga de forma masiva las imágenes publicadas en las pestañas de comunidad y publicaciones de los canales de YouTube, a tamaño original y organizadas por canal. El autor es Raphy0218, con desarrollo y diseño atribuidos a Muse AI, y la distribución se realiza a través de un repositorio de GitHub, Hugging Face y Ko-fi (versión 1.3.1).
 
-La herramienta resuelve el problema de archivar imagenes publicadas en la pestana de comunidad de YouTube, donde la descarga manual es inviable en canales con cientos o miles de publicaciones. Para ello enumera las publicaciones mediante continuation tokens (sin necesidad de hacer scroll en el navegador), sustituye el parametro de tamano de la URL por `=s0` para obtener la imagen original, y aplica deduplicacion en tres niveles (URL de imagen, archivo existente y SHA-256) para permitir reejecuciones incrementales.
+Pese a estar alojado en Hugging Face con etiquetas propias de un modelo, el proyecto no es un modelo de inteligencia artificial: no contiene pesos, no tiene arquitectura de red neuronal ni pipeline declarado, y el tamaño del repositorio es de 0.0 GB. Su relevancia es, por tanto, de utilidad práctica para tareas de extracción y archivado de contenido de comunidades de YouTube, no como componente de inferencia.
 
-Es relevante para desarrolladores y archiveros que necesitan un cliente nativo, con interfaz grafica (egui), soporte de CLI, 48 idiomas y gestion de cookies opcional para publicaciones solo accesibles a miembros. La version documentada en la model card es la v1.2.0.
+La aplicación destaca por su motor de enumeración mediante continuation token (sin necesidad de hacer scroll en el navegador), la obtención de imágenes a resolución nativa sustituyendo el parámetro de tamaño por `=s0`, la deduplicación en tres niveles (URL de imagen, archivo existente y SHA-256) y una interfaz traducida a 48 idiomas con detección automática del idioma del sistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicacion de escritorio nativa en Rust con GUI sobre egui (no es un modelo de IA) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | 48 idiomas de interfaz, con deteccion automatica del idioma del sistema (System language) |
+| Arquitectura | No aplica: aplicación de escritorio (Rust / egui), no es un modelo de IA |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | 48 idiomas de interfaz (japonés, inglés, chino simplificado y tradicional, hindi, español, árabe, francés, bengalí, portugués, ruso, urdu, indonesio, alemán, maratí, telugu, turco, tamil, vietnamita, coreano, persa, hausa, suajili, italiano, guyaratí, canarés, tailandés, amárico, pastún, birmano, malabar, odia, ucraniano, sundanés, malayo, polaco, neerlandés, rumano, griego, checo, húngaro, sueco, hebreo, danés, finés, noruego bokmål, filipino y javanés) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible; artefactos distribuidos como ZIP con ejecutables GUI/CLI, README, LICENSE y carpeta `locales` |
+| Formato de pesos | No disponible (el repositorio contiene ejecutables y archivos de distribución, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica entrenamiento: el repositorio contiene software, no un modelo entrenado. La aplicacion esta implementada en Rust y usa egui como biblioteca de interfaz grafica. El recorrido de publicaciones se realiza mediante continuation tokens, lo que permite enumerar el historial completo de un canal hasta la primera publicacion sin depender del scroll del navegador. La obtencion de imagenes a resolucion original se hace reescribiendo la URL de imagen con el parametro `=s0`, con soporte para publicaciones con varias imagenes y para publicaciones compartidas.
+No existe entrenamiento ni arquitectura de red neuronal. El proyecto es una aplicación de escritorio nativa para Windows implementada en Rust sobre egui, con dos ejecutables en la distribución (GUI y CLI), archivos de traducción en formato JSON por locale (`locales/<locale>.json`) y un archivo de estado persistido en `%APPDATA%\YouTubeCommunityDownloader\state.json`.
 
-El motor de conversion integra conversion de imagenes estaticas en Rust puro (JPG, PNG, WebP) y delega en ffmpeg las conversiones a JXL y a formatos de video o animacion (MP4, MOV, WebM, GIF), requiriendo una build de ffmpeg con libjxl para JXL. La deteccion de duplicados combina comparacion por URL, comprobacion de archivos existentes y hash SHA-256, registrando metadatos de cada publicacion en `posts.csv` y `posts.json`. El estado de la aplicacion (incluido el idioma seleccionado) se persiste en `%APPDATA%\YouTubeCommunityDownloader\state.json`.
+Los componente técnicos destacables son: enumeración de publicaciones mediante continuation token, recorriendo desde la primera publicación del canal sin interacción con el navegador; sustitución del parámetro de tamaño de la URL por `=s0` para obtener la imagen a tamaño original, con soporte para publicaciones con varias imágenes y publicaciones compartidas; deduplicación en tres niveles (URL de imagen, archivo ya existente y hash SHA-256) que permite reejecuciones incrementales; descarga paralela configurable de 1 a 64 hilos para archivos de imagen (por defecto 8), manteniendo la enumeración en serie; y conversión de formato con dos vías: JPG, PNG y WebP en Rust puro (sin dependencias externas) y JXL, MP4, MOV, WebM y animaciones a GIF mediante ffmpeg con libjxl.
 
 ## Capacidades
 
-- Descarga en bloque de imagenes de publicaciones de comunidad de YouTube por canal.
-- Enumeracion automatica de todo el historial del canal mediante continuation tokens, sin scroll manual.
-- Descarga a tamano original mediante sustitucion de parametro `=s0` en las URL de imagen.
-- Soporte de publicaciones con multiples imagenes y de publicaciones compartidas.
-- Deduplicacion en tres niveles (URL de imagen, archivo existente, SHA-256) con reejecucion incremental.
-- Organizacion automatica en carpetas por canal; las publicaciones con dos o mas imagenes generan una carpeta propia y las de una sola imagen se guardan en la raiz del canal.
-- Exportacion de metadatos de publicacion a `posts.csv` y `posts.json`.
-- Recorrido masivo de canales registrados, con reanudacion tras interrupcion o reinicio del equipo.
-- Interfaz grafica con listado de miniaturas, temas claro y oscuro y selector de formato de guardado.
-- Seleccion independiente de formato para imagenes estaticas (original, JPG, PNG, JXL, WebP) y animaciones (original, GIF, MP4, MOV, WebM), con control de calidad de 1 a 100 (valor por defecto 92).
-- Conversion interna de JPG, PNG y WebP sin dependencias externas; JXL y formatos de video requieren ffmpeg.
-- Interfaz en 48 idiomas con deteccion automatica del idioma del sistema y archivos `locales/<locale>.json` editables.
-- Acceso a publicaciones publicas sin inicio de sesion; campo opcional de cookie (solo en memoria, sin persistencia) para publicaciones solo para miembros.
-- Ejecutable de linea de comandos (CLI) incluido, con opcion `--lang system|ja_jp|en_us|...` para seleccionar idioma.
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agentes, al no ser un modelo de lenguaje.
+- Descarga masiva de imágenes de publicaciones de comunidad de YouTube por canal, con resolución original.
+- Enumeración completa de publicaciones mediante continuation token, sin scroll manual.
+- Soporte de publicaciones con múltiples imágenes y publicaciones compartidas.
+- Deduplicación en tres niveles y recuperación diferencial en reejecuciones.
+- Reanudación tras interrupción o reinicio del equipo.
+- Recorrido por lotes de canales registrados, con agrupación en carpetas por canal y subcarpetas por publicación cuando hay dos o más imágenes.
+- Exportación de metadatos de las publicaciones a `posts.csv` y `posts.json`.
+- Interfaz gráfica con listado de miniaturas, cuadrícula adaptable al ancho de ventana y temas claro y oscuro.
+- Selección de formato de guardado para imágenes estáticas (original, JPG, PNG, JXL, WebP) y animaciones (original, GIF, MP4, MOV, WebM), con control de calidad de 1 a 100 (por defecto 92).
+- Campo opcional de cookies para publicaciones exclusivas de miembros, mantenido solo en memoria y sin persistencia.
+- Interfaz y mensajes de CLI en 48 idiomas, con detección automática del idioma del sistema operativo y archivos de traducción editables.
+- Versión CLI incluida en la misma distribución.
+- No dispone de generación de texto, razonamiento, código, visión por computador como modelo, tool calling, agentes ni razonamiento multi-paso: no es un modelo de IA y no ofrece esas capacidades.
 
 ## Casos de uso
 
-- Archivo de contenido de un canal: enumerar todas las publicaciones de comunidad de un canal y descargar las imagenes a tamano original en una sola pasada, evitando el scroll manual y la perdida de resolucion por miniaturas.
-- Seguimiento incremental de canales activos: reejecutar la herramienta sobre los mismos canales para descargar solo las publicaciones nuevas, gracias a la deduplicacion por URL, archivo existente y SHA-256.
-- Preservacion de material grafico para investigacion: exportar imagenes junto con `posts.csv` y `posts.json` para mantener trazabilidad de fecha estimada, identificador de publicacion e identificador de imagen.
-- Automatizacion en lote desde scripting: invocar la version CLI desde tareas programadas para recorrer una lista de canales registrados y reanudar tras cortes o reinicios.
-- Archivo de publicaciones con multiples imagenes o compartidas: la aplicacion agrupa cada publicacion en su propia carpeta y conserva el orden de las imagenes mediante numeracion secuencial.
-- Acceso a publicaciones restringidas a miembros: introducir una cookie de sesion en el campo opcional (retenida solo en memoria) para descargar contenido no publico sin persistir credenciales en disco.
-- Normalizacion de formatos para un repositorio unificado: convertir imagenes estaticas a JPG, PNG o WebP de forma interna y, con ffmpeg instalado, a JXL o a formato de video para animaciones.
-- Localizacion de la interfaz para equipos internacionales: seleccionar cualquiera de los 48 idiomas o dejar la deteccion automatica y personalizar los textos editando los JSON de `locales`.
+- Archivado de comunidades de creadores: enumerar un canal completo y descargar todas las imágenes de sus publicaciones a tamaño original, evitando la pérdida de contenido cuando las publicaciones antiguas dejan de ser accesibles desde la interfaz web.
+- Investigación de medios y análisis de contenido: recopilar un corpus de imágenes por canal con metadatos en `posts.csv` y `posts.json` para estudios de difusión, análisis visual o seguimiento de campañas, gracias a la organización por canal y publicación.
+- Monitorización incremental de publicaciones: programar ejecuciones periódicas sobre una lista de canales y aprovechar la deduplicación por URL, archivo y SHA-256 para obtener solo el material nuevo.
+- Preservación en archivo digital: convertir las imágenes a formatos de almacenamiento eficiente (JXL con ffmpeg, o WebP desde la conversión integrada) y registrar el hash SHA-256 de cada archivo para verificación de integridad.
+- Gestión de material para edición de vídeo: descargar las imágenes en resolución nativa y convertirlas a formatos de vídeo (MP4, MOV, WebM) o GIF para su uso en piezas audiovisuales, con control de calidad.
+- Extracción de material de publicaciones para miembros: usando el campo de cookies en memoria, acceder a publicaciones restringidas del propio usuario autorizado, sin almacenar credenciales en disco.
+- Operación mediante CLI en entornos automatizados: integrar el ejecutable de línea de comandos en scripts o tareas programadas con selección de idioma (`--lang`) para ejecuciones desatendidas.
+- Localización de la interfaz para comunidades no anglófonas: personalizar los archivos `locales/<locale>.json` para corregir o adaptar los textos de la interfaz y del CLI a terminología propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No aplica, ya que no se trata de un modelo de IA con métricas de evaluación asociadas.
 
 ## Requisitos de hardware
 
-- Sistema operativo: Windows (aplicacion de escritorio GUI y CLI).
-- VRAM: no aplica; no requiere GPU.
-- GPU recomendadas: no aplica.
-- Cabe en GPU de consumo: no aplica (no usa GPU).
-- Dependencias opcionales: ffmpeg con libjxl para conversion a JXL, MP4, MOV, WebM y animacion a GIF; si no esta disponible, se guarda el formato original y se registra una advertencia en el log. ffmpeg puede estar en el PATH, indicarse en el campo "ffmpeg" de la GUI o colocarse como `ffmpeg.exe` junto al ejecutable.
-- Opciones de despliegue: ejecutable de Windows distribuido en ZIP (`YouTube-Community-Downloader-v1.2.0.zip`) con GUI y CLI, README, LICENSE y carpeta `locales`.
-- Latencia y throughput: no disponible; dependen del numero de publicaciones, del tamano de las imagenes y de la velocidad de red.
-- Espacio en disco: dependiente del volumen de imagenes descargadas; el repositorio de Hugging Face ocupa 0,0 GB.
+- Sistema operativo: Windows (la distribución está orientada a Windows, con ejecutables de GUI y CLI).
+- GPU: no requiere GPU. No hay dependencia de aceleración por hardware ni requisitos de CUDA o ROCm.
+- VRAM: no aplica.
+- Almacenamiento: variable en función del número de imágenes y del formato de guardado; el repositorio publicado ocupa 0.0 GB.
+- Dependencia externa opcional: ffmpeg con libjxl para las conversiones a JXL, MP4, MOV, WebM y animaciones a GIF. ffmpeg no se incluye en la distribución; el autor recomienda obtenerlo en https://ffmpeg.org/download.html y añadirlo al PATH, indicar su ruta en la interfaz gráfica o colocarlo junto al ejecutable.
+- Paralelismo configurable: de 1 a 64 descargas concurrentes de imagen (por defecto 8), lo que permite aprovechar conexiones y discos sin requerimientos de hardware específicos.
+- Opciones de despliegue: aplicación de escritorio portable con ejecutables proporcionados en un ZIP, además de la versión CLI. No aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El rendimiento depende de la red, del límite de hilos configurado y de la velocidad de disco.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Interfaz | Idiomas de interfaz | Licencia | Notas |
-|---|---|---|---|---|---|
-| YouTube Community Downloader | Descargador de imagenes de publicaciones de comunidad (Rust, egui) | GUI + CLI | 48 | GPL-3.0 | Deduplicacion SHA-256, reanudacion, conversion con ffmpeg |
-| yt-dlp | Descargador generico de contenido de YouTube y otras plataformas | CLI | no disponible | no disponible | Soporte amplio de sitios, pero el soporte especifico de imagenes de la pestana de comunidad no esta documentado en la informacion disponible |
-| Descarga manual desde el navegador | Flujo manual | Navegador | no disponible | no disponible | Sin automatizacion, sin deduplicacion ni metadatos exportados |
+No aplica comparación con modelos de IA. A modo de referencia funcional frente a otras herramientas de descarga de contenido de YouTube:
 
-Los datos de las alternativas no estan respaldados por la informacion proporcionada; se indican como referencia general y no como comparativa verificada.
+| Herramienta | Tipo | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| YouTube Community Downloader | Aplicación de escritorio (Rust/egui) | Imágenes de publicaciones de comunidad, enumeración automática y deduplicación | GPL-3.0 | GitHub Releases, Hugging Face, Ko-fi (v1.3.1) |
+| yt-dlp | Herramienta de línea de comandos | Descarga general de vídeos, audio, subs de YouTube y otras plataformas; las imágenes de comunidad no son su foco principal | Unlicense | Repositorio público y gestores de paquetes |
+| Descargadores de imágenes de navegador | Extensiones de navegador | Captura de imágenes de la página | Variable | Tiendas de extensiones |
+
+No se dispone de datos de rendimiento comparados para el resto de herramientas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es una aplicacion de escritorio, no un modelo de IA: no ofrece generacion de texto, vision ni inferencia. Cualquier evaluacion como modelo debe descartarse.
-- Exclusiva para Windows; no se documenta soporte para Linux ni macOS.
-- La licencia GPL-3.0 impone obligaciones de copyleft en caso de redistribucion o modificacion del software; conviene revisar su compatibilidad antes de integrarlo en productos propietarios.
-- La conversion a JXL y a formatos de video o animacion depende de ffmpeg (con libjxl para JXL), que no se incluye en la distribucion; sin el, la herramienta guarda el formato original y avisa en el log.
-- La enumeracion de publicaciones depende de los continuation tokens de YouTube y de la reescritura de URL con `=s0`; cambios en la plataforma pueden romper el recorrido o la resolucion original.
-- La cookie para publicaciones de miembros se mantiene solo en memoria, pero su uso debe valorarse frente a los terminos de servicio de YouTube y la legislacion aplicable sobre acceso a contenido restringido.
-- La interfaz usa fuentes del sistema para escrituras no japonesas y la biblioteca egui no garantiza una conformacion completa: el texto en arabe y hebreo (RTL y conexion de letras) y en escrituras indias y tailandesas (ligaduras y marcas combinadas) puede mostrarse con orden o forma incorrectos, aunque los archivos de traduccion contienen las cadenas correctas.
-- Los mensajes de log dinamicos durante la descarga pueden aparecer en japones aunque se haya seleccionado otro idioma.
-- Si falta una clave en un archivo de idioma o este esta corrupto, se aplica un respaldo al ingles y luego al nombre de la clave; los marcadores del tipo `{path}` deben conservarse al editar.
-- Los archivos con el nombre y formato solicitados no se reencodean; al cambiar de formato y reejecutar se anaden archivos nuevos, lo que puede duplicar el consumo de disco.
-- No hay informacion publicada sobre rendimiento, tasas de exito ni incidencias conocidas; el repositorio registra 0 descargas y 0 "likes" en el momento de la consulta.
+- No es un modelo de inteligencia artificial: no tiene parámetros, contexto, cuantizaciones ni capacidad de inferencia. La ficha se publica por su aparición en Hugging Face con etiquetas afines a modelos.
+- Licencia GPL-3.0: cualquier redistribución o integración derivada debe respetar los términos copyleft de la GPL versión 3, incluida la disponibilidad del código fuente.
+- Acceso a contenido: las publicaciones públicas funcionan sin inicio de sesión; las publicaciones exclusivas de miembros requieren aportar cookies propias, que se mantienen solo en memoria y no se guardan en disco.
+- Dependencia de una plataforma propietaria: la fiabilidad depende de la estructura interna de YouTube, su comportamiento puede cambiar sin aviso y provocar fallos en la enumeración o en la construcción de URL.
+- Enumeración en serie: aunque las descargas de imagen son paralelas, el listado de publicaciones es secuencial, lo que limita la velocidad en canales con muchas publicaciones.
+- Conversión con ffmpeg: las conversiones a JXL, MP4, MOV, WebM y la generación de GIF desde animaciones requieren ffmpeg con libjxl; si falta o falla, se guarda el formato original y se registra una advertencia.
+- Formato de distribución de la versión descrita: el README menciona un ZIP v1.3.1 con ejecutables GUI y CLI, README, LICENSE y locales; no se especifican requisitos mínimos de versión de Windows.
+- Limitaciones de representación de textos en la interfaz: por las restricciones de egui, la disposición de derecha a izquierda (árabe y hebreo), las ligaduras de escrituras índicas y las marcas combinantes del tailandés pueden mostrarse incorrectamente aunque el texto de los archivos de traducción sea correcto. En ausencia de fuentes del sistema, algunos caracteres pueden aparecer como cuadros.
+- Algunos mensajes dinámicos del registro de descarga pueden aparecer en japonés aunque la interfaz esté en otro idioma.
+- Sesgos: no aplica como modelo de IA.
+- Riesgo de alucinación: no aplica.
+- El proyecto se encuentra en fase temprana de difusión (0 descargas y 0 me gusta en el momento de la consulta), por lo que la madurez y el soporte de la comunidad no están contrastados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Raphy0218/YouTube-Community-Downloader
-- GitHub Release v1.2.0: https://github.com/Raphy0218/YouTube-Community-Downloader/releases/tag/v1.2.0
-- Ko-fi (distribucion): https://ko-fi.com/s/5a23b24449
+- GitHub Releases v1.3.1: https://github.com/Raphy0218/YouTube-Community-Downloader/releases/tag/v1.3.1
+- Ko-fi (distribución): https://ko-fi.com/s/5a23b24449
 - Descarga de ffmpeg: https://ffmpeg.org/download.html

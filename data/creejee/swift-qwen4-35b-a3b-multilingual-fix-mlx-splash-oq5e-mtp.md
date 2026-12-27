@@ -2,107 +2,105 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ5e-mtp es un checkpoint cuantizado en formato MLX de un modelo de lenguaje de arquitectura MoE (Mixture of Experts) de la familia Qwen4, con aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token. Lo publica el usuario CreeJee en Hugging Face y se construye como un merge de precisión mixta sobre el esqueleto `mlx-community/Swift-Qwen4-35B-A3B-oQ5e-mtp`, incorporando pesos BF16 de `ukisai/Swift-Qwen4-35B-A3B` y dos LoRA de corrección multilingüe (`Baguvics` y `LPFchan`).
+Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ5e-mtp es una fusión (merge) cuantizada en formato MLX de un modelo MoE de la familia Qwen4, publicada por el usuario CreeJee. El modelo parte de `mlx-community/Swift-Qwen4-35B-A3B-oQ5e-mtp` como esqueleto de precisión mixta y transplanta pesos BF16 sin cuantizar desde `ukisai/Swift-Qwen4-35B-A3B`, aplicando además dos LoRA de corrección multilingüe (trunk y `lm_head`) en una sola pasada. El resultado es un checkpoint de unos 39,1 GiB en disco y unos 24,7 GiB residentes cuando se activa el offload SSD de la tabla N-gram.
 
-El checkpoint está diseñado para ejecución local en Apple Silicon mediante el runtime oMLX y la extensión Splash, con cuantización de 5 bits en los expertos MoE enrutados y 8 bits en el tronco no experto, el `lm_head` y los módulos de visión. El repositorio ocupa 42,0 GB y el autor estima un consumo residente de ~24,7 GiB con SSD N-gram Offload activado, lo que lo sitúa en el rango de equipos Mac de 36-48 GB de memoria unificada.
+La relevancia de esta ficha radica en que no es un modelo entrenado desde cero, sino un artefacto de ingeniería de cuantización y fusión orientado a ejecución local en Apple Silicon. Incorpora decodificación especulativa mediante MTP (Multi-Token Prediction) nativo, atención híbrida con DeltaNet y Gated DeltaNet, y un pipeline image-text-to-text, todo bajo licencia Apache 2.0.
 
-Su relevancia radica en que combina tres cosas poco habituales en un solo artefacto: correcciones multilingües aplicadas mediante LoRA fusionadas en `float32` antes de cuantizar, soporte de visión (pipeline `image-text-to-text`), y decodificación especulativa nativa mediante MTP (Multi-Token Prediction) en 8 bits. Todo ello bajo licencia Apache 2.0.
+El modelo está pensado para despliegues en Macs con 36-48 GB de memoria unificada, con especial énfasis en el idioma coreano y en cargas multilingües donde las versiones cuantizadas estándar presentan fugas de idioma. No se dispone de información sobre el número exacto de parámetros activos ni sobre el dataset de entrenamiento original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con atención híbrida: DeltaNet con Gated DeltaNet, atención lineal (`linear_attn`) y atención estándar (`self_attn`), más Hyper-Connections y Sparse Indexer |
-| Parametros totales | ~35B (según nomenclatura del modelo; recuento sin verificar) |
-| Parametros activos | ~3B (según nomenclatura A3B) |
+| Arquitectura | MoE híbrida tipo Qwen4 (`qwen4_moe`), con atención DeltaNet/Gated DeltaNet, Hyper-Connections, Shared Expert, Sparse Indexer y MTP nativo |
+| Parametros totales | 35B (según el nombre del modelo; recuento sin verificar) |
+| Parametros activos | A3B (aproximadamente 3B activos, según el nombre del modelo; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 5-bit (expertos MoE enrutados, `group_size=64`, affine), 5-bit PLE (`group_size=32`), 8-bit (tronco, `lm_head`, `shared_expert`, QSA/GDN, MTP draft, `group_size=64` y `128`), BF16 (visión y 191 tensores de tronco y `lm_head` antes de cuantizar) |
-| Idiomas soportados | no disponibles (etiqueta `korean` y `multilingual-fix` en los tags) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (9 shards, 3.260 tensores; BF16: 2381, U32: 876, I64: 3) |
+| Tipos de cuantizacion | 5-bit (`group_size=64`, affine) en expertos MoE enrutados y PLE; 8-bit (`group_size=64`) en trunk, `lm_head`, QSA/GDN; 8-bit (`group_size=128`) en `shared_expert`; BF16 en visión; 8-bit en MTP (1207) |
+| Idiomas soportados | no disponibles (tags indican coreano y "multilingual-fix") |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), 9 shards, ~39,1 GiB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura MoE con mecanismo de atención híbrido que combina capas de atención lineal DeltaNet (con Gated DeltaNet) y capas de atención estándar (`self_attn`). Incluye componentes adicionales como Hyper-Connections, Sparse Indexer, un `shared_expert` y un módulo de predicción multi-token (MTP) nativo que actúa como draft para decodificación especulativa. El checkpoint también incorpora una torre de visión en BF16, lo que habilita el pipeline `image-text-to-text`.
+La arquitectura es un transformer MoE de la familia Qwen4 con mecanismos híbridos: capas de atención lineal basadas en DeltaNet y Gated DeltaNet (`linear_attn.{in_proj_qkv,in_proj_z,out_proj,in_proj_a,in_proj_b}`), atención estándar (`self_attn.{q,k,v,o}_proj`), Hyper-Connections, un Shared Expert y un Sparse Indexer. Incluye además un módulo MTP (Multi-Token Prediction) nativo de 1207 tensores en 8-bit, que habilita decodificación especulativa. El pipeline declarado es `image-text-to-text`, por lo que existe una torre de visión en BF16.
 
-El proceso de construcción es un merge quirúrgico de precisión mixta: parte del esqueleto cuantizado `oQ5e-mtp` (5 bits en expertos MoE y PLE N-gram, 8 bits en el resto), sobre el que se trasplantan 190 proyecciones de tronco (atención y DeltaNet) más el `lm_head` en BF16 sin cuantizar desde `ukisai/Swift-Qwen4-35B-A3B`. Posteriormente se fusionan dos LoRA en `float32`: `Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA` (`r=16, alpha=16`, `trunk_scale=1.0`) sobre el tronco y `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` (`r=37, alpha=37`, `head_scale=0.80`) sobre el `lm_head`, y el resultado se cuantiza en una sola pasada a 8 bits con `group_size=64` affine y escalas/sesgos en `bfloat16`. El autor reporta métricas de fidelidad del merge: coseno de pesos completo medio 0,999946 (mínimo 0,999883) en los 190 módulos de tronco, y coseno fila a fila medio 0,998790 en las 223.789 filas activas del `lm_head`.
+No se dispone de información sobre el dataset de entrenamiento original (número de tokens, composición, si hubo RLHF o DPO). Lo que sí está documentado es el proceso de construcción del checkpoint: se parte de `mlx-community/Swift-Qwen4-35B-A3B-oQ5e-mtp` como esqueleto mixto (5-bit en expertos MoE y PLE, 8-bit en el resto), se transplantan 191 tensores en BF16 puro desde `ukisai/Swift-Qwen4-35B-A3B` (190 proyecciones de trunk más `lm_head`), y se fusionan dos LoRA en `float32`: `Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA` (`r=16, alpha=16`, `trunk_scale=1.0`) sobre el trunk y `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` (v3.2, `r=37, alpha=37`, `head_scale=0.80`) sobre `lm_head`. Todo el proceso evita la doble cuantización.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo base.
+La fidelidad del merge está medida en `merged-hybrid.json`: para los 190 módulos de trunk, el ratio de proyección direccional tiene media 0,993436 y mínimo 0,951279; la similitud coseno de la subespacio activo de 16 dimensiones tiene media 0,982399 y mínimo 0,917876; y la similitud coseno del peso completo (FP32 vs 8-bit) tiene media 0,999946 y mínimo 0,999883. Para `lm_head`, con 223.789 filas de vocabulario activas, la similitud coseno media por fila del delta es 0,998790.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento con modo thinking (etiquetas think) y modo no-thinking configurable.
-- Razonamiento matemático, validado por el autor con una prueba de demostración matemática en coreano de 1.691 tokens generados.
-- Capacidad multimodal de imagen a texto (pipeline `image-text-to-text`, torre de visión en BF16).
-- Tool calling / function calling, validado con una llamada múltiple a herramientas (`search_code`, `read_file`).
-- Soporte de agentes y razonamiento multi-paso.
-- Capacidades multilingües mejoradas mediante los dos LoRA de corrección (etiqueta `korean` y `multilingual-fix`).
-- Decodificación especulativa nativa mediante MTP en 8 bits.
-- Compatibilidad con el runtime oMLX y la extensión Splash, con plantilla de chat (`chat_template.jinja`) y `tokenizer-compat/` incluidos.
+- Generación de texto conversacional multi-turno con modo thinking (etiquetas think) y modo no-thinking.
+- Razonamiento matemático y demostraciones (verificado con una prueba de demostración matemática en coreano que generó 1.647 caracteres de razonamiento).
+- Tool calling y function calling, con soporte multi-herramienta (verificado con llamadas `search_code` y `read_file` en una misma respuesta).
+- Razonamiento agéntico multi-paso con finalización por `tool_calls`.
+- Capacidad image-text-to-text (torre de visión en BF16).
+- Capacidades multilingües con corrección específica de fugas de idioma, orientada especialmente al coreano.
+- Decodificación especulativa mediante MTP nativo.
+- Generación de contenido largo (verificado con 4.126 tokens generados en una entrada de blog sobre Gated DeltaNet).
 
 ## Casos de uso
 
-- Asistente de código en local para Mac: el modelo soporta tool calling y puede integrarse en flujos de búsqueda y lectura de ficheros (`search_code`, `read_file`) con una ventana de contexto suficiente para proyectos medianos, ejecutándose íntegramente en Apple Silicon sin conexión a la nube.
-- Razonamiento matemático y demostraciones: el modo thinking con 1.647 caracteres de razonamiento interno permite abordar problemas de demostración paso a paso, útil en entornos educativos o de investigación que requieran privacidad de datos.
-- Generación de contenido multilingüe: los LoRA de corrección reducen la fuga de idioma y los caracteres de reemplazo (`\ufffd`) en coreano y otros idiomas, lo que lo hace adecuado para blogs, documentación o atención al cliente en varios idiomas.
-- Análisis de imágenes con descripción textual: la torre de visión en BF16 permite tareas de captioning, extracción de información de capturas o descripción de diagramas en un pipeline local.
-- Agentes autónomos en estación de trabajo: el MTP nativo acelera la generación especulativa (hasta 246,79 tok/s en el test de matemáticas del autor) y el soporte de tool calling lo hace viable para agentes que encadenan varias herramientas.
-- Prototipado de asistentes conversacionales con contexto largo: la arquitectura híbrida DeltaNet reduce el coste de atención en secuencias largas, adecuado para chat multi-turno con historial extenso.
-- Evaluación de técnicas de cuantización y merge: el repositorio incluye `merged-hybrid.json` con métricas de fidelidad, útil para investigadores que estudien el impacto de la cuantización de 5 bits en modelos MoE.
+- Asistente de código local en Mac: el modelo soporta tool calling multi-herramienta (`search_code`, `read_file`) y puede integrarse en un IDE o CLI agéntico que ejecute búsquedas y lecturas de ficheros en cadena, aprovechando el modo thinking para planificar la edición.
+- Atención al cliente multilingüe en coreano y otros idiomas: la corrección LoRA sobre trunk y `lm_head` reduce las fugas de idioma, lo que lo hace adecuado para conversaciones multi-turno donde la coherencia lingüística es crítica.
+- Razonamiento matemático asistido: el modo thinking con 1.647 caracteres de cadena de razonamiento y finalización limpia (`stop`, sin caracteres de reemplazo) lo hace viable para tutoría o verificación de demostraciones.
+- Generación de documentación técnica larga: con 4.126 tokens generados de forma estable en una sola pasada, sirve para redactar entradas de blog o documentación a partir de un esquema.
+- Procesamiento de imágenes con texto asociado: el pipeline image-text-to-text permite describir capturas, extraer texto de diagramas o responder preguntas sobre imágenes en local.
+- Prototipado de agentes en Apple Silicon: al caber en 36-48 GB de memoria unificada con offload SSD, es adecuado para desarrollar y depurar agentes antes de llevarlos a infraestructura GPU.
+- Evaluación de técnicas de cuantización: el repositorio incluye scripts de reproducibilidad (`scripts/build_swift_oq4e_hybrid.py`) y métricas de fidelidad del merge, útil para investigadores que estudien el impacto de la cuantización mixta en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de rendimiento en Apple M5 Max de 64 GB con oMLX 0.8.6rc1, Splash 1.7.6 y DFlash2, con `qwen4_ple_ssd_offload=true` y sampling anti-bucle (`temperature=0.75, top_p=0.90, top_k=20, repetition_penalty=1.05, presence_penalty=0.7`):
+Los únicos datos publicados son mediciones de rendimiento en Apple M5 Max 64GB con oMLX 0.8.6rc1, Splash 1.7.6 y DFlash2, con `qwen4_ple_ssd_offload=true` y sampling anti-bucle (`temperature=0.75, top_p=0.90, top_k=20, repetition_penalty=1.05, presence_penalty=0.7`):
 
-| Test | Finalizacion | Tokens | Throughput | Han / `\ufffd` |
+| Caso de prueba | Finalización | Tokens | Throughput | Han / U+FFFD |
 |---|---|---|---|---|
-| Prueba matemática en coreano (`seed=42, max_tokens=4096`) | `stop` | 1.691 (think=1.647 chars) | 246,79 tok/s | 0 / 0 |
-| Multi-tool call (búsqueda + lectura de código, `seed=45`) | `tool_calls` | 197 | 120,01 tok/s | 0 / 0 |
-| Blog en coreano con Gated DeltaNet (`seed=101, max_tokens=8192`) | `stop` | 4.126 (content=4.958 chars) | 121,04 tok/s | 0 / 0 |
+| Demostración matemática en coreano (`seed=42, max_tokens=4096`) | `stop` | 1.691 (think=1.647 caracteres) | 246,79 tok/s | 0 / 0 |
+| Multi-tool call (búsqueda de código + lectura) (`seed=45`) | `tool_calls` | 197 (`search_code`, `read_file`) | 120,01 tok/s | 0 / 0 |
+| Blog en coreano sobre Gated DeltaNet (`seed=101, max_tokens=8192`) | `stop` | 4.126 (content=4.958 caracteres) | 121,04 tok/s | 0 / 0 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~39,1 GiB para el checkpoint completo; ~24,7 GiB residentes con SSD N-gram Offload activado (la tabla N-gram de ~16,7 GiB se transmite desde SSD).
-- Equipos objetivo: Apple Silicon con 36-48 GB de memoria unificada como punto óptimo según el autor; verificado en Apple M5 Max de 64 GB.
-- No cabe en GPUs de consumo con menos de 24 GB de VRAM sin cuantización adicional; la variante 4-bit del mismo autor reduce el almacenamiento a ~33,0 GiB y ~20,9 GiB residentes.
-- Opciones de despliegue: runtime oMLX (con `trust_remote_code: true` y `qwen4_ple_ssd_offload: true` en Mac de 64 GB) y extensión Splash 1.7.6. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, dado que el formato es MLX.
-- Throughput medido: 246,79 tok/s en razonamiento matemático, 120,01 tok/s en tool calling y 121,04 tok/s en generación de blog largo, sobre M5 Max de 64 GB.
-- Sampling recomendado: modo thinking/agente con `temperature=0.75 (0,7-0,8)`, `top_p=0.90`, `top_k=20`, `repetition_penalty=1.05 (1,05-1,08)`, `presence_penalty=0.7 (0,6-0,8)`; modo no-thinking con `temperature=0.70`, `top_p=0.80`, `top_k=20`.
+- VRAM/memoria unificada estimada: ~39,1 GiB de checkpoint completo en disco; ~24,7 GiB residentes con SSD N-gram Offload activado (la tabla N-gram de ~16,7 GiB se transmite desde SSD).
+- GPU recomendadas: Apple Silicon con 36-48 GB de memoria unificada (el autor cita el rango 36-48 GB como "sweet spot" y verifica en M5 Max 64GB). No hay datos para GPUs NVIDIA.
+- Cabe en consumer GPU: no hay información sobre GPUs de consumo NVIDIA; el formato MLX está orientado a Apple Silicon.
+- Opciones de despliegue: oMLX (versión verificada 0.8.6rc1) con Splash 1.7.6 y DFlash2; requiere `trust_remote_code: true` y, en Macs de 64 GB, `qwen4_ple_ssd_offload: true`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 246,79 tok/s en demostración matemática, 120,01 tok/s en tool calling y 121,04 tok/s en generación larga, según las mediciones del autor en M5 Max 64GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Almacenamiento | Residente (SSD offload) | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ5e-mtp (este) | ~35B totales / ~3B activos | 5-bit MoE + 8-bit tronco | ~39,1 GiB | ~24,7 GiB | Apache 2.0 | MLX |
-| Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-4bit | ~35B totales / ~3B activos | 4-bit MoE + 8-bit tronco | ~33,0 GiB | ~20,9 GiB | Apache 2.0 | MLX |
-| Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp | ~35B totales / ~3B activos | 8-bit MoE + 8-bit tronco | ~57,8 GiB | ~36,3 GiB | Apache 2.0 | MLX |
-| ukisai/Swift-Qwen4-35B-A3B (base) | ~35B totales / ~3B activos | BF16 | no disponible | no disponible | no disponible | safetensors |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este repo (`oQ5e-mtp`) | 35B totales / ~3B activos (sin verificar) | no disponible | 120-247 tok/s en M5 Max 64GB (3 casos) | Apache 2.0 | Hugging Face (MLX) |
+| `CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp` | 35B totales / ~3B activos (sin verificar) | no disponible | no disponible | Apache 2.0 | Hugging Face (MLX) |
+| `mlx-community/Swift-Qwen4-35B-A3B-oQ5e-mtp` | 35B totales / ~3B activos (sin verificar) | no disponible | no disponible | Apache 2.0 (según base) | Hugging Face (MLX) |
+| `ukisai/Swift-Qwen4-35B-A3B` | 35B totales / ~3B activos (sin verificar) | no disponible | no disponible | no disponible | Hugging Face (BF16) |
 
-Las tres variantes del mismo autor difieren únicamente en la precisión de los expertos MoE enrutados (4, 5 u 8 bits) y en el espacio en disco y memoria residente resultante. El modelo base `ukisai/Swift-Qwen4-35B-A3B` en BF16 sirve como referencia de precisión sin cuantizar.
+La variante oQ8e del mismo autor ocupa ~57,8 GiB en disco y ~36,3 GiB residentes, frente a ~39,1 GiB y ~24,7 GiB de esta versión oQ5e, a cambio de mayor precisión en los expertos MoE (8-bit frente a 5-bit).
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros (~35B totales, ~3B activos) procede de la nomenclatura del modelo y está marcado como no verificado por el propio repositorio; no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
-- La longitud de contexto no está documentada en la información disponible.
-- Los idiomas soportados no están listados formalmente; los tags mencionan `korean` y `multilingual-fix`, pero no hay una lista verificada.
-- El modelo está empaquetado exclusivamente en formato MLX y depende de oMLX y Splash; no se indica compatibilidad con ecosistemas estándar como vLLM o llama.cpp.
-- Requiere `trust_remote_code: true` en oMLX, lo que implica ejecutar código no verificado del repositorio.
-- El autor recomienda activar `qwen4_ple_ssd_offload` en Mac de 64 GB para evitar agotar la memoria residente; sin esta opción el consumo de ~39,1 GiB puede ser problemático en equipos de 36-48 GB.
-- El sampling anti-bucle recomendado (`temperature=0.75`, `top_p=0.90`, `repetition_penalty=1.05`, `presence_penalty=0.7`) sugiere que el modelo puede entrar en bucles de repetición con configuración por defecto.
-- Los benchmarks publicados son mediciones del autor en un único equipo (M5 Max 64 GB) con un runtime concreto (oMLX 0.8.6rc1 + Splash 1.7.6 + DFlash2); no son comparables con benchmarks estándar ni verificables de forma independiente.
-- El repositorio tiene 109 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los modelos base y los LoRA de origen pueden tener condiciones propias no reflejadas en esta ficha.
+- El recuento de parámetros (35B totales, A3B activos) procede del nombre del modelo y no está verificado; no se debe inferir tamaño de pesos ni VRAM a partir de él.
+- No hay información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento original.
+- Riesgo de alucinación no cuantificado: no se han publicado benchmarks estándar de precisión (MMLU, HumanEval, GSM8K).
+- La longitud de contexto no está documentada; no se debe asumir un valor concreto.
+- El modelo está optimizado para coreano y multilingüismo; el rendimiento en castellano no está verificado.
+- La licencia Apache 2.0 permite uso comercial, pero las licencias de los modelos base y LoRA fusionados (`Baguvics`, `LPFchan`, `ukisai`, `mlx-community`) no están detalladas en la información disponible y conviene verificarlas antes de producción.
+- Requiere `trust_remote_code: true` en oMLX, lo que implica ejecutar código del repositorio.
+- El despliegue está orientado exclusivamente a MLX/Apple Silicon; no hay soporte documentado para CUDA ni para motores como vLLM o llama.cpp.
+- El autor recomienda parámetros de sampling anti-bucle específicos (`repetition_penalty=1.05`, `presence_penalty=0.7` en modo thinking); usarlos fuera de rango puede degradar la calidad.
+- La cuantización 5-bit de los expertos MoE introduce pérdida de fidelidad (coseno ~0,9989-0,9990 en los expertos, según el autor), lo que puede afectar a tareas de precisión numérica.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ5e-mtp
-- Variante 4-bit: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-4bit
-- Variante oQ8e-mtp: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp
-- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Esqueleto MLX: https://huggingface.co/mlx-community/Swift-Qwen4-35B-A3B-oQ5e-mtp
-- LoRA de corrección de tronco: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- Repositorio Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ5e-mtp
+- Variante oQ8e del mismo autor: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp
+- Modelo base de esqueleto: https://huggingface.co/mlx-community/Swift-Qwen4-35B-A3B-oQ5e-mtp
+- Modelo base BF16: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- LoRA de corrección de trunk: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
 - LoRA de corrección de `lm_head`: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Script de construcción híbrida: `./scripts/build_swift_oq4e_hybrid.py` (incluido en el repositorio)
+- Métricas de fidelidad del merge: `./merged-hybrid.json` (incluido en el repositorio)

@@ -2,82 +2,94 @@
 
 ## Resumen
 
-`hoodllm/DeepSeek-V4.1-Flash-1214-Coder-192E-GGUF` es una publicacion no oficial de pesos cuantizados en formato GGUF de un supuesto modelo DeepSeek, subida por el usuario `hoodllm` en diciembre de 2026. El nombre sugiere una variante "Flash" orientada a codigo con arquitectura MoE de 192 expertos, pero ni la model card ni los metadatos del Hub aportan documentacion tecnica que lo confirme.
+DeepSeek-V4.1-Flash-1214-Coder-192E-GGUF es una build podada de forma estática por expertos del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (licencia MIT), publicada por el usuario `hoodllm`. Reduce la capa MoE de 384 a 192 expertos enrutados por capa manteniendo el resto de la arquitectura intacta, y se distribuye como una escalera completa de cuantizaciones GGUF pensada para máquinas con memoria unificada grande (Strix Halo de 128/192 GB, Mac Studio, estaciones de trabajo).
 
-El repositorio declara 280.050.558.064 parametros totales (unos 280.000 millones) y un tamano de 1.058,3 GB, lo que encaja con un modelo MoE grande distribuido en multitud de ficheros GGUF con cuantizacion por imatrix. Los unicos tags disponibles son `gguf`, `endpoints_compatible`, `imatrix` y `conversational`; no constan licencia, idiomas, pipeline ni resultados de evaluacion.
+El problema que resuelve es de huella de memoria: en un equipo de 128-192 GB, el modelo sin podar solo cabe en cuantizaciones de 1-2 bits muy agresivas. En lugar de cuantizar todos los expertos hasta casi anularlos, esta build elimina la mitad de los expertos enrutados y conserva el resto con la mayor fidelidad posible; el tier BF16 mantiene los expertos enrutados en su formato nativo MXFP4 bit-exacto de DeepSeek. El modelo es text-only (variante Coder), no incluye la torre de visión.
 
-Su relevancia es limitada y debe tratarse con cautela: al no existir una model card oficial, ni ficha de licencia, ni verificacion de origen por parte de DeepSeek, no es posible confirmar autenticidad, condiciones de uso ni rendimiento real. Se recomienda tratar este repositorio como material experimental de terceros y no como una release oficial.
+Incluye la plantilla de chat original de DeepSeek con modos de razonamiento y `reasoning_effort`, tool calling DSML y una ventana de contexto de 1.048.576 tokens (YaRN x16 desde 65.536). Es una versión de acceso temprano: no hay benchmarks de calidad publicados todavía.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE de 192 expertos, sin confirmar) |
-| Parametros totales | 280.050.558.064 (segun metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (tag `imatrix`; cuantizaciones concretas no listadas) |
+| Arquitectura | Transformer MoE (`deepseek41`), 40 capas, atención MLA con 1 KV head y 32-head sparse-attention indexer, Engram/PLE en capas 1 y 14 (n-gram size 4) |
+| Parametros totales | ~280,05 B retenidos de 552 B (metadatos Hub: 280.050.558.064) |
+| Parametros activos | 6 expertos enrutados + 1 compartido por token (sobre 192 enrutados) |
+| Longitud de contexto | 1.048.576 tokens (YaRN x16 desde 65.536) |
+| Tipos de cuantizacion | BF16 (expertos MXFP4), Q4_K_M, Q3_K_M, IQ4_XS, IQ3_XS, IQ3_XXS, PLE-BAKED Q4_K_M, imatrix |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
-| Tamano del repositorio | 1.058,3 GB |
-| Fecha de creacion | 2026-12-18 |
-| Ultima actualizacion | 2026-12-24 |
-| Descargas | 672 |
-| Likes | 0 |
+| Licencia | MIT |
+| Formato de pesos | GGUF (requiere llama.cpp >= b11870) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del Hub. El identificador del repositorio incluye los sufijos "V4.1", "Flash", "Coder" y "192E", que convencionalmente apuntarian a una variante Mixture-of-Experts con 192 expertos especializada en codigo, pero no hay documentacion que acredite esa interpretacion ni que detalle numero de capas, dimension de atencion, mecanismo de routing o si emplea atencion lineal, decodificacion especulativa u otra innovacion.
+El modelo es una poda estática y offline de un modelo base MoE ya entrenado por DeepSeek. De las 384 rutas de expertos enrutados por capa se selecciona un subconjunto único de 192 expertos por capa mediante scoring de importancia de pesos sobre los tensores originales. No hay enrutamiento por token ni reentrenamiento del router: las filas de pesos del router correspondientes a expertos descartados se eliminan por slicing sin renormalizar los pesos supervivientes, replicando la forma en que el router fue entrenado. El gating es sigmoide (escala 1,5, normalizado).
 
-Tampoco hay datos sobre el corpus de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO o RL con verificadores, ni si el modelo incorpora un modo de razonamiento explicito con etiquetas think. La unica pista tecnica es el tag `imatrix`, que indica que las cuantizaciones GGUF se han generado usando una matriz de importancia (imatrix) para reducir el error de cuantizacion en capas sensibles, una practica habitual en la comunidad llama.cpp.
+La conversión se realizó con el convertidor oficial `convert_hf_to_gguf.py` (`--outtype bf16 --no-ple`) y la recuantización con `llama-quantize --allow-requantize --leave-output-tensor`. Se descartaron la torre de visión y todos los shards Engram originales; la tabla PLE se redistribuye aparte (`engram/…-Engram-IQ4_NL.gguf` de 161,3 GB y `engram/…-Engram-BF16.gguf` de 393,2 GB) o cocida dentro del tier `PLE-BAKED`. En el tier BF16 los 120 bundles de expertos se mantienen en MXFP4 nativo bit-exacto y los pesos densos en BF16. No se dispone de datos sobre composición del dataset de entrenamiento original ni sobre fases de RLHF/DPO; no disponibles en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational`), presumiblemente con soporte de plantillas de chat, aunque el formato exacto no esta documentado.
-- Generacion de codigo: inferida del sufijo "Coder" del nombre, sin confirmacion empirica.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el repositorio puede servirse mediante los endpoints gestionados de Hugging Face o motores compatibles con la API de OpenAI.
-- Razonamiento multi-paso, tool calling, function calling y uso como agente: no disponibles como capacidades documentadas.
-- Capacidades multilingues: no disponibles.
-- Vision, audio o modos especiales: no disponibles.
+- Generación de texto y código, con foco en tareas de programación (variante Coder).
+- Modo de razonamiento con `reasoning_effort` y cambio entre modos thinking y chat conservando etiquetas think en la plantilla del upstream.
+- Tool calling mediante el formato DSML de DeepSeek y plantilla de chat modalidad conversacional.
+- Capacidades de agente y razonamiento multi-paso derivadas del modelo base, aunque no validadas específicamente en esta build podada.
+- Contexto largo de 1.048.576 tokens con RoPE escalado por YaRN x16.
+- Capacidad multilingüe: no disponible.
+- Sin capacidad de visión (torre descartada, build text-only).
+- Soporte nativo en llama.cpp desde b11870, con metadato `deepseek41.expert_count = 192`.
+- Compatible con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Inferencia local en equipos de gama alta: al estar en GGUF, el modelo puede cargarse con llama.cpp u Ollama en estaciones con suficiente VRAM o RAM, permitiendo experimentar con un MoE de ~280.000 millones de parametros sin depender de una API externa.
-- Evaluacion comparativa de cuantizaciones: el tag `imatrix` sugiere que el repositorio ofrece variantes cuantizadas; puede usarse para medir degradacion de calidad entre Q2, Q4, Q5 y Q8 en tareas de codigo y generacion de texto.
-- Servido mediante endpoints compatibles: el tag `endpoints_compatible` permite desplegarlo detras de un servidor con API estilo OpenAI para integrarlo en prototipos de asistentes conversacionales.
-- Pruebas de generacion de codigo en pipelines internos: si el sufijo "Coder" se confirma, podria emplearse como asistente de autocompletado o generacion de funciones en entornos de desarrollo controlados, siempre que la licencia se aclare antes de uso comercial.
-- Investigacion sobre cuantizacion de MoE grandes: util para estudiar como se comporta un modelo de ~280.000 millones de parametros al ser comprimido a GGUF y que capas concentran la perdida de calidad.
-- Experimentacion con despliegue hibrido CPU/GPU: el formato GGUF permite offload parcial de capas a CPU, lo que facilita probar el modelo en configuraciones con VRAM limitada frente al peso total de 1 TB del repositorio.
+- Ejecución local en Strix Halo de 128 GB: cargar el tier IQ3_XXS (107,6 GB) permite inferir un modelo de ~280 B sin salir de memoria unificada, el escenario para el que se diseñó esta build.
+- Generación de código en IDE con contexto largo: la ventana de 1M tokens permite incluir repositorios completos o ficheros de gran tamaño en el prompt para refactorización y explicación de código.
+- Asistente de programación con tool calling: usar DSML tool calling desde `llama-server` para ejecutar funciones locales (búsqueda, ejecución de tests, gestión de ficheros) en un flujo agente.
+- Evaluación comparativa de cuantizaciones: el repo incluye ladder completa (BF16, Q4_K_M, Q3_K_M, IQ4_XS, IQ3_XS, IQ3_XXS) más imatrix, útil para medir el impacto de la cuantización en una misma máquina.
+- Servidor de inferencia self-hosted en Mac Studio: desplegar con `llama-server -hf … -c 65536` para un endpoint interno de generación de texto sobre hardware Apple Silicon con memoria unificada.
+- Pruebas de ingeniería con memoria mmap: experimentar con streaming de la tabla Engram desde NVMe para reducir la huella residente en RAM.
+- Experimentación en investigación sobre esparsidad MoE: analizar cómo la poda estática 384→192 afecta al enrutamiento y al rendimiento de tareas, comparando con los esfuerzos de ISTA-DASLab, Blaze-Workshop y patrickbdevaney citados en la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las evaluaciones están en curso y que no se han completado números de calidad (suites de codegen, perplejidad, t/s). Los únicos datos verificados en la card son de tipo estructural (inspección de tensores y metadatos GGUF).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio completo ocupa 1.058,3 GB, por lo que la inferencia requiere o bien un sistema con ~1 TB de VRAM (varias GPU de 80 GB o superior), o bien offload parcial a CPU con suficiente RAM del sistema.
-- GPU recomendadas: configuraciones multi-GPU con A100 80 GB, H100 80 GB, H200 o B200; en una unica GPU consumer no es viable cargar el modelo completo.
-- GPU consumer: no cabe en RTX 4090 (24 GB), RTX 3090 (24 GB) ni similares, salvo ejecutando unicamente una fraccion minima de capas en GPU con el resto en RAM, con latencias muy altas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan los pesos sin cuantizar (no disponibles aqui).
-- Latencia y throughput: no disponibles; con offload a CPU se espera un throughput muy bajo (orden de pocos tokens por segundo o inferior), aunque no hay mediciones publicadas.
+- VRAM o memoria unificada estimada por tier (solo pesos, la KV cache va aparte): IQ3_XXS 107,6 GB; IQ3_XS 114,4 GB; Q3_K_M 133,4 GB; IQ4_XS 149,1 GB; BF16 161,1 GB; Q4_K_M 169,6 GB; PLE-BAKED Q4_K_M 280,2 GB; tabla Engram IQ4_NL 161,3 GB y BF16 393,2 GB.
+- Máquina objetivo: 128 GB unified (tiers IQ3_XXS e IQ3_XS, con Q3_K_M muy ajustado) o 192 GB+ unified (Q3_K_M, IQ4_XS, Q4_K_M, BF16, PLE-BAKED).
+- La tabla Engram puede hacer mmap desde NVMe; no necesita estar completamente residente en RAM.
+- Hardware de referencia citado: AMD Ryzen AI Max+ 395 (128 GB unified) usado por el autor para la poda y cuantización; Strix Halo, Mac Studio y estaciones de trabajo.
+- GPU discretas tipo A100/H100/RTX 4090: no disponible; el modelo no está pensado para GPUs consumer por tamaño.
+- Opciones de despliegue: `llama-server` / llama.cpp >= b11870 (única opción documentada); no se indican vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponibles (la card solicita a usuarios t/s para añadirlos).
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada datos de modelos comparables ni resultados que permitan contrastar parametros, contexto, rendimiento o licencia frente a alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Rutas por capa | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Coder-192E (esta build) | ~280 B retenidos de 552 B | 1.048.576 tokens | MIT | 192 enrutados | Poda estática, GGUF ladder, text-only |
+| DeepSeek-V4.1-Flash-1214 (base, sin podar) | 552 B | 1.048.576 tokens | MIT | 384 enrutados | Solo cabe en 128-192 GB con cuantizaciones 1-2 bits muy agresivas |
+| Builds podadas de ISTA-DASLab (mencionadas) | no disponible | no disponible | no disponible | no disponible | Repositorio citado por el autor; receta distinta |
+| Builds Blaze-Workshop (mencionadas) | no disponible | no disponible | no disponible | no disponible | Citado por el autor; receta distinta |
+| Builds de patrickbdevaney para Thor (mencionadas) | no disponible | no disponible | no disponible | no disponible | Citado por el autor; otra receta |
+
+No se dispone de datos de rendimiento para ubicar esta build frente a sus alternativas, ya que no hay benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Repositorio no oficial: el autor es `hoodllm`, no DeepSeek, y no hay verificacion de que los pesos correspondan realmente a un modelo DeepSeek ni a la version indicada en el nombre.
-- Ausencia total de model card: no hay descripcion de arquitectura, datos de entrenamiento, contexto maximo, idiomas ni instrucciones de uso.
-- Licencia no disponible: sin licencia explicita no se puede asumir uso comercial; en muchos casos la ausencia de licencia implica reserva de todos los derechos por defecto.
-- Riesgo de alucinacion: al no existir evaluaciones publicadas, no es posible estimar la tasa de errores factuales ni la calidad del codigo generado.
-- Tamano extremo: 1.058,3 GB de pesos hacen inviable el despliegue en infraestructura habitual; el coste de almacenamiento y de computo es muy elevado.
-- Idiomas no declarados: no se puede garantizar un buen comportamiento en castellano ni en otros idiomas distintos del que se uso en el supuesto entrenamiento.
-- Posible confusion de nombres: el identificador mezcla "V4.1", "Flash", "Coder" y "192E" sin que ninguna fuente oficial lo respalde; conviene contrastar con el repositorio oficial de DeepSeek antes de considerarlo en produccion.
-- Sin garantias de reproducibilidad: no se documenta el proceso de cuantizacion, la version de llama.cpp empleada ni la calibracion de la imatrix.
+- Sin evaluación de calidad publicada: la model card advierte que las evals están en curso y que cualquier número aún no existe. Usar en producción sin validación propia es arriesgado.
+- La poda estática de expertos reduce la capacidad efectiva del modelo respecto al base y puede degradar tareas específicas; no hay medición del impacto disponible.
+- El modelo es text-only (sin visión) y se han descartado los shards Engram originales, por lo que el manejo de la tabla PLE exige ficheros adicionales o el tier PLE-BAKED.
+- Ficheros muy grandes (107,6 GB a 393,2 GB): la descarga y la verificación son costosas y requieren almacenamiento de más de 1,6 TB para el ladder completo.
+- Requiere llama.cpp >= b11870; versiones anteriores pueden no reconocer `deepseek41.expert_count = 192`.
+- Sesgos conocidos: no disponibles (no hay documentación específica de esta build podada ni del modelo base).
+- Riesgo de alucinación: no cuantificado; como cualquier LLM de código, puede generar APIs inexistentes.
+- Idiomas soportados: no disponibles.
+- Licencia MIT (igual que el upstream), permite uso comercial, pero el autor la presenta como versión de acceso temprano.
+- La KV cache no está incluida en los tamaños listados y debe presupuestarse aparte.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hoodllm/DeepSeek-V4.1-Flash-1214-Coder-192E-GGUF
-- No se han encontrado en la informacion proporcionada otros enlaces (papers, blogs, repositorios oficiales ni demos).
+- Modelo en Hugging Face: https://huggingface.co/hoodllm/DeepSeek-V4.1-Flash-1214-Coder-192E-GGUF
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Repositorio llama.cpp (referenciado): no disponible más allá de la mención en la card; no se incluye URL en la información proporcionada.

@@ -1,117 +1,127 @@
 # Xylolabs/Ling-3.2-air-MLX-8bit
 
 ## Resumen
+Ling-3.2-air-MLX-8bit es una cuantizacion en 8 bits del modelo base inclusionAI/Ling-3.2-air, publicada por Xylolabs el 13 de diciembre de 2026 y actualizada el 26 de diciembre de 2026. Se distribuye en formato MLX (safetensors) para su uso con la libreria `mlx-lm`, lo que la hace directamente ejecutable en hardware Apple Silicon y en el backend CUDA de MLX. El modelo base es un MoE hibrido de 124B parametros totales y 5,5B activos con arquitectura denominada `bailing_hybrid`, probablemente una combinacion de atencion lineal y MLA con mezcla de expertos.
 
-Ling-3.2-air-MLX-8bit es una cuantizacion a 8 bits en formato MLX del modelo inclusionAI/Ling-3.2-air, realizada por Xylolabs para su uso con la libreria `mlx-lm` en hardware Apple Silicon (y tambien en backend CUDA sobre GPU NVIDIA). Se trata de una conversion de pesos de tipo texto, sin cambios en la arquitectura del modelo base, que pesa 134,287 GB en disco (8,42 bits por parametro) y se distribuye bajo licencia MIT.
+El modelo base Ling-3.2-air, de inclusionAI, esta orientado a automatizacion de flujos de trabajo, razonamiento sobre documentos profesionales y tareas de terminal. Segun la model card, mejora sustancialmente a su predecesor en AutomationBench-AA (de 15,7% a 61%), GDP.pdf (de 8,4% a 16%), AA-Briefcase v1.1 (Elo de 987 a 1340) y Terminal-Bench 4.0 (de 0% a 27%), con una puntuacion de 23 en el Artificial Analysis Intelligence Index v5.0.1.
 
-El modelo base, Ling-3.2-air, es un MoE hibrido de 124.000 millones de parametros totales con 5.500 millones activos, desarrollado por inclusionAI (Alipay/Ant Group), con 35 capas KDA (kernelized/linear attention) y 7 capas Gated MLA en proporcion 5:1, 512 expertos enrutados y 1 compartido, y ventana de contexto no publicada en la informacion disponible. Su relevancia radica en el salto de rendimiento en automatizacion de flujos de trabajo y razonamiento sobre documentos profesionales frente al modelo anterior.
-
-Esta ficha se centra en la variante MLX 8-bit de Xylolabs, orientada a usuarios que necesitan ejecutar el modelo base con una fidelidad numerica cercana a BF16 (KL media de 0,013633 frente a BF16 en WikiText-2, chat y texto reservado) y con decodificacion especulativa opcional via cabecera MTP incluida. El repositorio tiene 267 descargas y 0 likes en el momento de la consulta.
+Esta variante 8-bit ocupa 134,287 GB en disco y mantiene una fidelidad muy alta respecto al modelo en BF16: KL media de 0,013633 y una tasa de acierto top-1 del 96,11% en WikiText-2, 96,73% en chat y 95,75% en texto retenido. Es relevante porque permite ejecutar un modelo de 124B parametros en un Mac con memoria unificada suficiente, sin renunciar practicamente a precision respecto al original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid-linear MoE (35 capas KDA + 7 capas Gated MLA, proporcion 5:1; 2 capas densas) |
-| Parametros totales | 124B (modelo base); la variante MLX 8-bit ocupa 134,287 GB en disco |
-| Parametros activos | 5,5B (8 expertos enrutados de 512, mas 1 experto compartido) |
+| Arquitectura | Hybrid-linear MoE (`bailing_hybrid`), 35 capas KDA + 7 capas Gated MLA (proporcion 5:1), 2 capas densas |
+| Parametros totales | 124B (modelo base); tamano de repo de esta cuantizacion: 134,3 GB |
+| Parametros activos | 5,5B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (8,42 bpw); Xylolabs ofrece tambien 3-bit, 4-bit y 6-bit en repositorios separados |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | 8 bits (esta variante); existen variantes 3, 4 y 6 bits de Xylolabs |
+| Idiomas soportados | no disponible en la model card |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), mas `model-mtp.safetensors` de 3,29 GB para decodificacion especulativa |
-| Head size | no disponible |
-| Cabezas de atencion | 32 |
-| Hidden size | 2560 |
-| Tamanos intermedios | 768 (experto), 6144 (capa densa) |
-| Vocabulario | 157.184 tokens |
-| Libreria | mlx (requiere `mlx-lm` >= 0.32.2) |
-| Modelo base | inclusionAI/Ling-3.2-air (commit `d2c0f18ceafe`) |
+| Formato de pesos | safetensors (formato MLX, libreria `mlx-lm`) |
+
+Detalles adicionales de arquitectura del modelo base: 512 expertos enrutados, 1 experto compartido, 8 expertos activados, 32 cabezas de atencion, tamano oculto 2560, tamano intermedio de experto 768, tamano intermedio denso 6144 y vocabulario de 157184 tokens.
 
 ## Arquitectura y entrenamiento
+El modelo base utiliza una arquitectura MoE hibrida con 44 capas transformadoras en total: 35 capas de KDA (kernelized linear attention/deltanet, segun la denominacion de la model card) y 7 capas de Gated MLA, manteniendo una proporcion 5:1 entre atencion lineal y atencion multi-head latente. Ademas, incorpora 2 capas densas. La mezcla de expertos utiliza 512 expertos enrutados con 8 activados por token y 1 experto compartido, lo que da un ratio de activacion relativamente bajo (5,5B activos sobre 124B totales).
 
-El modelo base Ling-3.2-air emplea una arquitectura MoE hibrida: 35 capas con KDA (kernelized linear attention, atencion lineal) y 7 capas Gated MLA (multi-head latent attention con compuerta), intercaladas en proporcion 5:1, ademas de 2 capas densas. Cada capa MoE dispone de 512 expertos enrutados y 1 experto compartido, de los que se activan 8 por token, con un tamano de experto de 768 y hidden size de 2560. El vocabulario es de 157.184 tokens.
-
-Los detalles concretos del entrenamiento (numero de tokens, composicion del dataset, fases de SFT/RLHF/DPO) no se especifican en la informacion proporcionada. La model card del modelo base menciona que comparte arquitectura multimodal nativa con Ling-3.0-flash-VL, si bien esta conversion MLX es solo de texto. Una innovacion tecnica relevante de la adaptacion de Xylolabs es la inclusion de la cabecera MTP (Multi-Token Prediction) de la capa 42 en `model-mtp.safetensors` (3,29 GB), que habilita decodificacion especulativa (Lightning MTP) en oMLX. Ademas, el codigo personalizado `bailing_moe_v3_clamped.py` aplica clamps SwiGLU en las capas 34 a 41, por lo que es necesario cargar con `--trust-remote-code`.
+La model card indica que Ling-3.2-air comparte la misma arquitectura multimodal nativa que Ling-3.0-flash-VL, pero esta cuantizacion es text-only. La model card menciona tambien un sidecar MTP (Multi-Token Prediction) para decodificacion especulativa en oMLX (`model-mtp.safetensors`, 3,29 GB), y SGLang ofrece decodificacion especulativa NEXTN junto con optimizaciones de decodificacion para Hopper. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. El codigo del modelo incluido aplica los SwiGLU clamps definidos en `config.json`.
 
 ## Capacidades
-
-- Generacion de texto conversacional en modo text-generation (pipeline declarado).
-- Razonamiento sobre documentos profesionales y datos cuantitativos (el modelo base reporta 61% en AutomationBench-AA y 87,7% de tasa de paso de criterios en Harvey LAB-AA v1.1).
-- Automatizacion de flujos de trabajo y tareas agente en terminal (27% de tasa de paso en Terminal-Bench 4.0 para el modelo base).
-- Razonamiento multi-paso y seguimiento de instrucciones complejas (23 puntos en Artificial Analysis Intelligence Index v5.0.1).
-- Decodificacion especulativa mediante cabecera MTP incluida en el repositorio (a traves de oMLX).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada para esta variante.
-- Capacidades multilingues: no disponible (campo de idiomas vacio en la model card).
-- Vision: el modelo base es nativo multimodal, pero esta conversion MLX 8bit es explicitamente "text-only" (solo texto).
-- Modo thinking: no disponible.
+- Generacion de texto en modo conversacional (`conversational`).
+- Razonamiento sobre documentos profesionales, segun las evaluaciones Harvey LAB-AA y GDP.pdf.
+- Automatizacion de flujos de trabajo: AutomationBench-AA del modelo base alcanza el 61%.
+- Tareas de terminal y ejecucion asistida: Terminal-Bench 4.0 con 27% de tasa de exito.
+- Analisis cuantitativo de datos: destacado por la model card en evaluaciones especializadas.
+- Razonamiento legal: tasa de exito de criterios del 87,7% en Harvey LAB-AA v1.1.
+- Decodificacion especulativa mediante sidecar MTP (NEXTN en SGLang, oMLX para MLX).
+- Edicion de codigo y flujos de agente asistido, segun el uso recomendado en la guia rapida (prompt para agente de codigo que ejecute el modelo en mlx-lm).
+- Soporte multimodal nativo en el modelo base (Ling-3.2-air), no incluido en esta cuantizacion text-only.
 
 ## Casos de uso
-
-- Analisis de documentos legales y financieros: el modelo base destaca en razonamiento sobre documentos profesionales (Harvey LAB-AA v1.1), por lo que puede usarse para extraer y contrastar clausulas, validar criterios y resumir expedientes extensos. La variante 8-bit mantiene una fidelidad de 96,11% de top-1 en WikiText-2 frente a BF16, adecuada para entornos de analisis con requisitos de precision.
-- Automatizacion de procesos administrativos: con un rendimiento de 61% en AutomationBench-AA del modelo base, puede orquestar tareas estructuradas de back-office (formularios, extraccion de campos, validaciones) dentro de un pipeline MLX.
-- Asistentes conversacionales en local sobre Apple Silicon: el formato MLX y el peso de 134 GB permiten desplegar un MoE de 124B/5,5B activos en estaciones Mac Studio de gran memoria unificada, manteniendo conversaciones en local sin salida a la nube.
-- Agentes de terminal y automatizacion de infraestructura: el modelo base obtiene 27% en Terminal-Bench 4.0 y la cabecera MTP acelera la generacion, lo que lo hace apto para agentes que ejecutan comandos y corrigen errores en bucle.
-- Evaluacion y comparacion de cuantizaciones: los valores KL y top-1 publicados frente a BF16 (0,013633 de KL media y 96,11% de top-1) permiten usar esta variante como referencia de calidad en experimentos de cuantizacion.
-- Generacion asistida con decodificacion especulativa en produccion: el archivo `model-mtp.safetensors` puede integrarse en oMLX para acelerar la latencia de generacion manteniendo la precision del 8-bit.
-- Prototipado rapido con `mlx-lm`: la carga directa con `mlx_lm.generate --model Xylolabs/Ling-3.2-air-MLX-8bit` facilita evaluaciones internas sin infraestructura dedicada.
+- Automatizacion de flujos de trabajo documentales: el modelo base logra un 61% en AutomationBench-AA frente al 15,7% del predecesor, lo que lo hace adecuado para pipelines que procesan y ejecutan tareas encadenadas sobre documentos profesionales en un entorno local.
+- Analisis legal asistido: la tasa de exito de criterios del 87,7% en Harvey LAB-AA v1.1 permite usarlo como apoyo en revision de contratos o extraccion de clausulas, siempre con revision humana por el riesgo de alucinacion.
+- Automatizacion de terminal y agentes de codigo: con 27% en Terminal-Bench 4.0 y soporte de decodificacion especulativa, es viable para agentes que ejecutan comandos y editan ficheros en pipelines de desarrollo.
+- Analisis cuantitativo y financiero: la model card destaca su rendimiento en analisis cuantitativo de datos; puede emplearse para extraer metricas de informes y generar resumenes estructurados.
+- Despliegue local en Mac con memoria unificada alta: al estar en formato MLX 8-bit con 134,3 GB de pesos, se ejecuta mediante `mlx-lm` en estaciones de trabajo Apple Silicon con suficiente RAM unificada (por ejemplo, Mac Studio Ultra de 192 GB o mas), preservando el 96% de fidelidad top-1 respecto a BF16.
+- Evaluacion e investigacion en entornos sin GPU NVIDIA: el formato MLX con backend CUDA de MLX permite reproducir experimentos en Apple Silicon y en GPUs CUDA sin depender de SGLang ni vLLM.
+- Integracion con oMLX y decodificacion especulativa: el sidecar MTP (`model-mtp.safetensors`, 3,29 GB) permite acelerar la decodificacion auto-regresiva con prediccion multi-token.
 
 ## Benchmarks y rendimiento
 
-La ficha del repositorio publica metricas de fidelidad de cuantizacion frente a BF16, medidas en NVIDIA H200 con MLX CUDA (`mlx 0.32.5`, `mlx-lm 0.32.3.dev27+g7b35ab571`) sobre WikiText-2, chat y texto reservado:
+La model card de Xylolabs proporciona una medicion de fidelidad frente a BF16 en NVIDIA H200 (backend CUDA de MLX 0.32.5, mlx-lm 0.32.3.dev27) sobre WikiText-2, chat y texto retenido:
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Answer check |
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Retenido KL | Top-1 | KL media | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **Xylolabs MLX 8-bit** | 134,287 GB | 0,014297 | 96,11% | 0,010946 | 96,73% | 0,015656 | 95,75% | 0,013633 | 40/40 |
-| Xylolabs MLX 6-bit | 104,717 GB | 0,018666 | 95,15% | 0,012296 | 96,45% | 0,017765 | 95,75% | 0,016242 | 40/40 |
-| Xylolabs MLX 4-bit | 74,518 GB | 0,060078 | 91,42% | 0,028995 | 94,41% | 0,034585 | 93,30% | 0,041219 | 40/40 |
-| Xylolabs MLX 3-bit | 59,418 GB | 0,158470 | 85,41% | 0,069223 | 91,07% | 0,081186 | 88,94% | 0,102960 | 40/40 |
+| MLX 8-bit | 134,287 GB | 0,014297 | 96,11% | 0,010946 | 96,73% | 0,015656 | 95,75% | 0,013633 | 40/40 |
+| MLX 6-bit | 104,717 GB | 0,018666 | 95,15% | 0,012296 | 96,45% | 0,017765 | 95,75% | 0,016242 | 40/40 |
+| MLX 4-bit | 74,518 GB | 0,060078 | 91,42% | 0,028995 | 94,41% | 0,034585 | 93,30% | 0,041219 | 40/40 |
+| MLX 3-bit | 59,418 GB | 0,158470 | 85,41% | 0,069223 | 91,07% | 0,081186 | 88,94% | 0,102960 | 40/40 |
 
-El modelo base (Ling-3.2-air) reporta los siguientes resultados en la model card: 61% en AutomationBench-AA (frente a 15,7% del modelo anterior), 16% de tasa all-pass en GDP.pdf (frente a 8,4%), Elo de 1340 en AA-Briefcase v1.1 (frente a 987), 27% de tasa de paso en Terminal-Bench 4.0 (frente a 0%) y 23 en Artificial Analysis Intelligence Index v5.0.1. En Harvey LAB-AA v1.1: 87,7% de tasa de paso de criterios y 8,3% de all-pass antes de la comprobacion de alucinacion de material, reducida a 0,8% despues.
+Resultados del modelo base Ling-3.2-air reportados en la model card:
 
-No se publican MMLU, HumanEval ni GSM8K en la informacion disponible.
+| Benchmark | Puntuacion |
+|---|---|
+| Artificial Analysis Intelligence Index v5.0.1 | 23 |
+| AutomationBench-AA | 61% (predecesor: 15,7%) |
+| GDP.pdf all-pass | 16% (predecesor: 8,4%) |
+| AA-Briefcase v1.1 | Elo 1340 (predecesor: 987) |
+| Terminal-Bench 4.0 | 27% (predecesor: 0%) |
+| Harvey LAB-AA v1.1 (criterion pass rate) | 87,7% |
+| Harvey LAB-AA v1.1 all-pass (antes de check) | 8,3% |
+| Harvey LAB-AA v1.1 all-pass (tras check de alucinacion) | 0,8% |
+
+No se han publicado resultados de benchmarks clasicos del modelo base (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria: el peso de 134,287 GB exige al menos ~134 GB de memoria unificada o VRAM en 8-bit. No cabe en ninguna GPU de consumo (RTX 4090 con 24 GB), ni en A100 80 GB, ni en H100 80 GB en una sola tarjeta; se requiere configuracion multi-GPU o una Mac con memoria unificada >= 160 GB (por ejemplo Mac Studio 192 GB o Mac Pro).
-- Si priorizas hardware mas ligero, las cuantizaciones 4-bit (74,518 GB) y 3-bit (59,418 GB) de Xylolabs reducen los requisitos, pero con perdida de fidelidad (Mean KL 0,041219 y 0,102960 respectivamente).
-- Backend MLX: ejecucion nativa en Apple Silicon (memoria unificada) y via backend CUDA de MLX en NVIDIA (la medicion del autor usa H200).
-- Modelo base alternativo: para servidores x86 con GPU NVIDIA, la model card del base recomienda SGLang (`docker pull lmsysorg/sglang:dev-Ling-3.0-flash-VL`), con soporte MTP y optimizaciones de decode en Hopper.
-- La ficha no publica estimaciones de latencia ni throughput.
+- VRAM/memoria estimada para inferencia: aproximadamente 134,3 GB solo de pesos en 8 bits; con overhead de KV cache y buffers se recomienda un minimo de 160 GB de memoria unificada o VRAM.
+- GPUs NVIDIA compatibles: la medicion de fidelidad se realizo en NVIDIA H200; se espera soporte en GPUs con 192 GB o mas de VRAM (H200, B200). No es viable en A100 80GB ni H100 80GB a 8 bits.
+- Hardware Apple Silicon: `mlx-lm` esta disenado para chips Apple; el despliegue requiere Mac con memoria unificada suficiente (Mac Studio M Ultra de 192 GB o superior).
+- GPU consumer: no cabe en ninguna GPU consumer (RTX 4090 24 GB, RTX 5090 32 GB) a 8 bits. Para hardware consumer, usar la variante de 3 bits (59,4 GB), que tampoco cabe en una RTX 4090 y solo es viable en configuraciones multi-GPU o Mac con 64 GB o mas.
+- Opciones de despliegue: `mlx-lm` (0.32.2 o superior), `oMLX` (con sidecar MTP), y en el modelo base SGLang (imagen `lmsysorg/sglang:dev-Ling`, con decodificacion especulativa NEXTN y optimizaciones Hopper). No se ha confirmado soporte en esta cuantizacion de vLLM, llama.cpp, Ollama o TGI: el formato es MLX y no GGUF.
+- Latencia y throughput: no disponibles en la model card. La decodificacion especulativa via MTP permite acelerar la generacion, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Formato | Licencia | Tasa de cuantizacion | Tamano en disco |
 |---|---|---|---|---|---|---|
-| Ling-3.2-air-MLX-8bit | 124B (peso 134,287 GB) | 5,5B | no disponible | MIT | MLX safetensors 8-bit | HF (Xylolabs) |
-| Ling-3.2-air (base) | 124B | 5,5B | no disponible | MIT | safetensors | HF (inclusionAI), ModelScope |
-| Ling-3.2-air-MLX-4bit | 124B (peso 74,518 GB) | 5,5B | no disponible | MIT | MLX safetensors 4-bit | HF (Xylolabs) |
-| Ling-3.2-air-MLX-3bit | 124B (peso 59,418 GB) | 5,5B | no disponible | MIT | MLX safetensors 3-bit | HF (Xylolabs) |
+| Ling-3.2-air-MLX-8bit (este) | 124B / 5,5B | no disponible | MLX safetensors 8-bit | MIT | 8 bits | 134,3 GB |
+| Ling-3.2-air-MLX-6bit | 124B / 5,5B | no disponible | MLX safetensors 6-bit | MIT | 6 bits | 104,7 GB |
+| Ling-3.2-air-MLX-4bit | 124B / 5,5B | no disponible | MLX safetensors 4-bit | MIT | 4 bits | 74,5 GB |
+| Ling-3.2-air-MLX-3bit | 124B / 5,5B | no disponible | MLX safetensors 3-bit | MIT | 3 bits | 59,4 GB |
+| inclusionAI/Ling-3.2-air (BF16) | 124B / 5,5B | no disponible | safetensors BF16 | no disponible en la info | BF16 | no disponible |
+| Ling-3.0-flash-VL (multimodal base) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han identificado en la informacion disponible modelos comparables de la misma categoria y tamano con datos de rendimiento citados.
+No se dispone de datos de modelos comparables de otros autores (por ejemplo, Qwen3.5 o DeepSeek-V4 en version MoE hibrida MLX) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El modelo base presenta un riesgo de alucinacion de material relevante en el dominio legal: la tasa all-pass de Harvey LAB-AA v1.1 cae del 8,3% al 0,8% tras la comprobacion de alucinacion de material.
-- Esta conversion es solo de texto: no conserva las capacidades multimodales (vision) del modelo base.
-- La carga requiere `--trust-remote-code` y `mlx-lm` >= 0.32.2 para aplicar correctamente el codigo `bailing_moe_v3_clamped.py`; omitirlo puede degradar los resultados.
-- La longitud de contexto del modelo no esta publicada en la informacion disponible, por lo que no se puede garantizar su comportamiento en contextos largos sin verificacion.
-- Los idiomas soportados no se especifican en la model card; la cobertura linguistica es, por tanto, un dato sin confirmar.
-- Licencia MIT: permisiva para uso comercial, sin restricciones conocidas mas alla de mantener el aviso de licencia y el NOTICE del repositorio.
-- El peso de 134,287 GB impide su despliegue en una unica GPU de 80 GB; es imprescindible planificar memoria unificada o sharding multi-GPU.
-- Los datos de fidelidad de cuantizacion se midieron con `mlx` 0.32.5 y `mlx-lm` 0.32.3.dev; pequenas diferencias de version pueden alterar la calidad.
-- El repositorio tiene muy poca traccion (267 descargas, 0 likes) y no hay garantias de mantenimiento continuo por parte del autor de la conversion.
+- Riesgo de alucinacion relevante en tareas legales: en Harvey LAB-AA v1.1 el all-pass cae de 8,3% a 0,8% tras aplicar el check de alucinacion de material. No debe usarse sin supervision humana en contextos legales o de alta critica.
+- Tasa de acierto limitada en tareas agenticas: 27% en Terminal-Bench 4.0 implica que la mayoria de tareas de terminal fallan; no es adecuado para automatizacion sin intervencion en ese dominio.
+- Idiomas soportados no documentados en la model card; no se garantiza calidad en castellano ni en otros idiomas distintos del ingles.
+- Longitud de contexto no documentada; apps con ventanas muy largas exigen validacion previa.
+- Cuantizacion 8 bits pierde trazabilidad total: KL media de 0,0136 y top-1 de ~96% frente a BF16; el 4% restante de tokens divergen de la salida del modelo original.
+- Tamano de 134,3 GB impide su despliegue en GPUs consumer o servidores con menos de 192 GB de memoria; requiere hardware especializado.
+- La model card advierte que el recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Al ser una cuantizacion derivada, no esta claro si el autor aplico evaluaciones de seguridad o filtrado adicionales; la licencia MIT hereda las condiciones del original (MIT), pero se recomienda revisar NOTICE.
+- La model card menciona un `d2c0f18ceafe` como commit de referencia del modelo base; verificacion manual de esa correspondencia recomendada.
+- El modelo base es multimodal pero esta cuantizacion es text-only; funciones de vision ausentes.
+- No se ha confirmado soporte en vLLM, TGI, Ollama o llama.cpp; despliegues fuera de MLX requeriran conversion manual.
 
 ## Enlaces
-
-- Hugging Face (variante MLX 8-bit): https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-8bit
-- Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-8bit
+- Repositorio de cuantizacion (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/ling-3.2-air-mlx-8bit/
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- oMLX: https://github.com/jundot/omlx
+- Modelo base inclusionAI/Ling-3.2-air: https://huggingface.co/inclusionAI/Ling-3.2-air
+- Organizacion inclusionAI: https://huggingface.co/inclusionAI
 - ModelScope del modelo base: https://www.modelscope.cn/models/inclusionAI/Ling-3.2-air
-- Organizacion inclusionAI en Hugging Face: https://huggingface.co/inclusionAI
-- Modelo relacionado multimodal: https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
-- Variante MLX 3-bit: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-3bit
-- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-4bit
-- Variante MLX 6-bit: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-6bit
-- Repositorio del autor (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- oMLX (decodificacion especulativa Lightning MTP): https://github.com/jundot/omlx
-- Imagen SGLang recomendada para el modelo base: `lmsysorg/sglang:dev-Ling-3.0-flash-VL`
+- Ling-3.0-flash-VL: https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
+- Variante 6-bit: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-6bit
+- Variante 4-bit: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-4bit
+- Variante 3-bit: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-3bit
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-8bit/blob/main/BENCHMARKS.md
+- Licencia MIT: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-8bit/blob/main/LICENSE
+- NOTICE: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-8bit/blob/main/NOTICE
+- Grafica KL media: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-8bit/resolve/main/accuracy-mean-kl-dark.png
+- Grafica top-1: https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-8bit/resolve/main/accuracy-top1-dark.png

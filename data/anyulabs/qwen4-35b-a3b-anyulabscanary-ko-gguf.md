@@ -2,105 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF es un ajuste fino en coreano del modelo base Qwen/Qwen4-35B-A3B, publicado por AnyuLabs en formato GGUF para su uso con llama.cpp. El modelo emplea una arquitectura Mixture-of-Experts (MoE) con 35.896.231.808 parametros totales segun los metadatos del Hub, y ha sido entrenado mediante un pipeline de aprendizaje por refuerzo en linea (AnyuSDK) para mejorar el rendimiento en coreano. El repositorio se encuentra archivado: la ultima instantanea es `canary-20261222` y no recibira nuevas actualizaciones.
+Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF es un ajuste fino en coreano del modelo base Qwen/Qwen4-35B-A3B, distribuido en formato GGUF por AnyuLabs. Se trata de una variante orientada a conversacion, generacion de codigo, uso de herramientas y entrada de imagen y texto, cuantizada con el esquema propio AnyuLabs-KLC, que combina una calibracion basada en divergencia de Kullback-Leibler con pesos cuantizados de baja precision en las rutas de inferencia criticas.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso practico de post-entrenamiento en un idioma distinto del ingles sobre un modelo MoE de gran tamano. Por otro, detalla una configuracion de cuantizacion poco habitual, denominada AnyuLabs-KLC (Kullback-Leibler Calibration), que separa los pesos del nucleo (IQ3_S o IQ2_XS) de una capa de embeddings por capas (PLE, `IQ4_NL`, 10,73 GiB) que debe descargarse aparte y, en GPU externa, offloadearse a RAM del sistema.
+El modelo cuenta con 35.896.231.808 parametros segun los metadatos del Hub y una arquitectura MoE (mixture of experts) heredada del modelo base. El repositorio pesa 110,4 GB e incluye dos configuraciones de pesos core (IQ3_S e IQ2_XS) y una capa PLE (embeddings por nivel) obligatoria de 10,73 GiB, mas un proyector multimodal opcional.
 
-El modelo esta etiquetado como `image-text-to-text`, lo que indica soporte multimodal con un proyector `mmproj` opcional en BF16 (861 MiB). La licencia es Apache 2.0, aunque la model card incluye una advertencia explicita de que se trata de un checkpoint experimental "AS IS" no apto para produccion ni para dominios criticos.
+Este repositorio es un snapshot de archivo final (`canary-20261222`) de un canal de validacion experimental (canary) en coreano. Segun la model card, el desarrollo continuo de este canal se ha cerrado y se recomienda, para uso estable, emplear la linea Mainline (Edition1.0) o la nueva linea Preview-KO1.0. Su relevancia radica en que documenta el proceso de postentrenamiento en coreano con refuerzo en linea (AnyuSDK) y sirve como referencia de reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B), con capa PLE (per-layer token embedding) separada |
-| Parametros totales | 35.896.231.808 (segun metadatos del Hub) |
+| Arquitectura | MoE (mixture of experts) heredada de Qwen4-35B-A3B |
+| Parametros totales | 35.896.231.808 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona una prueba con 164K, sin especificar el limite oficial) |
-| Tipos de cuantizacion | IQ3_S (KLC-Ultra), IQ2_XS (KLC-Ultra), IQ4_NL (PLE), BF16 (mmproj) |
-| Idiomas soportados | coreano (`ko`) |
+| Longitud de contexto | no disponible (la model card menciona `-c 32768` como referencia de ejecucion) |
+| Tipos de cuantizacion | IQ3_S, IQ2_XS (core); IQ4_NL (PLE obligatoria); BF16 (proyector multimodal); BF16 en la linea Mainline |
+| Idiomas soportados | coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); existe variante MLX 3-bit en otro repositorio |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen4-35B-A3B`, un transformer de tipo Mixture-of-Experts. Un detalle arquitectonico relevante es la capa PLE (per-layer token embedding), que anade 10,73 GiB de pesos obligatorios al nucleo de 35B y que en llama.cpp se gestiona con el parametro `--ple` y la opcion `-ot per_layer_token_embd.weight=CPU` para offloadearla a memoria del sistema. El soporte multimodal se implementa mediante un proyector `mmproj` en BF16 de 861 MiB que solo se carga cuando se procesan imagenes.
+El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos con 35.896.231.808 parametros totales, y le aplica un postentrenamiento en coreano mediante aprendizaje por refuerzo en linea ejecutado con el pipeline interno AnyuSDK de AnyuLabs. El repositorio contiene dos configuraciones de cuantizacion (IQ3_S e IQ2_XS) calibradas mediante AnyuLabs-KLC, un esquema que conserva la precision de las rutas de inferencia criticas para reducir el uso de memoria sin degradar en exceso la salida.
 
-El post-entrenamiento se realizo con un pipeline de aprendizaje por refuerzo en linea propio, AnyuSDK, orientado a mejorar la coherencia en coreano, reducir la mezcla de idiomas, evitar caracteres cirilicos corruptos y suprimir truncamientos y repeticiones. La model card indica que la instantanea final no corresponde a un entrenamiento continuo unico, sino a un ciclo de exploracion Canary con multiples iteraciones, y por ello no se publica un numero de pasos reconstruible. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO convencionales.
+La arquitectura de Qwen4-35B-A3B requiere, ademas de los pesos core, una capa PLE (embeddings por nivel) de 10,73 GiB suministrada como archivo GGUF separado y obligatorio. La model card indica que el snapshot final se selecciono entre varios candidatos de ciclos repetidos de experimentacion, no de un entrenamiento continuo de pasos unicos, por lo que no se reconstruyen numeros de pasos ni se detalla la composicion del dataset de entrenamiento. No se proporcionan datos sobre RLHF, DPO o tokens totales de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano, con soporte de conversaciones multiturno (la model card reporta 16/16 en una prueba interna de 16 turnos con recuperacion de estado 3/3).
-- Razonamiento y generacion de codigo, matematicas y JSON, segun las etiquetas del repositorio (`coding`, `conversational`) y las pruebas internas agregadas.
-- Soporte de tool calling y function calling, indicado por la etiqueta `tool-use`.
-- Capacidades de vision mediante entrada de imagen y texto (`image-text-to-text`, proyector `mmproj` BF16 opcional).
-- Capacidades de agente y razonamiento multi-paso: la model card menciona supresion de fuga del proceso de razonamiento y control de repeticiones en contextos largos, aunque no detalla un modo de pensamiento explicito.
-- Procesamiento de contextos largos: se documenta una prueba con 164K tokens, sin confirmar el limite oficial del modelo.
-- Multilingue limitado: el repositorio declara unicamente coreano (`ko`), y las pruebas internas miden justamente la reduccion de mezcla de idiomas no coreanos.
+- Generacion de texto conversacional en coreano, con soporte de multi-turno.
+- Generacion de codigo y razonamiento asociado a tareas de programacion (segun tags y model card).
+- Uso de herramientas y function calling (tag `tool-use`).
+- Entrada de imagen y texto (pipeline `image-text-to-text`), mediante el proyector multimodal BF16 opcional.
+- Razonamiento multietapa y uso de agentes, inferido de las capacidades de tool-use y conversacional del modelo base.
+- Capacidad multilingue limitada de facto al coreano en este ajuste; la model card indica `language: ko`.
+- Modo de carga con PLE en RAM y proyector multimodal optativo, disenado para reduzir el consumo de VRAM en GPU externas.
 
 ## Casos de uso
 
-- Atencion al cliente en coreano: el modelo gestiona conversaciones multiturno con recuperacion de estado (3/3 en la prueba interna de 16 turnos) y reduce la mezcla de idiomas, lo que lo hace adecuado para chat de soporte en coreano siempre que se valide con datos propios.
-- Asistentes con vision para documentos escaneados: al cargar el proyector `mmproj` BF16, el modelo puede procesar imagenes junto con texto, por ejemplo para extraer y resumir informacion de capturas o formularios en coreano.
-- Generacion de codigo asistida en entornos coreanos: las etiquetas `coding` y `tool-use` permiten integrarlo en pipelines con llamadas a funciones, aunque la model card no publica resultados de HumanEval ni benchmarks equivalentes.
-- Prototipado de agentes multi-paso: el soporte de tool calling y la supresion documentada de fuga de razonamiento facilitan pruebas de agentes en entornos de investigacion, no en produccion.
-- Evaluacion de tecnicas de cuantizacion KLC: el repositorio sirve como referencia reproducible para comparar IQ3_S frente a IQ2_XS con la misma calibracion KL, gracias a las etiquetas Git de instantaneas (`canary-20261211`, `canary-20261214`, `canary-20261222`).
-- Analisis de textos largos en coreano: con la configuracion adecuada de contexto y KV cache cuantizada, el modelo se ha probado con entradas de hasta 164K tokens, util para resumen o extraccion sobre documentos extensos.
-- Despliegue en Apple Silicon: existe una variante MLX 3-bit en un repositorio hermano para entornos Metal, lo que permite ejecutar el modelo en equipos con memoria unificada de 36 GB o mas.
+- Atencion al cliente en coreano: el modelo gestiona conversaciones multi-turno y, segun la model card, se valido con 16 turnos y recuperacion de 3 elementos de estado, adecuado para bots de soporte en coreano.
+- Generacion de codigo asistida: con soporte de tool-use y razonamiento de codigo, puede integrarse en entornos de desarrollo para completar y revisar fragmentos.
+- Asistentes conversacionales en movil o escritorio Apple: la variante GGUF con PLE offload y las cuantizaciones IQ2_XS/IQ3_S permiten ejecucion local en 16-24 GB de VRAM o en memoria unificada de 32-48 GB.
+- Analisis de imagenes con texto en coreano: usando el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` se pueden realizar tareas de descripcion o extraccion de informacion de imagenes acompanadas de instrucciones en coreano.
+- Pipelines de agentes con llamadas a herramientas: el tag `tool-use` y el formato GGUF compatible con llama.cpp permiten orquestar acciones desde un harness local.
+- Evaluacion y reproducibilidad de investigacion: al ser un snapshot archivado con etiquetas Git (`canary-20261222`, `canary-20261214`, `canary-20261211`), resulta util como referencia reproducible de experimentos de RL en linea sobre Qwen4-35B-A3B.
+- Prototipado de aplicaciones coreanas con requisitos de privacidad: la ejecucion local en llama.cpp evita el envio de datos a APIs externas.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks publicos (MMLU, HumanEval, GSM8K, etc.). Solo incluye resultados de validacion interna determinista con evaluacion de referencia en `Q8_0`:
-
-| Verificacion interna | Base oficial (Qwen4-35B-A3B) | Instantanea final (canary-20261222) | Notas |
-|---|---|---|---|
-| Coreano, texto corto (20 preguntas) | 10,0% (2/20; mezcla 9, cirilico 2, truncado 6) | 85,0% (17/20; mezcla 1, truncado 0) | Reduccion de mezcla y truncamiento |
-| Coreano, multiturno 16 turnos | no medido | 100,0% (16/16; colapso 0, truncado 0, estado 3/3) | Recuperacion de estado completa |
-| Conjunto codigo/matematicas/JSON/consultas normales | no disponible | 97,5% (media ponderada de 4 categorias; suma simple 69/71, 97,2%) | Agregacion por categorias |
-| Benchmark de un turno, 30 preguntas | no disponible | 76,7% (23/30) | Suma simple sobre el total |
-| Criterios de seguridad obligatorios | no disponible | 4/4 | Verificacion separada |
-| Pruebas smoke por cuantizacion | no disponible | 11 items | Verificacion separada |
-
-Estos datos son internos y no equivalen a puntuaciones de leaderboards externos. No se han publicado resultados de benchmarks publicos en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card menciona unicamente evaluaciones internas deterministas sobre `Q8_0` de referencia y binarios de despliegue cuantizados, incluyendo una metrica de coherencia en coreano con 20 preguntas de un solo turno y una conversacion de 16 turnos con recuperacion de 3 elementos de estado, pero los valores numericos no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia (GPU externa, con PLE offloadeada a RAM): IQ3_S requiere 24 GB o mas de VRAM; IQ2_XS requiere entre 16 GB (contexto corto con KV cuantizada) y 24 GB.
-- Memoria del sistema: minimo 24 GB de RAM para la PLE y el pico de `mmap`; se recomienda 32 GB o mas.
-- Memoria unificada (Apple Silicon u otros SoC): IQ2_XS necesita 32 GB (36 GB o mas para ejecucion holgada); IQ3_S necesita minimo 36 GB y se recomienda 48 GB o mas para contexto de 32K y multimodal estable.
-- Tamano en disco: IQ3_S 17,19 GiB + PLE 10,73 GiB (+ mmproj 861 MiB si se usa vision) = aproximadamente 28,76 GiB; IQ2_XS 13,24 GiB + PLE + mmproj = aproximadamente 24,81 GiB. El repositorio completo ocupa 110,4 GB.
-- GPU recomendadas: no disponibles de forma especifica en la model card; por los requisitos de VRAM, encajan GPUs de 24 GB o mas (por ejemplo, RTX 4090, A100 40/80 GB, H100) para IQ3_S, y GPUs de 16-24 GB para IQ2_XS con KV cuantizada.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF, con `--ple` y `-ot per_layer_token_embd.weight=CPU`), MLX en Apple Silicon mediante el repositorio hermano de 3 bits. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia:
+  - Configuracion IQ2_XS: core de 13,24 GiB; con proyector multimodal, aproximadamente 24,81 GiB totales considerando tambien la PLE.
+  - Configuracion IQ3_S: core de 17,19 GiB; con proyector multimodal, aproximadamente 28,76 GiB totales considerando la PLE.
+  - PLE (obligatoria): 10,73 GiB en formato IQ4_NL, recomendada su descarga aunque se offloadee a RAM.
+  - Proyector multimodal (opcional): 861 MiB en BF16.
+- GPU recomendadas: segun la model card, IQ3_S requiere 24 GB o mas de VRAM (con 24 GB o mas de RAM, recomendada 32 GB) o 48 GB o mas de memoria unificada; IQ2_XS requiere 16 GB (contexto corto y KV cuantizada) hasta 24 GB de VRAM.
+- Compatibilidad con GPU de consumo: IQ2_XS puede caber en GPUs de 16-24 GB (por ejemplo, RTX 4090 de 24 GB) con KV cuantizada y contexto corto; IQ3_S esta en el limite de 24 GB y requiere offload de la PLE a RAM del sistema.
+- Memoria RAM del sistema: minimo 24 GB, recomendado 32 GB o mas para el pico de carga con `mmap` y margen del sistema operativo.
+- Opciones recomendadas de despliegue: llama.cpp con `--ple Qwen4-35B-A3B-PLE-IQ4_NL.gguf` y `-ot per_layer_token_embd.weight=CPU` para offload de PLE; anadir `--mmproj mmproj-Qwen4-35B-A3B-BF16.gguf` solo si se usan imagenes; `-c 32768` como referencia de contexto.
+- Apple Silicon: la variante hermana Canary-KO-MLX-3bit esta disponible para entornos Metal/MLX.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF | 35.896.231.808 totales (MoE) | no disponible (probado a 164K) | Solo validacion interna en coreano (85% texto corto, 100% multiturno 16 turnos) | Apache 2.0 | GGUF en HF, archivado |
-| Qwen/Qwen4-35B-A3B (base) | 35.896.231.808 totales (MoE) | no disponible | 10,0% en la misma prueba interna de coreano | Apache 2.0 (segun el ajuste) | BF16 en HF |
-| AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0 | 35.896.231.808 totales (MoE) | no disponible | no disponible | Apache 2.0 | BF16 y GGUF en HF, mainline |
-| AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF | 35.896.231.808 totales (MoE) | no disponible | no disponible | Apache 2.0 | GGUF en HF, archivado (japones) |
-
-No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
+| Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF (este) | 35.896.231.808 | no disponible | Apache 2.0 | GGUF en Hugging Face | Snapshot archivado, ajuste coreano, cuantizacion KLC |
+| Qwen/Qwen4-35B-A3B (base) | 35.896.231.808 | no disponible | Apache 2.0 | Modelo base en Hugging Face | Referencia original, sin ajuste especifico en coreano |
+| AnyuLabs Qwen4-35B-A3B-AnyuLabsEdition1.0 (Mainline) | 35.896.231.808 | no disponible | Apache 2.0 | BF16 en Hugging Face | Linea recomendada para uso estable segun la model card |
+| AnyuLabs Qwen4-35B-A3B-AnyuLabsPreview-KO1.0-GGUF | 35.896.231.808 | no disponible | Apache 2.0 | GGUF (Q8_0, Q4_K_M, IQ3_S, IQ2_XS + PLE + mmproj) | Linea de vista previa posterior recomendada para coreano |
 
 ## Limitaciones y advertencias
 
-- Repositorio archivado: no habra nuevas instantaneas ni mantenimiento; el uso estable recomendado por el autor es la edicion Mainline (Edition1.0 BF16 o GGUF).
-- Checkpoint experimental "AS IS": la model card desaconseja explicitamente su uso en produccion, en dominios medicos, legales, financieros o de seguridad critica, y en sistemas automaticos sin supervision humana.
-- Idioma: solo se declara coreano; el rendimiento en castellano u otros idiomas no esta documentado y las pruebas internas miden precisamente la mezcla de idiomas no coreanos.
-- Riesgo de alucinacion: la propia advertencia del autor menciona informacion erronea, alucinaciones y codigo defectuoso o vulnerable entre los posibles fallos de salida.
-- Limitaciones de contexto: el limite oficial de contexto no esta publicado; la prueba de 164K es una medicion interna, no una garantia.
-- Requisitos de memoria poco convencionales: la capa PLE obligatoria de 10,73 GiB y la necesidad de offloadearla a RAM complican el despliegue en GPU externa y pueden provocar OOM si no se aplican los parametros `--ple` y `-ot`.
-- Restricciones de licencia: Apache 2.0 no impone restricciones adicionales, pero la model card anade avisos de idoneidad y exencion de responsabilidad que conviene revisar antes de cualquier uso comercial.
-- Datos de rendimiento limitados: no hay benchmarks publicos ni comparativas independientes; las cifras disponibles provienen de un conjunto de validacion interno de 20 a 30 preguntas, con tamano muestral pequeno.
+- Es un checkpoint experimental archivado; la model card indica que no se realizaran nuevas actualizaciones ni snapshots de este canal.
+- No usar en produccion, ambitos medicos, legales, financieros o sistemas criticos para la seguridad, ni en ejecucion autonoma sin supervision humana, segun la advertencia de la model card.
+- Riesgo de alucinacion y de codigo defectuoso o con vulnerabilidades; la model card exime a AnyuLabs de responsabilidad por la salida generada.
+- Soporte linguistico limitado al coreano en este ajuste; el comportamiento en otros idiomas no esta documentado.
+- La capa PLE es obligatoria y anade 10,73 GiB; sin ella el modelo no funciona correctamente. El offload a CPU puede introducir penalizacion de latencia.
+- La cuantizacion IQ2_XS puede degradar la calidad; la model card recomienda contexto corto y KV cuantizada en configuraciones de baja memoria.
+- La licencia Apache 2.0 no impone restricciones adicionales de uso, pero las advertencias tecnicas y de responsabilidad de la model card deben tenerse en cuenta.
+- La evaluacion publicada es interna y no comparable con benchmarks externos; los numeros concretos no estan disponibles en la informacion proporcionada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF
-- Discusiones del repositorio: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF/discussions
-- Edicion Mainline BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
-- Edicion Mainline GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF
+- Discussions del repositorio: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF/discussions
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Mainline BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
+- Mainline GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF
+- Preview-KO1.0-GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsPreview-KO1.0-GGUF
 - Canary-JA-GGUF (archivado): https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF
 - Canary-KO-MLX-3bit (archivado): https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-MLX-3bit
+- Coleccion Preview Spins: https://huggingface.co/collections/AnyuLabs/qwen4-35b-a3b-anyulabs-preview-spins-6b302a840999d687a0243d63
 - Perfil de AnyuLabs: https://huggingface.co/AnyuLabs
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

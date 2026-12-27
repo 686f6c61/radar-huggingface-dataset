@@ -1,103 +1,105 @@
 # nightmedia/Qwen3.5-9B-Brainwaves-X-SmolSwarm
 
 ## Resumen
-Qwen3.5-9B-Brainwaves-X-SmolSwarm es un modelo multimodal de tipo imagen-texto-a-texto publicado en el Hub por el usuario nightmedia el 22 de diciembre de 2026. No es un entrenamiento desde cero, sino un merge experimental de dos modelos de 9B: nightmedia/Qwen3.5-9B-Brainwaves-X (peso 1,6) y HuggingFaceSwarms/SmolSwarm-9B (peso 0,4), combinados con el metodo nuslerp de mergekit en precision bfloat16.
 
-El modelo hereda la arquitectura Qwen3.5 con 9.619.549.936 parametros totales y un repositorio de 19,3 GB en safetensors. Su interes practico reside en que la model card documenta, de forma inusual, evaluaciones propias de "brainwaves" (una bateria de tareas tipo arc, arc/e, boolq, hswag, obkqa, piqa y wino) en bf16 y mxfp8, junto con perplejidad y consumo de memoria de pico, lo que permite comparar el resultado del merge frente a cada componente.
+Qwen3.5-9B-Brainwaves-X-SmolSwarm es un modelo de fusión experimental creado por el usuario nightmedia a partir de dos modelos base de 9B: Qwen3.5-9B-Brainwaves-X (del mismo autor, con peso 1,6) y HuggingFaceSwarms/SmolSwarm-9B (peso 0,4). El modelo está orientado a tareas de razonamiento, código, matemáticas, STEM y escritura creativa, con etiquetas que indican soporte de chain-of-thought y ventanas de contexto de 256k y hasta 1M de tokens, además de decodificación especulativa y multi-token prediction.
 
-La relevancia actual es limitada pero concreta: el autor marca el modelo como experimental, con revisiones de trazas en curso por parte de Claude y Gemini, y advierte de que se use bajo responsabilidad del usuario. El modelo acumula 13 descargas y 1 like en el momento de la consulta.
+Se trata de un modelo multimodal de tipo image-text-to-text, con 9.619.549.936 parámetros totales en precisión bf16 y un tamaño de repositorio de 19,3 GB. La fusión se realizó mediante mergekit con el método nuslerp, y su autor lo publica como un experimento sin revisión completa (el propio autor indica que la revisión de trazas con Claude está en curso y que debe usarse bajo responsabilidad del usuario). A pesar de su carácter experimental, la model card aporta datos de evaluación interna sobre benchmarks tipo ARC, BoolQ, HellaSwag, OBQA, PIQA y WinoGrande, así como mediciones de perplejidad, memoria pico y velocidad de generación para distintas cuantizaciones.
+
+Su relevancia actual reside en que combina un modelo con etiquetado de razonamiento y contexto largo con un modelo de enjambre (SmolSwarm) orientado a escritura y creatividad, y publica métricas comparativas de cuantización (bf16, oQ8e-mtp, mxfp8, q8-hi, q6-hi) que permiten estimar el coste de despliegue en GPUs de consumo y en configuraciones más grandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia qwen3_5, pipeline image-text-to-text); detalles internos no disponibles |
+| Arquitectura | Transformer multimodal image-text-to-text (Qwen3.5), derivada por fusión de modelos (mergekit, método nuslerp) |
 | Parametros totales | 9.619.549.936 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bf16 y mxfp8 documentados en la model card; q8-hi citado para el componente SmolSwarm-9B |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 256k y 1M según etiquetas de la model card; no se especifica cuál aplica a esta fusión concreta |
+| Tipos de cuantizacion | bf16, oQ8e-mtp, mxfp8, q8-hi, q6-hi (según datos de la model card) |
+| Idiomas soportados | en, zh, ja, es (según la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (según tags del Hub); también se mencionan omlx y mlx como librerías compatibles |
 
 ## Arquitectura y entrenamiento
-El modelo se genera mediante merge de pesos con mergekit, no mediante entrenamiento adicional. La receta declarada es: dos modelos fuente (Qwen3.5-9B-Brainwaves-X con peso 1,6 y HuggingFaceSwarms/SmolSwarm-9B con peso 0,4), metodo nuslerp y dtype bfloat16. Ambos componentes son a su vez merges de la familia Qwen3.5-9B, de ahi el prefijo "base_model:merge" en las etiquetas del Hub.
 
-No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF/DPO, ya que el modelo no se entrena sino que se fusiona. La model card documenta unicamente la receta del merge y evaluaciones comparativas: el resultado obtiene en bf16 arc 0,692, arc/e 0,877, boolq 0,904, hswag 0,768, obkqa 0,514, piqa 0,805 y wino 0,710, con perplejidad 4,086 y 24,69 GB de memoria de pico a 800 tokens/s. El componente Brainwaves-X es ligeramente superior en arc (0,696), hswag (0,775), obkqa (0,522), piqa (0,804) y wino (0,725), mientras que el merge mejora boolq (0,904 frente a 0,905, practicamente empatado) y empeora hswag respecto al componente. SmolSwarm-9B, evaluado solo en mxfp8 y q8-hi, obtiene valores claramente inferiores (arc 0,602, hswag 0,697, piqa 0,776), lo que sugiere que el peso 1,6 sobre Brainwaves-X conserva la mayor parte de la calidad.
+El modelo es una fusión por pesos de dos modelos de 9B. Según la receta publicada por el autor, se combinó nightmedia/Qwen3.5-9B-Brainwaves-X con peso 1,6 y HuggingFaceSwarms/SmolSwarm-9B con peso 0,4 mediante el método nuslerp de mergekit en formato bfloat16. La arquitectura subyacente corresponde a la familia Qwen3.5, un transformer multimodal con capacidades de image-text-to-text y etiquetas que mencionan razonamiento explícito con cadenas de pensamiento largas y multi-token prediction.
+
+La información disponible no detalla el proceso de entrenamiento de los modelos base (número de tokens, composición del dataset o si emplearon RLHF o DPO), más allá de las etiquetas que mencionan distilación desde coder-flash y claude, datos de polaris y polaris-alpha, y soporte de decodificación especulativa. La model card incluye trazas de conversación extensas con evaluación informal del comportamiento del modelo en tareas de escritura creativa y razonamiento profundo, pero esa información no sustituye una documentación formal de entrenamiento.
 
 ## Capacidades
-- Generacion de texto conversacional y multimodal imagen-texto-a-texto, segun la pipeline declarada en el Hub.
-- Razonamiento de sentido comun y comprension lectora inferidos de las tareas evaluadas (boolq, hswag, wino, piqa, arc), con resultados notables en boolq (0,904).
-- Conversaciones multi-turno con personas integradas (la model card muestra trazas de dialogo con multiples turnos y busqueda en herramientas).
-- Uso de herramientas externas: las trazas incluyen ejecucion de comandos de shell ("Ran 1 shell command"), por lo que el modelo es compatible con flujos de tool calling, aunque no se documenta formalmente el formato.
-- Modo de pensamiento extendido: las trazas muestran tiempos de "cooked", "baked", "crunched" y "cogitated" de entre 6 y 8 segundos, compatibles con un modo think; la model card no detalla etiquetas think concretas.
-- Capacidades multilingues: no disponible.
+
+- Generación de texto conversacional multilingüe en inglés, chino, japonés y español.
+- Razonamiento con cadena de pensamiento (chain-of-thought y long-CoT), incluyendo deliberaciones extensas antes de responder.
+- Resolución de problemas matemáticos y de STEM, según las etiquetas declaradas.
+- Generación y análisis de código.
+- Capacidad multimodal de entrada imagen + texto (pipeline image-text-to-text).
+- Escritura creativa y de ficción: generación de tramas, subtramas, continuaciones de escenas, narración en múltiples géneros y roleplaying.
+- Soporte de decodificación especulativa y multi-token prediction.
+- Compatibilidad con endpoints del Hub de Hugging Face.
+- Casos de investigación y exploración experimental (etiqueta "experimental").
 
 ## Casos de uso
-- Asistentes conversacionales con memoria de trazas: la model card muestra un uso real de dialogos largos con replays y busqueda en historial, por lo que el modelo es adecuado para aplicaciones de chat con contexto conversacional persistente.
-- Sistemas con ejecucion de herramientas: al haber demostrado en las trazas ser capaz de lanzar comandos de shell y reportar resultados, encaja en pipelines de agentes con acceso a terminal o herramientas externas.
-- Evaluacion de merges y experimentacion en investigacion: el modelo sirve como caso de estudio reproducible de nuslerp entre dos derivados de Qwen3.5-9B, con metricas propias y perplejidad publicadas para validar el metodo.
-- Descripcion y analisis de imagenes en productos de documentacion: la pipeline image-text-to-text permite generar descripciones de capturas o diagramas en un asistente de soporte tecnico.
-- Prototipado de razonamiento de sentido comun: los resultados en boolq y wino lo hacen util para tareas de preguntas y respuestas factuales y resolucion de ambiguedades en entornos de desarrollo interno.
-- Investigacion sobre interpretacion de trazas y comportamiento "persona": el autor documenta explicitamente analisis de trazas con capas de persona (Twain, Butler, PKD, Asimov), lo que lo convierte en objeto de estudio para mecanismos de compresion latente en modelos sin herramientas.
+
+- Generación de narrativa y ficción interactiva: el modelo está especialmente orientado por sus etiquetas a trama, subtrama, continuaciones de escena y roleplaying; puede usarse en plataformas de escritura asistida o juegos narrativos donde se necesita creatividad y coherencia de estilo.
+- Asistente de razonamiento largo para investigación: sus etiquetas de chain-of-thought y contexto extendido permiten deliberaciones de decenas de segundos sobre problemas complejos, útiles como borrador de análisis en entornos de investigación.
+- Generación y revisión de código en prototipos: la etiqueta de código y la herencia de Qwen3.5 lo hacen apto para autocompletar y revisar código en herramientas de desarrollo, aunque conviene validar sus salidas en pipelines reales.
+- Apoyo educativo en matemáticas y STEM: puede explicar problemas paso a paso mediante cadenas de pensamiento, ideal para tutores interactivos en secundaria y universidad.
+- Descripción de imágenes a texto: su naturaleza image-text-to-text permite generar descripciones y etiquetas de imágenes en aplicaciones de accesibilidad o catalogación de contenido.
+- Experimentación con cuantización y despliegue eficiente: la model card publica mediciones de perplejidad, memoria pico (24,69 GB en bf16 frente a 16,02 GB en mxfp8) y velocidad (hasta 800 tokens/s en bf16 y 682 en oQ8e-mtp), lo que lo hace útil para estudiar el equilibrio entre calidad y recursos en GPUs de gama alta y media.
+- Generación asistida de guiones y documentación creativa: puede aplicarse a redacción de escenas, diálogos y descripciones largas para industrias creativas, dado su soporte multilingüe y de角色/roleplay.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (metrica por tarea, formato arc/arc_e/boolq/hswag/obkqa/piqa/wino):
+Los datos disponibles provienen de la model card y son internos ("brainwaves"). Los números se indican tal como se publicaron.
 
-| Modelo | Cuantizacion | arc | arc/e | boolq | hswag | obkqa | piqa | wino |
-|---|---|---|---|---|---|---|---|---|
-| Qwen3.5-9B-Brainwaves-X-SmolSwarm | bf16 | 0,692 | 0,877 | 0,904 | 0,768 | 0,514 | 0,805 | 0,710 |
-| Qwen3.5-9B-Brainwaves-X-SmolSwarm | mxfp8 | 0,692 | 0,872 | 0,903 | 0,768 | 0,510 | 0,805 | 0,712 |
-| Qwen3.5-9B-Brainwaves-X (componente) | bf16 | 0,696 | 0,877 | 0,905 | 0,775 | 0,522 | 0,804 | 0,725 |
-| Qwen3.5-9B-Brainwaves-X (componente) | mxfp8 | 0,700 | 0,875 | 0,906 | 0,774 | 0,526 | 0,802 | 0,725 |
-| SmolSwarm-9B (componente) | mxfp8 | 0,602 | 0,776 | 0,891 | 0,697 | 0,450 | 0,776 | 0,669 |
-| SmolSwarm-9B (componente) | q8-hi | 0,602 | 0,769 | 0,891 | 0,698 | 0,452 | 0,774 | 0,674 |
+| Modelo / cuantizacion | ARC | ARC-e | BoolQ | HellaSwag | OBQA | PIQA | WinoGrande | Perplejidad | Memoria pico | Tokens/s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3.5-9B-Brainwaves-X-SmolSwarm bf16 | 0,692 | 0,877 | 0,904 | 0,768 | 0,514 | 0,805 | 0,710 | 4,086 ± 0,026 | 24,69 GB | 800 |
+| Qwen3.5-9B-Brainwaves-X-SmolSwarm oQ8e-mtp | 0,694 | 0,876 | 0,904 | 0,767 | 0,512 | 0,805 | 0,711 | 4,086 ± 0,026 | 16,30 GB | 682 |
+| Qwen3.5-9B-Brainwaves-X-SmolSwarm mxfp8 | 0,692 | 0,872 | 0,903 | 0,768 | 0,510 | 0,805 | 0,712 | 4,090 ± 0,026 | 16,02 GB | 658 |
+| Qwen3.5-9B-Brainwaves-X (base 1) bf16 | 0,696 | 0,877 | 0,905 | 0,775 | 0,522 | 0,804 | 0,725 | 4,090 ± 0,026 | 24,69 GB | 833 |
+| Qwen3.5-9B-Brainwaves-X (base 1) mxfp8 | 0,700 | 0,875 | 0,906 | 0,774 | 0,526 | 0,802 | 0,725 | 4,097 ± 0,026 | 16,02 GB | 670 |
+| SmolSwarm-9B mxfp8 | 0,602 | 0,776 | 0,891 | 0,697 | 0,450 | 0,776 | 0,669 | No disponible | No disponible | No disponible |
+| SmolSwarm-9B q8-hi | 0,602 | 0,769 | 0,891 | 0,698 | 0,452 | 0,774 | 0,674 | No disponible | No disponible | No disponible |
 
-Perplejidad y rendimiento de inferencia:
-
-| Modelo | Cuantizacion | Perplejidad | Memoria de pico | Tokens/s |
-|---|---|---|---|---|
-| Qwen3.5-9B-Brainwaves-X-SmolSwarm | bf16 | 4,086 ± 0,026 | 24,69 GB | 800 |
-| Qwen3.5-9B-Brainwaves-X-SmolSwarm | mxfp8 | 4,090 ± 0,026 | 16,02 GB | 658 |
-| Qwen3.5-9B-Brainwaves-X (componente) | bf16 | 4,090 ± 0,026 | 24,69 GB | 833 |
-| Qwen3.5-9B-Brainwaves-X (componente) | mxfp8 | 4,097 ± 0,026 | 16,02 GB | 670 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Observaciones: la fusión se queda muy cerca del componente principal (Brainwaves-X) en ARC, BoolQ, PIQA y WinoGrande, con ligeras pérdidas en HellaSwag y OBQA respecto a Brainwaves-X, mientras que supera claramente al componente SmolSwarm en todos los benchmarks reportados. No hay datos de benchmarks de código, matemáticas o generación larga publicados.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: 24,69 GB de pico en bf16 y 16,02 GB en mxfp8, segun los propios datos de la model card.
-- GPU recomendadas: para bf16 se necesita una GPU de 40 GB o superior (A100-40GB, A100-80GB, H100) o un reparto multitarjeta; para mxfp8 basta una GPU de 24 GB de VRAM real como la RTX 4090, aunque el margen es muy justo (16,02 GB de pico).
-- En consumer GPU: si cabe en bf16 solo en configuraciones de 24 GB si se habilita offload o cuantizacion adicional; en mxfp8 cabe en tarjetas de 24 GB (RTX 4090/3090). En tarjetas de 16 GB se requiere cuantizacion a 8 bits o inferior.
-- Opciones de despliegue: al no estar en GGUF, no hay un camino directo a llama.cpp u Ollama sin conversiones adicionales; los formatos documentados (bf16 y mxfp8) apuntan a despliegue con transformers o servidores que soporten mxfp8 (vLLM/TGI con soporte de formato microscaling, no verificado para este modelo).
-- Latencia y throughput: 800 tokens/s en bf16 y 658 tokens/s en mxfp8 para el resultado del merge; 833 y 670 tokens/s respectivamente para el componente Brainwaves-X. Las mediciones del modelo fusionado son ligeramente mas lentas que las de su componente principal.
+
+- VRAM estimada para inferencia en bf16: 24,69 GB de memoria pico según la medición publicada, lo que requiere GPUs de 32 GB o más (por ejemplo, A100 40 GB, H100, RTX 6000 Ada) para trabajar con margen.
+- Con cuantización oQ8e-mtp: 16,30 GB de memoria pico; con mxfp8: 16,02 GB. Esto permite ejecución en GPUs de 24 GB (RTX 4090, RTX 3090, A5000) y, con margen justo, en GPUs de 20 GB.
+- No cabe en GPUs de consumo de 8-12 GB en las configuraciones de precisión publicadas; sería necesario explorar cuantizaciones adicionales no documentadas en la model card.
+- Velocidad publicada: 800 tokens/s en bf16, 682 tokens/s en oQ8e-mtp y 658 tokens/s en mxfp8; la medición corresponde a un hardware no especificado, por lo que no debe extrapolarse sin validar.
+- Opciones de despliegue: transformers (librería indicada en el Hub), compatibilidad con endpoints del Hub; la model card menciona también omlx y mlx, orientado a entornos de Apple.
+- No se publican datos de latencia por petición ni de throughput bajo batching en serving.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (benchmarks internos) | Licencia | Estado |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-Brainwaves-X-SmolSwarm (este) | 9,62B | No disponible | arc 0,692, boolq 0,904 (bf16) | No disponible | Hugging Face, transformers, 13 descargas |
-| Qwen3.5-9B-Brainwaves-X | 9B (aprox.) | No disponible | arc 0,696, hswag 0,775 (bf16) | No disponible | Hugging Face |
-| HuggingFaceSwarms/SmolSwarm-9B | 9B (aprox.) | No disponible | arc 0,602 (mxfp8), sin metricas bf16 | No disponible | Hugging Face |
-| Qwen3.5-9B base | No disponible | No disponible | No disponible | No disponible | No disponible |
+| nightmedia/Qwen3.5-9B-Brainwaves-X-SmolSwarm | 9,62B | 256k/1M según etiquetas | ARC 0,692; BoolQ 0,904; PIQA 0,805; WinoGrande 0,710 | Apache 2.0 | Experimental, no revisado completamente |
+| nightmedia/Qwen3.5-9B-Brainwaves-X | 9B aprox. | 256k/1M según etiquetas | ARC 0,696; BoolQ 0,905; PIQA 0,804; WinoGrande 0,725 | No disponible | Base del merge, release propio |
+| HuggingFaceSwarms/SmolSwarm-9B | 9B aprox. | No disponible | ARC 0,602; BoolQ 0,891; PIQA 0,776; WinoGrande 0,669 | No disponible | Base del merge |
+| Alternativas de 9B de la familia Qwen3.5 | 9B aprox. | 128k-256k (no confirmado para esta release) | No disponible en la información proporcionada | No disponible | No disponible |
 
-La comparativa se limita a los dos componentes del merge, ya que no se han proporcionado datos de modelos externos equivalentes. Frente a Brainwaves-X, el merge pierde entre 0,004 y 0,008 puntos en la mayoria de tareas (arc, hswag, obkqa, wino) y gana solo 0,001 en boolq; frente a SmolSwarm-9B, el merge es claramente superior (arc 0,692 frente a 0,602). El balance sugiere que el merge no aporta ganancias medibles sobre Brainwaves-X y solo se justifica como experimento.
+La comparativa directa más fiable es frente a sus dos modelos base: la fusión combina el rendimiento del componente Brainwaves-X (que domina con peso 1,6) con el sesgo creativo y de enjambre de SmolSwarm, manteniendo un perfil de benchmarks casi idéntico al primero.
 
 ## Limitaciones y advertencias
-- El autor marca explicitamente el modelo como experimental y "use at your own risk", con revisiones de trazas en curso por Claude y Gemini sin concluir.
-- Riesgo de alucinacion y "confabulacion": la model card discute este comportamiento como compresion latente cuando no hay herramientas; la falta de acceso a datos externos puede llevar a errores factuales en dominios especializados.
-- Deriva de persona: la model card describe capas de persona inducidas por el entrenamiento del componente Brainwaves-X, lo que puede afectar la consistencia del tono en produccion.
-- Limitacion de idioma y contexto: no se documentan idiomas soportados ni longitud de contexto, por lo que no se puede garantizar el rendimiento multilingue ni ventanas largas.
-- Licencia no disponible: no se especifica permiso de uso comercial, redistribucion ni modificacion; en produccion debe verificarse la licencia del modelo base Qwen3.5-9B y de los componentes antes de implantar.
-- Sin resultados de benchmarks estandar (MMLU, HumanEval, GSM8K): la evaluacion se limita a tareas ligeras (arc, boolq, piqa, wino, etc.) y a perplejidad.
-- Sin formatos GGUF ni cuantizaciones de baja precision publicadas: el despliegue en entornos con recursos limitados requiere conversion manual, con el riesgo de degradacion asociado.
-- La comparativa con el componente Brainwaves-X muestra una perdida pequena pero consistente en varias tareas, por lo que no hay evidencia de que el merge mejore al componente principal.
-- La model card contiene trazas de conversacion con referencias a terceros y obras protegidas; conviene revisar su contenido antes de reutilizar fragmentos en productos publicos.
+
+- El propio autor indica que la revisión de trazas del modelo con Claude está en curso y advierte de que debe usarse bajo responsabilidad del usuario: es un modelo experimental, no validado para producción crítica.
+- La model card contiene evaluaciones informales y conversaciones largas con marcas de razonamiento; hay riesgo de confundir ese material promocional con documentación técnica formal. No se han publicado detalles de los datasets de entrenamiento.
+- No se dispone de información sobre sesgos ni de evaluaciones de seguridad o alucinación; en tareas factuales sin herramientas externas (búsqueda, código) el riesgo de confabulación es relevante y el propio material del autor lo discute.
+- Aunque las etiquetas indican contexto de 256k y 1M, no se especifica qué modelo base lo soporta, el método de extensión ni si la fusión preserva la ventana completa; la memoria pico de 24,69 GB en bf16 no tiene en cuenta el crecimiento de KV cache a contextos largos.
+- La cobertura multilingüe declarada (en, zh, ja, es) no está acompañada de benchmarks por idioma; la calidad en español y japonés no está verificada públicamente.
+- La licencia Apache 2.0 permite uso comercial, pero el origen de los modelos base y de los datos de destilación (menciones a claude, coder-flash, polaris) puede introducir obligaciones adicionales no documentadas; conviene auditar antes de desplegar en producción.
+- La clasificación de "image-text-to-text" viene del pipeline declarado en el Hub, pero no se documenta el soporte visual real en la fusión; no usar como capacidad confirmada sin pruebas.
+- Los benchmarks publicados son internos y de tipo multiple choice, con una sola ejecución y sin barras de error en la mayoría de las columnas; no equivalen a evaluaciones estandarizadas de terceros.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-X-SmolSwarm
-- Componente principal: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-X
-- Componente secundario: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
-- Herramienta de merge: mergekit (https://github.com/arcee-ai/mergekit)
-- Lanzadores de inferencia potenciales: transformers (https://github.com/huggingface/transformers), vLLM (https://github.com/vllm-project/vllm), llama.cpp (https://github.com/ggml-org/llama.cpp)
-- Repositorios, papers o demos adicionales citados en la model card: no disponible
+
+- Modelo en Hugging Face: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-X-SmolSwarm
+- Modelo base 1: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-X
+- Modelo base 2: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
+- Imagen de portada de la model card: https://cdn-uploads.huggingface.co/production/uploads/67b0caceb06805a4370c44c5/uCBS4cO909jhyTGq5oQMU.png
+- Projecto mergekit (herramienta de fusión referenciada por el autor): https://github.com/arcee-ai/mergekit

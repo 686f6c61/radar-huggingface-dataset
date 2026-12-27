@@ -2,96 +2,102 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B es un modelo base de tipo agente nativo para edge desarrollado por ModelBest (OpenBMB). Emplea una arquitectura MoE dispersa con 15.002.556.640 parametros totales y 2,5B parametros activos por token, lo que le permite ofrecer capacidades de razonamiento y de agente con un coste de inferencia propio de un modelo mucho mas pequeno. Esta pensado para desplegarse en smartphones, PCs y dispositivos ARM, no solo en centros de datos.
+MiniCPM5-15B-A2.5B es un modelo base de tipo agente nativo para entornos de borde (smartphones y PCs) desarrollado por ModelBest y distribuido en esta variante por el consorcio FlagOS a través de FlagRelease. Se trata de un modelo MoE disperso con 15B de parámetros totales y 2,5B activados, pensado para razonamiento avanzado y capacidades generales de agente con inferencia local y uso de herramientas.
 
-La ficha que nos ocupa, FlagRelease/MiniCPM5-15B-A2.5B-BF16-zhenwu-FlagOS, es una adaptacion cross-chip realizada por la comunidad Zhongzhi FlagOS sobre la pila unificada multi-chip FlagOS. El paquete incluye variantes BF16 para ocho plataformas de aceleradores (T-Head, NVIDIA, Huawei Ascend, Hygon, Kunlun, Metax, Moore Threads, Iluvatar) y variantes W4A8 para las plataformas CPU de Mac (M5) y CIX P1, con el objetivo de cubrir el roadmap cloud-to-edge de la serie MiniCPM5.
+La variante publicada en esta ficha corresponde a la adaptación Day 0 de Zhongzhi FlagOS sobre la pila unificada multimotor FlagOS, con soporte declarado para 10 plataformas de aceleradores: T-Head, NVIDIA, Huawei Ascend, Hygon, Kunlun, Metax, Moore Threads, Iluvatar, Mac (M5) y CIX P1. Esto la convierte en una opción relevante para desarrolladores que necesitan desplegar el modelo fuera de ecosistemas NVIDIA, tanto en centros de datos como en dispositivos ARM de borde.
 
-El modelo es relevante porque combina un indice de inteligencia AA-Index de 11 (primero entre modelos de menos de 20B parametros segun ModelBest) con resultados notables en matematicas competitivas: 123/126 en la final del CMO 2026 con generacion-verificacion-refinamiento y 32 puntos en autoevaluacion del IMO 2026 (por encima del corte de oro de 29). Su licencia Apache 2.0 y su soporte de tool calling lo hacen atractivo para pipelines de agentes locales.
+Según datos publicados por ModelBest, el modelo obtiene 11 puntos en el Artificial Analysis Intelligence Index (primer puesto declarado entre modelos de menos de 20B) y, con un enfoque de test-time scaling "generate-verify-refine", alcanzó 123/126 puntos en la final del CMO 2026 con reconocimiento de medalla de oro. Los pesos se distribuyen en BF16 con licencia Apache 2.0 y contexto declarado de 32.768 tokens en el servicio de ejemplo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE dispersa (tag `minicpm5_moe`, `custom_code`) |
-| Parametros totales | 15.002.556.640 |
+| Arquitectura | MoE disperso (tipo `minicpm5_moe`, código personalizado) |
+| Parametros totales | 15B |
 | Parametros activos | 2,5B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (variantes por plataforma); W4A8 (Mac M5 y CIX P1) |
-| Idiomas soportados | zh, en |
+| Longitud de contexto | 32.768 tokens (valor de `--max-model-len` en el ejemplo de despliegue; no se publica el máximo de entrenamiento) |
+| Tipos de cuantizacion | BF16 (esta variante); W4A8 disponible en otras variantes del autor para Mac (M5) y CIX P1 |
+| Idiomas soportados | chino (zh), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (6 shards, ~30 GB de repo) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 30,0 GB (pesos citados en la guía: 28 GiB) |
+| Descargas / likes | 28 descargas, 0 likes |
+| Fecha de creacion / actualizacion | 26-11-2026 / 24-12-2026 |
+
+Nota: el recuento de parámetros empleado por la plataforma está sin verificar; los tamaños de 15B/2,5B proceden de la model card del autor.
 
 ## Arquitectura y entrenamiento
 
-MiniCPM5-15B-A2.5B es un transformer con mezcla de expertos (MoE) dispersa: 15B parametros totales de los que solo se activan 2,5B por token, lo que reduce el coste computacional manteniendo la capacidad de un modelo denso de mayor tamano. El repositorio declara el tag `minicpm5_moe` y requiere `custom_code`, por lo que la implementacion no es la de un transformer estandar de Hugging Face y necesita cargarse con el codigo especifico del autor. Los pesos se distribuyen en seis ficheros safetensors en bfloat16.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) dispersa con 15B de parámetros totales y 2,5B activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. La implementación requiere código personalizado (`custom_code` y `trust-remote-code` en el servicio vLLM), y la variante distribuida aquí es BF16 nativa para aceleradores compatibles con la pila FlagOS. No se detalla en la información disponible el número de expertos, el ratio de enrutamiento ni la profundidad de la red.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Si se documenta una innovacion de inferencia: el enfoque de test-time scaling "generate-verify-refine" (generar, verificar, refinar), que es el que permite al modelo alcanzar 123/126 en el CMO 2026 y 32 puntos en el IMO 2026. La adaptacion FlagOS anade soporte para 10 plataformas de aceleradores mediante una pila unificada multi-chip, con imagenes Docker que integran vLLM 0.32.0 y SGLang 0.5.12 sobre el backend FlagGEMS.
+La model card no documenta el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se cita un enfoque de test-time scaling "generate-verify-refine" usado para las pruebas de competición matemática, y una evaluación de consistencia entre la pila FlagOS (Zhenwu) y la pila nativa NVIDIA sobre benchmarks públicos (Math_500, MMLU y GPQA Diamond). El nombre del checkpoint de origen (`opd`, `mopd`, con 23 canales y proceso de destilación) sugiere fases de post-entrenamiento por destilación, aunque la ficha del autor no lo confirma explícitamente.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con modo de razonamiento orientado a problemas matematicos y cientificos.
-- Razonamiento matematico de nivel competitivo (resultados reportados en CMO 2026 e IMO 2026).
-- Capacidades de agente: ejecucion de tareas multi-paso como desarrollo de codigo y analisis de documentos mediante inferencia local.
-- Tool calling / function calling, con integracion declarada en frameworks de agentes como Codex y Claude Code.
-- Soporte multilingue limitado a chino e ingles.
-- Despliegue cloud-to-edge: mismas capacidades en centro de datos (BF16) y en dispositivos ARM/CPU (W4A8).
-- Etiquetas think para modos de razonamiento extendido (segun la model card del autor).
+- Generación de texto y razonamiento en chino e inglés.
+- Alto rendimiento declarado en matemáticas: 97,2–97,4 en Math_500 y resultados de medalla de oro en CMO 2026 (123/126) con decodificación especulativa test-time ("generate-verify-refine").
+- Razonamiento científico: 83,84 en GPQA Diamond en la variante FlagOS.
+- Capacidades de agente nativo de borde: llamada a herramientas, ejecución de tareas multi-paso, análisis de documentos y desarrollo de código en inferencia local.
+- Integración declarada con frameworks de agente como Codex y Claude Code.
+- Servicio compatible con API OpenAI (`/v1/chat/completions`) a través de vLLM con plugin FlagOS.
+- Integración documentada con AnythingLLM como interfaz de chat.
+- Soporte multiacelerador mediante FlagOS: 10 plataformas declaradas, con paquetes BF16 para ocho plataformas de IA y W4A8 para CPU en Mac (M5) y CIX P1.
 
 ## Casos de uso
 
-- Agente de codigo local en portatil: el modelo puede integrarse en frameworks tipo Claude Code o Codex y ejecutar tareas de desarrollo multi-paso sin salir del dispositivo, gracias a sus 2,5B parametros activos y a las variantes W4A8 para Mac M5 y CIX P1.
-- Asistente de analisis de documentos en PC: con tool calling puede encadenar lectura de ficheros, extraccion de datos y redaccion de resumenes en local, evitando enviar documentos sensibles a la nube.
-- Razonamiento matematico asistido: util para tutoria o verificacion de problemas de olimpiada, aprovechando el modo generate-verify-refine para validar cada paso antes de dar la respuesta.
-- Despliegue en centro de datos sobre aceleradores no NVIDIA: las variantes BF16 para Huawei Ascend, Hygon, Kunlun, Metax, Moore Threads e Iluvatar permiten ejecutar el modelo sobre infraestructura existente sin reescribir el stack.
-- Atencion al cliente bilingue chino-ingles: conversaciones multi-turno con contexto gestionado por el servidor vLLM/SGLang incluido en la imagen FlagOS, adecuado para mercados con ambos idiomas.
-- Automatizacion de tareas de agente en edge para IoT industrial: al caber en plataformas ARM como CIX P1, puede ejecutar flujos de decision locales con baja dependencia de red.
-- Evaluacion comparativa de rendimiento cross-chip: la imagen Docker con vLLM 0.32.0 y benchmark reproducible (Math_500, GPQA_Diamond) sirve para validar aceleradores antes de comprarlos.
+- Agentes de programación en local: el modelo puede conectarse a frameworks tipo Codex o Claude Code y resolver tareas multi-paso de edición de código en la máquina del desarrollador, sin depender de servicios en la nube, gracias a su diseño de borde y a los 15B totales con solo 2,5B activos.
+- Asistentes en PC y smartphones: despliegue embebido en aplicaciones de escritorio o móvil (contexto de 32.768 tokens) para resúmenes, redacción y respuesta a preguntas con datos locales, opción ofrecida de forma explícita por el autor.
+- Análisis de documentos con herramienta: flujos de agentes que leen ficheros, extraen datos y llaman a herramientas para generar informes, con un servidor vLLM expuesto en la API OpenAI que se integra en pipelines existentes.
+- Tareas matemáticas y de razonamiento en producción educativa: corrección de ejercicios o generación de soluciones detalladas, aprovechando los resultados reportados en Math_500 (97,4) y GPQA Diamond (83,84).
+- Despliegue en hardware no NVIDIA: instalaciones en aceleradores Huawei Ascend, Hygon, Kunlun, Metax, Moore Threads, Iluvatar, T-Head o CIX P1 mediante la pila FlagOS, útil en entornos con restricciones de suministro o soberanía tecnológica.
+- Chatbot corporativo con AnythingLLM: conexión directa del endpoint vLLM del modelo como backend LLM en una instancia de AnythingLLM para preguntas sobre base documental propia.
+- Validación de portabilidad de modelos: uso del contenedor Zhenwu para reproducir evaluaciones en distintos chips y comparar frente a la pila nativa (comparativa Math_500, MMLU y GPQA Diamond incluida en la model card).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluacion sobre la imagen entregada, con vLLM 0.32.0 en H100 como referencia NVIDIA-origin):
-
-| Metrica | MiniCPM5-15B-A2.5B-Nvidia-Origin | MiniCPM5-15B-A2.5B-BF16-zhenwu-FlagOS |
+| Metrica | MiniCPM5-15B-A2.5B-Nvidia-Origin | MiniCPM5-15B-A2.5B-Zhenwu-FlagOS |
 |---|---:|---:|
-| Math_500 | 96,40 | 97,00 |
-| GPQA_Diamond | 86,9 | 83,84 |
+| Math_500 | 97,2 | 97,4 |
+| MMLU | 90,77 | 88,33 |
+| GPQA_Diamond | no disponible | 83,84 |
 
-Otros datos reportados por ModelBest (no incluidos en la tabla anterior): AA-Index de 11 (primero entre modelos de menos de 20B parametros), 123/126 en la final del CMO 2026 y 32 puntos en autoevaluacion del IMO 2026 (corte de oro: 29).
+Datos adicionales declarados por el autor, sin tabla pública en la información disponible: Artificial Analysis Intelligence Index de 11 (primer puesto entre modelos de menos de 20B), 123/126 en la final del CMO 2026 (medalla de oro oficial) y 32 puntos en autoevaluación de IMO 2026 (umbral de oro de 29). La evaluación de referencia NVIDIA procede de FlagEval (enlace en la sección de enlaces).
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 30 GB solo para pesos (15B parametros x 2 bytes), mas overhead de KV cache y activaciones; en la practica se recomienda 1 GPU de 40-80 GB.
-- VRAM estimada en W4A8: aproximadamente 8-10 GB para pesos, apto para plataformas CPU/ARM y GPUs de consumo con suficiente memoria.
-- GPUs recomendadas: H100 (referencia de la model card), A100 80 GB, y aceleradores equivalentes de T-Head, Huawei Ascend, Hygon, Kunlun, Metax, Moore Threads e Iluvatar.
-- Consumer GPU: en BF16 no cabe en GPUs de 24 GB; en W4A8 es viable en GPUs de 12-16 GB y en Mac con chip M5.
-- Opciones de despliegue: imagen Docker oficial de FlagOS con vLLM 0.32.0 y SGLang 0.5.12 (backend FlagGEMS); el repositorio no documenta soporte oficial de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la configuracion de referencia usa tensor parallel size 1 y 32 GiB de shared memory.
+- VRAM estimada: los pesos BF16 ocupan 28 GiB (30 GB de repositorio); con overhead de KV cache y activaciones en vLLM, la referencia del autor se ejecuta en una tarjeta T-Head PPU-ZW810E de 96 GB, con `--gpu-memory-utilization 0.9` y tensor-parallel 1.
+- GPU recomendadas: cualquier acelerador soportado por FlagOS con al menos 32–40 GB para BF16 (T-Head PPU 96 GB, NVIDIA A100/H100, Ascend, Hygon, Kunlun, Metax, Moore Threads, Iluvatar). Para GPUs de consumo no hay datos publicados; con BF16 no cabe en tarjetas de 24 GB, y no se ha publicado variante GGUF ni cuantización de 4 bits para este repositorio.
+- Despliegue de borde: variantes W4A8 para CPU de Mac (M5) y CIX P1, con consumo de memoria inferior (no cuantificado en la información).
+- Opciones de despliegue: vLLM 0.24.0 con plugin FlagOS (`plugin-FL day0-minicpm5-15b-a2.5b-zhenwu`), contenedor Docker `minicpm5-15b-a2.5b-zhenwu-20261125`, FlagTree 0.6.2a1 / FlagGems 5.5.0, y descarga vía ModelScope. No se documenta soporte de llama.cpp, Ollama ni TGI para esta variante.
+- Entorno de referencia: Linux x86_64, Python 3.10, torch 2.10.0+cu130, disco de 100 GB o más.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---:|---|---|---|
-| MiniCPM5-15B-A2.5B (esta ficha) | 15B | 2,5B | no disponible | Apache 2.0 | MoE edge-agent, AA-Index 11 |
-| MiniCPM4 (serie anterior) | no disponible | no disponible | no disponible | Apache 2.0 | Generacion previa de la familia; sin datos en esta informacion |
-| Qwen3-30B-A3B | 30B | 3B | no disponible | Apache 2.0 | MoE comparable en filosofia edge; sin datos de benchmark en esta informacion |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B (esta variante) | 15B totales / 2,5B activos | 32.768 tokens (configuración de servicio) | AA-Index 11; Math_500 97,4; MMLU 88,33; GPQA-D 83,84 (FlagOS); medalla oro CMO 2026 | Apache 2.0 | Hugging Face (FlagRelease) y ModelScope |
+| MiniCPM5-15B-A2.5B-Nvidia-Origin | 15B / 2,5B | no disponible | Math_500 97,2; MMLU 90,77 | Apache 2.0 (según el modelo base) | No disponible en la información |
+| Otros modelos MoE de menos de 20B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas; los modelos citados se incluyen solo como referencia de categoria.
+El autor solo compara su variante contra la variante nativa NVIDIA del mismo modelo; no se proporcionan listas públicas que permitan contrastar con modelos de terceros en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a chino e ingles; el rendimiento en castellano no esta garantizado ni evaluado.
-- Riesgo de alucinacion inherente a los modelos generativos, especialmente en tareas de agente con tool calling donde una llamada incorrecta puede propagarse.
-- Los benchmarks publicados provienen del propio autor (ModelBest) o de la tabla de evaluacion de FlagOS; no hay verificacion independiente en la informacion disponible.
-- La model card no documenta sesgos conocidos, composicion del dataset ni procesos de alineacion, lo que dificulta evaluar riesgos de sesgo.
-- Requiere `custom_code` para cargar el modelo; no es compatible con pipelines estandar de transformers sin el codigo del autor.
-- La imagen Docker de referencia esta pensada para hardware T-Head (810E, /dev/alixpu); para otras plataformas hay que adaptar los argumentos de dispositivo y los drivers.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones de las imagenes Docker y de los frameworks de agente (Codex, Claude Code) con los que se integra.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un paquete reciente y poco validado por la comunidad.
+- Idiomas: soporte declarado únicamente de chino e inglés; el rendimiento en castellano u otros idiomas no está evaluado ni documentado.
+- Contexto: la ventana de 32.768 tokens aparece como parámetro de servicio de vLLM, no como máximo de entrenamiento; secuencias más largas no están garantizadas.
+- Riesgo de alucinación: no hay tasas de alucinación publicadas; el uso en producción como asesor factual debe acompañarse de verificación (el autor reconoce que sus resultados de competición se obtienen con escalado en tiempo de prueba, lo que implica un coste de inferencia mayor que una generación simple).
+- Sobreajuste a evaluación: los resultados destacados (CMO 2026, AA-Index, IMO 2026 en autoevaluación) proceden del propio fabricante; el dato de MMLU de la variante FlagOS (88,33) es ~2,4 puntos inferior al de la referencia NVIDIA (90,77), por lo que conviene revalidar en el caso de uso propio.
+- Licencia Apache 2.0: permite uso comercial sin restricción de atribución fuerte, pero al ser un modelo de código personalizado conviene revisar las dependencias del checkpoint y el contenedor para cumplir con la licencia en entornos redistribuidos.
+- Requisitos de ejecución: el despliegue de referencia depende de la pila FlagOS (FlagTree fijado en 3.6.0 sin actualizar) y de `--enforce-eager` en vLLM; no se publican instrucciones de despliegue con llama.cpp, Ollama ni cuantizaciones GGUF en este repositorio.
+- Poca adopción pública: 28 descargas y 0 likes en la fecha indicada; ausencia de pipeline declarada, lo que puede limitar la comunidad de soporte.
+- Sin variante W4A8 en este repositorio: las variantes cuantizadas a 4 bits solo están anunciadas para Mac (M5) y CIX P1 fuera de este paquete.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlagRelease/MiniCPM5-15B-A2.5B-BF16-zhenwu-FlagOS
-- ModelScope (referencia en la model card): https://modelscope.cn/models/FlagRelease/MiniCPM5-15B-A2.5B-BF16-zhenwu-FlagOS
-- FlagRelease (organizacion): https://huggingface.co/FlagRelease
-- ModelBest / OpenBMB: https://huggingface.co/openbmb
-- FlagOS: https://flagos.io
+- Evaluación de referencia FlagEval (baseline NVIDIA): https://flageval.baai.ac.cn/#/eval/detail?id=3887
+- AnythingLLM: https://anythingllm.com/
+- ModelScope (descarga citada en la model card): `modelscope download --model FlagRelease/MiniCPM5-15B-A2.5B-BF16-zhenwu-FlagOS`
+- Imagen Docker: `harbor.baai.ac.cn/flagrelease-public/hy4-flash-pp001-gems0.0-tree0.6.2-cxnone-plugin0.0.0-vllm0.24.0-cp312-pt210-hggc130-x64-2.1.1-rbd225:minicpm5-15b-a2.5b-zhenwu-20261125`
+- Repositorio del modelo base de ModelBest: no disponible en la información proporcionada.

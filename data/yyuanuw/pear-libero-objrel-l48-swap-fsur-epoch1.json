@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "yyuanuw/PEAR-LIBERO-objrel-L48-swap-Fsur-epoch1",
+  "slug": "yyuanuw-pear-libero-objrel-l48-swap-fsur-epoch1",
+  "author": "yyuanuw",
+  "url": "https://huggingface.co/yyuanuw/PEAR-LIBERO-objrel-L48-swap-Fsur-epoch1",
+  "created_at": "2026-12-27T02:37:28.000Z",
+  "updated_at": "2026-12-27T02:39:03.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "robotics",
+    "libero",
+    "pear",
+    "base_model:mit-han-lab/Qwen3.8-27B-PEAR-LIBERO_only",
+    "base_model:finetune:mit-han-lab/Qwen3.8-27B-PEAR-LIBERO_only",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27356728560,
+  "parameters_human": "27.36B",
+  "storage_bytes": 54733595861,
+  "storage_human": "54.7 GB",
+  "context_length": null,
+  "base_model": "mit-han-lab/Qwen3.8-27B-PEAR-LIBERO_only",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Binance Liquid Swap Adds APE, ATOM & GMT, Opens 6 New …",
+      "url": "https://www.binance.com/en/support/announcement/detail/e20c35781c3b4dd79dac3b8690dcc0c3",
+      "snippet": "Mar 25, 2022 · We are excited to announce that Binance Liquid Swap has added support for APE, ATOM and GMT, and opened 6 …"
+    },
+    {
+      "title": "Liquidswap to Euro Price Today | Live LSD to EUR Converter",
+      "url": "https://cryptorank.io/price/liquidswap/eur",
+      "snippet": "7-day price history of Liquidswap (LSD) to EUR The daily exchange rate of Liquidswap (LSD) against EUR has shown noticeable …"
+    },
+    {
+      "title": "Liquidswap — Handelvolumen, Handelspaare und Infos - BeInCrypto ...",
+      "url": "https://de.beincrypto.com/exchanges/liquidswap/",
+      "snippet": "Liquidswap – Handelsvolumen und Marktnotierungen, Vertrauenswert, Gebühren, Handelspaare und andere Informationen zur …"
+    },
+    {
+      "title": "What's the difference between withdrawing my liquid staking tokens …",
+      "url": "https://support.metamask.com/trade/earn/stake/liquid-staking/whats-the-difference-between-withdrawing-my-liquid-staking-tokens-and-swapping/",
+      "snippet": "Withdrawing staked tokens and rewards involves exchanging your stETH or rETH for ETH and stMATIC or MaticX for MATIC, …"
+    }
+  ]
+}

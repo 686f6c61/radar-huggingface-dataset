@@ -2,121 +2,123 @@
 
 ## Resumen
 
-Sage-NCP-Preview-9B-Pretrain-step358000 es un checkpoint intermedio de preentrenamiento del modelo Sage-NCP-Preview-9B, desarrollado por InternLM (Shanghai AI Laboratory), un modelo denso de 8,90 mil millones de parametros que combina la prediccion clasica del siguiente token con una innovacion propia denominada Next Concept Prediction (NCP). En lugar de predecir unicamente tokens individuales, la arquitectura agrupa los tokens en bloques de cuatro y entrena un predictor de conceptos que estima la representacion latente del siguiente bloque antes de decodificarlo token a token.
+Sage-NCP-Preview-9B-Pretrain-step358000 es un checkpoint de preentrenamiento de un modelo de lenguaje denso de 8,90 mil millones de parametros desarrollado por InternLM (InternLM/Sage). Se publica como parte de una coleccion de diez checkpoints que cubren el run completo de preentrenamiento, y esta instantanea concreta corresponde al paso 358.000, tras aproximadamente 12,012 billones de tokens procesados.
 
-Este checkpoint concreto corresponde al paso 358.000, tras aproximadamente 12,012 billones de tokens de entrenamiento, y se publica junto a otros nueve checkpoints que cubren toda la ejecucion hasta los 20 billones de tokens. El modelo esta pensado para investigacion en preentrenamiento y abla de arquitecturas hibridas, con soporte para ingles y chino, licencia Apache 2.0 y una ventana de contexto de 8.192 tokens.
+El modelo se entrena con next-token prediction combinado con Next Concept Prediction (NCP), una innovacion que agrupa los tokens en bloques de cuatro y predice la representacion latente del siguiente bloque antes de decodificarlo token a token. La arquitectura combina capas Gated DeltaNet (familias de modelos de estado lineal) con capas Multi-head Latent Attention (MLA), lo que da un total de 32 capas efectivas distribuidas en encoder de tokens, predictor de conceptos y decoder de tokens.
 
-La relevancia radica en que NCP propone una via alternativa a la prediccion autoregresiva pura, combinando capas de Gated DeltaNet (una arquitectura de espacio de estados lineal) con Multi-head Latent Attention (MLA), lo que lo situa en la interseccion de los transformers eficientes y las arquitecturas hibridas SSM-attention que estan ganando traccion en 2026.
+Es relevante ahora porque propone una alternativa hibrida a la atencion cuadratica clasica para contextos de 8.192 tokens con 8,9B de parametros y licencia Apache 2.0, publicando ademas su progresion de entrenamiento paso a paso (C-Eval y NQ-Open por checkpoint) para estudiar el escalado de la prediccion de conceptos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SageNCPForCausalLM (hibrida: Gated DeltaNet + Multi-head Latent Attention, con encoder de tokens, predictor de conceptos y decoder de tokens) |
+| Arquitectura | Hibrida con Gated DeltaNet y Multi-head Latent Attention (MLA); tres capas Gated DeltaNet seguidas de una MLA por bloque; encoder de tokens (8 capas), concept predictor (16 capas) y token decoder (8 capas); clase `SageNCPForCausalLM` |
 | Parametros totales | 8,90B (8.896.598.298 segun metadatos del Hub) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | Ingles y chino |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en BF16) |
+| Idiomas soportados | Ingles y chino (`en`, `zh`) en la model card; los tags del Hub tambien listan arabe (`ar`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Dimension oculta / feed-forward | 4.096 / 12.288 |
-| Capas | 8 (encoder de tokens) + 16 (predictor de conceptos) + 8 (decoder de tokens) |
-| Gated DeltaNet | 16 cabezas de query/key, 32 cabezas de valor, 128 dimensiones por cabeza |
-| MLA | 24 cabezas, rango de query 1.536, rango de key/value 512 |
+| Formato de pesos | Safetensors (17,8 GB de repo) |
+
+Especificaciones adicionales del modelo:
+
+| Propiedad | Valor |
+|---|---|
+| Dimensiones hidden / feed-forward | 4.096 / 12.288 |
+| Gated DeltaNet | 16 cabezas query/key, 32 cabezas value, 128 dimensiones por cabeza |
+| MLA | 24 cabezas, rank de query 1.536, rank de key/value 512 |
 | Filas de embedding | 248.320 |
 | Codificacion posicional | RoPE con base 10.000.000 |
-| Tokens de entrenamiento | ~12,012 billones (paso 358.000) |
-| Tamano del repositorio | 17,8 GB |
+| Codebooks de conceptos | 32 codebooks, 128 vectores de 128 dimensiones cada uno; vector de concepto resultante de 4.096 dimensiones |
+| Tokens de entrenamiento | Aproximadamente 12,012 billones en este checkpoint |
+| Paso de entrenamiento | 358.000 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en tres modulos encadenados. Un encoder de tokens de 8 capas procesa cada token individualmente; un predictor de conceptos de 16 capas trabaja sobre un estado agrupado por cada cuatro tokens (el encoder promedia los estados ocultos de los tokens 1-4 para formar el primer concepto) y estima la representacion conceptual de los tokens 5-8; finalmente, un decoder de tokens de 8 capas utiliza esa prediccion, alineada causalmente, para generar los cuatro tokens siguientes uno a uno. Cada bloque de cuatro capas se compone de tres capas Gated DeltaNet seguidas de una capa MLA, con conexiones residuales aprendidas que transportan informacion del encoder y el predictor hacia el decoder.
+La arquitectura es hibrida: cada bloque de cuatro capas contiene tres capas Gated DeltaNet (atencion lineal con decaimiento) seguidas de una capa MLA. Existen conexiones residuales aprendidas que mezclan estados entre capas y transportan informacion desde el encoder y el predictor hasta el decoder. El mecanismo NCP funciona asi: el encoder promedia los hidden states de los tokens 1-4 para formar el primer concepto; el predictor estima la representacion del concepto de los tokens 5-8; el decoder usa esa prediccion para generar los cuatro tokens uno a uno. El predictor usa 32 codebooks de 128 vectores de 128 dimensiones, con una cabeza que puntua cada codebook y calcula una suma ponderada; la concatenacion de las 32 sumas produce un vector de concepto de 4.096 dimensiones.
 
-El predictor de conceptos emplea un esquema de cuantizacion vectorial con 32 codebooks, cada uno con 128 vectores de 128 dimensiones. Una cabeza separada puntua los vectores de cada codebook y calcula una suma ponderada; la concatenacion de las 32 sumas produce un vector de concepto de 4.096 dimensiones. La perdida de entrenamiento combina entropia cruzada para la prediccion del siguiente token, error cuadratico medio para la prediccion del siguiente concepto y una perdida de cuantizacion vectorial.
-
-El preentrenamiento se realizo sobre texto en ingles y chino, codigo fuente, documentos cientificos y patentes. Cada lote contenia 4.096 secuencias de 8.192 tokens. Se uso el optimizador Muon para las matrices de proyeccion de atencion y feed-forward, y Adam para los embeddings de tokens y la cabeza de salida. No se documenta en la informacion disponible el uso de RLHF ni de DPO en esta fase de preentrenamiento.
+El preentrenamiento emplea texto en ingles y chino, codigo fuente, documentos cientificos y patentes. Cada batch contiene 4.096 secuencias de 8.192 tokens, es decir, 33.554.432 tokens por actualizacion. Se usa Muon para las matrices de proyeccion de atencion y feed-forward, y Adam para los embeddings de tokens y la cabeza de salida. La funcion de perdida combina cross-entropy para next-token prediction, error cuadratico medio para next-concept prediction y una perdida de cuantizacion vectorial. Para la etapa de mid-training se promediaron los pesos de los pasos 584.000, 588.000, 592.000 y 596.047 (PretrainMerge), y el modelo Base combina tres checkpoints de esa etapa posterior.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con decodificacion estandar y soporte de prediccion del siguiente concepto como mecanismo auxiliar interno.
-- Comprension y generacion en ingles y chino.
-- Modelado de codigo fuente, documentos cientificos y patentes, dado que forman parte del corpus de entrenamiento.
-- Checkpoint de preentrenamiento puro: no se documenta capacidades de instruccion, tool calling ni function calling en esta version concreta.
-- No se documenta soporte de agentes, razonamiento multi-paso con modo thinking, vision ni audio en este checkpoint.
-- La model card menciona variantes Instruct, Agent, Blender y Base del mismo modelo, pero las capacidades de esas variantes no aplican a este checkpoint de preentrenamiento.
+- Generacion de texto autoregresiva en ingles y chino; los tags del Hub tambien indican arabe, aunque la model card declara solo `en` y `zh`.
+- Prediccion de conceptos a nivel de bloque de cuatro tokens, una capa intermedia que no esta expuesta como capacidad de usuario pero que condiciona la generacion.
+- Modelo de preentrenamiento (pretraining checkpoint): no incluye alineamiento instruccional, RLHF ni DPO en esta version.
+- No se documenta soporte de tool calling, function calling, uso de agentes ni modo de razonamiento explicito en este checkpoint.
+- No se documenta vision ni audio.
+- Ventana de contexto de 8.192 tokens compartida entre prompt y completado.
+- Segun la model card, la implementacion de Transformers espera entradas sin padding y recalcula el prefijo completo en cada paso de decodificacion.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas hibridas SSM-attention: replicar o extender los resultados de abla de NCP comparando este checkpoint con los otros nueve publicados (cada ~2 billones de tokens) para estudiar la dinamica de aprendizaje de la prediccion de conceptos.
-- Fine-tuning supervisado (SFT): servir como punto de partida intermedio (12 billones de tokens) para experimentos de ajuste en dominios especificos, con menor coste que partir del modelo Base final.
-- Desarrollo de codebooks y cuantizacion vectorial de conceptos: analizar los 32 codebooks y su uso como representacion latente de bloques de cuatro tokens para tareas de compresion semantica.
-- Evaluacion de benchmarks en chino: C-Eval con 1.346 preguntas y 52 materias es una prueba directa para medir la evolucion del modelo en idioma chino a lo largo del pretraining (72,21 de precision en este paso).
-- Líneas base para investigacion en decodificacion especulativa y prediccion anticipada: el predictor de conceptos puede estudiarse como una forma estructurada de look-ahead dentro de un esquema de generacion.
-- Estudio de reutilizacion de pesos y fusion de checkpoints: el modelo documenta la fusion de pesos de los pasos 584.000, 588.000, 592.000 y 596.047 para producir PretrainMerge, un caso reproducible para investigar tecnicas de weight averaging.
-- Generacion de texto de dominio cientifico o tecnico en ingles/chino cuando no se requiere instruccion directa: el checkpoint puede usarse como LM puro en pipelines de analisis linguistico o perplejidad.
+- Investigacion sobre prediccion de conceptos y modelos hibriles: el checkpoint del paso 358.000 y sus nueve companeros permiten replicar la curva de aprendizaje (C-Eval y NQ-Open por paso) y analizar como evoluciona la representacion de conceptos a lo largo del preentrenamiento.
+- Continuacion de preentrenamiento o fine-tuning en dominio: al ser un checkpoint de pretraining con clase propia (`SageNCPForCausalLM`) y codigo custom, es un punto de partida para adaptar el modelo a dominios tecnicos en ingles o chino, siempre que se instale `flash-linear-attention` y `fla-core` compatibles con las capas Gated DeltaNet.
+- Clonacion de estilo o continuacion de texto en corpus de codigo y documentos cientificos: el conjunto de entrenamiento incluye codigo, articulos cientificos y patentes, por lo que resulta util para tareas de completado y analisis de esos dominios, aunque sin garantias de seguir instrucciones.
+- Evaluacion comparativa de arquitecturas hibridas DeltaNet/MLA frente a transformers puros de tamano similar en tareas de perplejidad y QA abierto (NQ-Open, C-Eval, como en la model card).
+- Extraccion de representaciones para experimentos de clustering conceptual: los codebooks y el vector de concepto de 4.096 dimensiones se pueden inspeccionar con el codigo del modelo para estudiar agrupaciones semanticas por bloques de cuatro tokens.
+- Generacion en entornos con recursos moderados: con 8,9B de parametros y BF16, cabe en una GPU de 24 GB en configuraciones de cuantizacion no documentadas por el autor, aunque la model card no ofrece recetas de cuantizacion; cualquier despliegue deberia validarse contra la implementacion de referencia.
 
 ## Benchmarks y rendimiento
 
-La model card publica dos benchmarks (C-Eval y NQ-Open) a lo largo de los diez checkpoints de preentrenamiento. Los resultados se obtuvieron en BF16, con cinco ejemplos por prompt y escala 0-100, en greedy decoding con limite de 256 tokens generados para NQ-Open (3.610 preguntas sin pasajes recuperados) y con todas las 1.346 preguntas de validacion de C-Eval (52 materias).
+Resultados publicados en la model card para los diez checkpoints (BF16, cinco ejemplos por prompt, escala 0-100):
 
-| Paso | Tokens (billones) | C-Eval (precision) | NQ-Open (F1) |
-|---|---:|---:|---:|
+| Paso | Tokens (billones) | C-Eval accuracy | NQ-Open F1 |
+|---:|---:|---:|---:|
 | 60.000 | 2,013 | 53,05 | 13,28 |
 | 119.000 | 3,993 | 67,01 | 17,49 |
 | 179.000 | 6,006 | 69,61 | 18,48 |
 | 238.000 | 7,986 | 70,28 | 18,10 |
 | 298.000 | 9,999 | 69,99 | 18,58 |
-| **358.000 (este checkpoint)** | **12,012** | **72,21** | **19,81** |
+| **358.000** | **12,012** | **72,21** | **19,81** |
 | 417.000 | 13,992 | 70,95 | 20,50 |
 | 477.000 | 16,005 | 71,10 | 20,40 |
 | 536.000 | 17,985 | 73,40 | 20,98 |
 | 596.047 | 20,000 | 71,92 | 21,62 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de razonamiento o codigo en la informacion disponible. Tampoco se ofrece una tabla comparativa con otros modelos en la model card.
+Metodologia: C-Eval cubre las 1.346 preguntas de validacion de 52 asignaturas eligiendo la letra de respuesta mas probable (desempate por orden de opcion). NQ-Open cubre 3.610 preguntas sin pasajes recuperados, con decodificacion greedy y limite de 256 tokens generados, puntuando la primera linea no vacia con F1 normalizado por tokens tomando el maximo entre respuestas de referencia. No hay mas benchmarks publicados (ni MMLU, HumanEval ni GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 17,8 GB solo de pesos (8,9B x 2 bytes), mas cache KV y activaciones; con una ventana completa de 8.192 tokens se recomienda estar en el rango de 24 GB para adelante.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para inferencia en BF16 sin restricciones; L40S (48 GB) como alternativa de centro de datos.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 siempre que se gestione con cuidado la cache KV y la longitud de contexto; en tarjetas de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) es probable que se requiera cuantizacion, pero no se documentan formatos GGUF ni cuantizaciones oficiales en la informacion disponible.
-- Opciones de despliegue documentadas: Transformers (5.18.0) con requiere Python 3.12 y CUDA con soporte BF16; tambien LMDeploy segun la tabla de contenidos de la model card. Se requiere ademas flash-linear-attention (0.5.1) y fla-core (0.5.1) por las capas Gated DeltaNet.
-- En la implementacion de Transformers se indica que la implementacion espera entradas sin padding y recalcula todo el prefijo en cada paso de decodificacion, por lo que el rendimiento puede ser sensiblemente menor que en motores con cache KV eficiente.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el repo pesa 17,8 GB en BF16, de modo que la inferencia en precision completa requiere aproximadamente 18 GB de VRAM mas KV cache y estados de DeltaNet; la model card no publica cifras exactas ni recetas de cuantizacion.
+- GPU recomendadas: por tamano, caben en A100 (40/80 GB), H100, H200, RTX 6000 Ada y similares; en consumer, cabe en RTX 4090 (24 GB) o RTX 5090 solo si se reduce la precision o se usa una cuantizacion validada, ya que el autor no documenta pesos GGUF ni AWQ.
+- Requisitos de entorno: Python 3.12, GPU CUDA con soporte BF16, `torch==2.9.1`, `transformers==5.18.0`, `accelerate==1.12.0`, `flash-linear-attention==0.5.1` y `fla-core==0.5.1`.
+- Opciones de despliegue documentadas: inferencia con Transformers, LMDeploy y vLLM (secciones dedicadas en la model card). No se documentan Ollama ni llama.cpp con soporte nativo de `SageNCPForCausalLM`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La model card advierte que la implementacion de Transformers recomputa el prefijo completo en cada paso, lo que penaliza la decodificacion larga.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas en la model card ni en la informacion disponible. A modo orientativo de categoria (modelos densos de ~9B con contexto ~8K), se listan alternativas conocidas, aunque la comparacion de rendimiento concreto no esta documentada:
+| Modelo | Parametros | Contexto | Licencia | Rendimiento / notas |
+|---|---|---|---|---|
+| Sage-NCP-Preview-9B-Pretrain-step358000 | 8,90B densos | 8.192 | Apache 2.0 | C-Eval 72,21, NQ-Open F1 19,81 (paso 358.000) |
+| Sage-NCP-Preview-9B-Pretrain-step596047 | 8,90B densos | 8.192 | Apache 2.0 | C-Eval 71,92, NQ-Open F1 21,62; ultimo checkpoint del run |
+| Sage-NCP-Preview-9B-Base | 8,90B densos | 8.192 | Apache 2.0 | Combinacion de tres checkpoints de mid-training; sin cifras propias en la informacion disponible |
+| Sage-NCP-Preview-9B-Instruct | 8,90B densos | 8.192 | Apache 2.0 | Variante instruida; benchmarks no disponibles |
+| Sage-NCP-Preview-9B-Agent | 8,90B densos | 8.192 | Apache 2.0 | Variante orientada a agentes; benchmarks no disponibles |
+| Otros modelos abiertos de ~9B densos (p. ej. Qwen o Llama de rango equivalente) | No disponible | No disponible | No disponible | No se han proporcionado cifras comparativas en la informacion disponible |
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sage-NCP-Preview-9B-Pretrain-step358000 | 8,90B | 8.192 | Hibrida (Gated DeltaNet + MLA) con NCP | Apache 2.0 | Hugging Face (repo internlm) |
-| Llama 3.1 8B | 8,03B | 128.000 | Transformer denso | Llama Community License | Hugging Face / Meta |
-| Qwen2.5 7B | 7,62B | 32.768 | Transformer denso | Apache 2.0 | Hugging Face / Alibaba |
-| Gemma 2 9B | 9,24B | 8.192 | Transformer denso | Gemma Terms of Use | Hugging Face / Google |
-
-Las cifras de parametros y contexto de los modelos comparativos son las publicadas por sus respectivos autores; los resultados de benchmark frente a Sage-NCP no estan disponibles en la informacion proporcionada.
+La comparacion con familias como Qwen3-8B o Llama-3.1-8B no puede cuantificarse aqui porque no se ofrecen resultados de benchmarks de esos modelos en el material disponible.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de preentrenamiento intermedio: no esta alineado con instrucciones ni con preferencias humanas; es probable que la calidad en conversacion sea limitada en comparacion con las variantes Instruct o Base del mismo modelo.
-- No se documenta el uso de RLHF ni de DPO en esta fase, por lo que no hay garantia de comportamiento seguro en produccion.
-- Ventana de contexto de 8.192 tokens, ampliamente superada por modelos como Llama 3.1 8B (128K) o Qwen2.5 7B (32K); no apto para tareas que exijan contextos largos.
-- Solo se soportan ingles y chino; no hay cobertura documentada de otros idiomas, incluido el castellano.
-- Uso de codigo personalizado (`custom_code`, `SageNCPForCausalLM`) y dependencias especificas (flash-linear-attention, fla-core) que complican el despliegue fuera de Transformers y LMDeploy; no hay soporte GGUF documentado.
-- La implementacion de Transformers recomputa el prefijo completo en cada paso, lo que penaliza la latencia en generacion larga.
-- Riesgo de alucinacion presente como en cualquier modelo de lenguaje sin alineamiento; el checkpoint muestra NQ-Open F1 de solo 19,81 en respuestas cortas, lo que indica una fiabilidad limitada en QA abierta.
-- El modelo tiene pocas descargas y likes en el Hub (2 descargas, 0 likes en el momento de la consulta), por lo que no hay validacion comunitaria extendida.
-- Licencia Apache 2.0: permisiva para uso comercial, con obligacion de conservar avisos de copyright y atribucion.
+- Es un checkpoint intermedio de puro pretraining: no esta alineado para seguir instrucciones ni es seguro para tareas de chat sin fine-tuning o uso de las variantes Instruct/Agent/Base.
+- Riesgo de alucinacion propio de un modelo de pretraining sin RLHF ni DPO: en tareas de QA abierto la F1 de NQ-Open (19,81) es baja y se debe esperar respuestas plausibles pero no verificadas.
+- Contexto limitado a 8.192 tokens, compartidos entre prompt y generacion; por ejemplo, con `max_new_tokens=24` el prompt debe quedarse en 8.168 tokens o menos.
+- Cobertura idiomatica principal limitada a ingles y chino; el tag de arabe no esta respaldado por la lista `language` de la model card, por lo que su calidad en arabe y en castellano no esta documentada.
+- Implementacion de referencia de Transformers sin padding y con recomputo completo del prefijo en cada paso, lo que limita la eficiencia en produccion y exige versiones muy concretas de `torch`, `transformers`, `accelerate`, `flash-linear-attention` y `fla-core`.
+- Requiere `custom_code` (`SageNCPForCausalLM`); algunos motores de inferencia o herramientas estandar pueden no cargar el modelo sin el codigo remoto del autor.
+- Licencia Apache 2.0: permite uso comercial y modificaciones con atribucion, pero al ser un checkpoint de investigacion ("Preview") no hay garantias de soporte, estabilidad ni compatibilidad de API.
+- El numero de descargas (162) y de likes (0) refleja un modelo muy reciente y poco adoptado, por lo que no existe una comunidad amplia de reportes de fallos o recetas de cuantizacion validadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Pretrain-step358000
+- Página de Hugging Face del checkpoint: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Pretrain-step358000
 - Variante Base: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base
 - Variante Instruct: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Instruct
 - Variante Agent: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Agent
 - Variante Blender: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Blender
-- Checkpoint fusionado PretrainMerge: https://huggingface.co/internlm/Sage-NCP-Preview-9B-PretrainMerge
+- PretrainMerge: https://huggingface.co/internlm/Sage-NCP-Preview-9B-PretrainMerge
 - Coleccion completa de checkpoints: https://huggingface.co/collections/internlm/sage-ncp-preview-9b-6b2b82c737ef6b5d09c34811
-- Articulo referenciado en los tags: arXiv:2609.10715
-- Dependencias de inferencia: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Pretrain-step358000/blob/main/requirements.txt
+- Otros checkpoints: step060000, step119000, step179000, step238000, step298000, step417000, step477000, step536000, step596047 (mismo patron de URL bajo https://huggingface.co/internlm/)
+- Articulo referenciado en los tags (arXiv:2609.10715): https://arxiv.org/abs/2609.10715
+- Fichero de requisitos: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Pretrain-step358000/blob/main/requirements.txt

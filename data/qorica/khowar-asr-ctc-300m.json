@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "qorica/khowar-asr-ctc-300m",
+  "slug": "qorica-khowar-asr-ctc-300m",
+  "author": "qorica",
+  "url": "https://huggingface.co/qorica/khowar-asr-ctc-300m",
+  "created_at": "2026-12-26T20:45:40.000Z",
+  "updated_at": "2026-12-26T20:56:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "khw"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "wav2vec2",
+    "automatic-speech-recognition",
+    "khowar",
+    "chitrali",
+    "ctc",
+    "low-resource",
+    "common-voice",
+    "khw",
+    "arxiv:2511.09690",
+    "base_model:aadel4/omniASR-CTC-300M-v2",
+    "base_model:finetune:aadel4/omniASR-CTC-300M-v2",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 325983920,
+  "parameters_human": "326.0M",
+  "storage_bytes": 1303988352,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "aadel4/omniASR-CTC-300M-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "Common Voice Scripted Speech 28.0 (Khowar)",
+      "metric": "Test WER",
+      "value": 30.66
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Common Voice Scripted Speech 28.0 (Khowar)",
+      "metric": "Test CER",
+      "value": 7.63
+    }
+  ],
+  "sources": []
+}

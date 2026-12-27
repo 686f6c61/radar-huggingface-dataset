@@ -2,103 +2,95 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-MLX-Splash-oQ6e-mtp es una mezcla (merge) de pesos publicada por el usuario CreeJee sobre la familia Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos. El repositorio combina cuatro linajes: el modelo base ukisai/Swift-Qwen4-35B-A3B, la variante sin censura OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic, el esqueleto cuantizado en MLX mlx-community/Swift-Qwen4-35B-A3B-oQ6e-mtp y dos LoRA de correccion (Baguvics langleak-fix y LPFchan Multilingual-Fix v3.2).
+Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix (MLX Splash, `oQ6e-mtp`) es una fusión de pesos publicada por CreeJee sobre la familia Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) multimodal con pipeline `image-text-to-text`. El repositorio combina, en una pasada única en FP32 desde BF16 puro, la variante Heretic v3 de OS-Software (44 tensores de proyección ortogonalizados frente a rechazos en las capas 18 a 39, sin tocar ninguno de los 40 expertos enrutados), el parche langleak-fix de Baguvics (escala 1.0) y Multilingual-Fix v3.2 de LPFchan (rango 37, escala 0.80 sobre `lm_head`), todo ello sobre el esqueleto cuantizado de `mlx-community/Swift-Qwen4-35B-A3B-oQ6e-mtp`.
 
-El resultado es un checkpoint en formato MLX de 6 bits para expertos y PLE, con tronco, cabeza y MTP en 8 bits, pensado para ejecutarse en Apple Silicon mediante oMLX/Splash. La fusion se realiza en una sola pasada en FP32 a partir de BF16 puro, sin doble cuantizacion, parcheando 132 arrays de tensores con una similitud coseno minima posterior a la cuantizacion de 0,999932.
+El resultado es una build híbrida para Apple Silicon con expertos MoE en 6 bits, PLE en 6 bits y tronco, cabeza y MTP en 8 bits, distribuida en 10 shards con unos 45,4 GiB en disco y unos 28,7 GiB residentes cuando se activa la descarga a SSD de PLE. Incorpora decodificación especulativa DFlash2, cabezas MTP y modo thinking, y está pensada para Macs de 48 a 64 GB de memoria unificada.
 
-Su relevancia radica en que ofrece una variante sin rechazos integrados (refusal-orthogonalized) con correcciones multilingues y de fuga de contexto largo, empaquetada para Macs de 48-64 GB de memoria unificada y con soporte de decodificacion especulativa DFlash2 y MTP. Es un modelo de investigacion y experimentacion local controlada, no un modelo listo para produccion sin auditoria.
+Su relevancia actual radica en que agrupa en un solo artefacto tres ajustes que normalmente se distribuyen por separado (eliminación parcial de rechazos, corrección multilingüe y corrección de fugas de idioma) junto con una cuantización de 6 bits específica para MLX, lo que permite ejecutar un MoE de 35B totales en hardware de consumo Apple con memoria unificada en lugar de GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe) con MTP y soporte de vision; cuantizacion MLX |
-| Parametros totales | 35B (segun denominacion del modelo; recuento no verificado) |
-| Parametros activos | 3B (segun denominacion A3B; no verificado) |
+| Arquitectura | Mezcla de expertos (MoE) Qwen4, con tronco transformer, cabezas MTP y PLE; cuantización MLX |
+| Parametros totales | 35B (según el identificador del modelo; el recuento de parámetros de la plataforma no está verificado) |
+| Parametros activos | A3B, es decir, 3B activos por token (según el identificador del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ6e-mtp: 6 bits en expertos MoE y PLE, 8 bits en tronco, cabeza y MTP; grupo gs=64 |
-| Idiomas soportados | no disponible (etiqueta korean y multilingual-fix en los tags) |
+| Tipos de cuantizacion | oQ6e-mtp: expertos MoE en 6 bits, PLE en 6 bits, tronco/cabeza/MTP en 8 bits (`gs=64`); KV cache en int8 opcional |
+| Idiomas soportados | no disponible en la model card (etiquetas: `korean`, `multilingual-fix`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 10 shards, ~45,4 GiB en disco |
+| Formato de pesos | safetensors (formato MLX), 10 shards, ~45,4 GiB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos de la familia Qwen4 con 35B parametros totales y 3B activos, mas una cabeza MTP (multi-token prediction) para decodificacion especulativa. El pipeline declarado es image-text-to-text, por lo que incorpora torre de vision. El esqueleto cuantizado procede de mlx-community/Swift-Qwen4-35B-A3B-oQ6e-mtp, generado con oMLX v0.8.6rc2.
+El modelo es un MoE Qwen4 de 35B parámetros totales con 3B activos, adaptado a MLX para Apple Silicon. La build parte del esqueleto `mlx-community/Swift-Qwen4-35B-A3B-oQ6e-mtp` (oMLX v0.8.6rc2, revisión `27789b3b79`) y aplica una fusión en pasada única desde BF16 puro: 44 tensores de proyección en BF16 de las capas 18 a 39 procedentes de `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic` se combinan con Baguvics langleak-fix v1.0 en FP32 y se cuantizan a 8 bits (`gs=64`), parcheando 132 arrays de tensores. La verificación estática reporta un coseno mínimo posterior a la cuantización de 0,999932 y una media de 0,999956, con un mínimo T1 previo a escritura de 0,993984. Ninguno de los 40 expertos enrutados se modifica.
 
-El proceso de fusion es un unico pase en FP32 desde BF16 puro: se combinan 44 tensores de proyeccion BF16 de Heretic v3 (capas 18 a 39, sin tocar ninguno de los 40 expertos enrutados) con Baguvics langleak-fix (scale=1,0) y LPFchan Multilingual-Fix v3.2 (rank=37, scale=0,80, aplicado en lm_head). No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en los modelos de origen. La innovacion tecnica destacable es la ausencia de doble cuantizacion y la preservacion de fidelidad numerica: coseno minimo posterior a la cuantizacion de 0,999932 y media de 0,999956, con minimo pre-escritura T1 de 0,993984.
+La innovación técnica principal es la ausencia de doble cuantización: la fusión se hace en FP32 antes de escribir los pesos cuantizados, en lugar de cuantizar por etapas. Además, el artefacto incluye decodificación especulativa DFlash2 (con el modelo `RadixArk/Qwen4-35B-A3B-Dflash2`), 1207 cabezas MTP y descarga a SSD del módulo PLE (`qwen4_ple_ssd_offload: true`), que reduce la memoria residente de ~45,4 GiB en disco a ~28,7 GiB en RAM. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en las etapas base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y modo thinking configurable (parametros de muestreo distintos para thinking/agent y non-thinking).
-- Capacidades de vision e image-text-to-text.
-- Soporte multilingue con correcciones especificas (Multilingual-Fix v3.2, etiqueta korean).
-- Correccion de fuga de contexto largo (langleak-fix).
-- Modo agente y razonamiento multi-paso (etiqueta agent mode en la guia de muestreo).
-- Decodificacion especulativa mediante MTP y DFlash2.
-- Sin rechazos integrados (uncensored/abliterated): las negativas de seguridad estandar estan sustancialmente reducidas o eliminadas.
-- Soporte de tool calling: no disponible de forma explicita en la informacion proporcionada.
+- Generación de texto conversacional multi-turno con modo thinking y modo no-thinking, con parámetros de muestreo diferenciados para cada uno.
+- Procesamiento de imagen y texto (`image-text-to-text`), con capacidades de visión integradas en el pipeline declarado.
+- Razonamiento multi-paso y uso como agente, con cabezas MTP y decodificación especulativa DFlash2 para acelerar la generación.
+- Capacidades multilingües reforzadas mediante el parche Multilingual-Fix v3.2 (rango 37, escala 0.80 sobre `lm_head`) y la corrección de fugas de idioma langleak-fix.
+- Reducción sustancial o eliminación de rechazos integrados de seguridad (variante Heretic v3), orientada a escritura creativa y evaluación de alineamiento.
+- Soporte de tool calling y function calling: no disponible explícitamente en la model card; las etiquetas incluyen `conversational` y `merge`, pero no se detalla la interfaz de herramientas.
+- Soporte de audio: no disponible.
 
 ## Casos de uso
 
-- Escritura creativa sin restricciones: el modelo ha eliminado las negativas de seguridad integradas, lo que permite generar narrativa adulta o temas sensibles en entornos locales controlados sin bloqueos del sistema.
-- Evaluacion de alineacion y seguridad: investigadores pueden usar la variante Heretic como objeto de estudio para medir el efecto de la ortogonalizacion de rechazos sobre el comportamiento del modelo.
-- Razonamiento multimodal en Mac: al soportar image-text-to-text y ejecutarse en Apple Silicon, sirve para tareas de descripcion de imagenes, extraccion de informacion de documentos escaneados y analisis visual en local.
-- Asistente conversacional multilingue: las correcciones Multilingual-Fix y la etiqueta korean lo orientan a conversaciones en varios idiomas con menos regresiones linguisticas que el modelo base.
-- Procesamiento de contexto largo: langleak-fix corrige fugas de contexto, util para resumen de documentos extensos y analisis de conversaciones largas, siempre que la ventana real lo permita (dato no disponible).
-- Prototipado de agentes con decodificacion especulativa: la integracion de MTP y DFlash2 acelera la generacion en bucles de razonamiento multi-paso, adecuado para experimentos de agentes en hardware de consumo Apple.
-- Investigacion de cuantizacion: el checkpoint documenta metricas de fidelidad (coseno 0,999932 minimo), lo que lo convierte en referencia para estudiar el impacto de la cuantizacion 6/8 bits en modelos MoE.
+- Escritura creativa sin restricciones de rechazo: la variante Heretic v3 elimina parte de los rechazos integrados, lo que permite generar narrativa, diálogo y guiones en dominios donde los modelos alineados suelen declinar; requiere revisión humana por la ausencia de salvaguardas.
+- Evaluación de alineamiento y seguridad: el artefacto sirve como material de investigación para medir cuánto cambia el comportamiento de un MoE de 35B cuando se ortogonalizan 44 tensores de proyección en las capas 18 a 39 sin tocar los expertos.
+- Asistente multilingüe en local para Apple Silicon: el parche Multilingual-Fix v3.2 y langleak-fix corrigen fugas de idioma y calidad en idiomas distintos del inglés, y la build de 6 bits cabe en Macs de 48 a 64 GB con ~28,7 GiB residentes.
+- Atención al cliente automatizada multi-turno: el modelo es conversacional y admite modo thinking con `temperature=0.75`, `top_p=0.90`, `top_k=20`, `repetition_penalty=1.05` y `presence_penalty=0.7`; la longitud de contexto no está documentada, por lo que el dimensionado de la ventana debe validarse antes de producción.
+- Análisis de imágenes con descripción textual: el pipeline `image-text-to-text` permite tareas de captioning, extracción de información de capturas y diálogo sobre imágenes en local, sin depender de API externa.
+- Generación de código y agentes en pipelines locales: la decodificación especulativa DFlash2 con 1207 cabezas MTP acelera la generación de secuencias largas, adecuada para bucles de agente y edición de código en estación de trabajo Apple.
+- Investigación de cuantización MLX: el artefacto documenta una fusión en pasada única desde BF16 con verificación de coseno (mínimo 0,999932), útil como referencia reproducible para estudiar el impacto de cuantizar a 6 y 8 bits tras fusionar pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye métricas de verificación de la fusión (coseno mínimo posterior a cuantización de 0,999932, media de 0,999956, mínimo T1 previo a escritura de 0,993984) y datos de tamaño (10 shards, ~45,4 GiB en disco, ~28,7 GiB residentes con descarga de PLE a SSD), no resultados de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- Memoria residente estimada: ~28,7 GiB con qwen4_ple_ssd_offload activado; ~45,4 GiB en disco (10 shards).
-- Hardware recomendado: Mac con 48-64 GB de memoria unificada; en Macs de 16-32 GB se recomienda activar qwen4_ple_ssd_offload.
-- Cabe en GPU de consumo: no aplica directamente, es un checkpoint MLX para Apple Silicon; existen variantes GGUF del mismo autor para CUDA con rangos de 8-48 GB de VRAM segun cuantizacion.
-- Opciones de despliegue: oMLX/Splash (comando `splash serve ... --kv-format int8`), con trust_remote_code activado; decodificacion especulativa con RadixArk/Qwen4-35B-A3B-Dflash2.
-- Ajustes de muestreo recomendados: thinking/agent con temperature=0,75, top_p=0,90, top_k=20, repetition_penalty=1,05, presence_penalty=0,7; non-thinking con temperature=0,70, top_p=0,80, top_k=20, repetition_penalty=1,05, presence_penalty=1,5.
-- Latencia y throughput: no disponible.
+- Memoria residente estimada: ~28,7 GiB con `qwen4_ple_ssd_offload: true`; ~45,4 GiB en disco en 10 shards.
+- Hardware recomendado: Mac con 48 a 64 GB de memoria unificada (Apple Silicon). La model card indica que en Macs de 16 a 32 GB conviene activar la descarga de PLE a SSD.
+- GPU dedicadas (A100, H100, RTX 4090): no aplica a este artefacto, que es MLX para Apple Silicon; la matriz del autor ofrece variantes GGUF y Basalt (`sm_120` CUDA) para otros entornos.
+- Cabe en GPU de consumo: sí, en el sentido de memoria unificada de Mac; no se documenta compatibilidad con GPU NVIDIA para esta build concreta.
+- Opciones de despliegue: `splash serve CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-MLX-Splash-oQ6e-mtp --kv-format int8` con `trust_remote_code: true` y decodificación especulativa `RadixArk/Qwen4-35B-A3B-Dflash2`; requiere oMLX/Splash v0.8.6rc2 o superior.
+- Latencia y throughput: no disponibles; la model card solo menciona el uso de DFlash2 y MTP como mecanismos de aceleración.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-MLX-Splash-oQ6e-mtp | 35B totales / 3B activos | no disponible | Apache 2.0 | Merge sin censura, 6 bits MLX, vision, MTP |
-| ukisai/Swift-Qwen4-35B-A3B | 35B / 3B | no disponible | no disponible | Modelo base de la familia, con rechazos estandar |
-| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B / 3B | no disponible | no disponible | Variante Heretic v3 sin censura, fuente de los tensores fusionados |
-| mlx-community/Swift-Qwen4-35B-A3B-oQ6e-mtp | 35B / 3B | no disponible | no disponible | Esqueleto cuantizado MLX 6 bits usado como base de esta fusion |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix oQ6e-mtp (este) | 35B totales, 3B activos | no disponible | sin benchmarks publicados | Apache 2.0 | MLX/Splash, Apple Silicon |
+| Swift-Qwen4-35B-A3B-oQ6e-mtp (mlx-community, esqueleto base) | 35B totales, 3B activos | no disponible | sin benchmarks publicados | Apache 2.0 (según repositorio base) | MLX, Apple Silicon |
+| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B totales, 3B activos | no disponible | sin benchmarks publicados | no disponible | base de la fusión Heretic |
+| Swift-Qwen4-35B-A3B-Multilingual-Fix (variantes oQ3e/oQ5e/oQ8e) | 35B totales, 3B activos | no disponible | sin benchmarks publicados | Apache 2.0 | MLX/Splash, 16 a 64 GB+ |
+
+La comparativa se limita a variantes de la misma familia Qwen4-35B-A3B publicadas por el mismo autor y por los repositorios base; no se dispone de datos de benchmarks que permitan comparar rendimiento frente a modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- El modelo elimina o reduce sustancialmente las negativas de seguridad integradas; no es apto para despliegue en produccion orientado a usuarios sin filtros externos.
-- Riesgo elevado de alucinacion y de generacion de contenido danino, dado el caracter uncensored/abliterated.
-- La fusion se realizo sobre pesos cuantizados en 6/8 bits; aunque las metricas de coseno son altas, existe perdida numerica frente al BF16 original.
-- La longitud de contexto real no esta documentada; no debe asumirse una ventana concreta.
-- Los idiomas soportados no estan listados oficialmente; las correcciones multilingues son heuristicas de merge, no garantia de calidad por idioma.
-- Licencia Apache 2.0 con descargo de responsabilidad del autor: se distribuye "AS IS" para investigacion, evaluacion de alineacion, escritura creativa y experimentacion local controlada; el usuario asume toda la responsabilidad sobre las salidas.
-- El recuento de parametros no esta verificado por la plataforma; el tamano de 35B/3B procede de la denominacion del modelo.
-- Requiere trust_remote_code en oMLX/Splash, lo que implica ejecutar codigo del repositorio.
-- El checkpoint es especifico de Apple Silicon (MLX); no es directamente utilizable en CUDA sin recurrir a las variantes GGUF del mismo autor.
+- Sesgos conocidos: no disponibles en la model card; la eliminación de rechazos puede aumentar la probabilidad de respuestas sesgadas o inapropiadas en dominios sensibles.
+- Riesgo de alucinación: no se han publicado evaluaciones; al tratarse de una fusión de pesos sin benchmarks, el impacto de la fusión sobre la fidelidad factual no está medido.
+- Limitaciones de contexto e idioma: la longitud de contexto no está documentada y los idiomas soportados no se detallan; las etiquetas mencionan coreano y corrección multilingüe, pero no hay lista oficial.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la propia model card declara el artefacto como material de investigación y uso creativo, con responsabilidad total del usuario sobre las salidas.
+- Caveats para producción: la variante Heretic v3 reduce o elimina rechazos integrados de seguridad, por lo que no es adecuada para despliegues orientados al público sin filtros externos; requiere `trust_remote_code: true`, oMLX/Splash v0.8.6rc2 y el modelo DFlash2 para la decodificación especulativa; el recuento de parámetros de la plataforma no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM; la build está orientada exclusivamente a Apple Silicon.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-MLX-Splash-oQ6e-mtp
-- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Variante Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
-- Esqueleto MLX: https://huggingface.co/mlx-community/Swift-Qwen4-35B-A3B-oQ6e-mtp
+- Esqueleto base: https://huggingface.co/mlx-community/Swift-Qwen4-35B-A3B-oQ6e-mtp
+- Base Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
 - LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Decodificador especulativo DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Variante oQ3e-mtp: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ3e-mtp
-- Variante oQ4e: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-4bit
-- Variante oQ5e-mtp: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ5e-mtp
-- Variante oQ8e-mtp: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp
-- Variantes oMLX oQh v2 Trellis: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-oMLX-oQ2h-ngram-mtp
+- Variantes MLX/Splash de la misma familia: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ3e-mtp , https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ5e-mtp , https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ6e-mtp , https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp
 - Variante GGUF GSQ-RCO: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-GSQ-RCO-GGUF
 - Variante GGUF Unsloth UD: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Unsloth-UD-GGUF
 - Variante Strata: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Strata
-- Variante Basalt: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt
-- Verificacion estatica: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-MLX-Splash-oQ6e-mtp/blob/main/verification/mlx_heretic_oQ6e_mtp_static_verify.json
+- Variante Basalt (CUDA sm_120): https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt
+- Verificación estática de la fusión: ./verification/mlx_heretic_oQ6e_mtp_static_verify.json (ruta relativa dentro del repositorio)
+- Modelo de decodificación especulativa DFlash2: RadixArk/Qwen4-35B-A3B-Dflash2 (referenciado en la model card, sin URL directa)

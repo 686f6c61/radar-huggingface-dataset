@@ -2,105 +2,100 @@
 
 ## Resumen
 
-`ml-eval-c4-tokenizer-5dc4e1-r0` es un tokenizador BPE (Byte Pair Encoding) de nivel de byte, al estilo GPT-2, entrenado con la librería `tokenizers` de Hugging Face sobre 1.000.000 de documentos en inglés del dataset C4 (`allenai/c4`, configuración `en`, split `train`, shards `00000`–`00002`, aproximadamente 960 MB comprimidos y unos 3 GB de texto). Lo publica la cuenta `ml-intern-internal`, aparentemente como artefacto interno de evaluación.
+`ml-intern-internal/ml-eval-c4-tokenizer-5dc4e1-r0` es un tokenizer BPE de nivel de byte (estilo GPT-2) con un vocabulario de 32.000 tokens, entrenado con la librería `tokenizers` de Hugging Face sobre 1.000.000 de documentos en ingles del corpus C4 (`allenai/c4`, config `en`, split `train`, shards `00000`–`00002`, aproximadamente 960 MB comprimidos y unos 3 GB de texto). Lo publica la organizacion `ml-intern-internal` y forma parte de una evaluacion interna de tokenizers, no de un modelo generativo.
 
-No es un modelo de lenguaje: no tiene parámetros entrenados ni genera texto. Su función es convertir texto UTF-8 en secuencias de IDs y viceversa, con un vocabulario de 32.000 tokens y un único token especial `<pad>` (id 0). Es relevante como pieza de infraestructura para pipelines de preprocesado, evaluación de modelos y experimentos de tokenización sobre C4.
+No es un modelo de lenguaje: no tiene pesos, no genera texto ni dispone de ventana de contexto. Su funcion es convertir texto UTF-8 en secuencias de identificadores y reconstruirlas sin perdida, mediante un alfabeto base de los 256 valores de byte y fusiones BPE aprendidas encima. Es relevante como pieza auxiliar para pipelines de preprocesado, analisis de compresion y comparativas de eficiencia de vocabularios sobre C4.
 
-Un detalle importante: la propia model card advierte de que los ficheros del tokenizador (`tokenizer.json`, `vocab.json`, `merges.json`) se generan ejecutando el script de entrenamiento incluido en el repositorio y que, hasta que se ejecute ese entrenamiento, no están presentes en el repo. El repositorio se creó y actualizó el 24 de diciembre de 2026 y no registra descargas ni likes.
+Advertencia importante: segun la propia model card, los ficheros del tokenizer (`tokenizer.json`, `vocab.json`, `merges.json`) se generan al ejecutar el script de entrenamiento del repositorio y, hasta que se complete una ejecucion, no estan presentes en el repositorio. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador BPE de nivel de byte (estilo GPT-2) |
-| Parametros totales | No aplica (no es un modelo neuronal) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Entrenado sobre inglés (C4 `en`); al ser byte-level, codifica cualquier UTF-8 sin pérdida |
-| Licencia | odc-by |
-| Formato de pesos | `tokenizer.json`, `vocab.json`, `merges.json` (no son pesos; son ficheros de vocabulario y merges) |
+| Arquitectura | Tokenizer BPE de nivel de byte (estilo GPT-2), libreria `tokenizers` |
+| Parametros totales | no disponible (no es un modelo neuronal; 0 parametros) |
+| Parametros activos | no disponible (no aplica, no es MoE) |
+| Longitud de contexto | no disponible (no aplica a un tokenizer) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible; el entrenamiento se realizo sobre texto en ingles de C4, pero al ser byte-level acepta cualquier entrada UTF-8 |
+| Licencia | odc-by (Open Data Commons Attribution) |
+| Formato de pesos | no disponible; artefactos del tokenizer: `tokenizer.json`, `vocab.json`, `merges.json` |
 
-Especificaciones adicionales del tokenizador:
+Datos adicionales del tokenizer:
 
 | Parametro | Valor |
 |---|---|
 | Vocabulario | 32.000 tokens |
-| Tokens especiales | `<pad>` (único, id 0) |
-| Normalizador | Ninguno (byte-level) |
-| Pre-tokenizador | `ByteLevel(add_prefix_space=True)` |
-| Decoder / post-procesador | `ByteLevel` / `ByteLevel(trim_offsets=True)` |
+| Tokens especiales | `<pad>` (unico token especial, id 0) |
+| Normalizador | ninguno (byte-level) |
+| Pre-tokenizer | `ByteLevel(add_prefix_space=True)` |
+| Decoder / post-processor | `ByteLevel` / `ByteLevel(trim_offsets=True)` |
 | `min_frequency` | 2 |
-| Alfabeto base | Los 256 valores de byte, con merges encima |
-| Librería | `tokenizers` >= 0.20 |
-| Dataset de entrenamiento | `allenai/c4`, config `en`, split `train`, shards `00000`–`00002` |
+| Alfabeto base | los 256 valores de byte, con las fusiones BPE encima |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador sigue el esquema byte-level BPE popularizado por GPT-2: parte de los 256 valores de byte como alfabeto base y aprende merges BPE sobre ellos, de modo que cualquier secuencia UTF-8 se puede codificar y decodificar de forma reversible sin tokens `<unk>`. No hay normalizador; el pre-tokenizador `ByteLevel(add_prefix_space=True)` inserta un espacio inicial y aplica la división de bytes propia de GPT-2. El post-procesador `ByteLevel(trim_offsets=True)` ajusta los offsets de los tokens al texto original.
+Es un tokenizer, no una red neuronal: no existen capas, atencion ni pesos entrenados por descenso de gradiente. El procedimiento es un BPE de nivel de byte que parte de un alfabeto cerrado de 256 bytes y aplica fusiones iterativas hasta alcanzar un vocabulario de 32.000 tokens, con `min_frequency` fijado en 2. La pre-tokenizacion usa `ByteLevel(add_prefix_space=True)`, lo que introduce un espacio prefijo en el texto antes de segmentar; el decoder `ByteLevel` con `trim_offsets=True` revierte la representacion para recuperar el texto original.
 
-El entrenamiento se realiza con un script propio (`train_tokenizer.py`) que descarga los tres primeros shards de C4 en inglés (unos 960 MB comprimidos), hace streaming del campo `text` de 1.000.000 de documentos y entrena los merges BPE con `min_frequency=2`. El script incluye un modo `--smoke` (2.000 documentos, sin subida al repo, unos 2 minutos) y una ejecución completa que requiere entre 30 y 60 minutos de CPU según los núcleos disponibles. Al terminar, guarda `tokenizer.json`, `vocab.json` y `merges.json` y los sube al repositorio de Hugging Face. También ejecuta una comprobación de ida y vuelta sobre texto multilingüe y con emojis. No hay datos sobre número de tokens procesados, composición exacta del corpus ni técnicas de regularización más allá de `min_frequency`.
+Los datos de entrenamiento son 1.000.000 de documentos del campo `text` de los tres primeros shards de `allenai/c4` (config `en`, split `train`), aproximadamente 960 MB de ficheros gzip y unos 3 GB de texto descomprimido. El script `train_tokenizer.py` descarga los shards, entrena las fusiones, ejecuta una comprobacion de ida y vuelta sobre texto multilingue y con emojis, guarda los tres ficheros del tokenizer y los sube al repositorio. En 2 vCPU (`cpu-basic`) el entrenamiento completo tarda aproximadamente 6 minutos; existe un modo `--smoke` con 2.000 documentos y sin subida que tarda unos 2 minutos. No se aplico RLHF, DPO ni tecnicas de alineacion, porque no hay modelo que alinear.
 
 ## Capacidades
 
-- Codificación y decodificación sin pérdida de cualquier texto UTF-8, incluidos emojis y alfabetos no latinos, gracias al diseño byte-level.
-- Tokenización con vocabulario fijo de 32.000 tokens orientado a inglés (C4).
-- Uso directo con `transformers.PreTrainedTokenizerFast` o con la librería `tokenizers`.
-- Compatibilidad con el ecosistema Hugging Face: se puede cargar con `from_pretrained` y usar en pipelines de preprocesado.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes: no es un modelo de lenguaje.
-- No tiene modo de razonamiento ni etiquetas think.
-- Capacidad multilingüe limitada al hecho de que el esquema byte-level no falla con otros idiomas, pero los merges se aprendieron solo sobre inglés, por lo que la eficiencia de compresión en otros idiomas será peor.
+- Codificacion y decodificacion sin perdida de cualquier texto UTF-8, gracias al alfabeto base de 256 bytes (incluye multilingue y emojis).
+- Segmentacion BPE con vocabulario de 32.000 tokens y `min_frequency` de 2.
+- Compatibilidad con la API `PreTrainedTokenizerFast` de `transformers`.
+- Gestion de un unico token especial: `<pad>` con id 0.
+- No tiene capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes: no es un modelo de lenguaje.
+- No dispone de modo de pensamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Preprocesado de corpus para entrenar modelos de lenguaje: el tokenizador convierte documentos de C4 (o corpus similares en inglés) en secuencias de IDs de 32.000 tokens, adecuado para pipelines de entrenamiento que necesiten un vocabulario compacto y byte-level.
-- Evaluación comparativa de tokenizadores: sirve como línea base para medir ratio de compresión, tasa de tokens desconocidos (cero por diseño byte-level) y longitud media de secuencia frente a otros tokenizadores entrenados sobre el mismo corpus.
-- Reproducción de experimentos: el repositorio incluye el script de entrenamiento y las instrucciones para regenerar los ficheros, lo que permite reproducir exactamente el vocabulario a partir de los mismos shards de C4.
-- Integración en pipelines de Hugging Face: al cargarse con `PreTrainedTokenizerFast.from_pretrained`, se puede enchufar en `datasets.map`, en `DataCollator` o en scripts de tokenización masiva sin adaptadores adicionales.
-- Análisis de sesgos de tokenización: al estar entrenado solo en inglés de C4, permite estudiar cómo un vocabulario anglocéntrico penaliza la longitud de secuencia en otros idiomas o en texto con emojis.
-- Docencia y pruebas de concepto sobre BPE: el modo `--smoke` (2.000 documentos, ~2 minutos) permite ilustrar el funcionamiento de BPE byte-level en un entorno de aula o de laboratorio sin necesidad de grandes recursos.
-- Base para tokenizadores derivados: el vocabulario y los merges pueden servir de punto de partida para ajustar un tokenizador a un dominio concreto (código, textos legales, etc.) añadiendo merges adicionales.
+- Preprocesado de corpus para entrenar modelos en ingles: el tokenizer permite convertir documentos de C4 en secuencias de identificadores con un vocabulario de 32.000 tokens, adecuado para modelos pequenos y medianos que reutilizan la segmentacion estilo GPT-2.
+- Analisis de compresion: calcular la relacion tokens/caracteres o tokens/byte sobre documentos de C4 permite comparar la eficiencia de este vocabulario frente a otros tokenizers y estimar el coste de secuencia de un entrenamiento.
+- Evaluacion de tokens no vistos: medir la tasa de tokens `<unk>` o de fragmentos de byte sueltos sobre documentos retenidos de C4 sirve para decidir si el vocabulario cubre el dominio objetivo.
+- Tokenizacion en pipelines de investigacion reproducibles: el script y la configuracion (`min_frequency=2`, `add_prefix_space=True`) permiten regenerar exactamente el mismo tokenizer sobre los mismos shards de C4.
+- Integracion en demos y pruebas de `transformers`: al cargarse con `PreTrainedTokenizerFast.from_pretrained`, sirve para validar flujos de tokenizacion, offsets y round-trip en entornos de evaluacion interna.
+- Base para tokenizers derivados: las fusiones entrenadas sobre C4 pueden servir como punto de partida para ajustar el vocabulario a dominios mas especificos (codigo, textos tecnicos) anadiendo fusiones adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de ratio de compresión, longitud media de secuencia ni comparaciones con otros tokenizadores; de hecho, propone como tarea pendiente evaluar el tokenizador (tamaño de vocabulario, ratio de compresión y tasa de tokens no vistos sobre documentos de C4 reservados).
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de relacion de compresion, tasa de tokens no vistos ni comparativas con otros tokenizers en la model card.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; es un tokenizador, no un modelo neuronal. No requiere GPU.
-- GPU recomendadas: ninguna. El entrenamiento del tokenizador se ejecuta en CPU.
-- Cabe en cualquier máquina: el entrenamiento completo consume 30–60 minutos de CPU según núcleos y descarga unos 960 MB de shards de C4 (unos 3 GB de texto descomprimido).
-- Opciones de despliegue: carga con `transformers` (`PreTrainedTokenizerFast`) o con la librería `tokenizers`; también se puede usar en procesos de tokenización offline con `datasets`. No aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
-- Latencia y throughput: no disponibles. La model card solo indica el tiempo de entrenamiento (30–60 minutos en CPU para la ejecución completa; ~2 minutos para el smoke test con 2.000 documentos).
+- VRAM para inferencia: no disponible; al no ser un modelo neuronal, no requiere VRAM. El consumo es de CPU y memoria del proceso (los ficheros del tokenizer ocupan del orden de megabytes, aunque no se publica el tamano exacto).
+- GPU recomendadas: ninguna; la tokenizacion es una operacion de CPU.
+- Cabe en cualquier equipo, incluido hardware sin GPU y contenedores `cpu-basic` de Hugging Face.
+- Despliegue: via `tokenizers` o `transformers` (`PreTrainedTokenizerFast`); no aplica vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos con pesos.
+- Latencia y throughput: no se publican mediciones de tokenizacion. El unico dato de rendimiento disponible es el tiempo de entrenamiento del tokenizer: aproximadamente 6 minutos en 2 vCPU para 1M de documentos, y unos 2 minutos para el modo `--smoke` con 2.000 documentos.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Esquema | Corpus de entrenamiento | Licencia | Disponibilidad |
+| Tokenizer | Vocabulario | Nivel | Datos de entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ml-eval-c4-tokenizer-5dc4e1-r0` | 32.000 | Byte-level BPE | C4 `en`, 1M docs | odc-by | Repo HF (ficheros generados al ejecutar el script) |
-| GPT-2 tokenizer | 50.257 | Byte-level BPE | WebText (inglés) | MIT (código) / uso abierto | Ampliamente disponible |
-| Llama 2 / Llama 3 tokenizer | 32.000 / 128.256 | BPE (SentencePiece en Llama 2) | Corpus multilingüe | Licencia Llama | Disponible en HF |
-| T5 tokenizer (SentencePiece) | 32.000 | Unigram / SentencePiece | C4 (multilingüe en mT5) | Apache 2.0 | Disponible en HF |
+| `ml-intern-internal/ml-eval-c4-tokenizer-5dc4e1-r0` | 32.000 | Byte-level BPE | 1M docs de C4 `en` | odc-by | Repositorio Hugging Face; ficheros pendientes de generar segun la model card |
+| GPT-2 tokenizer | 50.257 | Byte-level BPE | WebText (no disponible en detalle) | no disponible en esta ficha | Amplia, incluido en `transformers` |
+| Tokenizer de C4 original (SentencePiece) | no disponible | no disponible | C4 | no disponible en esta ficha | Referenciado en el paper de C4 (arXiv:1910.10683) |
 
-La comparación se limita a características estructurales: no hay datos de rendimiento (ratio de compresión, longitud de secuencia) publicados para este tokenizador, por lo que no se puede afirmar que sea mejor o peor que los anteriores en tareas concretas. La diferencia principal frente a GPT-2 es el tamaño de vocabulario (32.000 frente a 50.257) y el corpus de entrenamiento (C4 en lugar de WebText); frente a los tokenizadores de Llama, la diferencia clave es el idioma de entrenamiento (solo inglés) y la licencia (odc-by, más permisiva que la licencia Llama).
+No se dispone en la informacion proporcionada de datos de rendimiento comparativo (compresion, velocidad) entre estos tokenizers.
 
 ## Limitaciones y advertencias
 
-- Los ficheros del tokenizador (`tokenizer.json`, `vocab.json`, `merges.json`) no están en el repositorio hasta que se ejecute el script de entrenamiento; cargarlo con `from_pretrained` antes de eso fallará.
-- Entrenado exclusivamente sobre inglés de C4: la compresión en otros idiomas será subóptima, aunque el esquema byte-level garantiza que no aparezcan tokens desconocidos.
-- Vocabulario de 32.000 tokens, más pequeño que el de GPT-2 (50.257) o Llama 3 (128.256), lo que implica secuencias más largas para el mismo texto.
-- Un único token especial (`<pad>`): no incluye tokens de inicio/fin de secuencia, máscara de atención ni separadores de rol, por lo que no es directamente usable como tokenizador de un modelo conversacional sin añadirlos.
-- Sesgos heredados del corpus C4 en inglés (sesgos de género, culturales y de dominio web), que se reflejan en la distribución de merges.
-- No es un modelo de lenguaje: no genera texto ni razona; no debe evaluarse con benchmarks de modelos generativos.
-- Licencia odc-by: permite uso comercial y derivados con atribución; conviene revisar los términos de ODC-By para el caso de uso concreto.
-- Repositorio con 0 descargas y 0 likes y creado en diciembre de 2026: es un artefacto interno de evaluación, sin comunidad ni mantenimiento conocido.
-- No se han publicado métricas de calidad del tokenizador (ratio de compresión, longitud media de secuencia, cobertura de dominios), por lo que su idoneidad para producción no está validada.
+- Los ficheros del tokenizer (`tokenizer.json`, `vocab.json`, `merges.json`) no estan en el repositorio hasta que se ejecute el script de entrenamiento o el Space companion con un `HF_TOKEN` con permisos de escritura; intentar cargarlo tal cual puede fallar.
+- El entrenamiento se hizo solo con texto en ingles de C4: la cobertura de otros idiomas depende unicamente del alfabeto de bytes y de las fusiones del ingles, por lo que la eficiencia en idiomas distintos del ingles sera previsiblemente peor. No se publican tasas de tokens no vistos por idioma.
+- Es un componente de preprocesado, no un modelo: no genera texto y no debe evaluarse con benchmarks de tareas.
+- Posibles sesgos heredados del corpus C4 (texto web filtrado en ingles) en la frecuencia de las fusiones; el autor no documenta analisis de sesgos.
+- La licencia `odc-by` exige atribucion a la fuente de datos (C4, arXiv:1910.10683) y al autor del tokenizer.
+- Repositorio de evaluacion interna (`ml-intern-internal`) con 0 descargas y 0 likes, creado el 2026-12-24: no hay garantia de mantenimiento ni de estabilidad de la configuracion.
+- No se publica informacion sobre la composicion exacta de los documentos de C4 usados, ni sobre el tratamiento de duplicados o de contenido de baja calidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ml-intern-internal/ml-eval-c4-tokenizer-5dc4e1-r0
-- Documentación de la librería `tokenizers`: https://huggingface.co/docs/tokenizers
-- Dataset C4 en Hugging Face: https://huggingface.co/datasets/allenai/c4
-- Paper de C4 (arXiv:1910.10683): https://arxiv.org/abs/1910.10683
-- Documentación de `uv`: https://docs.astral.sh/uv/
-- Badge y enlaces de "Built with ML Intern" incluidos en la model card: https://hf.co/chat?mode=ml-intern
+- Space companion de entrenamiento: https://huggingface.co/spaces/ml-intern-internal/ml-eval-c4-tokenizer-5dc4e1-r0-trainer
+- Dataset C4: https://huggingface.co/datasets/allenai/c4
+- Paper de C4: https://arxiv.org/abs/1910.10683
+- Documentacion de `tokenizers`: https://huggingface.co/docs/tokenizers
+- Ejecucion en ML Intern: https://hf.co/chat?mode=ml-intern
+- Smoke test via ML Intern: https://hf.co/chat?mode=ml-intern&prompt=Run%20the%20smoke%20test%20for%20the%20tokenizer%20training%20script%20in%20ml-intern-internal%2Fml-eval-c4-tokenizer-5dc4e1-r0
+- Evaluacion via ML Intern: https://hf.co/chat?mode=ml-intern&prompt=Evaluate%20the%20tokenizer%20in%20ml-intern-internal%2Fml-eval-c4-tokenizer-5dc4e1-r0%3A%20report%20vocab%20size%2C%20compression%20ratio%20and%20unseen-token%20rate%20on%20held-out%20c4%20documents

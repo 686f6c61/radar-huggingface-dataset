@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "DictionLabs/kb-whisper-medium",
+  "slug": "dictionlabs-kb-whisper-medium",
+  "author": "DictionLabs",
+  "url": "https://huggingface.co/DictionLabs/kb-whisper-medium",
+  "created_at": "2026-12-26T22:17:43.000Z",
+  "updated_at": "2026-12-26T22:18:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "sv"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "ctranslate2",
+    "sv",
+    "dataset:KBLab/rixvox-v2",
+    "arxiv:2505.17538",
+    "base_model:openai/whisper-medium",
+    "base_model:finetune:openai/whisper-medium",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 816967680,
+  "parameters_human": "817.0M",
+  "storage_bytes": 1634047376,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-medium",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 10,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "sauravroy34/Olmo_10M_tok_pubchem_fineweb",
+  "renamed_at": "2026-12-27T02:56:41.950Z",
   "benchmarks": [],
   "sources": [
     {

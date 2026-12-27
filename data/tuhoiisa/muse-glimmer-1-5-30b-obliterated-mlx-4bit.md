@@ -2,95 +2,98 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-OBLITERATED-MLX-4bit es una conversión a cuantización de 4 bits en formato MLX (Apple Silicon) del modelo multimodal OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED, publicada por el usuario tuhoiisa. El modelo original es un vision-language de 30.000 millones de parámetros de la familia Muse-Glimmer, orientado a razonamiento multimodal (image-text-to-text) y con capacidad de conversación.
+Muse-Glimmer-1.5-30B-OBLITERATED-MLX-4bit es una cuantizacion en 4 bits, en formato MLX, del modelo multimodal OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED. La conversion la publica el usuario tuhoiisa y esta pensada para ejecutar el modelo en Apple Silicon mediante la libreria `mlx-vlm`. El checkpoint conserva el pipeline image-text-to-text (entrada de imagen y texto, salida de texto) y agrupa en un unico repositorio las cuatro shards de safetensors, con el codificador y el proyector de vision en BF16 completo, sin fichero `mmproj` separado.
 
-La variante "OBLITERATED" corresponde a un ajuste o edición de tipo abliteration/uncensoring, es decir, un modelo con las capas de rechazo suavizadas para investigación en seguridad de IA y red-teaming, etiquetado explícitamente por su autor como material de "ai-safety-research". La versión de este repositorio está converteda a MLX con precisión de 4 bits, para inferencia en hardware Apple (macOS con silicio unificado), y el repo ocupa 19,5 GB en safetensors.
+El interes practico de esta publicacion es que baja el peso en disco a unos 18,2 GiB, lo que permite ejecutar un modelo de 30.000 millones de parametros aproximados en equipos con 24 GB o mas de memoria unificada (se recomiendan 32 GB para contextos largos). El modelo base ha sido etiquetado por su autor como "uncensored", una categoria de variantes con ajuste de seguridad reducido orientada a roleplay y conversacion abierta.
 
-Es relevante ahora porque permite ejecutar localmente un modelo multimodal de 30B en equipos Apple con MLX, sin GPU dedicada, y porque los modelos abliterados se usan para estudiar comportamientos y fallos de seguridad en entornos controlados. La licencia declarada es Apache 2.0.
+La ficha corresponde a una conversion de terceros, no a un modelo entrenado de cero: no se publican datos de entrenamiento, contexto ni benchmarks propios de esta version cuantizada, por lo que las especificaciones no disponibles se indican como tales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo vision-language; procesa image-text-to-text; no se detalla en la model card) |
-| Parámetros totales | 30.000 millones (según el identificador del modelo; recuento no verificado por el autor) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Multimodal de lenguaje (image-text-to-text) con codificador de vision y proyector; arquitectura interna del transformer no disponible |
+| Parametros totales | No disponible en la model card; el nombre del modelo indica ~30B, el alcance de parametros del repo no esta verificado |
+| Parametros activos | No aplica / no disponible (no se declara que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | 4-bit (formato MLX cuantizado) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | 4 bits con cuantizacion afin (`group_size=64`) para el modelo de lenguaje; codificador y proyector de vision en BF16. Existen versiones de 6 bits (~24,7 GiB) y 8 bits (~31,2 GiB) del mismo autor |
+| Idiomas soportados | Ingles y multilingue (segun etiquetas de la model card); lista cerrada no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en librería MLX (cuantización 4-bit) |
-| Pipeline | image-text-to-text |
-| Librería / runtime | MLX (Apple Silicon) |
-| Modelo base | OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED (finetune) |
-| Tamaño del repositorio | 19,5 GB |
-| Descargas / likes | 0 / 0 |
-| Creado | 2026-12-23 |
+| Formato de pesos | Safetensors (4 shards), formato MLX, aproximadamente 18,2 GiB; libreria `mlx` |
+| Biblioteca de inferencia | mlx-vlm |
+| Modo de vision | Codificador y proyector incluidos en el checkpoint (sin `mmproj` externo) |
+| Tamano del repo | 19,5 GB |
+| Descargas / likes | 104 descargas, 0 likes |
+| Fecha de creacion | 2026-12-23 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles de arquitectura, composición del dataset ni proceso de entrenamiento en la información publicada. Las etiquetas indican que es un modelo vision-language orientado a razonamiento (reasoning) y conversación multimodal, con pipeline image-text-to-text. El identificador apunta a una familia denominada Muse-Glimmer en su versión 1.5 y a un tamaño de 30B de parámetros.
+El modelo base OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED es un modelo multimodal que acepta imagen y texto como entrada y produce texto, con etiquetas que declaran capacidades de vision, video, agentes, codigo y roleplay. La conversion aqui descrita no modifica la arquitectura: aplica cuantizacion afin de 4 bits con `group_size=64` sobre los pesos del modelo de lenguaje y deja el codificador de vision y el proyector en BF16 para preservar la calidad de la entrada visual. El proceso se llevo a cabo con `mlx-vlm`.
 
-La variante base OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED es un finetune del modelo Muse-Glimmer-1.5-30B con edición de tipo abliteration, cuya finalidad declarada en las tags es investigación en seguridad de IA, red-teaming y uso sin restricciones de filtro ("uncensored"). Esta versión del repositorio es una cuantización 4-bit en MLX de ese modelo, orientada a ejecución local en Apple Silicon. No se documenta si hubo RLHF/DPO, decodificación especulativa ni técnicas de atención eficiente.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El calificativo "OBLITERATED" y la etiqueta "uncensored" indican que la variante base surge de un ajuste de seguridad reducido (o eliminado) respecto al modelo original, pero el metodo concreto de esa modificacion no esta documentado en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento (tag `reasoning`).
-- Comprensión multimodal imagen-texto (pipeline `image-text-to-text`): recepción de imágenes y texto para generar respuestas.
-- Conversación multi-turno (tag `conversational`).
-- Uso en investigación de seguridad y red-teaming como modelo sin filtro de rechazo (abliterated/uncensored).
-- Ejecución local en Apple Silicon mediante MLX con pesos cuantizados a 4 bits.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no confirmado en la model card (solo etiqueta genérica de reasoning).
-- Idiomas: no disponibles.
-- Modo "thinking" / etiquetas think: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno a partir de entradas de imagen y texto.
+- Procesamiento de vision: descripcion y analisis de imagenes (pipeline image-text-to-text).
+- Procesamiento de video: la model card incluye la etiqueta `video`.
+- Razonamiento agentico: etiquetas `agentic`, orientadas a flujos de varios pasos.
+- Generacion de codigo: etiquetas `coding`, aunque no hay benchmarks que lo cuantifiquen.
+- Roleplay y conversacion abierta sin las restricciones habituales de los modelos alineados (etiquetas `uncensored` y `rp`).
+- Capacidades multilingues: las etiquetas declaran `en` y `multilingual`; la lista de idiomas concrete no esta disponible.
+- Inferencia local en Apple Silicon con memoria unificada, mediante `mlx-vlm`, LM Studio (modo MLX) u oMLX.
 
 ## Casos de uso
 
-- Investigación en seguridad de IA y red-teaming: se puede usar el modelo abliterado para generar respuestas sin filtros de rechazo en entornos controlados y estudiar el comportamiento del sistema, detectar modos de fallo y construir conjuntos de evaluación de seguridad.
-- Auditoría de alineamiento: comparar las respuestas del modelo base frente a la variante OBLITERATED en un set de prompts sensibles para cuantificar el efecto de la edición de abliteration.
-- Prototipado multimodal en local en Mac: ejecutar un modelo image-text-to-text en un equipo Apple Silicon mediante MLX con 4 bits, sin necesidad de GPU dedicada, para experimentos de laboratorio o demos internas.
-- Análisis de contenido visual interno: descripción y etiquetado de imágenes en procesos internos de investigación (no producción pública) aprovechando la entrada de imagen y texto.
-- Evaluación de cuantización: comparar la calidad de las respuestas del modelo de 30B en 4 bits MLX frente a otras precisiones o runtimes (llama.cpp, vLLM), midiendo degradación de rendimiento.
-- Desarrollo de pipelines de conversación multimodal: integrar el modelo como backend de chat con imágenes en aplicaciones experimentales sobre macOS, usando la API de MLX.
-- Generación de conjuntos de datos sintéticos: crear pares imagen-texto o conversaciones de investigación para entrenamiento de otros modelos, sin las restricciones de rechazo del modelo original.
-- Investigación reproducibilidad: el repo tiene etiquetas y base_model explícitos, lo que permite reproducir el proceso de cuantización en otros modelos de la familia.
+- Asistente visual local en un Mac con 32 GB de memoria unificada: el modelo procesa imagenes junto a texto y genera respuestas sin depender de API, adecuado para describir capturas de pantalla, diagramas o documentos escaneados en local.
+- Analisis de imagenes y video en prototipos offline: el codificador de vision en BF16 evita la perdida de calidad que sufren las cuantizaciones conjuntas, util para tareas de inspeccion visual o transcripcion de contenido.
+- Roleplay y narrativa interactiva: la variante "uncensored" esta pensada para conversaciones creativas sin filtros restrictivos, un ambito donde el cuantizado de 4 bits permite iterar rapido en portatiles Apple.
+- Agentes conversacionales de varios pasos: las etiquetas `agentic` sugieren uso como componente de razonamiento en pipelines con herramientas, siempre que se valide el tool calling en la practica, porque la model card no lo documenta explicitamente.
+- Evaluacion de cuantizaciones en Apple Silicon: el repo publica versiones de 4, 6 y 8 bits del mismo modelo, lo que permite comparar fidelidad frente a consumo de memoria en un mismo entorno MLX.
+- Apoyo a programacion en local: etiqueta `coding` para asistencia de codigo en un equipo personal, sin coste de API ni envio de codigo a terceros.
+- Uso como base para ajuste o experimentacion: la licencia Apache 2.0 permite derivar otros modelos siempre que se respete la atribucion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni metricas de calidad multimodal para la version cuantizada ni para su modelo base.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 19,5 GB en safetensors en 4 bits; la inferencia en MLX requiere memoria unificada al menos comparable a ese tamaño (estimación orientativa; el autor no publica cifras). No se puede inferir memoria exacta a partir del recuento de parámetros no verificado.
-- GPU recomendadas: chips Apple Silicon con memoria unificada suficiente (Mac con 24 GB o más de memoria unificada; para 32 GB o superior es más holgado). No se recomienda GPU NVIDIA con este formato, ya que MLX está pensado para Apple.
-- Caben en consumer GPU: el formato es MLX (Apple Unified Memory), no CUDA; la ejecución en GPU de consumo NVIDIA requeriría reconvertir el modelo a GGUF u otro formato, lo que no está disponible en el repo.
-- Opciones de despliegue: MLX (runtime nativo de Apple) y `mlx_lm`/`mlx-vlm`; no se proporcionan instrucciones de despliegue en la model card.
-- Latencia y throughput: no disponibles.
+- Tamano del checkpoint: aproximadamente 18,2 GiB en 4 shards de safetensors.
+- Memoria unificada recomendada por el autor: 24 GB como minimo; 32 GB o mas para contextos largos.
+- Plataforma objetivo: Apple Silicon (MLX). No hay versiones GGUF ni pesos para CUDA publicadas en esta informacion.
+- Consumer GPU: el modelo no esta orientado a GPU con memoria dedicada; en Mac con 24-32 GB de memoria unificada es el escenario previsto. No se indican recomendaciones para A100, H100 ni RTX 4090.
+- Opciones de despliegue: `mlx-vlm` (CLI `mlx_vlm.generate`), LM Studio en su modo MLX y oMLX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles. La decodificacion en MLX escala con el ancho de banda de memoria unificada del chip, pero no hay cifras publicadas.
+- Alternativas del mismo autor para distinta memoria: 6 bits (~24,7 GiB) y 8 bits (~31,2 GiB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato / cuantizacion | Contexto | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-OBLITERATED-MLX-4bit | 30B (no verificado) | No disponible | Sin benchmarks | Apache 2.0 | Repo HF con 0 descargas |
-| OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED (base) | 30B | No disponible | Sin benchmarks | Apache 2.0 | Repo HF del modelo base |
-| Otros modelos multimodal de ~30B cuantizados | No disponible | No disponible | No disponible | No disponible | No disponible |
+| tuhoiisa/Muse-Glimmer-1.5-30B-OBLITERATED-MLX-4bit | ~30B (no verificado) | MLX, 4 bits, ~18,2 GiB | No disponible | Apache 2.0 | Apple Silicon (mlx-vlm) |
+| OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED | ~30B (no verificado) | Safetensors sin cuantizar | No disponible | Apache 2.0 | General (requiere mas memoria) |
+| tuhoiisa/Muse-Glimmer-1.5-30B-OBLITERATED-MLX-6bit | ~30B (no verificado) | MLX, 6 bits, ~24,7 GiB | No disponible | Apache 2.0 | Apple Silicon |
+| tuhoiisa/Muse-Glimmer-1.5-30B-OBLITERATED-MLX-8bit | ~30B (no verificado) | MLX, 8 bits, ~31,2 GiB | No disponible | Apache 2.0 | Apple Silicon |
 
-No se dispone de benchmarks ni de información comparativa adicional en la fuente; la referencia más directa es el modelo base OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED del que este repo es un finetune/cuantización.
+No se dispone de otros modelos comparables de las mismas caracteristicas en la informacion proporcionada (no disponible).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser una variante abliterated/uncensored, el modelo probablemente reproduce contenido sin filtros de seguridad; no se han publicado análisis de sesgos.
-- Riesgo de alucinación: no evaluado ni documentado.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, lo que permite uso comercial según los términos, pero el modelo está etiquetado como material de investigación de seguridad y red-team; debe considerarse el contexto de uso responsable.
-- Caveats de producción: el modelo no debe usarse en producción sin evaluar comportamientos de rechazo/salida; es un modelo de investigación. El recuento de parámetros figura como no verificado. La cuantización 4-bit puede degradar la calidad frente al original en precisión completa.
-- Dependencia de runtime: solo distribución MLX; requiere Apple Silicon y no es portable directamente a GPUs NVIDIA sin conversión.
-- Repositorio recién creado (0 descargas, 0 likes) sin validación de la comunidad, lo que reduce la fiabilidad de la reproducibilidad.
-- No hay información sobre tool calling, agentes ni refresco por decodificación especulativa.
+- Conversion de terceros: tuhoiisa no es el autor del modelo base. La calidad del cuantizado no ha sido evaluada con benchmarks en la model card.
+- Pérdida de calidad por cuantizacion: el modelo de lenguaje esta en 4 bits, lo que puede degradar razonamiento, precision en codigo y fidelidad multilingue respecto al modelo sin cuantizar; la version de 8 bits reduce esta perdida a cambio de ~31,2 GiB.
+- Etiqueta `uncensored`: el modelo base ha sido modificado para reducir o eliminar el ajuste de seguridad. Puede producir contenido sensible o inapropiado y no es apto para despliegues orientados a usuario final sin filtros adicionales.
+- Riesgo de alucinacion: inherente a modelos de lenguaje de este tamano; no hay datos de evaluacion que lo cuantifiquen.
+- Longitud de contexto no disponible: limita el diseño de aplicaciones que dependan de ventanas amplias; conviene verificarla en el modelo base antes de construcciones de contexto largo.
+- Lista de idiomas no disponible: solo se declara ingles y multilingue genéricamente; el rendimiento en castellano no esta medido.
+- Plataforma restringida: el formato MLX solo es directamente utilizable en Apple Silicon; no es portable a GPU NVIDIA/AMD sin reconvertir.
+- Licencia Apache 2.0: permite uso comercial, pero exige conservar avisos de atribucion y licencia del modelo base y de la conversion.
+- `mlx-vlm` en la inferencia con imagenes y video: requiere version actualizada de la libreria; los ejemplos de la model card son la unica referencia de uso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tuhoiisa/Muse-Glimmer-1.5-30B-OBLITERATED-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/tuhoiisa/Muse-Glimmer-1.5-30B-OBLITERATED-MLX-4bit
 - Modelo base: https://huggingface.co/OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Version 6 bits: https://huggingface.co/tuhoiisa/Muse-Glimmer-1.5-30B-OBLITERATED-MLX-6bit
+- Version 8 bits: https://huggingface.co/tuhoiisa/Muse-Glimmer-1.5-30B-OBLITERATED-MLX-8bit
+- Soporte del autor: https://buymeacoffee.com/tuhoiisa

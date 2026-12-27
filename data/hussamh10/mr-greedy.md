@@ -1,83 +1,96 @@
 # hussamh10/mr-greedy
 
 ## Resumen
-Mr Greedy es un modelo de lenguaje de 1.346.240 parámetros entrenado por el usuario hussamh10 desde pesos aleatorios, con arquitectura de estilo Llama (transformer), y publicado bajo licencia Apache 2.0 para la librería transformers. No es un modelo de propósito general: se trata de un "fighter" de la plataforma Cockpit, clasificado como `bantam-text`, que recibe una observación del entorno de juego y devuelve 26 dígitos, uno por cada control de entrada.
 
-El proceso de entrenamiento parte de jugadas encontradas mediante búsqueda en el propio juego, enfrentándose a fighters de la escalera pública y a los fighters de la casa, y después el modelo se entrena para reproducir esas jugadas. Con apenas 1,3 millones de parámetros, su relevancia no está en el rendimiento lingüístico sino como ejemplo didáctico de agente pequeño entrenado por imitación para un entorno concreto.
+Mr Greedy es un modelo de lenguaje de arquitectura estilo Llama con 1.346.240 parametros, entrenado desde pesos aleatorios por el usuario hussamh10. No es un modelo de proposito general: es un "fighter" de la plataforma Cockpit (clase `bantam-text`), un entorno de juego en el que el modelo recibe una observacion del juego y responde con 26 digitos que representan los controles de accion. Su proposito es jugar partidas en Cockpit, no generar texto libre.
 
-El contexto, el número de tokens de entrenamiento y los idiomas soportados no están detallados en la información disponible. El autor advierte explícitamente que el modelo "no es para generación de texto general".
+El modelo se construyo en dos fases: primero se buscaron movimientos en el propio juego contra fighters publicos y los fighters de la casa, y despues el modelo se entreno para reproducir esos movimientos a partir de la observacion. Con un tamano muy reducido (poco mas de un millon de parametros) resulta adecuado para ejecucion en CPU.
 
-## Especificaciones técnicas
+Es relevante como ejemplo de modelo de jugador extremadamente pequeno y entrenado desde cero, empaquetado en formato transformers con pesos safetensors y licencia Apache 2.0, y con resultados de evaluacion local publicados en su model card.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer estilo Llama |
+| Arquitectura | Transformer estilo Llama (text-generation) |
 | Parametros totales | 1.346.240 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el autor evaluó en bfloat16) |
-| Idiomas soportados | No disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16/safetensors) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Clase Cockpit | bantam-text |
 
 ## Arquitectura y entrenamiento
-El modelo sigue una arquitectura transformer de estilo Llama, con 1.346.240 parámetros totales, entrenada desde inicialización aleatoria. No hay datos publicados sobre la longitud de contexto, la composición del dataset ni el número de tokens vistos durante el entrenamiento.
 
-El método de entrenamiento descrito en la model card es una imitación de jugadas obtenidas por búsqueda: primero se buscaron movimientos dentro del juego Cockpit contra fighters de la escalera pública y fighters de la casa, y después se entrenó el modelo para predecir esas acciones. La salida son 26 dígitos, uno por cada control de la observación. No se menciona RLHF, DPO ni técnicas como decodificación especulativa; el autor tampoco describe innovaciones técnicas adicionales.
+El modelo sigue una arquitectura transformer estilo Llama, segun indican los tags del Hub y la model card. Tiene 1.346.240 parametros totales y se entreno desde pesos inicializados aleatoriamente, sin partir de un modelo preentrenado.
+
+El entrenamiento combino una fase de busqueda en el entorno Cockpit (contra fighters publicos de la escalera y los fighters de la casa) para encontrar movimientos eficaces en el juego, seguida de un entrenamiento supervisado para que el modelo reproduzca esos movimientos a partir de una observacion. La entrada es una observacion de Cockpit y la salida son 26 digitos, uno por control. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
-- Generacion de acciones en el entorno Cockpit: recibe una observacion y emite 26 digitos, uno por control.
-- Juego contra oponentes de la escalera publica y fighters de la casa.
-- No dispone de memoria entre turnos: cada turno se resuelve de forma independiente.
-- No soporta tool calling ni function calling segun la informacion disponible.
-- No soporta agentes multi-paso ni razonamiento encadenado.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+
+- Generacion de texto en el sentido tecnico del pipeline: produce una secuencia de 26 digitos (salida de control) a partir de la observacion.
+- Juego en Cockpit como fighter de clase `bantam-text`.
+- Seleccion de movimientos aprendidos mediante busqueda y entrenamiento posterior.
+- Sin capacidad de memoria entre turnos: la model card indica explicitamente que no recuerda nada entre turnos.
+- No esta pensado para generacion de texto general ni para razonamiento, codigo o matematicas.
+- Tool calling, agentes, vision, audio y modo "thinking": no disponibles segun la informacion proporcionada.
+- Multilingue: no disponible; el modelo no procesa lenguaje natural en sentido general.
 
 ## Casos de uso
-- Evaluacion de agentes en entornos de juego: se puede usar como fighter de referencia en Cockpit para medir a otros agentes contra un oponente entrenado por imitacion de jugadas buscadas.
-- Pruebas de integracion de pipelines de RL o imitation learning: con 1,3 millones de parametros sirve como baseline minimo que cabe en CPU y permite validar el pipeline completo (observacion, inferencia, accion) a bajo coste.
-- Benchmark local de entorno: el propio autor usa `cockpit eval` en Linux x86-64, CPU, bfloat16, y reporta 6 victorias y 0 derrotas contra "Standing" y 55 victorias, 0 empates y 5 derrotas contra "Random" (semillas 100 a 109); se puede reproducir para comparar versiones del entorno.
-- Experimentos didacticos sobre entrenamiento desde pesos aleatorios: el modelo demuestra como un transformer diminuto puede aprender una politica de control a partir de acciones generadas por busqueda.
-- Investigacion sobre agentes sin memoria: sirve para medir el impacto de la ausencia de historial en un entorno de von lucha, ya que el autor indica explicitamente que no recuerda turnos anteriores.
-- Validacion de formatos de salida discretos (26 digitos): util como caso de prueba para sistemas que convierten salidas de un transformer en acciones de un controlador con 26 canales.
+
+- Simulacion de combates en Cockpit: el modelo actua como oponente o jugador automatico de la clase `bantam-text`, recibiendo una observacion y emitiendo los 26 digitos de control.
+- Evaluacion comparativa de fighters: sirve como referencia pequena para medir a otros fighters de Cockpit contra un oponente de fuerza conocida (la model card reporta 6 victorias contra "Standing" y 56 victorias, 0 empates y 4 derrotas contra "Random" con semillas 100 a 109).
+- Pruebas de infraestructura de inferencia: por su tamano (1,3 millones de parametros) permite validar pipelines de `transformers` y `text-generation-inference` en CPU sin requisitos relevantes.
+- Experimentos de aprendizaje por imitacion: puede usarse como caso base para reproducir el flujo busqueda + entrenamiento supervisado en entornos con observaciones discretas y acciones digitales.
+- Investigacion sobre agentes de juego ligeros: ilustra como un modelo de ~1M de parametros puede resolver la seleccion de acciones en un entorno acotado cuando las politicas se obtienen primero mediante busqueda.
+- Demos educativas: ejemplo de modelo entrenado desde cero con licencia Apache 2.0 y repositorio minimo, util para explicar como se publica un modelo en el Hub con pesos safetensors.
 
 ## Benchmarks y rendimiento
-Los unicos datos disponibles son la evaluacion local del autor con `cockpit eval` (Linux x86-64, CPU, bfloat16):
+
+Resultados de evaluacion local con `cockpit eval` en Linux x86-64, CPU, bfloat16, segun la model card:
 
 | Oponente | Victorias | Empates | Derrotas |
 |---|---:|---:|---:|
 | Standing | 6 | 0 | 0 |
-| Random (semillas 100 a 109) | 55 | 0 | 5 |
+| Random (semillas 100 a 109) | 56 | 0 | 4 |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: inferior a 1 GB. Con 1.346.240 parametros en bfloat16, los pesos ocupan aproximadamente 2,7 MB, por lo que cualquier memoria disponible es sobrada.
-- GPU recomendadas: no es necesario usar GPU; el autor ejecuta la evaluacion en CPU.
-- Cabe en cualquier GPU de consumo e incluso en CPUs modestas y dispositivos embebidos.
-- Opciones de despliegue: transformers (libreria declarada en la model card), text-generation-inference y endpoints compatibles (segun los tags del Hub). No hay informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI mas alla de la etiqueta text-generation-inference.
-- Latencia y throughput estimados: no disponibles; por el tamano, la inferencia en CPU es de milisegundos a decenas de milisegundos por paso.
+
+- VRAM: no disponible como dato publicado; por el numero de parametros (1.346.240) los pesos ocupan unos pocos megabytes en bfloat16, por lo que cabe en cualquier GPU consumer y tambien en CPU.
+- GPU recomendadas: no se especifican; la evaluacion oficial se realizo en CPU (Linux x86-64, bfloat16).
+- GPU consumer: si, cabe en cualquier GPU consumer actual y en aceleracion por CPU; no requiere CUDA.
+- Opciones de despliegue: `transformers`, `text-generation-inference` (tag `text-generation-inference` en el Hub), endpoints compatibles segun el tag `endpoints_compatible`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone de datos publicados de modelos comparables dentro de la informacion proporcionada. No obstante, por tamano y proposito, podria compararse con otros fighters de la clase `bantam-text` de Cockpit, cuyas especificaciones no aparecen en el material disponible.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+No se dispone de informacion sobre modelos comparables de otros fighters de Cockpit ni de modelos de juego de este tamano, por lo que la comparativa no esta disponible.
+
+| Modelo | Parametros | Contexto | Resultados | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mr Greedy | 1.346.240 | No disponible | 6-0 contra Standing; 55-0-5 contra Random | Apache 2.0 | Hub de Hugging Face |
-| Fighters comparables de Cockpit | No disponible | No disponible | No disponible | No disponible | No disponible |
+| hussamh10/mr-greedy | 1.346.240 | no disponible | 6-0-0 vs Standing; 56-0-4 vs Random | Apache 2.0 | Hub de Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- El propio autor indica que el modelo juega un conjunto pequeño de jugadas aprendidas y no es para generacion de texto general.
-- No tiene memoria entre turnos, lo que limita estrategias que requieran estado a lo largo de la partida.
-- Riesgo de alucinacion: no aplica a generacion abierta, pero el modelo puede producir acciones invalidas o poco efectivas fuera de las observaciones vistas durante el entrenamiento.
-- Sesgos conocidos: hereda los del dataset de jugadas halladas por busqueda contra la escalera publica y fighters de la casa; no se documentan otros sesgos.
-- Limitaciones de idioma: no se ha especificado ningun idioma soportado; el modelo no esta orientado a texto libre.
-- Restricciones de licencia: Apache 2.0, permite uso comercial, aunque la utilidad practica esta restringida al entorno Cockpit.
-- Caveats para produccion: con 0 descargas y 0 likes en el Hub, no hay validacion externa; la evaluacion es muy reducida (6 partidas contra Standing y 60 contra Random) y con solo 5 derrotas contra Random conviene tratar el rendimiento como preliminar.
-- No se documenta el contexto admitido, por lo que no es posible dimensionar entradas largas.
+
+- El modelo juega un conjunto pequeno de movimientos aprendidos y no tiene memoria entre turnos, segun la propia model card.
+- No es un modelo de generacion de texto general; usarlo fuera del entorno Cockpit no produce resultados utiles.
+- No hay informacion sobre sesgos, aunque el modelo no procesa lenguaje natural y los riesgos de sesgo en texto son limitados por diseno.
+- Riesgo de alucinacion: no aplica en el sentido de generar hechos; en su dominio, puede tomar decisiones suboptimas fuera de las situaciones vistas durante la busqueda y el entrenamiento.
+- Restricciones de licencia: Apache 2.0, permite uso comercial y modificacion con atribucion; sin clausulas adicionales conocidas.
+- No se dispone de datos sobre idiomas, contexto o cuantizaciones; asumir que solo funciona en la interfaz de observaciones y acciones de Cockpit.
+- El repositorio tiene un tamano de 0.0 GB y solo 211 descargas y 0 likes en el momento de la consulta; el soporte y la mantenibilidad no estan garantizados.
+- Para produccion: no hay garantias de rendimiento fuera de las condiciones de evaluacion reportadas (CPU, bfloat16, oponentes concretos).
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/hussamh10/mr-greedy
-- Repositorio Cockpit Gym (mencionado en la model card): https://github.com/ruggsea/cockpit-gym
-- Perfil del autor en Bluesky (querido en la model card): https://hussamh10.bsky.social
+
+- Modelo en Hugging Face: https://huggingface.co/hussamh10/mr-greedy
+- Repositorio Cockpit Gym: https://github.com/ruggsea/cockpit-gym
+- Perfil del propietario en Cockpit (Bluesky): hussamh10.bsky.social
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

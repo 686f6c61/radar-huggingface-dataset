@@ -5,7 +5,7 @@
   "author": "Jeandl",
   "url": "https://huggingface.co/Jeandl/Cathy-AMDEC-27B-v3-Q4_K_M-GGUF",
   "created_at": "2026-12-25T21:51:53.000Z",
-  "updated_at": "2026-12-25T21:56:21.000Z",
+  "updated_at": "2026-12-26T10:31:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -16,6 +16,7 @@
   "tags": [
     "gguf",
     "french",
+    "english",
     "amdec",
     "fmea",
     "quality-engineering",
@@ -26,6 +27,7 @@
     "vision",
     "image-text-to-text",
     "fr",
+    "en",
     "base_model:Qwen/Qwen3.6-27B",
     "base_model:quantized:Qwen/Qwen3.6-27B",
     "license:apache-2.0",
@@ -33,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 403,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

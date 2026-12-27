@@ -5,16 +5,16 @@
   "author": "HadrianLabs",
   "url": "https://huggingface.co/HadrianLabs/Inkling-2-Mini-Hadrian-Aether",
   "created_at": "2026-12-17T05:45:52.000Z",
-  "updated_at": "2026-12-18T12:27:36.000Z",
+  "updated_at": "2026-12-26T09:11:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": "aether",
+  "library": "aether-lib",
   "languages": [
     "en"
   ],
   "tags": [
-    "aether",
+    "aether-lib",
     "inkling2",
     "inkling2_loop",
     "moe",
@@ -23,6 +23,7 @@
     "vision",
     "dflash2",
     "quantized",
+    "aether",
     "hadrian-labs",
     "image-text-to-text",
     "en",

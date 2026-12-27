@@ -2,95 +2,100 @@
 
 ## Resumen
 
-`pearsonkyle/magika-safety` es una variante modificada de Magika, el modelo de deteccion de tipos de fichero por contenido desarrollado originalmente por Google. El autor, pearsonkyle, no entrena un modelo nuevo desde cero: edita la capa de salida del Magika original para anadir dos etiquetas adicionales, `avi` y `unknown` (para ficheros que parecen estar empalmados), y lo acompana de un escáner que recorre el fichero completo en busca de programas y archivos comprimidos ocultos.
+`pearsonkyle/magika-safety` es un modelo derivado de Google Magika, la herramienta de detección de tipos de fichero basada en contenido, publicado por el usuario pearsonkyle el 24 de diciembre de 2026. El repositorio no contiene un modelo de lenguaje generativo, sino un artefacto de clasificación en formato ONNX con pesos `onnxruntime-web` y una librería de acompañamiento en Python y JavaScript denominada `magika`. Su objetivo es responder a dos preguntas de seguridad: si un fichero es realmente lo que su extensión afirma ser y si contiene programas o archivos ocultos sospechosos.
 
-El problema que aborda es concreto: un fichero descargado llamado `movie.mkv` puede ser en realidad un ejecutable renombrado, o un video legitimo con un programa incrustado en su interior. El Magika original no tiene etiqueta para video AVI (responde `wav` o `unknown`) y solo inspecciona el primer y ultimo kilobyte del fichero, por lo que un programa escondido en el byte 734.003.200 pasa desapercibido.
+La modificación principal consiste en refitear la última capa del clasificador original para añadir dos etiquetas nuevas, `avi` y `unknown` (para ficheros que parecen empalmados o contaminados). En paralelo, el repositorio incluye reglas estrictas de validación por formato de vídeo y subtítulos, un escáner de fichero completo (en lugar del muestreo de los primeros y últimos 1 KB del Magika original) y comprobaciones de indicios de malware en scripts, programas, atajos, PDF y ficheros de Office.
 
-La relevancia practica reside en su ligereza y portabilidad: los pesos ONNX ocupan entre 0,8 MB y 3,2 MB segun cuantizacion, se ejecutan en navegador con `onnxruntime-web` y en Python con la libreria `magika`. No obstante, el propio autor advierte de que el modelo parcheado por si solo detecta menos de la mitad de los programas ocultos y que es el escáner, no la red neuronal, quien los localiza.
+Es relevante porque el Magika original no dispone de etiqueta para vídeo AVI (responde `wav` o `unknown`) y solo inspecciona un pequeño fragmento del fichero, lo que permite esconder cargas maliciosas en el cuerpo. Este parche reconoce 620 de 620 ficheros AVI de prueba (0 en el original) y detecta 900 de 900 programas y archivos ocultos cuando se usa la función `check()`, no el modelo aislado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Magika (red neuronal ligera de clasificacion de tipo de fichero, originalmente de Google; capa de salida editada) |
+| Arquitectura | Clasificador de tipo de fichero basado en Magika original, con última capa refiteada y exportado a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion de fichero; el Magika original lee primer y ultimo 1 KB) |
-| Tipos de cuantizacion | FP32 (`model.onnx`, 3,2 MB), FP16 (`model_fp16.onnx`, 1,6 MB), INT8 (`model_int8.onnx`, 0,8 MB) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de clasificación de ficheros, sin ventana de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (clasificador de formatos, no multilingüe) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX, compatible con `onnxruntime-web` y `onnxruntime` |
+| Tamaño del repositorio | 0.0 GB |
+| Librería | `magika` |
+| Descargas | 0 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Magika: un clasificador neuronal compacto que identifica el tipo de un fichero a partir de sus bytes iniciales y finales, en lugar de fiarse de la extension. El autor no reentrena la red; aplica una edicion de pesos (`weight-editing`) sobre la capa final para incorporar dos clases nuevas: `avi`, ausente en el Magika original, y `unknown`, destinada a ficheros con contenido que parece estar empalmado o mezclado.
+El modelo no es un transformer de lenguaje, sino un clasificador de tipos de contenido derivado de Magika de Google. La model card indica que la única modificación sobre los pesos originales es un refit de la última capa para añadir las etiquetas `avi` y `unknown`, señalando explícitamente "original weights changed: none". No se describe la arquitectura interna del backbone ni el número de parámetros, y el repositorio se publica en formato ONNX para su uso desde Python y desde JavaScript mediante `onnxruntime-web`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, dado que no es un modelo generativo. La innovacion tecnica destacable no esta en la red sino en el componente complementario: un escáner de fichero completo (`embedded.py`, tambien en `js/`) que busca firmas de programas y archivos comprimidos incrustados a cualquier offset, algo que el Magika original no hace al limitarse a los extremos del fichero. El autor reporta que los pesos originales no se modificaron en su totalidad ("original weights changed: none"), solo la capa de salida.
+El entrenamiento o refit se apoya en un conjunto de evaluación citado en la model card: 15 762 ficheros auténticos, sobre los que el modelo refiteado difiere del Magika original en 4 casos (tres plantillas SNMP y un `.jmod` de Java), frente a 52 divergencias en la versión anterior. Se menciona también la corrección de un fallo previo donde 8 de 318 sonidos reales de videojuegos se clasificaban como `unknown`. No se informan detalles sobre la composición del dataset de entrenamiento más allá del nombre de la herramienta base, ni si hubo fases de ajuste supervisado adicionales. El modelo no incluye etapa de RLHF ni DPO al no ser un modelo generativo.
 
 ## Capacidades
 
-- Clasificacion de tipo de fichero por contenido (no por extension), con etiquetas que incluyen `mkv`, `elf`, `powershell`, `avi` y `unknown`, entre otras heredadas de Magika.
-- Deteccion de ficheros renombrados: identifica un `movie.mkv` que en realidad es un programa Linux (`elf`) o un script de PowerShell.
-- Escaneo de fichero completo en busca de programas y archivos comprimidos ocultos en cualquier posicion del binario.
-- Ejecucion en Python (libreria `magika` y script `embedded.py` sin dependencias externas) y en JavaScript (navegador y Node 20+).
-- Procesamiento local en el navegador: los ficheros se leen por trozos en el dispositivo del usuario y no se suben a ningun servidor.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision ni tool calling: no es un modelo de lenguaje.
+- Detección de tipo de fichero a partir del contenido real, independientemente de la extensión, mediante clasificación en etiquetas de Magika.
+- Reconocimiento de formato AVI como etiqueta nueva (620 de 620 ficheros AVI de prueba identificados, frente a 0 en el Magika original).
+- Detección de ficheros empalmados o contaminados mediante la etiqueta `unknown`.
+- Reglas de validación estrictas por formato para vídeo y subtítulos (`formats.py`).
+- Escáner de fichero completo más allá de los primeros y últimos 1 KB (`embedded.py`), capaz de localizar programas y archivos ocultos en el cuerpo del fichero.
+- Comprobación de indicios de malware en programas, scripts, atajos, PDF y ficheros de Office (`suspect.py` y `js/suspect.mjs`), con explicación del motivo.
+- Ampliación de formatos cubiertos por el escáner: OGG, FLAC, WebP, glTF/GLB, KTX2 y WASM.
+- Pesos distribuidores compatibles con Python (`magika==1.0.3`) y JavaScript del navegador (`onnxruntime-web`).
+- Endurecimiento de rendimiento en la comprobación de páginas web en subtítulos, con regex lineales en lugar de cuadráticas (dos regex llegaban a tardar 26 s sobre 80 KB de `<`).
+- No es un antivirus ni un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, ni tiene capacidades multilingües.
 
 ## Casos de uso
 
-- Analisis de descargas sospechosas en un navegador: el modulo JavaScript (`magika_safety.mjs`) lee el fichero por trozos en el cliente y devuelve si un supuesto video contiene un programa oculto, sin subir el binario a ningun servidor. Adecuado porque los pesos FP16 ocupan 1,6 MB y la inferencia corre en `onnxruntime-web`.
-- Validacion de adjuntos en un portal de subida: antes de aceptar un fichero multimedia, el back-end en Python ejecuta `check()` y rechaza ficheros cuyo tipo real no coincida con el declarado (por ejemplo, un `elf` disfrazado de `mkv`).
-- Triaje en pipelines de analisis de malware: como primera pasada barata, el escáner localiza offsets concretos donde hay programas o archivos incrustados (por ejemplo, "has a Windows program hidden at byte 734,003,200") y los pasa a herramientas de analisis mas pesadas.
-- Proteccion de estaciones de trabajo en educacion o administracion publica: un script en Python (`embedded.py`, sin dependencias) revisa directorios de descargas compartidos y marca ficheros con contenido empalmado.
-- Filtrado en CDN o pasarelas de correo: integracion del modulo Node para inspeccionar adjuntos antes de su distribucion, usando la cuantizacion INT8 de 0,8 MB para minimizar el coste por peticion.
-- Auditoria de integridad de archivos multimedia en repositorios: verificar que los videos almacenados contienen unicamente streams de video/audio y no codigo anadido, detectando los casos en que el modelo devuelve `unknown` por contenido spliced.
+- Validación de descargas de vídeo antes de servir o procesar: un fichero llamado `movie.mkv` que en realidad es un ejecutable ELF o un script PowerShell se detiene con el flujo `check()` antes de su consumo por el reproductor.
+- Criba de archivos multimedia recibidos por usuarios en plataformas de compartición: las reglas por formato de vídeo y subtítulos detectan subtítulos que contienen etiquetas web o código incrustado, así como AVI renombrados.
+- Búsqueda de payloads ocultos en ficheros grandes: `embedded.py` reexamina todo el fichero y devuelve la posición del byte, útil para forense de muestras en un SOC.
+- Análisis de archivos ofimáticos sospechosos en correo: `suspect.py` señala trucos conocidos en PDF y ficheros de Office y explica el motivo, adecuado para enriquecer colas de triaje.
+- Verificación de integridad de paquetes y artefactos WASM: la inclusión de WASM, KTX2 y glTF/GLB en el escáner permite auditar pipelines de activos web.
+- Endurecimiento de frontales JavaScript: los ficheros `js/suspect.mjs` y el ONNX en `onnxruntime-web` permiten validar cargas de usuario en el propio navegador sin servidor.
+- Comprobación de episodios antiguos de series en AVI: la nueva etiqueta `avi` evita que el clasificador los marque como `wav` o `unknown` y permite aplicar reglas de formato específicas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor en la model card son los siguientes:
+| Prueba | Resultado del refit | Magika original |
+|---|---|---|
+| Ficheros AVI reconocidos | 620 de 620 | 0 de 620 |
+| Programas y archivos ocultos detectados con `check()` | 900 de 900 | no disponible |
+| Divergencias sobre 15 762 ficheros auténticos | 4 (0.025 %) | n/a (referencia) |
+| Ficheros empalmados detectados solo con el modelo | 38 % | 35 % (45 % en la versión anterior del refit) |
+| Sonidos de videojuegos clasificados como `unknown` | 0 de 318 | 8 de 318 en la versión anterior |
 
-| Metrica | Resultado |
-|---|---|
-| Ficheros AVI reconocidos | 451 de 451 (Magika original: 0) |
-| Programas y archivos ocultos encontrados | 900 de 900 |
-| Pesos originales modificados | ninguno |
-| Divergencias FP16 frente al modelo completo (2.200 ficheros) | 0 |
-| Divergencias INT8 frente al modelo completo (2.200 ficheros) | 8, ninguna en ficheros genuinos donde el modelo tenia alta confianza |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a un clasificador de tipo de fichero.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no ser un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 50 MB en cualquier cuantizacion; los pesos van de 0,8 MB (INT8) a 3,2 MB (FP32).
-- GPU recomendadas: no requiere GPU; funciona en CPU y en navegador mediante WebAssembly/WebGPU con `onnxruntime-web`.
-- Cabe en cualquier GPU de consumo, incluso en iGPU y en moviles, y tambien en CPU de un solo nucleo sin problema de memoria.
-- Opciones de despliegue: `magika` (Python, version 1.0.3), `embedded.py` (Python puro sin dependencias), `onnxruntime-web` 1.31.1 en navegador y Node 20+, y `demo.html` servido con `python -m http.server`.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo y la lectura por trozos del escáner, se espera que el coste dominante sea el I/O del fichero, no la inferencia.
+- Es un clasificador ONNX de pequeño tamaño; la model card no publica el tamaño de pesos exacto ni una cifra de VRAM.
+- El tamaño del repositorio es 0.0 GB según los metadatos, por lo que cabe holgadamente en CPU y en GPU consumer.
+- Despliegue recomendado: Python con `magika==1.0.3` y `huggingface_hub` para descarga, o JavaScript en navegador mediante `onnxruntime-web`.
+- No requiere GPU para inferencia; debajo del clasificador, la carga principal es I/O del escáner de fichero completo.
+- Latencia: la model card menciona específicamente 26 s para 80 KB de `<` con las regex cuadráticas anteriores, ahora corregidas a lineales; no publica cifras de throughput.
+- Los módulos `formats.py` y `embedded.py` funcionan sin el modelo, solo con Python estándar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano de pesos | Deteccion de contenido oculto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `pearsonkyle/magika-safety` | Clasificador de tipo de fichero + escáner | 0,8-3,2 MB (ONNX) | Si, escaneo de fichero completo | Apache 2.0 | Hugging Face |
-| Magika original (Google) | Clasificador de tipo de fichero | no disponible en esta ficha | No (solo primer y ultimo 1 KB) | Apache 2.0 | Repositorio de Google / libreria `magika` |
-| `file` / libmagic | Deteccion por firmas | no aplica | No | BSD-like | Sistema operativo |
-| Escaneres antivirus (ClamAV, etc.) | Firmas de malware | no disponible | Parcial | GPL / propietaria | Distribuciones |
-
-La diferencia clave frente al Magika original es la etiqueta `avi` (451 de 451 ficheros reconocidos frente a 0) y el escáner complementario. Frente a libmagic, el enfoque neuronal generaliza mejor en ficheros ofuscados, pero el autor insiste en que no sustituye a un antivirus.
+| Modelo | Propósito | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|
+| Magika original (Google) | Detección de tipo de fichero basada en contenido | Apache 2.0 | Librería pública `magika` | Sin etiqueta AVI; muestrea solo 1 KB al inicio y al final |
+| `pearsonkyle/magika-safety` (este) | Detección de tipo + escaneo de fichero completo + indicios de malware | Apache 2.0 | Hugging Face | Refit de la última capa, reglas y escáner añadidos |
+| Librería `filetype` (Python) | Detección por firmas mágicas | MIT | PyPI | Basada en reglas, sin modelo ni escáner de payloads |
+| `python-magic` (libmagic) | Detección por firmas | BSD-like | PyPI | Estándar de facto, sin detección de incrustaciones |
 
 ## Limitaciones y advertencias
 
-- El modelo parcheado por si solo detecta menos de la mitad de los programas ocultos; es imprescindible usar conjuntamente el escáner (`embedded.py` o `js/`).
-- No es un antivirus: ni el modelo ni el escáner pueden garantizar que un video genuino este libre de exploits.
-- El Magika original solo lee el primer y ultimo 1 KB; el escáner amplia la cobertura, pero no sustituye un analisis de seguridad completo.
-- La cuantizacion INT8 introduce 8 divergencias frente al modelo completo en 2.200 ficheros; aunque ninguna afecta a ficheros genuinos con alta confianza, conviene usar FP16 por defecto en entornos sensibles.
-- No se dispone de informacion sobre sesgos, idiomas ni evaluacion en ficheros no multimedia.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; no se han documentado restricciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano declarado es 0,0 GB (los pesos reales son de pocos MB); conviene verificar la integridad de los ficheros antes de desplegarlo en produccion.
+- No es un antivirus. La propia model card indica explícitamente "not a virus scanner" y que ninguna de las comprobaciones puede garantizar que un vídeo auténtico esté libre de exploits.
+- El modelo aislado detecta solo el 38 % de los ficheros empalmados; hay que usar `check()` para aprovechar las reglas y el escáner. El refit es más estricto con formato pero detecta menos ficheros empalmados que la versión anterior (45 % → 38 %).
+- El clasificador sigue teniendo divergencias frente al Magika original sobre ficheros legítimos (4 de 15 762 en la evaluación), incluidos tres PDF de plantilla SNMP y un `.jmod` de Java.
+- No hay datos de sesgos ni de comportamiento multilingüe porque el modelo no procesa lenguaje natural.
+- Al ser un refit sobre los pesos de Magika, cualquier uso en producción debe auditarse contra el checkpoint original para detectar regresiones no documentadas más allá del conjunto de 15 762 ficheros.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero implica atribución y mantenimiento del aviso de licencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pearsonkyle/magika-safety
-- Libreria `magika` (dependencia): disponible en PyPI como `magika==1.0.3`
-- `onnxruntime-web`: disponible en npm como `onnxruntime-web@1.31.1`
-- Demo incluida en el repositorio: `js/demo.html` (servir con `python -m http.server` dentro de `js/`)
+- Repositorio de Magika (Google): https://github.com/google/magika
+- Paquete Python `magika`: https://pypi.org/project/magika/
+- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/

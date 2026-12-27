@@ -2,88 +2,95 @@
 
 ## Resumen
 
-fast-foundationstereo-p150 es un paquete de despliegue del checkpoint comercial C-Fast-FoundationStereo de NVIDIA (14,6 M de parametros), empaquetado por el usuario 1c99 para ejecutarse sobre aceleradores Tenstorrent p150. El modelo original resuelve estereo matching en tiempo real en modo zero-shot: recibe un par de imagenes RGB rectificadas y devuelve el mapa de disparidad de la vista izquierda, y opcionalmente profundidad si se proporcionan la distancia focal y la linea base de la camara.
+`1c99/fast-foundationstereo-p150` es un paquete de despliegue del checkpoint C-Fast-FoundationStereo de NVIDIA (14,6 M de parámetros) adaptado para ejecutarse sobre hardware Tenstorrent p150. El modelo subyacente, `nvidia/c-fast-foundationstereo`, es una variante de licencia comercial de Fast-FoundationStereo (arXiv:2512.11130), un sistema de emparejamiento estéreo y estimación de profundidad diseñado para funcionar en tiempo real y en régimen zero-shot sobre pares de imágenes rectificadas.
 
-La relevancia de este paquete no esta en el modelo en si (cuyos pesos son identicos a los de `nvidia/c-fast-foundationstereo`), sino en que demuestra la portabilidad del modelo a hardware no NVIDIA mediante el stack `tt-model-manager` de Tenstorrent, con dos perfiles de servicio (`fast` y `accurate`) que ajustan la precision numerica de las operaciones. El repositorio ocupa 3,2 GB e incluye el servidor HTTP propio del modelo, scripts cliente y un par estereo sintetico de ejemplo.
+El paquete no modifica los pesos: los envuelve en un contenedor gestionado por `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1) que expone un servidor HTTP propio en el puerto 20000 con un endpoint `/predict` para enviar pares estéreo y recibir disparidad (y profundidad si se aportan focal y baseline). Es relevante porque demuestra la portabilidad de modelos de visión de NVIDIA a aceleradores Tenstorrent mediante perfiles de servicio seleccionables (`fast` y `accurate`) que ajustan la precisión de las operaciones convolucionales y matriciales.
+
+La tarea es estimación de profundidad densa a partir de un par de cámaras rectificado, con una resolución de trabajo fija de 480 x 640 y una disparidad máxima de 192 píxeles. El repositorio ocupa 3,2 GB e incluye el código del servidor, el cliente de referencia y un par estéreo sintético de ejemplo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red estereo con extractor EdgeNeXt-small, cost volume por correlacion y concatenacion group-wise a cuarto de resolucion (48 niveles de disparidad), filtrado de coste con convoluciones 3D, atencion de features y un transformer de una capa sobre el eje de disparidad, 8 iteraciones de refinamiento ConvGRU selectivo y upsampling convexo aprendido |
+| Arquitectura | Red estéreo con extractor EdgeNeXt-small, volumen de coste por correlación y concatenación group-wise a cuarto de resolución (48 niveles de disparidad), filtrado 3D con atención de características, transformer de una capa sobre el eje de disparidad, 8 iteraciones de refinamiento ConvGRU selectivo y upsampling convexo aprendido |
 | Parametros totales | 14,6 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada fija de 480 x 640 con disparidad maxima de 192 pixeles) |
-| Tipos de cuantizacion | pesos en bf16; precision de computo configurable por perfil (HiFi2 o HiFi4 con acumulacion fp32 en Tenstorrent p150) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | NVIDIA Open Model Agreement |
-| Formato de pesos | no disponible (paquete de contenedor Tenstorrent; los pesos se descargan del repo `nvidia/c-fast-foundationstereo`) |
+| Longitud de contexto | no aplica (modelo de visión); ventana de entrada fija de 480 x 640 píxeles con disparidad máxima de 192 píxeles |
+| Tipos de cuantizacion | no disponible; el paquete usa pesos en bf16 con acumulación fp32 y precisión de operaciones configurable por perfil (HiFi2 o HiFi4) |
+| Idiomas soportados | no disponible (modelo de visión, sin componente de lenguaje) |
+| Licencia | NVIDIA Open Model Agreement (etiqueta `other` en Hugging Face) |
+| Formato de pesos | no disponible en la información proporcionada; el repositorio pesa 3,2 GB y descarga los pesos de `nvidia/c-fast-foundationstereo` en la revisión `c71bfc0e017e140d41453d7da632cd5dd6208171` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseno de Fast-FoundationStereo: un extractor de features EdgeNeXt-small destilado de FoundationStereo alimenta un cost volume group-wise de correlacion y concatenacion a un cuarto de resolucion con 48 niveles de disparidad. El coste se filtra con convoluciones 3D dotadas de atencion de features y una capa de transformer sobre el eje de disparidad, seguido de ocho iteraciones de refinamiento con ConvGRU selectivo y un upsampling convexo aprendido. La entrada es un par RGB rectificado de 480 x 640 (los pares mayores se recortan por el centro y los menores se rellenan por los bordes, sin reescalado) con una disparidad maxima de 192 pixeles.
+El modelo es C-Fast-FoundationStereo, el checkpoint de 14,6 M de parámetros con licencia comercial de Fast-FoundationStereo. La arquitectura parte de un extractor de características EdgeNeXt-small destilado desde FoundationStereo. Sobre las características se construye un volumen de coste a cuarto de resolución con 48 niveles de disparidad mediante correlación y concatenación group-wise. El volumen se filtra con convoluciones 3D dotadas de atención de características y una capa de transformer que opera a lo largo del eje de disparidad. A continuación, ocho iteraciones de refinamiento ConvGRU selectivo actualizan la disparidad de forma iterativa, y un módulo de upsampling convexo aprendido la lleva a resolución completa.
 
-Los detalles de entrenamiento (numero de tokens o pares, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada; la model card remite a la del modelo original `nvidia/c-fast-foundationstereo` y al paper arXiv:2512.11130. La innovacion destacable del paquete es la implementacion en Tenstorrent p150 con dos perfiles de servicio: `accurate` (por defecto) ejecuta todas las convoluciones y matmuls en HiFi4 con acumulacion fp32, mientras que `fast` baja backbone y filtrado de coste a HiFi2 manteniendo el refinamiento en la configuracion precisa.
+La entrada es un par RGB rectificado (PNG o JPEG, ambos del mismo tamaño). La red trabaja a 480 x 640 con disparidad máxima de 192 píxeles: si el par es mayor se recorta por el centro y si es menor se rellena por los bordes, sin reescalado. La salida es la disparidad de la vista izquierda en píxeles y, cuando se proporcionan focal y baseline, la profundidad en las unidades de la baseline. Los detalles de entrenamiento y evaluación se remiten a la model card original de NVIDIA, que no se incluye en la información disponible.
+
+El paquete añade dos perfiles de servicio sobre hardware Tenstorrent p150: `fast`, con pesos bf16 y convoluciones y matmuls del backbone y del filtrado de coste en HiFi2 con acumulación fp32; y `accurate` (por defecto), con pesos bf16 y todas las convoluciones y matmuls en HiFi4 con acumulación fp32, además de normalización GWC, soft-argmin, rejillas de lookup y disparidad corriente en fp32.
 
 ## Capacidades
 
-- Estimacion densa de disparidad estereo a partir de un par de imagenes RGB rectificadas (PNG o JPEG del mismo tamano).
-- Calculo de profundidad cuando se proporcionan `fx` (distancia focal en pixeles) y `baseline` (linea base de la camara), con estadisticas de profundidad (mediana, minimo y maximo) sobre pixeles con disparidad positiva.
-- Salida de imagen de disparidad en PNG de 16 bits en escala 64, junto con estadisticas (min, max, media, mediana) y tiempos por etapa.
-- Funcionamiento zero-shot sobre pares estereo no vistos, segun el paper del modelo base.
-- Servidor HTTP propio en el puerto 20000 con endpoints `POST /predict`, `GET /health` y `GET /info`; `GET /v1/models` es un stub y no existe API de chat compatible con OpenAI.
-- Soporte de perfiles de precision (`fast` y `accurate`) seleccionables con `--profile`.
-- No dispone de tool calling, razonamiento multi-paso, capacidades multilingues ni modo thinking.
+- Estimación de disparidad densa a partir de un par estéreo rectificado, devolviendo la disparidad de la vista izquierda en píxeles.
+- Cálculo de profundidad cuando se aportan focal (`fx`) y baseline, con estadísticas de profundidad (mediana, mínimo y máximo) sobre los píxeles con disparidad positiva.
+- Estadísticas de disparidad (mínimo, máximo, media y mediana) en la respuesta del servidor.
+- Salida de disparidad como PNG en escala de grises de 16 bits, con factor de escala 64.
+- Perfil de precisión seleccionable (`fast` o `accurate`) para intercambiar velocidad y exactitud numérica.
+- Servidor HTTP propio con los endpoints `POST /predict`, `GET /health`, `GET /info` y un `GET /v1/models` que es un stub, no una API de chat compatible con OpenAI.
+- Cliente de referencia en `code/tt_ffs/server/client.py`, solo con biblioteca estándar, que construye la petición desde cualquier par rectificado y escribe el PNG de disparidad de 16 bits.
+- No dispone de generación de texto, razonamiento, código, tool calling, capacidades de agente ni soporte multilingüe.
 
 ## Casos de uso
 
-- Percepcion robótica: el modelo genera mapas de disparidad densos a 480 x 640 a partir del par estereo de una camara montada en un robot, lo que permite estimar distancias a obstaculos cercanos en investigacion de navegacion.
-- Endoscopia estereo quirurgica (investigacion): con un par rectificado de un endoscopio estereo y los parametros `fx` y `baseline` del instrumento, el servidor devuelve profundidad por pixel util para reconstruccion 3D de tejidos en entornos de laboratorio.
-- Evaluacion de hardware alternativo: el paquete sirve para medir el rendimiento de inferencia de un modelo de vision en Tenstorrent p150 frente a GPU NVIDIA, comparando los perfiles `fast` y `accurate` mediante los campos `timing_ms` de la respuesta.
-- Prototipado de pipelines de vision estereo: el cliente `code/tt_ffs/server/client.py` (solo biblioteca estandar) permite integrar la estimacion de disparidad en scripts de investigacion que procesan pares de imagenes y guardan PNG de 16 bits con `--out`.
-- Validacion de calibracion de camaras: al comparar la disparidad estimada con la esperada en un par sintetico como el incluido en el repo, se puede comprobar que la rectificacion y los parametros `fx`/`baseline` son coherentes antes de desplegar un sistema.
-- Docencia y experimentacion en vision por computador: el par sintetico incluido y la API JSON sencilla facilitan demostraciones de estereo matching sin necesidad de GPU NVIDIA.
+- Percepción robótica: el modelo calcula disparidad densa a 480 x 640 desde un par estéreo rectificado en un p150, lo que permite obtener mapas de profundidad para planificación de agarre o evitación de obstáculos en robots de laboratorio.
+- Investigación en endoscopia estéreo quirúrgica: la model card cita explícitamente este escenario; el modelo produce disparidad de la vista izquierda y, con focal y baseline del endoscopio, estadísticas de profundidad útiles para reconstrucción 3D de tejido.
+- Evaluación de precisión numérica en aceleradores: al ofrecer los perfiles `fast` (HiFi2) y `accurate` (HiFi4), el paquete sirve para medir el impacto de la precisión de las operaciones en la calidad de la disparidad sobre hardware Tenstorrent.
+- Prototipado de pipelines de visión estéreo: el cliente de referencia y el par sintético incluido permiten validar el flujo completo (petición base64, respuesta con PNG de 16 bits y estadísticas) antes de integrar cámaras reales.
+- Integración en servicios de inspección con cámaras estéreo calibradas: el endpoint `/predict` acepta pares PNG o JPEG del mismo tamaño y devuelve tiempos por etapa (`decode`, `lock_wait`, `preprocess`, `model`, `total`, `request_total`), lo que facilita el diagnóstico de latencia en producción.
+- Benchmarking de portabilidad de modelos NVIDIA a Tenstorrent: el paquete fija la revisión exacta de los pesos (`c71bfc0e...`) y el esquema de manifiesto, lo que permite reproducir comparativas entre el checkpoint original y su ejecución en p150.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper arXiv:2512.11130 y a la model card de `nvidia/c-fast-foundationstereo` para los datos de evaluacion del modelo original.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: acelerador Tenstorrent p150 (mesh P150). El paquete no esta pensado para GPU NVIDIA ni CPU.
-- VRAM: no aplica; el modelo se ejecuta sobre la memoria del p150. El repositorio ocupa 3,2 GB e incluye contenedor Docker; los pesos se descargan aparte del repo `nvidia/c-fast-foundationstereo` (commit `c71bfc0e017e140d41453d7da632cd5dd6208171`).
-- No cabe en GPU de consumo: requiere el stack `tt-cli` o `tt-model` y hardware Tenstorrent.
-- Despliegue: `tt serve 1c99/fast-foundationstereo-p150` o `tt-model serve 1c99/fast-foundationstereo-p150`; requiere Docker y el CLI de Tenstorrent (`uv tool install tenstorrent`).
-- La primera ejecucion compila kernels para el dispositivo, lo que tarda varios minutos; el servidor esta listo cuando registra `Application startup complete`.
-- Latencia y throughput: no disponibles como cifras publicadas; la respuesta del endpoint incluye `timing_ms` con desglose de decode, lock_wait, preprocess, model, total y request_total.
+- Hardware obligatorio: Tenstorrent p150 (malla P150). El paquete no está pensado para GPU NVIDIA, CPU ni otros aceleradores.
+- VRAM estimada: no disponible; el modelo se ejecuta sobre memoria del dispositivo Tenstorrent p150, no sobre VRAM de GPU.
+- GPU recomendadas: no aplica; el despliegue requiere hardware Tenstorrent p150.
+- Cabe en GPU de consumo: no, el paquete está ligado a p150.
+- Opciones de despliegue: `tt serve 1c99/fast-foundationstereo-p150` (requiere Tenstorrent CLI, instalable con `uv tool install tenstorrent`, y Docker) o `tt-model serve 1c99/fast-foundationstereo-p150` sin el CLI. El servidor escucha en el puerto 20000 o en el siguiente libre.
+- La primera puesta en marcha compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
+- Latencia y throughput: no disponibles. La respuesta del servidor incluye tiempos por etapa en `timing_ms`, pero no se publican cifras de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Hardware | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fast-foundationstereo-p150 (este) | 14,6 M | 480 x 640, disparidad max. 192 px | NVIDIA Open Model Agreement | Tenstorrent p150 | Hugging Face, via tt-cli |
-| nvidia/c-fast-foundationstereo | 14,6 M | 480 x 640, disparidad max. 192 px | NVIDIA Open Model Agreement | GPU NVIDIA | Hugging Face |
-| Fast-FoundationStereo (checkpoint no comercial) | no disponible | no disponible | no disponible | no disponible | referenciado en arXiv:2512.11130 |
+| 1c99/fast-foundationstereo-p150 | 14,6 M | 480 x 640, disparidad máxima 192 px | Disparidad y profundidad estéreo | NVIDIA Open Model Agreement | Hugging Face, requiere Tenstorrent p150 |
+| nvidia/c-fast-foundationstereo | 14,6 M | 480 x 640, disparidad máxima 192 px | Disparidad y profundidad estéreo | NVIDIA Open Model Agreement | Hugging Face, checkpoint original |
+| FoundationStereo | no disponible | no disponible | Emparejamiento estéreo zero-shot | no disponible | no disponible |
 
-El paquete de 1c99 no modifica los pesos del modelo base; la diferencia respecto a `nvidia/c-fast-foundationstereo` es exclusivamente el backend de ejecucion (Tenstorrent p150 frente a GPU NVIDIA) y el servidor HTTP empaquetado.
+El paquete `1c99/fast-foundationstereo-p150` comparte pesos sin modificar con `nvidia/c-fast-foundationstereo`; la diferencia es el contenedor de despliegue y el backend de ejecución (Tenstorrent p150 frente al checkpoint original). No se dispone de datos de rendimiento comparativo entre ambos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso previsto restringido: la model card indica explicitamente que no debe usarse para conduccion, navegacion ni ninguna decision relevante para la seguridad.
-- Requiere pares estereo rectificados (puntos correspondientes en la misma fila); una rectificacion incorrecta degrada la disparidad sin aviso.
-- Entrada fija de 480 x 640: los pares mayores se recortan por el centro y los menores se rellenan, sin reescalado, por lo que se pierde informacion fuera de la ventana.
-- Disparidad maxima de 192 pixeles: objetos mas cercanos que ese limite quedan fuera de rango.
-- Licencia NVIDIA Open Model Agreement: es necesario revisar sus terminos antes de cualquier uso comercial; el paquete se publica con `license: other`.
-- El servidor expone una API propia, no compatible con OpenAI; los campos desconocidos devuelven 422.
-- Dependencia fuerte de hardware y software Tenstorrent (Docker, tt-cli, compilacion de kernels en el primer arranque), lo que complica el despliegue en entornos sin p150.
-- No hay datos publicados de sesgos, alucinacion (no aplica a un modelo de vision) ni evaluacion multilingue en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- Uso previsto restringido: la model card indica explícitamente que no debe emplearse en conducción, navegación ni en ninguna decisión relevante para la seguridad.
+- Requiere pares estéreo rectificados (puntos correspondientes en la misma fila); pares sin rectificar producen disparidades incorrectas.
+- Resolución de trabajo fija de 480 x 640: las imágenes mayores se recortan por el centro y las menores se rellenan por los bordes, sin reescalado, lo que descarta la información fuera de la ventana procesada.
+- Disparidad máxima de 192 píxeles: escenas con disparidades superiores quedan fuera del rango representable.
+- El servidor no es una API de chat compatible con OpenAI; `GET /v1/models` es un stub y los campos desconocidos en la petición devuelven 422.
+- Licencia NVIDIA Open Model Agreement: es necesario revisar sus términos antes de cualquier uso comercial o redistribución.
+- Dependencia fuerte de hardware: solo funciona en Tenstorrent p150, con Docker y, opcionalmente, el CLI de Tenstorrent; la primera ejecución requiere compilar kernels durante varios minutos.
+- No se han publicado resultados de benchmarks ni cifras de latencia en la información disponible, por lo que no es posible evaluar su exactitud frente a alternativas sin medirla directamente.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no consta validación externa de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1c99/fast-foundationstereo-p150
+- Repositorio en Hugging Face: https://huggingface.co/1c99/fast-foundationstereo-p150
 - Modelo base: https://huggingface.co/nvidia/c-fast-foundationstereo
-- Paper: https://arxiv.org/abs/2512.11130
-- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/
-- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager
+- Paper Fast-FoundationStereo (arXiv:2512.11130): https://arxiv.org/abs/2512.11130
+- Licencia NVIDIA Open Model Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
 - Prerrequisitos del CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Par estéreo sintético de ejemplo: https://huggingface.co/1c99/fast-foundationstereo-p150/resolve/main/code/tt_ffs/samples/synthetic_left.png y https://huggingface.co/1c99/fast-foundationstereo-p150/resolve/main/code/tt_ffs/samples/synthetic_right.png

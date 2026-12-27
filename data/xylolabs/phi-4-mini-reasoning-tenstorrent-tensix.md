@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Phi-4-mini-reasoning-Tenstorrent-Tensix es una exportación cuantizada de microsoft/Phi-4-mini-reasoning empaquetada en formato "tile-packed block-floating-point" para aceleradores NPU de Tenstorrent con arquitectura Tensix. La publica el usuario comunitario Xylolabs (proyecto independiente, no afiliado a Tenstorrent Inc.) y se distribuye bajo licencia MIT.
+Phi-4-mini-reasoning-Tenstorrent-Tensix es una exportación cuantizada del modelo microsoft/Phi-4-mini-reasoning, adaptada por Xylolabs para su ejecución en aceleradores NPU de Tenstorrent con arquitectura Tensix. Se trata de un paquete de pesos con formato block-floating-point (bfloat4_b y bfloat8_b) empaquetado en tiles compatibles con tt-metal, ttnn y tt-forge, que requiere el runtime tensix-runner v0.2.0 o superior para funcionar.
 
-El modelo resuelve un problema muy concreto: ejecutar el modelo razonador Phi-4-mini sobre silicio Tensix (Blackhole/Wormhole) con precisión reducida en tiles nativos, en lugar de bfloat16 estándar. La carpeta principal `bfp4-packed/` ocupa 4.689 GB y usa `bfloat4_b` en las capas MLP, `bfloat8_b` en atención y `bf16` en el resto, con un KL medio de 1,1629 medido sobre 16.192 posiciones en inglés y coreano.
+El modelo base, Phi-4-mini-reasoning, es un modelo de razonamiento de la familia Phi-4 de Microsoft, orientado a tareas que requieren cadenas de razonamiento explícitas. Esta versión comprimida traslada esas capacidades al hardware de Xylolabs/Tenstorrent: la carpeta bfp4-packed almacena las capas MLP en bfloat4_b, las capas de atención en bfloat8_b y el resto en bf16, todo con empaquetado en mosaicos Tensix.
 
-Es relevante ahora porque ofrece métricas reales de rendimiento y consumo energético en Blackhole p300c (hasta 5.876 tok/s en pp512 con un solo chip y 0,653 J/token a lotes 1), y porque requiere el runner específico `tensix-runner` v0.2.0 o superior para cargar los pesos.
+La relevancia de esta ficha reside en que representa un caso concreto de cuantización de precisión mixta específica para hardware no-GPU, con métricas de degradación (KL medio de 1,1629 sobre 16.192 posiciones en inglés y coreano) y benchmarks de rendimiento medidos en chips Blackhole p300c. El repositorio ocupa 4,7 GB y se distribuye con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base: microsoft/Phi-4-mini-reasoning), cuantizacion block-floating-point empaquetada en tiles Tensix |
-| Parametros totales | No disponible en la informacion proporcionada (inferidos del repo: ~4,7 GB en bfp4-packed) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Block-floating-point: `bfloat4_b` (MLP), `bfloat8_b` (atencion), `bf16` (resto) |
-| Idiomas soportados | Ingles (segun el campo `language` del repo y dividido de evaluacion con WikiText-2 y Wikipedia en coreano) |
+| Arquitectura | Transformer (heredada de microsoft/Phi-4-mini-reasoning); empaquetado en tiles Tensix con block-floating-point |
+| Parametros totales | No disponible (no se especifica el recuento en la model card; el modelo base es Phi-4-mini) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MLP en bfloat4_b, atención en bfloat8_b, resto en bf16 (block-floating-point con tiles Tensix); exportable a bf16 |
+| Idiomas soportados | Inglés (etiqueta `en`); la evaluación KL incluye coreano |
 | Licencia | MIT |
-| Formato de pesos | safetensors tile-packed (`bfp4-packed/`); unpack a `bf16` para Transformers con `python -m tensix_bfp.packed unpack` |
+| Formato de pesos | safetensors empaquetados en `bfp4-packed/` (formato tensix-runner, desempacable a bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es microsoft/Phi-4-mini-reasoning, un transformer denso orientado a razonamiento con etiquetas think. Esta ficha no contiene información sobre datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF o DPO: no disponible.
+La arquitectura subyacente es la de microsoft/Phi-4-mini-reasoning, un transformer de la familia Phi-4 orientado a tareas de razonamiento. Sobre esa base, Xylolabs aplica una cuantización GPTQ con formato block-floating-point específico para el acelerador Tensix de Tenstorrent. La carpeta `bfp4-packed/` contiene los pesos ya empaquetados en mosaicos Tensix: las capas MLP se guardan en bfloat4_b, las de atención en bfloat8_b y el resto de parámetros en bf16.
 
-La aportación de esta versión es exclusivamente de cuantización e integración de plataforma. Los pesos se reorganizan en tiles de Tensix y se aplica block-floating-point con `bfloat4_b` en las capas MLP y `bfloat8_b` en las capas de atención, dejando el resto en `bf16`. La calidad se mide con KL medio de 1,1629 sobre 16.192 posiciones (WikiText-2 y Wikipedia en coreano) y, en la inferencia en Blackhole, con paridad greedy 32/32 en 1 chip y correlación PCC mínima por capa de 0,999986 en configuraciones de 2 y 4 chips. No se describe ninguna archivación tipo decodificación especulativa o atención lineal propia.
+No se documenta el proceso de entrenamiento del modelo base en la información disponible (número de tokens, composición del dataset, uso de RLHF o DPO). La model card tampoco describe innovaciones de decodificación especulativa ni atención lineal para esta exportación. El proceso de cuantización sí se documenta parcialmente mediante la métrica KL: 1,1629 de KL medio sobre 16.192 posiciones de WikiText-2 y Wikipedia en coreano, según el archivo BENCHMARKS.md referenciado.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento de múltiples pasos propio del modelo base Phi-4-mini-reasoning (etiquetas think).
-- Ejecución nativa en NPU Tenstorrent Tensix mediante `tensix-runner` v0.2.0 o superior.
-- Soporte de paralelismo de tensores en 2 (TP2) y 4 (TP4) chips Blackhole, con trazas `--kernels`.
-- Conversión reversible a `bf16` para su uso en Transformers mediante `tensix_bfp.packed unpack`.
-- No se documentan capacidades de visión, audio, tool calling, agentes ni multilingüismo más allá del inglés.
+- Generación de texto en inglés con foco en tareas de razonamiento (modelo base Phi-4-mini-reasoning).
+- Razonamiento multi-paso mediante cadenas de pensamiento (capacidad heredada del modelo base).
+- Generación de código y matemáticas (capacidad típica de la familia Phi-4-mini-reasoning, no cuantificada en esta ficha).
+- Ejecución en NPUs Tenstorrent (Tensix) mediante el runtime tensix-runner v0.2.0 o superior.
+- Desempaquetado a bf16 para uso con Transformers mediante `python -m tensix_bfp.packed unpack` del repositorio tensix-bfp-gptq.
+- Paridad greedy verificada 32/32 en 1 chip y min layer PCC 0,999986 en configuraciones de 2 y 4 chips.
 
 ## Casos de uso
 
-- Inferencia de razonamiento en hardware Tenstorrent: ejecutar Phi-4-mini-reasoning sobre TT-QuietBox 2 con `bfp4-packed/` permite obtener 117,64 tok/s de generación (tg128, un chip) con 77,2 W de consumo.
-- Asistentes de razonamiento en inglés de baja latencia: con 5.876 tok/s en pp512 y decodificación a 117-135 tok/s se pueden atender peticiones interactivas con contexto corto en un solo chip.
-- Evaluación de precisión reducida: el par KL (1,1629) y la paridad greedy 32/32 permiten usar esta exportación como banco de pruebas de cuantización block-floating-point frente al modelo original en bf16.
-- Despliegue con paralelismo de tensores: en configuraciones de 2 y 4 chips Blackhole p300c se alcanzan 123,62 y 135,20 tok/s en tg128, útiles para servir varias peticiones en paralelo de un modelo razonador pequeño.
-- Rendimiento ajustado por energía: con 0,653 J/token en un chip y 0,736 J/token en dos chips, es adecuado para entornos con límite térmico o presupuesto energético donde no se puede desplegar una GPU.
-- Prototipado en Transformers: descargar `bfp4-packed/`, desempaquetar a `bf16` y ejecutar en CPU/GPU para validar prompts y salidas antes de pasar al NPU.
+- Inferencia de razonamiento sobre NPU Tenstorrent: desplegar Phi-4-mini-reasoning en hardware Tensix (Blackhole p300c o superior) usando tensix-runner, aprovechando el bajo consumo energético medido (77,2 W a 117,64 tok/s en 1 chip).
+- Evaluación de cuantización block-floating-point: usar este paquete para medir la degradación (KL 1,1629) frente al modelo base en dominios inglés y coreano.
+- Integración en pipelines de agentes: la model card incluye un prompt de arranque rápido para agentes de código que ejecutan el modelo vía tensix-runner, útil en entornos automatizados de evaluación.
+- Prototipado de inferencia en hardware alternativo a GPU: escenarios donde no hay GPU disponible pero sí TT-QuietBox 2 o nodos con chips Blackhole.
+- Benchmarking de energía por token: el formato empaquetado permite medir J/tok (0,653 en 1 chip, 0,736 en 2, 1,242 en 4) en informes de eficiencia energética.
+- Conversión y reempaquetado: usar el repositorio tensix-bfp-gptq para desempacar a bf16 y volver a ejecutar en Transformers, útil para validar resultados antes de desplegar en NPU.
 
 ## Benchmarks y rendimiento
 
-Mediciones en Tenstorrent Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, decodificación simple, trazas `--kernels`, ttnn 0.83.0). Carpeta `bfp4-packed/`.
+Rendimiento medido en chips Tenstorrent Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, decodificación simple, kernels trazados, ttnn 0.83.0):
 
-| Chips | pp512 (tok/s) | tg128 d0 (tok/s) | Potencia (W) | Energia (J/tok) |
-|---|---:|---:|---:|---:|
-| 1 | 5.876 | 117,64 | 77,2 | 0,653 |
-| 2 | 2.732 | 123,62 | 130,7 | 0,736 |
-| 4 | 5.149 | 135,20 | 209,9 | 1,242 |
+| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | Potencia (W) | Energía (J/tok) |
+|---|---:|---:|---:|---:|---:|
+| bfp4-packed/ | 1 | 5.876 | 117,64 | 77,2 | 0,653 |
+| bfp4-packed/ | 2 | 2.732 | 123,62 | 130,7 | 0,736 |
+| bfp4-packed/ | 4 | 5.149 | 135,20 | 209,9 | 1,242 |
 
-Calidad de cuantización:
-
-| Metrica | Valor |
-|---|---|
-| KL medio (16.192 posiciones: WikiText-2 + Wikipedia en coreano) | 1,1629 |
-| Paridad greedy 32/32 en 1 chip | Si |
-| Eager == traced en 32/32 (2 y 4 chips) | Si |
-| PCC minima por capa en 2 y 4 chips | 0,999986 |
-
-No hay resultados de MMLU, HumanEval, GSM8K ni comparativas con modelos similares en la información proporcionada.
+Calidad de cuantización: KL medio de 1,1629 sobre 16.192 posiciones en inglés y coreano (WikiText-2 y Wikipedia coreana). Paridad greedy 32/32 en 1 chip; eager == traced 32/32 y min layer PCC 0,999986 en 2 y 4 chips. No hay benchmarks de tareas (MMLU, HumanEval, GSM8K) publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU Tenstorrent Tensix (Blackhole, p. ej. p300c en TT-QuietBox 2; también se citan Wormhole en las marcas registradas). Requiere `tensix-runner` v0.2.0 o superior.
-- Tamaño en disco: 4.689 GB para `bfp4-packed/`; el repositorio completo ocupa 4,7 GB.
-- Configuraciones probadas: 1, 2 (TP2) y 4 (TP4) chips Blackhole p300c, con 180 W TDP por plataforma.
-- No se documenta ejecución directa en GPU consumer (RTX 4090, etc.); para Transformers hay que desempaquetar a `bf16` y no se da el tamaño resultante ni la VRAM necesaria (no disponible).
-- Opciones de despliegue: `tensix-runner` (incluye `run <carpeta> "<prompt>"`), y `tensix_bfp.packed unpack` para Transformers. No se documenta vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento: pp512 entre 2.732 y 5.876 tok/s; tg128 entre 117,64 y 135,20 tok/s según chips; 0,653-1,242 J/tok.
+- VRAM/VRAM equivalente: no se especifica una cifra de memoria; el repositorio ocupa 4,7 GB en disco (carpeta `bfp4-packed/` de 4,689 GB).
+- Hardware recomendado: chips Tenstorrent Blackhole p300c (benchmarks medidos en TT-QuietBox 2). Se menciona también Wormhole como marca registrada de Tenstorrent, aunque los resultados publicados son sobre Blackhole.
+- No cabe en GPU de consumo en su formato nativo: los pesos están empaquetados para Tensix; para uso en GPU hay que desempacar a bf16 con tensix_bfp.
+- Opciones de despliegue: tensix-runner v0.2.0 o superior; tt-metal, ttnn y tt-forge para integración a bajo nivel; Transformers tras desempacar a bf16.
+- Latencia y throughput medidos: ver tabla de benchmarks arriba. 2 y 4 chips reducen el throughput de prefill (pp512) frente a 1 chip, pero incrementan el de decodificación (tg128 de 123,62 y 135,20 tok/s respectivamente).
+- Energía: 77,2 W en 1 chip a batch 1 en decodificación; 0,653 J/tok como referencia de eficiencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantizacion | Plataforma | Tamaño | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Esta ficha (Xylolabs Phi-4-mini-reasoning-Tenstorrent-Tensix) | Block-FP (`bfloat4_b`/`bfloat8_b`/`bf16`) | NPU Tenstorrent Tensix | 4,689 GB (`bfp4-packed/`) | MIT | Hugging Face + tensix-runner v0.2.0+ |
-| microsoft/Phi-4-mini-reasoning | bf16 original | GPU/CPU (Transformers) | No disponible en la informacion proporcionada | MIT (base) | Hugging Face |
-| Otras alternativas de razonamiento pequeño | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Base | Parámetros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Xylolabs/Phi-4-mini-reasoning-Tenstorrent-Tensix | microsoft/Phi-4-mini-reasoning | no disponible | no disponible | NPU Tenstorrent Tensix | MIT | Hugging Face + tensix-runner v0.2.0 |
+| microsoft/Phi-4-mini-reasoning | original | no disponible en la información | no disponible en la información | GPU/CPU (Transformers) | MIT | Hugging Face |
+| Otros paquetes Tenstorrent Tensix de Xylolabs | distintos modelos base | no disponible | no disponible | NPU Tenstorrent Tensix | MIT | repositorio de model zoo |
+
+Nota: la información proporcionada no incluye datos completos de modelos comparables de la misma categoría fuera del modelo base. Los datos de parámetros y contexto del propio Phi-4-mini-reasoning no aparecen en la ficha aquí disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está declarado solo en inglés; la evaluación de KL incluye wikipedia en coreano, lo que no equivale a soporte oficial multilingüe.
-- La KL media de 1,1629 indica degradación medible respecto al modelo base en `bf16`; conviene validar por tarea antes de producción.
-- Depende de `tensix-runner` v0.2.0+ y de la plataforma Tensix; no es directamente cargable en Transformers sin desempaquetar a `bf16`.
-- No hay resultados de benchmarks de calidad de tarea (MMLU, HumanEval, GSM8K) publicados en la información disponible.
-- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Riesgo de alucinación inherente al modelo base y a la cuantización agresiva a 4 bits en MLP (no se da evidencia específica en la información proporcionada).
-- Sin datos de longitud de contexto, sesgos conocidos ni throughput en lotes mayores a 1.
-- Licencia MIT permite uso comercial con atribución correspondiente (LGPL no, ADVERTENCIA: se recomienda citar microsoft/Phi-4-mini-reasoning y revisar NOTICE y LICENSE del repo).
+- La evaluación de calidad de la cuantización se limita a 16.192 posiciones en inglés y coreano; no hay evidencia de que la precisión mixta bfloat4_b/bfloat8_b mantenga calidad en otras lenguas, dominios o tareas de razonamiento complejas.
+- El modelo solo acepta y genera en inglés según la etiqueta `language: en`; no se garantiza el uso en castellano ni en otros idiomas.
+- No es un modelo generalista de propósito múltiple en esta forma: es una exportación de un modelo base de razonamiento y no documenta capacidades de visión, audio, tool calling ni agentes en la información disponible.
+- Requiere las versiones mínimas de software (tensix-runner v0.2.0+, ttnn 0.83.0 en los benchmarks); no es ejecutable en GPU/CPU sin desempacar los pesos a bf16.
+- Los benchmarks se han medido en un entorno concreto (Blackhole p300c, batch 1, kernels trazados); el rendimiento en otras configuraciones (lotes mayores, cuantizaciones distintas, número de chips diferente) no está publicado.
+- Riesgo de alucinación: no se documenta en la ficha; debe evaluarse empíricamente antes de usar en producción.
+- Sesgos: no se documentan; el modelo base de Microsoft puede contener sesgos habituales en modelos entrenados en grandes corpora en inglés.
+- Licencia MIT: permite uso comercial, pero no conlleva garantías; se cita explícitamente al modelo base microsoft/Phi-4-mini-reasoning y se recuerda que las marcas Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc., sin afiliación con el proyecto.
+- Aviso de marca: este es un proyecto comunitario independiente de Xylolabs, no afiliado ni patrocinado por Tenstorrent Inc.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-Tenstorrent-Tensix
+- Hugging Face del modelo: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-reasoning
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Guia en Model Zoo: https://modelzoo.xylolabs.com/m/phi-4-mini-reasoning-tenstorrent-tensix/
-- Benchmarks detallados: BENCHMARKS.md dentro del repositorio
+- Model Zoo / guía de ejecución: https://modelzoo.xylolabs.com/m/phi-4-mini-reasoning-tenstorrent-tensix/
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Tablas completas de benchmarks: BENCHMARKS.md dentro del repositorio del modelo (ruta relativa no resuelta en la información disponible)

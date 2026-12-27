@@ -2,110 +2,92 @@
 
 ## Resumen
 
-`DRT506/diffusion48` es una política de imitación para robótica basada en Diffusion Policy, entrenada y publicada con la librería LeRobot de Hugging Face. La Diffusion Policy (Cadene et al., arXiv:2303.04137) trata el control visuomotor como un proceso generativo de difusión: en lugar de predecir una acción puntual, genera trayectorias de acción multi-paso suaves, lo que mejora el rendimiento en tareas de manipulación con contacto rico.
+`DRT506/diffusion48` es una política de imitación basada en Diffusion Policy, publicada por el usuario DRT506 y entrenada con la librería LeRobot sobre el entorno de simulación `lerobot/so101-tabletop-mujoco`. El modelo controla un brazo robótico SO-101 en una tarea de pick-and-place: debe coger un cubo rojo y dejarlo dentro de una caja verde, con tres cubos distractores presentes en la escena. No es un modelo de lenguaje, sino un modelo de robótica que mapea observaciones (estado articular y dos cámaras RGB) a acciones (objetivos articulares absolutos).
 
-El modelo está especializado en una única tarea: "Pick up the red cube and place it in the green box", ejecutada por un robot `so101_follower` con dos cámaras (`front` y `wrist`) a 480x640 y 30 FPS. Consume el estado articular (vector de 6 dimensiones) y las dos imágenes, y produce un vector de acción de 6 dimensiones. El checkpoint contiene 89.244.790 parámetros y ocupa 0,4 GB en el repositorio.
-
-Es relevante como ejemplo reproducible de un flujo completo de aprendizaje por imitación en robótica de bajo coste: dataset de 360 episodios y 132.717 fotogramas, configuración de entrenamiento documentada (100.000 pasos, batch 8, Adam, lr 1e-4) y scripts de despliegue con `lerobot-rollout`. No obstante, al ser un modelo de autor individual con 0 descargas y sin evaluación publicada, debe tratarse como un artefacto experimental y no como una política lista para producción.
+La relevancia de esta ficha radica en que ejemplifica el flujo actual de entrenamiento y evaluación de políticas de difusión en robótica de bajo coste: dataset propio en Hugging Face, entrenamiento reproducible con LeRobot 0.6.1, evaluación en MuJoCo y comparación directa con ACT. El checkpoint ocupa 0,4 GB, tiene 89.244.790 parámetros y se distribuye bajo licencia Apache 2.0, lo que facilita su reutilización y auditoría.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Policy (modelo generativo de difusión para control visuomotor), implementado en LeRobot |
+| Arquitectura | Diffusion Policy (política de difusión condicionada por observaciones, con codificadores visuales y red de ruido; `down_dims=[256, 512, 1024]`) |
 | Parametros totales | 89.244.790 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: política de control por paso, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; la tarea se especifica en inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería `lerobot`) |
-
-Especificaciones adicionales del pipeline:
-
-| Parametro | Valor |
-|---|---|
-| Tipo de robot | `so101_follower` |
-| Camaras | `front`, `wrist` |
-| Entrada `observation.state` | STATE, forma `(6,)` |
-| Entrada `observation.images.front` | VISUAL, forma `(3, 480, 640)` |
-| Entrada `observation.images.wrist` | VISUAL, forma `(3, 480, 640)` |
-| Salida `action` | ACTION, forma `(6,)` |
-| Frecuencia de control | 30 FPS |
-| Dataset de entrenamiento | `DRT506/final-dataset` (360 episodios, 132.717 fotogramas) |
-| Pasos de entrenamiento | 100.000 |
-| Batch size | 8 |
-| Optimizador | Adam, learning rate 0,0001 |
-| Semilla | 1000 |
-| Version de LeRobot | 0.6.1 |
-| Tamano del repositorio | 0,4 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; el horizonte de acción es `n_action_steps=48`) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (modelo de robótica, sin capacidades lingüísticas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma de Diffusion Policy: una red neuronal condicionada por las observaciones (estado articular e imágenes de las cámaras frontal y de muñeca) que aprende a invertir un proceso de difusión para muestrear secuencias de acciones. En lugar de una regresión directa acción-por-paso, el modelo denoisa ruido de forma iterativa para producir una trayectoria de acción coherente en el tiempo, lo que reduce el ruido de alta frecuencia típico de los métodos de imitación clásicos y mejora la estabilidad en tareas con contacto físico. La información disponible no detalla el backbone visual concreto (por ejemplo, ResNet o ViT), el número de pasos de difusión ni la longitud del horizonte de acción.
+El modelo implementa Diffusion Policy, un enfoque que genera trayectorias de acción mediante un proceso de difusión condicionado por las observaciones. La entrada combina `observation.state` (5 ángulos articulares del brazo en grados y apertura del gripper en rango 0-100) con dos imágenes RGB de 480 x 640 (`observation.images.front` y `observation.images.wrist`). La salida es `action`: objetivos articulares absolutos en las mismas unidades que el estado observado. La red de ruido usa dimensiones descendentes `[256, 512, 1024]` y se infiere con DDIM en 15 pasos.
 
-El entrenamiento se realizó con LeRobot 0.6.1 sobre el dataset `DRT506/final-dataset`, compuesto por 360 episodios y 132.717 fotogramas a 30 FPS de la tarea "Pick up the red cube and place it in the green box". Se ejecutaron 100.000 pasos de optimización con batch size 8, optimizador Adam y learning rate 0,0001, con semilla 1000. No se documenta el uso de RLHF, DPO ni ajuste por refuerzo; se trata de aprendizaje por imitación supervisado a partir de demostraciones. Tampoco se indica el número de tokens ni la composición del dataset más allá de los episodios y fotogramas citados.
+El entrenamiento se realizó durante 100.000 pasos sobre el dataset `DRT506/final-dataset`, con batch size 8, `n_action_steps=48`, semilla 1000 y LeRobot 0.6.1. No se documenta en la información disponible el número de tokens (no aplica), la composición exacta del dataset ni si hubo etapas de refinamiento posteriores al entrenamiento supervisado por imitación.
 
 ## Capacidades
 
-- Control visuomotor para manipulación robótica: genera trayectorias de acción de 6 dimensiones a partir de estado articular e imágenes.
-- Generación de acciones multi-paso suaves mediante difusión, adecuada para tareas con contacto.
-- Fusión de dos vistas de cámara (`front` y `wrist`) con el estado propioceptivo del robot.
-- Ejecución de una tarea concreta de pick-and-place: "Pick up the red cube and place it in the green box".
-- Integración con el ecosistema LeRobot: entrenamiento con `lerobot-train` y despliegue con `lerobot-rollout`.
-- No dispone de capacidades de lenguaje, tool calling, razonamiento multi-paso simbólico, visión general ni audio; no es un modelo multimodal de propósito general.
+- Control robótico de manipulación: genera trayectorias de acción para un brazo SO-101 en tareas de pick-and-place.
+- Procesamiento multimodal de observaciones: integra estado proprioceptivo (articulaciones y gripper) con dos vistas RGB (frontal y de muñeca).
+- Planificación de horizonte corto: produce secuencias de 48 pasos de acción por inferencia.
+- Generalización a semillas no vistas del entorno de simulación MuJoCo, con una tasa de éxito del 81,3% en semillas no vistas.
+- Inferencia rápida con DDIM: 15 pasos de difusión por acción.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Recogida y colocación de objetos en laboratorio: el modelo ejecuta la tarea de coger un cubo rojo y depositarlo en una caja verde sobre un robot `so101_follower`, usando las cámaras frontal y de muñeca para localizar el objeto y el estado articular para controlar la pinza.
-- Reproducción de un flujo completo de aprendizaje por imitación: sirve como referencia para grabar 360 episodios con LeRobot, entrenar una Diffusion Policy durante 100.000 pasos y desplegarla con `lerobot-rollout`, útil para formar a nuevos usuarios del framework.
-- Banco de pruebas de evaluación de políticas: al estar documentados el dataset, la configuración y la tarea, permite comparar variantes de Diffusion Policy (distintos backbones, horizontes o pasos de difusión) manteniendo constantes los datos y el robot.
-- Investigación en manipulación con contacto: la naturaleza generativa de la difusión produce trayectorias suaves que pueden analizarse en tareas donde la fricción y el agarre son críticos.
-- Base para fine-tuning en tareas similares: el checkpoint puede reentrenarse con `lerobot-train` sobre nuevos datasets de pick-and-place para el mismo robot `so101_follower`.
-- Demostración educativa de robótica de bajo coste: el tamaño del repositorio (0,4 GB) y el uso de un robot de tipo SO-101 facilitan su reproducción en entornos académicos con hardware asequible.
+- Investigación en imitación robótica: sirve como línea base reproducible para comparar algoritmos de política (Diffusion Policy frente a ACT) en el mismo entorno y dataset, con logs por semilla disponibles en el repositorio de código.
+- Benchmark de manipulación en simulación: el modelo permite evaluar de forma estandarizada tareas de pick-and-place con distractores en MuJoCo, útil para medir robustez ante variaciones de semilla.
+- Prototipado de pipelines LeRobot: al estar entrenado con LeRobot 0.6.1 y publicarse en formato safetensors, se puede cargar directamente con `scripts/runit.py` del repositorio para validar flujos de entrenamiento e inferencia.
+- Estudio de generalización a condiciones de fallo del experto: la métrica "Expert Fail" (52,6% de éxito) permite analizar cómo se comporta la política cuando la demostración de referencia es imperfecta.
+- Docencia y formación en robótica: el tamaño reducido (0,4 GB) y la licencia Apache 2.0 facilitan su uso en cursos y talleres sobre políticas de difusión.
+- Base para transferencia a hardware real: el modelo puede servir como punto de partida para políticas SO-101 en entornos físicos, aunque requeriría validación adicional fuera de MuJoCo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet". No hay tasas de éxito en robot real, ni comparativas con otras políticas, ni métricas de latencia o throughput.
+Resultados publicados en la model card (éxito = el cubo rojo queda dentro de la caja verde; evaluación con DDIM, 15 pasos de inferencia):
+
+| Categoría de semilla | Éxito |
+|---|---|
+| Trained (semillas con demostración en entrenamiento) | 26 / 31 (83,9%) |
+| Expert Fail (el experto falló en al menos una recogida y no está en entrenamiento) | 10 / 19 (52,6%) |
+| Unseen (cualquier otra semilla no vista) | 61 / 75 (81,3%) |
+| Overall | 97 / 125 (77,6%) |
+
+Comparación con ACT en las 74 semillas no vistas evaluadas por ambas políticas: ACT acertó 57 (77,0%) y Diffusion Policy 61 (82,4%). El autor indica que la diferencia es demasiado pequeña para establecer un ranking con confianza.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 89,2 millones de parámetros en safetensors (0,4 GB en el repositorio), la inferencia en precisión nativa requiere del orden de 1-2 GB de VRAM incluyendo buffers de las dos cámaras a 480x640; esta cifra es una estimación basada en el tamaño de los pesos y no un dato publicado.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos 4 GB de VRAM debería poder ejecutar la política; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño reducido del checkpoint, aunque no hay confirmación del autor.
-- Opciones de despliegue: `lerobot-rollout` con `--policy.path=DRT506/diffusion48` y `--strategy.type=base`; entrenamiento con `lerobot-train --policy.type=diffusion`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de política).
-- Latencia y throughput estimados: no disponible. La política está pensada para operar a 30 FPS, pero no se publican mediciones de tiempo de inferencia por paso.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 89,2 M de parámetros y pesos en safetensors (repo de 0,4 GB), la inferencia cabe holgadamente en GPUs consumer.
+- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU con al menos 4 GB de VRAM debería ser suficiente para inferencia.
+- Cabe en GPU consumer: sí, por el tamaño del checkpoint (0,4 GB) y el número de parámetros.
+- Opciones de despliegue: LeRobot 0.6.1 (script `scripts/runit.py` del repositorio de código); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles; la inferencia usa DDIM con 15 pasos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo ni de políticas comparables publicadas en la información proporcionada. La comparativa se limita a características estructurales de la familia Diffusion Policy frente a otros enfoques de imitación en LeRobot.
-
-| Modelo / enfoque | Parametros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / horizonte | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DRT506/diffusion48 (Diffusion Policy) | 89.244.790 | no disponible | sin evaluacion publicada | apache-2.0 | Hugging Face, 0 descargas |
-| ACT (Action Chunking Transformer) | no disponible | no disponible | no disponible | no disponible | implementado en LeRobot |
-| Otras politicas de imitacion en LeRobot (p. ej. TDMPC, VQ-BeT) | no disponible | no disponible | no disponible | no disponible | implementadas en LeRobot |
+| DRT506/diffusion48 (Diffusion Policy) | 89,2 M | 48 pasos de acción | 82,4% en 74 semillas no vistas; 77,6% global | Apache 2.0 | Hugging Face + repo de código |
+| ACT (comparado por el autor) | No disponible | No disponible | 77,0% en las mismas 74 semillas no vistas | No disponible | No disponible |
+| Otras políticas SO-101 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se han encontrado en la información disponible checkpoints concretos de estos enfoques con los que comparar parámetros, contexto o rendimiento.
+El único comparable con datos en la información proporcionada es ACT, evaluado por el propio autor en el mismo entorno y conjunto de semillas. No se dispone de datos de otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. Al entrenarse con 360 episodios de un único operador y una única tarea, la política puede sobreajustarse a las condiciones de iluminación, posiciones de objeto y características del robot de la grabación.
-- Riesgo de fallo en generalización: sin evaluación publicada, no hay evidencia de que la política funcione fuera de las posiciones, objetos y condiciones vistas en entrenamiento; la model card sugiere reportar variaciones de posición, iluminación, distractores o robots distintos.
-- Limitaciones de contexto o idioma: no aplica como modelo de lenguaje; la instrucción de tarea es una cadena fija en inglés y no hay comprensión de lenguaje natural.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación con atribución y aviso de licencia; debe citarse también el método Diffusion Policy y LeRobot según la model card.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes, fue creado y actualizado en diciembre de 2026 y no incluye vídeo de demostración ni resultados de evaluación; debe considerarse un artefacto experimental. Requiere hardware específico (`so101_follower` con cámaras `front` y `wrist` a 480x640 y 30 FPS) y que los nombres de cámara coincidan con las claves de observación del entrenamiento. El despliegue con `--strategy.type=base` no graba episodios y, sin `--duration`, se ejecuta indefinidamente.
+- Entrenado y evaluado únicamente en simulación MuJoCo (`lerobot/so101-tabletop-mujoco`); no hay evidencia de transferencia a hardware real.
+- La tasa de éxito cae al 52,6% en semillas donde el experto falló durante la recogida de datos, lo que indica sensibilidad a la calidad de las demostraciones.
+- La diferencia frente a ACT (82,4% frente a 77,0%) no es estadísticamente concluyente según el propio autor.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, razonamiento, código ni multilingüismo.
+- No se documentan sesgos, riesgos de alucinación ni restricciones de uso comercial más allá de la licencia Apache 2.0.
+- El modelo tiene 37 descargas y 0 likes en el momento de la consulta, por lo que su validación por la comunidad es limitada.
+- No se documentan cuantizaciones ni requisitos de hardware específicos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DRT506/diffusion48
 - Dataset de entrenamiento: https://huggingface.co/datasets/DRT506/final-dataset
-- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=DRT506/final-dataset
-- Paper de Diffusion Policy: https://huggingface.co/papers/2303.04137 (arXiv:2303.04137)
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guía de instalación: https://huggingface.co/docs/lerobot/main/en/installation
-- Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Guía de grabación y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Chuleta de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentación de inferencia y rollout: https://huggingface.co/docs/lerobot/main/en/inference
+- Repositorio de código, recogida de datos y evaluación: https://github.com/Maverick280306/Physical_AI_SO101_Manipulation
+- Logs por semilla: https://github.com/Maverick280306/Physical_AI_SO101_Manipulation/tree/main/results
+- Paper de Diffusion Policy: https://huggingface.co/papers/2303.04137

@@ -5,7 +5,7 @@
   "author": "LeonidasTGBU",
   "url": "https://huggingface.co/LeonidasTGBU/Temple-Tiny-LFM3-1.7B-Complete",
   "created_at": "2026-12-25T22:31:45.000Z",
-  "updated_at": "2026-12-25T22:32:16.000Z",
+  "updated_at": "2026-12-26T05:56:48.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 68,
   "trending_score": 0,
   "parameters": 1728801536,
   "parameters_human": "1.73B",

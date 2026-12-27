@@ -2,98 +2,87 @@
 
 ## Resumen
 
-MiniCPM5-2B (LiteRT-LM) es la version cuantizada y empaquetada en formato LiteRT-LM (anteriormente TensorFlow Lite) del modelo openbmb/MiniCPM5-2B, publicada por la comunidad litert-community. El objetivo es la ejecucion completamente en dispositivo (on-device) sobre hardware movil y de borde, sin depender de servidores ni conexion externa.
+MiniCPM5-2B es un modelo de lenguaje de 2.000 millones de parametros desarrollado originalmente por OpenBMB, orientado a generacion de texto en ingles y chino. Esta ficha corresponde a la variante publicada por la comunidad litert-community, que distribuye una version cuantizada del modelo convertida al formato LiteRT-LM (antes TensorFlow Lite) para inferencia completamente en dispositivo.
 
-El modelo base es un LLM de 2.000 millones de parametros orientado a generacion de texto, con soporte de razonamiento en modo "thinking" (canal de pensamiento y `ThinkingConfig` en el runtime) y un diseno allo que lo hace viable en CPUs y GPUs de moviles, portatiles y telefonos. La ficha distribuye cinco ficheros `.litertlm` con distintas recetas de cuantizacion (int4 e int8) y configuraciones de grafos, con tamanos que van de 1,55 GB a 2,56 GB.
+El modelo resuelve el problema de ejecutar un modelo conversacional con capacidad de razonamiento en hardware movil y de borde (smartphones Android e iOS, CPUs y GPUs de portatiles) sin depender de la nube. La relevancia actual radica en que el repositorio ofrece cinco artefactos con cuantizacion int8 dinamica e int4 (incluida una variante calibrada con GPTQ) a partir del modelo base `openbmb/MiniCPM5-2B`, con tamanos de entre 1,55 GB y 2,56 GB, lo que permite despliegues privados y sin conectividad.
 
-Surge como referencia para despliegues de IA en el borde: el repositorio indica validacion en GPU de Mac, en GPU de Android (Galaxy S26, Pixel 11 Pro) y en iPhone 18 Pro, asi como en CPU Linux, todo con la libreria litert-lm en versiones 0.16 a 0.21. La investigacion asociada del modelo base esta referenciada con el identificador arXiv 2506.07900.
+La arquitectura del modelo base no se detalla en la informacion disponible; la model card de esta variante se centra en los procesos de conversion, cuantizacion y compatibilidad de runtime LiteRT-LM. La licencia es Apache 2.0, que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia MiniCPM5); no se detalla en la informacion disponible si es denso o hibrido |
-| Parametros totales | 2B (segun el nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se citan prefill lengths de 1.024 y 128 tokens en algunas variantes) |
-| Tipos de cuantizacion | int4 blockwise-32 con OCTAV en lineales + embedding int8; int4 blockwise-32 con GPTQ + embedding int8; int8 dinamico canal a canal (`dynamic_wi8_afp32`) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`) |
+| Arquitectura | Transformer (familia MiniCPM5; detalles no disponibles en la informacion proporcionada) |
+| Parametros totales | 2.000 millones (indicado por el nombre del modelo) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (los grafos de las variantes `_v0200` se exportan con longitudes de prefill de 1.024 y 128 tokens) |
+| Tipos de cuantizacion | int8 dinamica canal a canal (`dynamic_wi8_afp32`) e int4 blockwise-32 con OCTAV y GPTQ; embedding en int8 en ambas variantes |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM, antes TensorFlow Lite) |
 
 ## Arquitectura y entrenamiento
 
-MiniCPM5-2B (LiteRT-LM) es una redistribucion cuantizada del modelo base openbmb/MiniCPM5-2B, no un modelo entrenado desde cero. La arquitectura subyacente corresponde a un transformer de la familia MiniCPM5 de 2.000 millones de parametros, con capacidades de razonamiento separadas en un canal de pensamiento (thought channel) que el runtime LiteRT-LM gestiona mediante `ThinkingConfig`.
+No se dispone de informacion sobre la arquitectura interna del modelo base MiniCPM5-2B ni sobre su proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). La model card de esta variante documenta unicamente el proceso de conversion y optimizacion para LiteRT-LM.
 
-Las cuantizaciones aplicadas afectan a lineales del transformer, a la tabla de embeddings y a la `lm_head`. La variante int4 de mayor rendimiento usa GPTQ para ajustar los pesos int4 blockwise-32 (en lugar de redondearlos uno a uno), empleando prompts y las respuestas generadas por el modelo base como calibracion. Los grafos de las versiones `_v0200` agrupan query, key y value en una sola operacion, comparten embedding rotacional en un composite de LiteRT, y combinan gate y up del MLP en otra operacion, reduciendo sobrecoste de ejecucion en GPU.
-
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en el modelo base.
+Las innovaciones tecnicas destacables documentadas son de inferencia y cuantizacion. La variante int4 emplea cuantizacion blockwise-32 sobre las capas lineales con OCTAV y embedding en int8, y la variante GPTQ ajusta esos pesos int4 mediante GPTQ sobre prompts y las respuestas del propio modelo base en lugar de redondearlos uno a uno. Los grafos de las versiones `_v0200` fusionan query, key y value en una sola operacion, aplican la rotary embedding en un composite de LiteRT y combinan las proyecciones gate y up del MLP en una operacion seguida de un segundo composite. Ademas, existe un canal de pensamiento ("thought channel") controlado mediante `ThinkingConfig` en LiteRT-LM 0.16 o superior.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles y chino.
-- Razonamiento explicito en modo "thinking" mediante etiquetas think y configuracion `ThinkingConfig`, con modo desactivado igualmente soportado.
-- Resolucion de problemas de matematicas (se citan evaluaciones en GSM8K con thinking activado y desactivado).
-- Ejecucion en dispositivo sobre CPU y GPU de telefonos Android (Galaxy S26, Pixel 11 Pro), iPhone 18 Pro y portatiles con GPU (Mac).
-- Compatibilidad con plantillas de chat con contenido de mensaje como lista de partes (requerido por la version 0.18.0 o superior de litert-lm en el fichero int4 base).
-- Longitud de prefill configurable (1.024 y 128 tokens en las variantes `_v0200`).
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes o multi-step reasoning: no disponible en la informacion proporcionada, salvo el modo thinking.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto conversacional en ingles y chino.
+- Modo de razonamiento (thinking) con canal de pensamiento controlable mediante `ThinkingConfig`; con thinking activado la variante GPTQ cierra el razonamiento y responde correctamente con mas frecuencia en GSM8K segun el autor.
+- Razonamiento matematico basico: se reportan evaluaciones en GSM8K con thinking activado y desactivado.
+- Ejecucion en dispositivo en CPU y GPU de smartphones Android (Galaxy S26, Pixel 11 Pro), iPhone 18 Pro, GPU de Mac y CPU de Linux.
+- Inferencia local sin conexion a la nube.
+- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes locales en movil: el modelo se ejecuta en CPU y GPU de telefonos Android e iPhone con LiteRT-LM, lo que permite un asistente textual sin conexion con requisitos de memoria acotados (aproximadamente 1,5 a 2,6 GB segun la cuantizacion).
-- Aplicaciones de productividad offline en iOS y Android: redaccion, resumen y reescritura de texto en ingles o chino sin enviar datos a la nube, manteniendo la privacidad de la informacion del usuario.
-- Razonamiento en el borde con modo "thinking": cuando la respuesta debe ser correcta sobre la rapida, se activa el canal de pensamiento (por ejemplo, en calculos o preguntas de matematicas tipo GSM8K) y se usa la version int8 para asegurar que la cadena de razonamiento termina.
-- Despliegue en portatiles y equipos de escritorio con GPU: para desarrolladores que quieren un LLM local de tamano reducido como borrador o coprocesador de texto en aplicaciones de escritorio, usando los ficheros int4 con GPTQ para mayor throughput.
-- Evaluacion reproducible para integracion en apps: el repositorio deja claro que fichero usar segun version de litert-lm y plataforma, lo que simplifica la integracion por parte de equipos de desarrollo movil que fijan una version del runtime.
-- Traduccion textual basica entre en y zh en escenarios de baja latencia y sin red, siempre que el contexto requerido quepa en la ventana disponible del runtime.
-- Investigacion sobre cuantizacion en el borde: comparar GPTQ int4 frente a int4 con OCTAV y frente a int8 mediante el comportamiento descrito en GSM8K y tiempos de prefill.
+- Asistentes conversacionales en aplicaciones moviles sin conexion: el modelo cabe en 1,55 GB en int4 y funciona en la GPU o CPU de un smartphone, lo que permite un asistente de texto privado que no envia datos a la nube.
+- Razonamiento matematico en dispositivo: el canal de pensamiento y las pruebas en GSM8K lo hacen adecuado para resolver problemas aritmeticos basicos en apps educativas o de finanzas personales locales.
+- Procesamiento de texto en apps de traduccion o composicion entre chino e ingles: el modelo cubre ambos idiomas y puede generar borradores o reescrituras localmente.
+- Automatizacion de tareas en Linux o portatiles con CPU: las variantes int8 e int4 se ejecutaron en CPU de Linux con LiteRT-LM 0.19 a 0.21, por lo que pueden usarse para tareas batch de resumen o clasificacion sin GPU.
+- Resumen y generacion de texto en entornos de borde con restricciones de memoria: la comparativa del autor indica que `MiniCPM5-2B_int4_v0200.litertlm` reduce el pico de memoria frente a la version anterior en iPhone y CPU de Linux.
+- Prototipado de aplicaciones Litert-LM en Android: el repositorio documenta la compatibilidad exacta entre versiones de runtime (0.16 a 0.21) y cada archivo, lo que facilita integrar el modelo en apps edge-ai con requisitos de version controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El autor menciona cualitativamente comparaciones de GSM8K entre variantes int4 y el uso de una prueba de capital europea (Paris) para verificar correctitud en Linux CPU, Mac GPU, Galaxy S26 y Pixel 11 Pro, pero los valores numericos de esas comparaciones no aparecen en la informacion proporcionada. Tampoco se reportan resultados de MMLU, HumanEval, GSM8K con cifras concretas, ni el throughput medido en tokens por segundo.
+No se han publicado resultados de benchmarks completos en la informacion disponible. La model card menciona evaluaciones en GSM8K (con thinking activado y desactivado) que comparan `MiniCPM5-2B_int4_gptq_v0200.litertlm` con `MiniCPM5-2B_int4_v0200.litertlm`, pero las cifras numericas quedan truncadas en el texto proporcionado. Tampoco se aportan valores de MMLU, HumanEval ni otros.
 
 ## Requisitos de hardware
 
-- VRAM/RAM aproximada para inferencia: 1,55 GB para los ficheros int4 (con `MiniCPM5-2B_int4.litertlm` y su variante `_v0200`), 2,55-2,56 GB para los ficheros int8.
-- GPU probadas por el autor: GPU integrada de Mac, GPU de Galaxy S26 (Snapdragon), GPU de Pixel 11 Pro, GPU de iPhone 18 Pro; tambien CPU Linux y CPU (indirectamente) en Android.
-- Cabe en GPU de consumo movil de gama alta (Android con Snapdragon y iPhone reciente); para GPU de portatiles y sobremesa no se detallan modelos concretos.
-- Opciones de despliegue: runtime LiteRT-LM (libreria `litert-lm`), version 0.16 a 0.21 segun fichero. No se mencionan soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Compatibilidad por version: `MiniCPM5-2B_int4.litertlm` requiere litert-lm 0.18.0 o superior; `MiniCPM5-2B_int8.litertlm` requiere 0.16 o superior (la 0.15.0 no puede crear conversacion con el tipo minicpm5); los tres ficheros `_v0200` declaran 0.19.0 como minimo.
-- Rendimiento relativo: segun el autor, en Mac GPU, Galaxy S26, Pixel 11 Pro e iPhone 18 Pro, `MiniCPM5-2B_int4_v0200.litertlm` lee un prompt de 1.024 tokens mas rapido que `MiniCPM5-2B_int4.litertlm` y produce respuestas mas rapido; `MiniCPM5-2B_int4_gptq_v0200.litertlm` produce respuestas mas rapido que `_v0200` en Mac GPU, Pixel 11 Pro y Galaxy S26 (en Galaxy S26 solo ligeramente). No se proporcionan cifras en tokens por segundo ni milisegundos.
+- VRAM/memoria de almacenamiento: 1,55 GB para las variantes int4 (`MiniCPM5-2B_int4.litertlm`, `_v0200` y `_gptq_v0200`) y entre 2,55 y 2,56 GB para las variantes int8.
+- Smartphones probados por el autor: GPU y CPU de Galaxy S26 (Snapdragon) y Pixel 11 Pro con LiteRT-LM 0.20.2 y 0.21.0; GPU de iPhone 18 Pro con 0.20.1 (int4 `_v0200`) e iPhone 17 Pro con 0.20.1 (int4 sin sufijo).
+- Portatiles y escritorios: GPU de Mac con LiteRT-LM 0.19.0, 0.20.1 y 0.21.0; CPU de Linux con 0.19.0 a 0.21.0.
+- No se reportan pruebas en GPU de Windows o Linux PC para las variantes `_v0200`.
+- Opciones de despliegue: exclusivamente LiteRT-LM (no se documenta ejecucion con vLLM, llama.cpp, Ollama ni TGI).
+- Compatibilidad minimas: `MiniCPM5-2B_int4.litertlm` y el primer int8 requieren 0.18.0 y 0.16 respectivamente (el int8 usa el tipo de modelo minicpm5); las tres variantes `_v0200` declaran LiteRT-LM 0.19.0 como minimo.
+- Latencia y throughput: no se publican cifras absolutas; el autor indica que en GPU de Mac, Galaxy S26, Pixel 11 Pro e iPhone 18 Pro la variante int4 `_v0200` lee un prompt de 1.024 tokens mas rapido y responde mas rapido que la int4 original, y que la GPTQ responde mas rapido que la `_v0200` en GPU de Mac, Pixel 11 Pro y Galaxy S26 (en este ultimo, solo ligeramente).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato/plataforma | Observaciones |
-|---|---|---|---|---|---|---|
-| MiniCPM5-2B (LiteRT-LM) | 2B | no disponible | en, zh | Apache 2.0 | LiteRT-LM (`.litertlm`) | Enfocado a on-device en movil; int4 e int8 |
-| openbmb/MiniCPM5-2B (base) | 2B | no disponible | en, zh | Apache 2.0 | pesos del modelo base original | Modelo de referencia sin empaquetar para LiteRT |
-| otros modelos 2B de la familia MiniCPM | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
-
-La comparativa con alternativas de la misma categoria o tamano no se puede completar con los datos disponibles. El propio modelo base es la comparacion directa; no se describen otros modelos de 2.000 millones de parametros en la informacion facilitada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| MiniCPM5-2B (litert-community) | 2.000 M | No disponible | Apache 2.0 | LiteRT-LM (.litertlm) | Cuantizado para movil y borde; en y zh |
+| openbmb/MiniCPM5-2B | 2.000 M | No disponible | Apache 2.0 | No disponible | Modelo base del que deriva esta variante; contexto y resto de especificaciones no disponibles |
+| Alternativas de ~2B en dispositivo | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos de otros modelos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La informacion disponible no documenta sesgos conocidos; al ser un modelo base minimo de 2B y cuantizado a int4, es esperable una tasa de error mayor que en modelos de mayor tamano, pero no se aportan cifras.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; debe evaluarse en el dominio de aplicacion antes de produccion.
-- Idiomas limitados a en y zh; no se garantiza un comportamiento adecuado en castellano u otros idiomas.
-- Contexto maximo no documentado; las variantes usan prefill de 1.024 o 128 tokens, lo que sugiere ventanas reducidas para conversaciones largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base openbmb/MiniCPM5-2B.
-- Compatibilidad de runtime estricta: usar el fichero equivocado con una version de litert-lm anterior al minimo declarado impide crear la conversacion o provoca fallos.
-- La variante int8 se recomienda cuando el razonamiento debe completarse; con int4 y thinking activado se observan cierres de razonamiento menos fiables segun el autor.
-- No se han probado todos los ficheros en todas las plataformas: en particular, no se ha ejecutado el fichero GPTQ int4 en iPhone, ni los int8 en iPhone, ni las variantes `_v0200` en GPU de Windows o Linux.
-- El soporte de tool calling y agentes no esta documentado, por lo que no debe asumirse en produccion.
+- Sesgos: no se documentan sesgos conocidos; al ser un modelo base de OpenBMB restringido a ingles y chino, no hay garantia de comportamiento neutral ni de calidad fuera de esos idiomas.
+- Alucinacion: no se aportan evaluaciones de tasas de alucinacion; como cualquier modelo generativo de 2B, puede producir afirmaciones incorrectas, especialmente con thinking desactivado.
+- Limitaciones de idioma: solo ingles y chino; el castellano no esta soportado oficialmente.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base `openbmb/MiniCPM5-2B`.
+- Dependencia de runtime: el formato `.litertlm` exige versiones concretas de LiteRT-LM (0.16 a 0.21 segun archivo); versiones de runtime incorrectas pueden impedir crear la conversacion con el modelo.
+- Cobertura verificada limitada: las comprobaciones mencionadas en la model card son correctas basicas (capital de Francia) y GSM8K; no hay evaluaciones exhaustivas de calidad.
+- Datos incompletos: el repositorio ocupa 23,9 GB aunque cada archivo individual pesa entre 1,55 y 2,56 GB; las metricas de rendimiento detalladas y la especificacion del modelo base no estan disponibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/MiniCPM5-2B
+- Hugging Face (esta variante): https://huggingface.co/litert-community/MiniCPM5-2B
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- LiteRT-LM (documentacion y runtime): https://ai.google.dev/edge/litert-lm
-- Conversiones oficiales models/minicpm5 de LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM/blob/main/models/minicpm5/README.md
-- Carpeta de configuracion models/minicpm5 (commit referenciado): https://github.com/google-ai-edge/LiteRT-LM/tree/4a363c07/models/minicpm5
-- Repositorio relacionado de conversion int4: https://huggingface.co/mlboydaisuke/MiniCPM5-2B-LiteRT
-- Paper referenciado en las etiquetas: arXiv 2506.07900 (`https://arxiv.org/abs/2506.07900`)
+- LiteRT-LM (documentacion): https://ai.google.dev/edge/litert-lm
+- LiteRT-LM modelos minicpm5 (conversion): https://github.com/google-ai-edge/LiteRT-LM/blob/main/models/minicpm5/README.md
+- LiteRT-LM repositorio: https://github.com/google-ai-edge/LiteRT-LM/tree/4a363c07/models/minicpm5
+- Variante LiteRT de terceros: mlboydaisuke/MiniCPM5-2B-LiteRT
+- Paper referenciado en los tags: arXiv:2506.07900

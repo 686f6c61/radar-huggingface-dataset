@@ -2,110 +2,119 @@
 
 ## Resumen
 
-`concept-tree-140m-12.2bt` es un modelo de lenguaje base en inglés de 141,5 millones de parámetros desarrollado por Meridian21Lab dentro del proyecto MrCogito. Su rasgo diferencial es el mecanismo de lectura que da nombre al modelo: en lugar de atender a todo el contexto de forma plana, organiza el texto previo en un árbol jerárquico de resúmenes (bloques de 512 tokens agrupados en 64 grupos semánticos, resumidos a su vez en niveles de 4k, 32k y 256k tokens) y recorre ese árbol para decidir qué ramas leer en detalle y cuáles en forma de resumen. El árbol no añade parámetros: cada resumen es la suma de sus partes.
+concept-tree-140m-12.2bt es un modelo de lenguaje base en inglés de 141,5 millones de parámetros desarrollado por Meridian21Lab (proyecto MrCogito), entrenado desde cero sobre 12.200 millones de tokens de datos públicos. Su rasgo diferencial es el mecanismo "concept-tree": en lugar de atender a todo el contexto previo con attention densa, archiva cada bloque de 512 tokens en 64 grupos de tokens con significado similar y resume esos grupos en niveles superiores (8 por bloque y luego 8 por cada 4k, 32k y 256k tokens), formando un árbol de resúmenes jerárquico que el modelo recorre para generar cada siguiente token.
 
-El modelo se entrena desde cero sobre 12,2B tokens de datos públicos (Nemotron-CC v2, DCLM-Edu, The Pile, Dolma3, SmolTalk y otros) y no está ajustado por instrucciones. Es una publicación de investigación con una única semilla de entrenamiento, orientada a explorar la compresión de documentos largos en conceptos con el objetivo declarado de alcanzar contextos de unos 10M de tokens. Su relevancia actual radica en que, con un presupuesto de cómputo muy reducido, compite con modelos de hasta 350M de parámetros en recuperación de hechos en textos largos (RULER) y en modelado de documentos de 64k tokens.
+El modelo está pensado para leer documentos largos de forma eficiente en cómputo y memoria: recorre el árbol desde la cima, sigue las ramas relevantes, lee el resto como resúmenes y abre palabra por palabra solo los tokens previos que mejor coinciden. El árbol no añade pesos: cada resumen es la suma de sus partes. La última etapa de entrenamiento enseña al modelo a trabajar solo con los resúmenes, de modo que estos concentran más información del texto.
 
-## Especificaciones técnicas
+Es un lanzamiento de investigación (modelo base, una sola semilla de entrenamiento, sin ajuste por instrucciones) orientado a demostrar que un modelo de ~140M puede localizar hechos en contexto largo y modelar documentos extensos con mejor rendimiento que modelos del mismo orden de tamaño. Su relevancia actual radica en que compite en tareas de contexto largo con modelos de 2,5 veces más parámetros y muchos más tokens de entrenamiento, y en que forma parte de una línea de trabajo que aspira a contextos de ~10 millones de tokens.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `perceiver_ar` (transformer autorregresivo con lectura mediante árbol de conceptos; código personalizado) |
-| Parámetros totales | 141.506.176 (141,5M) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | Entrenado con filas de hasta 256k tokens; evaluación publicada hasta 32k (RULER) y 64k (bits por byte) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `transformers`, con `custom_code`) |
+| Arquitectura | perceiver_ar (Transformer con lectura por árbol de resúmenes "concept-tree", custom_code) |
+| Parametros totales | 141.506.176 (141,5M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | entrenado con filas de hasta 256k tokens; evaluación RULER hasta 32k tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF no publicadas en la información disponible) |
+| Idiomas soportados | inglés (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer autorregresivo de tipo perceiver (`perceiver_ar`) con una innovación central: la memoria de contexto se mantiene como un árbol de resúmenes. Cada bloque de 512 tokens se reparte en 64 grupos de tokens con significado similar; esos grupos se resumen de nuevo en cada nivel superior (8 por bloque, luego 8 por cada 4k, 32k y 256k tokens), funcionando como un índice de contenidos sobre resúmenes de capítulos y páginas. Para predecir cada token, el modelo recorre el árbol desde la raíz, sigue las ramas relevantes, lee el resto de ramas como un único resumen y abre los tokens anteriores que mejor encajan palabra por palabra. Los resúmenes son sumas de sus partes, por lo que el árbol no incorpora pesos adicionales.
+El modelo usa la arquitectura `perceiver_ar` con código personalizado (`custom_code`) y una lectura jerárquica del contexto denominada concept-tree. Cada bloque de 512 tokens se agrupa en 64 grupos de tokens semánticamente afines; esos grupos se resumen a su vez en niveles superiores: 8 resúmenes por bloque y 8 resúmenes por cada nivel de 4k, 32k y 256k tokens, como un índice de contenidos sobre resúmenes de capítulo y de página. En cada paso de generación el modelo parte de la cima del árbol, sigue las ramas relevantes, representa el resto mediante resúmenes y accede literalmente a los tokens previos que mejor coinciden con el contexto actual. El árbol no introduce parámetros adicionales: un resumen es la suma de sus componentes. Una etapa final de entrenamiento adiestra al modelo para operar únicamente con resúmenes, aumentando la carga informativa de estos.
 
-El entrenamiento consta de varias fases sobre un total de 12,2B tokens. Comparte los pesos de la primera etapa (8,0B tokens) con `concept-memory-140m-11.5bt`, y a partir de ahí añade dos etapas sobre una mezcla revisada con filas de recuperación (3,5B tokens), una etapa sobre filas de 256k tokens leídas con el árbol (0,3B) y una etapa de resumen (2 × 0,2B sobre documentos largos) que enseña al modelo a trabajar solo con los resúmenes. Los datos provienen de Nemotron-CC v2, Nemotron-CC-Math v1, Nemotron-Pretraining-Specialized v1, DCLM-Edu, StackV2 filtrado educativo, Project Gutenberg, arXiv, DOAB, USGPO, UK Hansard, Dolma3 LongMino y SmolTalk. No se menciona RLHF ni DPO: es un modelo base sin ajuste por instrucciones.
+El entrenamiento consta de cuatro etapas sobre un presupuesto total de 12.200 millones de tokens: una primera etapa de 8.000 millones de tokens (idéntica en pesos a la de concept-memory-140m-11.5bt), dos etapas sobre una mezcla revisada con filas de recall (3.500 millones), una etapa con filas de 256k tokens leídas mediante el árbol (300 millones) y una etapa de resúmenes (2 × 200 millones sobre documentos largos). Las fuentes de datos incluyen Nemotron-CC-v2, Nemotron-CC-Math-v1, Nemotron-Pretraining-Specialized-v1, dclm-edu, subconjuntos filtrados de Common Pile (Stack v2 educativo, Project Gutenberg, arXiv, DOAB, US GPO, UK Hansard), dolma3_longmino_pool y smol-smoltalk. No se menciona RLHF ni DPO; es un modelo base sin ajuste por instrucciones.
 
 ## Capacidades
 
-- Generación de texto en inglés como modelo base (sin ajuste de instrucciones).
-- Recuperación de hechos en documentos largos mediante el árbol de resúmenes (RULER hasta 32k tokens evaluados).
-- Modelado de lenguaje de documentos extensos (evaluado en documentos de 64k tokens mediante bits por byte).
-- Conocimiento gramatical del inglés (BLiMP 0-shot, 67 conjuntos).
-- Razonamiento matemático básico por inclusión de Nemotron-CC-Math en el entrenamiento (sin benchmarks publicados).
-- Capacidad de trabajar a partir de resúmenes únicamente, gracias a la etapa final de entrenamiento.
-- No dispone de tool calling, function calling, modo agente, visión, audio ni modo de razonamiento explícito (etiquetas think) según la información disponible.
+- Generación de texto en inglés como modelo base (sin ajuste por instrucciones).
+- Recuperación y localización de hechos en textos largos mediante el árbol de resúmenes (RULER, 13 tareas, hasta 32k tokens).
+- Modelado de lenguaje de documentos extensos con lectura jerárquica (evaluado en documentos de 64k tokens).
+- Reconocimiento gramatical en inglés (BLiMP, 67 conjuntos, 0-shot).
+- Compresión de contexto en resúmenes jerárquicos sin parámetros adicionales.
+- Entrenado con filas de hasta 256k tokens, lo que le permite procesar contextos muy largos durante la inferencia.
+- Sin soporte documentado de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Recuperación de hechos en documentos largos: el modelo puede localizar información enterrada en textos de decenas de miles de tokens gracias al recorrido del árbol de resúmenes, que le permite abrir solo las ramas relevantes en lugar de atender a todo el contexto.
-- Modelado y compresión de corpus documentales: útil como base para experimentos de compresión de texto largo en conceptos, ya que su etapa final entrena al modelo a operar sobre resúmenes jerárquicos.
-- Investigación en arquitecturas de contexto largo: sirve como punto de partida reproducible (una semilla, licencia Apache 2.0) para estudiar mecanismos de memoria jerárquica frente a atención completa.
-- Evaluación comparativa de mecanismos de lectura: la familia Meridian21 comparte la primera etapa de entrenamiento, lo que permite aislar el efecto del mecanismo de lectura en pruebas controladas.
-- Filtrado y clasificación de documentos extensos: como modelo base puede adaptarse con fine-tuning a tareas de extracción o etiquetado sobre textos largos, aprovechando su bajo coste de inferencia (141,5M parámetros).
-- Prototipado en entornos con recursos limitados: su tamaño permite ejecutarlo en GPU de consumo para experimentos de generación de texto y análisis de documentos en inglés.
+- Recuperación de hechos en documentos extensos: el modelo localiza información enterrada en textos de hasta 32k tokens con una puntuación RULER de 0,578 a 4k y 0,433 a 32k, útil para preguntas concretas sobre contratos, informes o normativas largas.
+- Modelado y perplejidad sobre corpus largos: con 0,789 bits por byte en documentos de 64k tokens, es adecuado para evaluar o puntuar calidad de textos extensos en pipelines de investigación.
+- Base para ajuste fino (fine-tuning) en tareas de dominio: al ser un modelo base de 141,5M con licencia Apache 2.0, sirve como punto de partida para ajustar tareas específicas en inglés (clasificación, resumen, extracción) en hardware modesto.
+- Prototipado de mecanismos de lectura jerárquica: investigadores que estudien atención eficiente o compresión de contexto pueden reproducir el diseño concept-tree y compararlo con attention completa usando los otros modelos de Meridian21Lab como referencia.
+- Evaluación de gramática y coherencia lingüística: su 80,37 % en BLiMP lo hace útil para validar modelos de análisis gramatical del inglés en entornos controlados.
+- Servicio de generación interactiva de baja latencia: con 141,5M parámetros cabe en GPU de consumo (por ejemplo, RTX 4090 o incluso GPUs de 8-16 GB) y puede desplegarse con transformers o llama.cpp para experimentar con datos conversacionales (se entrenó con smol-smoltalk).
+- Estudio comparativo de escalado: permite analizar la relación entre datos de entrenamiento (12,2B frente a 66,1B en concept-tree-140m-66.1bt) y rendimiento en tareas de contexto largo sin cambiar de arquitectura.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente):
+Datos declarados por el autor (model-index; no verificados):
 
-| Benchmark | Métrica | Resultado |
+| Benchmark | Metrica | Resultado |
 |---|---|---|
-| RULER (13 tareas, 8k tokens) | Proporción de respuestas esperadas encontradas (%) | 53,2 |
-| BLiMP (67 conjuntos, 0-shot) | Precisión (%) | 80,37 |
-| WikiText-2 | Perplejidad por byte (menor es mejor) | 1,954 |
+| RULER (13 tareas, 8k tokens) | share of expected answers found (%) | 53,2 |
+| BLiMP (67 sets, 0-shot) | accuracy (%) | 80,37 |
+| WikiText-2 | byte perplexity (menor es mejor) | 1,954 |
 
 Resultados adicionales citados en la model card:
 
-| Benchmark | Resultado de concept-tree-140m-12.2bt | Comparación |
-|---|---|---|
-| RULER 4k / 8k / 16k / 32k | 0,578 / 0,532 / 0,443 / 0,433 | topic-index-140m-11.5bt: 0,541 / 0,540 / 0,439 / 0,390 |
-| RULER 8k | 0,532 | Granite 4.0 350M: 0,538; SmolLM2-135M: 0,299; Gemma 3 270M: 0,326; LFM2.5-350M-Base: 0,419 |
-| Bits por byte en últimas páginas de 55 documentos de 64k | 0,789 | SmolLM2-135M: 0,832; Gemma 3 270M: 0,805; modelos previos de Meridian21: 0,795–0,812 |
-| Pruebas estándar (conjunto no detallado) | 46,2 % | modelos previos de Meridian21: 46,2–46,5 % |
+| Benchmark | Resultado |
+|---|---|
+| RULER 4k / 8k / 16k / 32k | 0,578 / 0,532 / 0,443 / 0,433 |
+| Documentos de 64k (bits por byte, menor es mejor) | 0,789 |
+| Test estándar agregado | 46,2 % |
+
+Comparaciones declaradas por el autor:
+
+| Modelo | RULER 8k | Bits/byte en 64k | Notas |
+|---|---|---|---|
+| concept-tree-140m-12.2bt | 0,532 | 0,789 | 141,5M, 12,2B tokens |
+| Granite 4.0 350M | 0,538 | no disponible | 2,5× tamaño, ≈15T tokens |
+| SmolLM2-135M | 0,299 | 0,832 | ≈2T tokens |
+| Gemma 3 270M | 0,326 | 0,805 | 2× tamaño, 6T tokens |
+| LFM2.5-350M-Base | 0,419 | no disponible | — |
+| topic-index-140m-11.5bt (Meridian21) | 0,540 | no disponible | 11,5B tokens |
+| Otros Meridian21 150M | 0,20–0,39 (32k) | 0,795–0,812 | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 141,5M de parámetros en fp16 el peso ronda los 0,3 GB, y el repositorio completo ocupa 0,6 GB.
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU de consumo moderna debería ser suficiente.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos unos pocos GB de VRAM (no se especifican modelos concretos).
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requiere `custom_code`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM para inferencia: pesos de 141,5M en fp32 (~0,57 GB), fp16/bf16 (~0,28 GB) o cuantización 8 bits (~0,14 GB); el árbol de resúmenes añade memoria proporcional al contexto en lugar de la matriz de attention completa.
+- GPU recomendadas: cualquier GPU con ≥4 GB de VRAM es suficiente; H100/A100 permiten procesar filas de 256k tokens con mayor comodidad. En GPUs de consumo como RTX 4090, RTX 3090 o incluso RTX 3060/4060 cabe sin problemas.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna con 4-8 GB de VRAM.
+- Despliegue: transformers (librería declarada, requiere `trust_remote_code=True` por el `custom_code`); llama.cpp/Ollama/TGI/vLLM son teóricamente posibles con conversión, aunque no se documenta soporte explícito para `perceiver_ar`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto evaluado | RULER 8k | Bits por byte (64k) | Licencia |
-|---|---|---|---|---|---|
-| concept-tree-140m-12.2bt | 141,5M | 32k (RULER), 64k (bpb) | 0,532 | 0,789 | Apache 2.0 |
-| SmolLM2-135M | 135M | no disponible | 0,299 | 0,832 | no disponible |
-| Gemma 3 270M | 270M | no disponible | 0,326 | 0,805 | no disponible |
-| Granite 4.0 350M | 350M | no disponible | 0,538 | no disponible | no disponible |
-| LFM2.5-350M-Base | 350M | no disponible | 0,419 | no disponible | no disponible |
-| topic-index-140m-11.5bt | 140M | 32k | 0,540 | no disponible | Apache 2.0 (misma familia) |
+| Modelo | Parametros | Contexto | RULER 8k | Bits/byte 64k | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| concept-tree-140m-12.2bt | 141,5M | hasta 256k entrenado | 0,532 | 0,789 | Apache 2.0 | HF, transformers |
+| SmolLM2-135M | 135M | 8k (declarado por el autor en comparativa) | 0,299 | 0,832 | Apache 2.0 | HF, transformers |
+| Gemma 3 270M | 270M | no disponible | 0,326 | 0,805 | Gemma License | HF, transformers |
+| LFM2.5-350M-Base | 350M | no disponible | 0,419 | no disponible | no disponible | HF |
+| Granite 4.0 350M | 350M | no disponible | 0,538 | no disponible | no disponible | HF |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones: no responde de forma fiable a prompts conversacionales ni sigue instrucciones complejas sin fine-tuning.
-- Solo soporta inglés; no hay capacidades multilingües declaradas.
-- Publicado como investigación con una única semilla de entrenamiento; no hay validación multi-semilla de la estabilidad de los resultados.
-- Los benchmarks son declarados por el autor y figuran como no verificados (`verified: false`).
-- Riesgo de alucinación propio de un modelo base de 141,5M entrenado con 12,2B tokens; no se han publicado evaluaciones de fidelidad factual.
-- Sesgos conocidos: no disponibles en la información proporcionada; los datos de entrenamiento incluyen corpus web (Nemotron-CC, DCLM) con los sesgos habituales de ese tipo de fuentes.
-- La arquitectura requiere `custom_code` y `trust_remote_code=True`, lo que implica ejecutar código del autor al cargar el modelo.
-- Aunque se entrena con filas de 256k tokens, la evaluación publicada de recuperación de hechos llega solo a 32k; el rendimiento más allá de ese punto no está medido.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo base conviene evaluar su calidad antes de integrarlo en producción.
+- Es un modelo base sin ajuste por instrucciones: no responde a prompts complejos ni mantiene conversaciones; requiere fine-tuning o prompting estructurado.
+- Entrenado solo en inglés (en); no soporta castellano ni otros idiomas de forma fiable.
+- Una única semilla de entrenamiento: los resultados pueden variar y no hay garantía de robustez frente a otras inicializaciones.
+- Riesgo de alucinación presente como en cualquier modelo base de 141,5M; su pequeño tamaño limita el conocimiento factual y el razonamiento complejo.
+- Las métricas de contextos muy largos (64k, 256k) se declaran en la model card pero no figuran en el model-index verificable; el autor indica que las comparaciones se hicieron contra modelos propios y de terceros sin verificación externa.
+- Requiere código personalizado (`trust_remote_code=True` en transformers), lo que implica ejecutar código del repositorio: conviene revisarlo antes de usar en producción.
+- El árbol de resúmenes añade complejidad de implementación y posible dependencia de la longitud y estructura del documento; su comportamiento fuera de los rangos evaluados (más allá de 32k en RULER) no está documentado.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo de investigación sin garantías, conviene validar su calidad antes de integrarlo en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Meridian21Lab/concept-tree-140m-12.2bt
 - Página del proyecto: https://ai.ksopyla.com/projects/concept-reasoning/
-- Código: https://github.com/ksopyla/MrCogito/tree/26f4167b
-- Detalles de evaluación: EVALUATION.md (referenciado en la model card)
+- Código (MrCogito): https://github.com/ksopyla/MrCogito/tree/26f4167b
+- Evaluación (EVALUATION.md): https://huggingface.co/Meridian21Lab/concept-tree-140m-12.2bt/blob/main/EVALUATION.md
 - W&B etapa 1: https://wandb.ai/ksopyla/MrCogito/runs/perceiver_ar_perceiver_H896L3g1s9N128_20261115_052641_e37a_m120t_trunk
 - W&B etapa 2: https://wandb.ai/ksopyla/MrCogito/runs/perceiver_ar_perceiver_H896L3g1s9N128_20261124_114036_e37a_m120t_decay
 - W&B etapa 3: https://wandb.ai/ksopyla/MrCogito/runs/perceiver_ar_perceiver_H896L3g1s9N128_20261124_190049_e37a_m120t_long
 - W&B etapa 4: https://wandb.ai/ksopyla/MrCogito/runs/perceiver_ar_perceiver_H896L3g1s9N128_20261128_025016_tree_xl_scan_rr_open_m120t_long
-- Modelo relacionado: https://huggingface.co/Meridian21Lab/concept-memory-140m-11.5bt
-- Modelo relacionado: https://huggingface.co/Meridian21Lab/topic-index-140m-11.5bt
-- Modelo relacionado: https://huggingface.co/Meridian21Lab/catalogue-150m-11.5bt
-- Modelo relacionado: https://huggingface.co/Meridian21Lab/full-attention-140m-11.5bt
-- Versión con más tokens: https://huggingface.co/Meridian21Lab/concept-tree-140m-66.1bt
+- Modelos relacionados: https://huggingface.co/Meridian21Lab/concept-memory-140m-11.5bt, https://huggingface.co/Meridian21Lab/topic-index-140m-11.5bt, https://huggingface.co/Meridian21Lab/catalogue-150m-11.5bt, https://huggingface.co/Meridian21Lab/full-attention-140m-11.5bt
+- Versión entrenada con más tokens (66.1B): https://huggingface.co/Meridian21Lab/concept-tree-140m-66.1bt

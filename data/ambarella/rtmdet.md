@@ -2,96 +2,92 @@
 
 ## Resumen
 
-RTMDet es un detector de objetos en tiempo real desarrollado originalmente por OpenMMLab y presentado en el articulo "RTMDet: An Empirical Study of Designing Real-Time Object Detectors" (arXiv:2212.07784). Esta ficha concreta corresponde a la publicacion de Ambarella en Hugging Face, que distribuye la variante RTMDet-Nano entrenada especificamente para deteccion de personas, pensada para encadenarse con RTMPose en un pipeline de dos etapas para estimacion de pose humana en tiempo real. No es un modelo de lenguaje: es un modelo de vision por computador para deteccion de objetos.
+RTMDet es un detector de objetos en tiempo real desarrollado originalmente en el marco del estudio empírico "RTMDet: An Empirical Study of Designing Real-Time Object Detectors" (arXiv:2212.07784), y que Ambarella redistribuye en Hugging Face como parte de su ecosistema de modelos optimizados para sus chips de visión (Cooper SDK). Se trata de un detector de una etapa basado en convoluciones depth-wise de kernel grande y asignación dinámica de etiquetas con soft labels, pensado para superar a la serie YOLO en relación precisión/latencia.
 
-El modelo emplea una arquitectura de detector de una etapa con convoluciones depth-wise de kernel grande y asignacion dinamica de etiquetas con soft labels, disenada para maximizar la relacion precision/latencia en hardware de borde. La variante publicada trabaja a resolucion de entrada 3x320x320 y se ha entrenado sobre el dataset COCO para la clase persona.
+La variante publicada en este repositorio es RTMDet-Nano entrenada específicamente para detección de personas sobre COCO, con resolución de entrada 3x320x320. Está diseñada para encadenarse con RTMPose (también de Ambarella) en un pipeline de dos etapas para estimación de pose humana en tiempo real: RTMDet localiza a las personas y RTMPose estima los keypoints de cada una.
 
-La relevancia de esta publicacion radica en que Ambarella distribuye pesos compilados y optimizados para sus SoCs de vision (N1-655, X7, CV7, CV72, CV75) con activaciones en fp16, lo que permite desplegar deteccion de personas en dispositivos de bajo consumo. El repositorio tiene un tamano de 0.0 GB y un numero muy reducido de descargas (19) y likes (1), lo que sugiere un uso interno o de nicho vinculado al ecosistema Cooper SDK de Ambarella mas que a la comunidad general de Hugging Face.
+Su relevancia práctica reside en que Ambarella ofrece binarios precompilados con activaciones en fp16 para sus aceleradores N1-655, X7, CV7, CV72 y CV75, lo que permite desplegar detección de personas en dispositivos de borde con presupuesto de cómputo muy limitado. El repositorio no incluye pesos en safetensors ni GGUF, sino binarios específicos para el hardware de Ambarella junto con la referencia a la implementación oficial en MMDetection.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RTMDet (detector de objetos de una etapa, CNN con convoluciones depth-wise de kernel grande) |
-| Parametros totales | no disponible (variante Nano; el numero exacto no se indica en la informacion proporcionada) |
+| Arquitectura | Detector de objetos de una etapa (RTMDet) con convoluciones depth-wise de kernel grande y asignación dinámica de etiquetas |
+| Parametros totales | no disponible (variante Nano; cifra exacta no publicada en la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; resolucion de entrada 3x320x320) |
-| Tipos de cuantizacion | pesos compilados con activaciones fp16 (Activation_fp16) para SoCs Ambarella |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 3x320x320) |
+| Tipos de cuantizacion | Activaciones en fp16 (Activation_fp16) en los binarios publicados; no se detallan otras cuantizaciones |
+| Idiomas soportados | no disponible (modelo de visión, sin componente de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | .bin especificos por dispositivo (N1-655, X7, CV7, CV72, CV75); pesos originales .pth de MMDetection/MMPose |
+| Formato de pesos | Binarios precompilados por dispositivo (.bin) para N1-655, X7, CV7, CV72 y CV75; peso original en .pth (MMDetection) referenciado externamente |
 
 ## Arquitectura y entrenamiento
 
-RTMDet es un detector de objetos de una etapa basado en CNN que introduce convoluciones depth-wise de kernel grande en el backbone y en el neck, lo que aumenta el campo receptivo efectivo sin disparar el coste computacional. La asignacion de etiquetas es dinamica y utiliza soft labels, una innovacion que mejora la estabilidad del entrenamiento y la precision respecto a asignaciones hard. La arquitectura es extensible a segmentacion de instancias y deteccion de objetos rotados, aunque esta publicacion concreta solo cubre deteccion.
+RTMDet es una arquitectura de detección de una etapa que combina convoluciones depth-wise de kernel grande en el backbone y en el cuello de la red, junto con una asignación dinámica de etiquetas basada en soft labels (dynamic label assignment), lo que según el paper permite superar a la serie YOLO en eficiencia. La misma arquitectura es extensible a segmentación de instancias y detección de objetos rotados.
 
-La variante publicada es RTMDet-Nano entrenada para la clase persona sobre COCO, con resolucion de entrada 3x320x320. Los pesos originales referenciados son `rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth`, alojados en download.openmmlab.com. No se proporciona en la informacion disponible el numero de tokens (no aplica), la composicion exacta del dataset mas alla de COCO, ni si hubo etapas de refinamiento adicionales. Los artefactos distribuidos por Ambarella son binarios compilados para sus SoCs con activaciones fp16, compatibles con Cooper SDK 2.5.4 y Cooper Foundry 2.3.
+La variante concreta de este repositorio es RTMDet-Nano, con resolución de entrada 3x320x320, entrenada para la clase persona. El peso original citado es `rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth`, entrenado sobre COCO (con inicialización o preentrenamiento en Object365 según el nombre del fichero). No se especifica en la model card el número de tokens, la composición detallada del dataset ni si hubo etapas de ajuste fino adicionales por parte de Ambarella; sí se indica que los binarios distribuidos corresponden a compilaciones con activaciones fp16 para el SDK Cooper 3.0.0 / Cooper Foundry 3.0.
 
 ## Capacidades
 
-- Deteccion de personas en imagenes a resolucion 320x320 en tiempo real.
-- Integracion en pipeline de dos etapas con RTMPose para estimacion de keypoints humanos: RTMDet localiza personas y RTMPose estima la pose de cada una.
-- Ejecucion optimizada en hardware de borde Ambarella (N1-655, X7, CV7, CV72, CV75).
-- Inferencia con activaciones fp16 en los SoCs soportados.
-- No soporta generacion de texto, razonamiento, codigo ni matematicas (no es un modelo de lenguaje).
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico.
-- No se documenta soporte multilingue (no aplica).
-- Capacidades adicionales (segmentacion, deteccion rotada) estan disponibles en la arquitectura RTMDet general, pero no se confirman para esta variante concreta.
+- Detección de objetos en tiempo real, en concreto detección de la clase persona sobre imágenes de entrada de 320x320 píxeles.
+- Localización de cajas delimitadoras de personas, pensada como primera etapa de un pipeline de estimación de pose con RTMPose.
+- Integración con MMDetection como marco de referencia (configuraciones oficiales en el repositorio de OpenMMLab).
+- Ejecución en hardware de borde de Ambarella (N1-655, X7, CV7, CV72, CV75) mediante binarios precompilados.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo, al ser un modelo puramente de visión.
+- No se documentan capacidades de segmentación ni detección rotada en esta variante concreta, aunque la arquitectura RTMDet las soporta en otras configuraciones.
 
 ## Casos de uso
 
-- Estimacion de pose humana en tiempo real: el modelo se usa como primera etapa de un pipeline con RTMPose; detecta las personas en el frame y pasa los recortes al estimador de keypoints. Es adecuado por su baja latencia a 320x320 y su integracion ya validada con RTMPose.
-- Videovigilancia en dispositivos de borde: despliegue en camaras IP o NVRs con SoC Ambarella CV72/CV75 para detectar presencia de personas sin enviar video a la nube, reduciendo ancho de banda y preservando privacidad.
-- Analitica de aforo y conteo de personas: conteo de transeuntes en comercios o espacios publicos usando los binarios optimizados para X7 o CV7, con inferencia local a fp16.
-- Control de acceso y deteccion de presencia: activacion de sistemas de iluminacion, puertas automaticas o alarmas cuando se detecta una persona en el campo de vision.
-- Robots y AGVs: deteccion de personas como paso previo a la estimacion de pose para navegacion social o parada de seguridad en entornos colaborativos.
-- Aplicaciones de fitness y rehabilitacion: captura de movimiento en dispositivos empotrados usando el pipeline RTMDet + RTMPose para analizar la postura del usuario en tiempo real.
-- Prototipado con MMDetection: uso de los pesos originales en PyTorch/MMDetection para validar el modelo en GPU antes de compilar y desplegar en hardware Ambarella.
+- Estimación de pose humana en dos etapas: RTMDet-Nano detecta las personas en el fotograma y RTMPose calcula los keypoints de cada una; es el caso de uso principal declarado por el autor y el más adecuado por su resolución de 320x320 y su latencia baja.
+- Sistemas de conteo y aforo en interiores: detección de personas por fotograma para contar ocupantes en tiendas, oficinas o transporte, aprovechando los binarios optimizados para chips CV7/CV72/CV75 en cámaras inteligentes.
+- Videovigilancia en el borde: ejecución local en dispositivos Ambarella sin enviar vídeo a la nube, reduciendo ancho de banda y cumpliendo requisitos de privacidad al procesar solo detecciones.
+- Análisis de comportamiento y ergonomía: combinado con RTMPose para detectar posturas en puestos de trabajo o líneas de producción a partir de las cajas de persona.
+- Robótica y automatización industrial: detección de operarios para zonas de seguridad o interacción persona-robot en entornos con recursos de cómputo limitados.
+- Prototipado con MMDetection: uso del peso original `.pth` en el ecosistema OpenMMLab para evaluar o reentrenar el detector de personas antes de compilarlo para el hardware destino con Cooper Foundry.
+- Aplicaciones deportivas o de fitness: localización de atletas en vídeo para alimentar el estimador de pose en tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión (AP, mAP) ni de latencia para esta variante de persona; únicamente remite al paper original de RTMDet y a las configuraciones oficiales de MMDetection para consultar resultados generales de la familia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo es de muy baja complejidad (variante Nano a 320x320) y en GPU convencional cabria en cualquier tarjeta con unos pocos cientos de MB, pero no se proporcionan cifras oficiales.
-- GPU recomendadas: no se especifican. Para la variante PyTorch original de MMDetection es suficiente una GPU consumer moderna; para produccion, el destino son los SoCs Ambarella N1-655, X7, CV7, CV72 y CV75.
-- Cabe en GPU consumer: si, en el caso de los pesos originales de MMDetection, aunque no se documenta el modelo exacto minimo.
-- Opciones de despliegue: MMDetection (framework original), Cooper SDK 2.5.4 y Cooper Foundry 2.3 para los binarios compilados de Ambarella. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplica a vision).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card; por el tamaño de entrada (320x320) y la variante Nano, el consumo es muy reducido, pero no se publica cifra concreta.
+- GPU recomendadas: no se indica ninguna GPU de propósito general; los binarios publicados están orientados a aceleradores Ambarella N1-655, X7, CV7, CV72 y CV75.
+- Cabe en GPU consumer: no disponible (no hay binarios CUDA ni GGUF publicados en este repositorio; el peso original `.pth` podría ejecutarse en PyTorch/MMDetection en GPU, pero no se documenta).
+- Opciones de despliegue: MMDetection con el peso `.pth` original; Cooper SDK 3.0.0 / Cooper Foundry 3.0 para compilar y ejecutar los binarios `.bin` en los chips Ambarella.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento en la informacion proporcionada para establecer una comparativa cuantitativa. A continuacion se comparan caracteristicas estructurales con alternativas de la misma categoria (detectores de objetos en tiempo real):
+No se dispone de datos de rendimiento en la información proporcionada para establecer una comparativa cuantitativa. A modo de contexto, la familia RTMDet se compara en su paper con detectores de una etapa como la serie YOLO, y dentro del propio repositorio se plantea como complemento de RTMPose en un pipeline de dos etapas. No se indican alternativas concretas con especificaciones verificables en la model card.
 
-| Modelo | Parametros | Resolucion tipica | Contexto / tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RTMDet-Nano (esta ficha) | no disponible | 320x320 | Deteccion de personas | no disponible | Hugging Face (Ambarella) |
-| YOLOv8n (Ultralytics) | no disponible en esta fuente | 640x640 | Deteccion general | AGPL-3.0 / comercial | Hugging Face, GitHub |
-| YOLOv5n (Ultralytics) | no disponible en esta fuente | 640x640 | Deteccion general | GPL-3.0 / comercial | GitHub |
-| YOLOX-Nano (Megvii) | no disponible en esta fuente | 416x416 | Deteccion general | Apache 2.0 | GitHub |
-
-La comparativa cuantitativa de precision (mAP) y latencia entre estos modelos no se incluye porque no se han proporcionado resultados de benchmarks en la informacion disponible.
+| RTMDet-Nano (persona) | no disponible | 3x320x320 | no disponible | no disponible | Hugging Face (Ambarella/RTMDet) |
+| RTMPose | no disponible | entrada por persona detectada | no disponible | no disponible | Hugging Face (Ambarella/RTMPose) |
+| Serie YOLO | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en la clase persona; no detecta otras categorias de objetos en esta variante.
-- Resolucion de entrada fija de 320x320, lo que limita la deteccion de personas muy pequenas o lejanas en la imagen.
-- Sesgos conocidos: al entrenarse sobre COCO, hereda los sesgos de representacion y anotacion de dicho dataset (posibles diferencias de rendimiento segun contexto, iluminacion, oclusion o demografia).
-- Riesgo de falsos positivos y falsos negativos en escenas con oclusiones severas, condiciones de baja luminosidad o personas parcialmente visibles.
-- La licencia no esta indicada en la informacion disponible; es imprescindible verificarla antes de cualquier uso comercial, ya que los pesos originales de OpenMMLab y el dataset COCO tienen sus propias condiciones.
-- Los binarios distribuidos estan compilados para SoCs Ambarella concretos; no son portables a otro hardware sin recompilacion mediante Cooper SDK.
-- El repositorio tiene un tamano de 0.0 GB y muy pocas descargas, lo que sugiere que los artefactos pueden no estar completos o que el uso previsto es interno; conviene validar la integridad de los archivos antes de desplegar.
-- No apto para tareas de lenguaje, razonamiento o generacion de texto.
+- Modelo de visión puro: no procesa lenguaje ni texto; no es apto para tareas de generación o razonamiento.
+- Entrenado específicamente para la clase persona; no detecta otras categorías de objetos aunque el backbone RTMDet esté preentrenado en COCO/Object365.
+- Resolución de entrada fija de 320x320: objetos pequeños o personas lejanas pueden detectarse con menor precisión.
+- Licencia no disponible: antes de un uso comercial es imprescindible verificar los términos del repositorio y, en su caso, la licencia del código y pesos originales de MMDetection/OpenMMLab.
+- Dependencia fuerte del hardware Ambarella: los binarios `.bin` solo son ejecutables con Cooper SDK/Foundry en los chips listados; para otras plataformas habría que recompilar o usar el peso `.pth` en MMDetection.
+- Riesgo de falsos positivos y negativos en condiciones de oclusión, poca luz o multitudes densas, como en cualquier detector de una etapa a baja resolución.
+- No se documentan sesgos específicos del dataset COCO para esta variante, pero los sesgos inherentes a COCO (distribución demográfica y de escenas) son aplicables.
+- Repositorio con muy baja adopción (26 descargas, 1 like) y tamaño de repo 0.0 GB; conviene verificar la integridad de los binarios antes de usarlos en producción.
+- El modelo se actualizó por última vez el 2026-12-23 y se creó el 2026-03-30; no hay garantía de mantenimiento continuado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ambarella/RTMDet
+- Repositorio en Hugging Face: https://huggingface.co/Ambarella/RTMDet
 - Paper RTMDet: https://arxiv.org/abs/2212.07784
-- Configuraciones oficiales MMDetection: https://github.com/open-mmlab/mmdetection/tree/main/configs/rtmdet
-- Pesos originales RTMDet-Nano persona (COCO): https://download.openmmlab.com/mmpose/v1/projects/rtmpose/rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth
+- RTMPose en Hugging Face: https://huggingface.co/Ambarella/RTMPose
+- Configuraciones oficiales RTMDet en MMDetection: https://github.com/open-mmlab/mmdetection/tree/main/configs/rtmdet
+- Peso original RTMDet-Nano persona: https://download.openmmlab.com/mmpose/v1/projects/rtmpose/rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth
 - Dataset COCO: https://cocodataset.org/#home
-- RTMPose (modelo complementario): https://huggingface.co/Ambarella/RTMPose
 - Binario N1-655: https://huggingface.co/Ambarella/RTMDet/blob/main/n1-655_rtmdet_nano_act16.bin
 - Binario X7: https://huggingface.co/Ambarella/RTMDet/blob/main/x7_rtmdet_nano_act16.bin
 - Binario CV7: https://huggingface.co/Ambarella/RTMDet/blob/main/cv7_rtmdet_nano_act16.bin

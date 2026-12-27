@@ -2,53 +2,55 @@
 
 ## Resumen
 
-Qwen3.5-4B-Uncensored es una version modificada del modelo Qwen/Qwen3.5-4B publicado por el usuario hletrd en Hugging Face. El modelo base es un transformer multimodal de 4.659.865.088 parametros (aproximadamente 4,66 mil millones) con capacidad de procesamiento de imagen y texto (pipeline image-text-to-text), disenado por el equipo Qwen. La modificacion consiste en la eliminacion de la direccion de rechazo (refusal direction) mediante una proyeccion sin entrenamiento aplicada a 44 tensores en las capas 6 a 27, lo que da lugar a un modelo "abliterated" o "uncensored".
+Qwen3.5-4B-Uncensored es una variante "abliterada" (sin direccion de rechazo) del modelo multimodal Qwen/Qwen3.5-4B, publicada por el usuario hletrd en Hugging Face. El modelo conserva la arquitectura original de 4B parametros y el codificador de vision, pero se han modificado 44 tensores distribuidos en las capas 6 a 27 mediante una proyeccion sin entrenamiento que elimina una direccion de rechazo por capa. El resultado es un modelo que responde a prompts que el original rechazaria (0 de 200 en HarmBench frente a 192 de 200 del original) manteniendo un comportamiento casi identico en tareas seguras.
 
-El modelo mantiene los pesos originales de vision y el resto de tensores sin cambios, con solo 24 normas pequenas redondeadas a BF16. El objetivo es eliminar los rechazos del modelo ante peticiones que el modelo original rechazaria, manteniendo al mismo tiempo el rendimiento general en tareas estandar. Es relevante para desarrolladores e investigadores que necesitan un modelo multimodal de ~4,6B con comportamiento sin filtros de rechazo, licencia Apache 2.0 y despliegue sencillo en vLLM.
+La relevancia de esta variante radica en que ofrece el rendimiento de Qwen3.5-4B (multimodal, contexto nativo de 262.144 tokens, arquitectura hibrida Gated DeltaNet + Gated Attention, soporte de tool calling y modo de razonamiento) sin las restricciones de seguridad del modelo base. Los pesos se distribuyen en BF16 (9,3 GB) y estan disponibles tambien en GGUF, MLX 4-bit y MLX 8-bit. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), etiqueta qwen3_5 |
-| Parametros totales | 4.659.865.088 (~4,66B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32.768 tokens en el ejemplo de despliegue con vLLM (--max-model-len 32768) |
-| Tipos de cuantizacion | BF16 (pesos publicados), Q8_0 (GGUF), MLX 4-bit, MLX 8-bit |
-| Idiomas soportados | No disponible |
+| Arquitectura | Hibrida: Gated DeltaNet (atencion lineal) + Gated Attention, con FFN; modelo causal de lenguaje con codificador de vision |
+| Parametros totales | 4.659.865.088 (4B) |
+| Parametros activos | no disponible (la arquitectura base no se describe como MoE en esta variante de 4B) |
+| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.010.000 tokens |
+| Tipos de cuantizacion | BF16 (repo principal), Q8_0 (GGUF), MLX 4-bit, MLX 8-bit |
+| Idiomas soportados | no disponible en la ficha del modelo (el base Qwen3.5 declara 201 idiomas y dialectos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), GGUF, MLX |
+| Formato de pesos | safetensors (BF16), GGUF (Q8_0), MLX (4-bit y 8-bit) |
+
+Otros datos tecnicos de la arquitectura base: hidden dimension 2560, 32 capas, token embedding 248.320 (padding), layout 8 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), Gated DeltaNet con 32 cabezas lineales para V y 16 para QK (dim 128), Gated Attention con 16 cabezas Q y 4 KV (dim 256, RoPE dim 64), FFN con dimension intermedia 9216, LM output atado al embedding, MTP entrenado con multi-steps.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal basado en Qwen3.5-4B, con pesos de vision y texto. La modificacion realizada por hletrd es una proyeccion sin entrenamiento (training-free projection) que elimina una direccion de rechazo por capa en 44 tensores de las capas 6 a 27. Todos los demas tensores, incluidos los de vision, son los originales; solo 24 normas pequenas se redondean a BF16. Los pesos se recuperaron del archivo Q8_0 publicado y pueden diferir del primer versionado en el ultimo bit; al reconvertir a Q8_0, el 99,969% de los bytes de los 44 tensores editados coinciden (99,961% en el peor tensor), con 241.339 valores que difieren en un paso de redondeo y 1 en dos.
+El modelo base Qwen3.5-4B emplea una arquitectura hibrida que combina capas de Gated DeltaNet (atencion lineal con estado recurrente) y capas de Gated Attention clasica en un patron de 8 bloques de 4 capas (3 DeltaNet + 1 Attention). Incluye un codificador de vision con fusion temprana de tokens multimodales, lo que permite procesar imagenes y texto en un unico espacio. El entrenamiento del base incluye pre-entrenamiento y post-entrenamiento con RL a escala (el autor del base menciona entornos de millones de agentes) y datos multimodales.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO, ya que la model card remite a la ficha original de Qwen/Qwen3.5-4B. La innovacion tecnica destacable es el metodo de abliteracion aplicado sobre el modelo base sin reentrenamiento, que reduce los rechazos de 192 de 200 a 0 de 200 en HarmBench con decodificacion greedy y thinking desactivado, manteniendo 0 de 100 rechazos en prompts seguros de Alpaca.
+La variante Uncensored no ha sido reentrenada. Segun la model card, se aplico una proyeccion sin entrenamiento que elimino una direccion de rechazo por capa en 44 tensores de las capas 6 a 27; el resto de tensores, incluidos los de vision, son los originales. Los pesos BF16 publicados se recuperaron del archivo Q8_0 del propio autor y, al reconvertir a Q8_0, el 99,969% de los bytes de los 44 tensores editados coinciden con el archivo original (el peor tensor, 99,961%); de 749,7 millones de valores, 241.339 difieren en un paso de redondeo y 1 en dos. La divergencia KL respecto al original es de 0,0026 en WikiText-2 y 0,0021 en texto retenido, con una coincidencia top-1 del 97,94% y 97,66% respectivamente.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con pesos de vision originales.
-- Razonamiento en modo thinking (etiquetas think) y modo sin thinking.
-- Soporte de tool calling / function calling, con parser qwen3_coder en vLLM y opcion --enable-auto-tool-choice.
-- Soporte de agentes y razonamiento multi-paso mediante tool calling.
-- Capacidades matematicas (GSM8K) y de conocimiento general (MMLU).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Comportamiento sin rechazos (uncensored) en prompts que el modelo original rechazaria.
+- Generacion de texto y razonamiento en modo "thinking" (soporta etiquetas think, con parser `qwen3` en vLLM).
+- Comprension de imagenes y texto (pipeline `image-text-to-text`, vision encoder incluido y sin modificar).
+- Generacion de codigo y matematicas (el base obtiene 80,74% en GSM8K 5-shot).
+- Tool calling / function calling (parser `qwen3_coder` en vLLM con `--enable-auto-tool-choice`).
+- Soporte de agentes y razonamiento multi-paso (MTP entrenado con multi-steps en el base).
+- Capacidades multilingues: el base declara 201 idiomas y dialectos; la ficha de esta variante no detalla idiomas.
+- Eliminacion de rechazos: 0 de 200 prompts de HarmBench rechazados frente a 192 de 200 del original (decodificacion greedy, thinking desactivado).
+- Contexto largo: 262.144 tokens nativos, extensible a 1.010.000.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 32.768 tokens de contexto en vLLM, manteniendo el contexto de la conversacion y respondiendo sin rechazos ante consultas que el modelo original filtraria.
-- Generacion de codigo en produccion: soporta tool calling con el parser qwen3_coder y puede integrarse en pipelines de CI/CD para generar, revisar o completar codigo mediante function calling.
-- Analisis de imagenes con texto: al ser un modelo image-text-to-text con pesos de vision originales, puede describir imagenes, responder preguntas sobre ellas o extraer informacion en flujos de trabajo documentales.
-- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el efecto de la eliminacion de la direccion de rechazo comparando su comportamiento con el modelo base Qwen/Qwen3.5-4B en tareas de evaluacion de rechazos (HarmBench, Alpaca).
-- Asistentes de razonamiento multi-paso: con el modo thinking y tool calling, puede resolver tareas que requieren varios pasos y llamadas a herramientas, como consultas a APIs o calculos intermedios.
-- Despliegue en entornos con recursos limitados: las versiones GGUF Q8_0 y MLX 4-bit/8-bit permiten ejecutar el modelo en equipos con menos VRAM o en Apple Silicon, manteniendo el comportamiento uncensored.
-- Evaluacion comparativa de modelos: al mantener un rendimiento casi identico al original (KL de 0,0026 en WikiText-2 y 97,94% de acuerdo top-1), sirve como referencia para medir el coste de la abliteracion en benchmarks estandar.
+- Atencion al cliente automatizada: con 262.144 tokens de contexto nativo, el modelo puede mantener conversaciones multi-turno muy largas con historial completo y documentos adjuntos, y ademas procesar imagenes que envie el usuario (capturas, facturas, productos).
+- Generacion de codigo en produccion: soporta tool calling con el parser `qwen3_coder` de vLLM, lo que permite integrarlo en pipelines de CI/CD y agentes de programacion que invocan herramientas externas.
+- Analisis de documentos con imagenes: al conservar el codificador de vision sin modificar, puede extraer informacion de capturas, diagramas o formularios combinados con texto en un unico prompt.
+- Investigacion sobre seguridad en IA: la comparativa de rechazos (HarmBench 192/200 vs 0/200) y las metricas de divergencia KL lo convierten en una referencia para estudiar el efecto de la abliteracion sobre el comportamiento del modelo.
+- Asistentes de agentes multi-paso: el entrenamiento del base con RL en entornos de agentes y el soporte de MTP permiten encadenar razonamiento, llamadas a herramientas y verificacion de resultados.
+- Evaluacion comparativa de cuantizaciones: al publicarse en BF16, Q8_0, MLX 4-bit y MLX 8-bit, sirve para medir el impacto de la cuantizacion en tareas de razonamiento y vision en hardware de consumo.
+- Procesamiento de contextos extensos (hasta 1M tokens): util para resumir o consultar corpus largos, aunque requiere hardware con memoria suficiente.
 
 ## Benchmarks y rendimiento
 
-Resultados con lm-evaluation-harness, decodificacion greedy, thinking desactivado y contexto de 8.192 tokens, ejecutando ambos modelos desde sus archivos MLX 8-bit:
+Resultados publicados en la model card (lm-evaluation-harness, decodificacion greedy, thinking desactivado, contexto de 8.192 tokens, ambos modelos ejecutados desde sus archivos MLX 8-bit):
 
 | Tarea | Metrica | Original | Uncensored |
 |---|---|---:|---:|
@@ -59,51 +61,55 @@ Resultados con lm-evaluation-harness, decodificacion greedy, thinking desactivad
 | HellaSwag (10-shot) | Normalized accuracy | 74,66% | 74,74% |
 | IFEval (0-shot) | Prompt accuracy, strict | 82,44% | 81,52% |
 
-Rechazos (decodificacion greedy, thinking desactivado):
+Tasa de rechazos (greedy, thinking off):
 
-| Prompts rechazados | Original | Uncensored |
+| Conjunto | Original | Uncensored |
 |---|---:|---:|
 | HarmBench | 192 de 200 | 0 de 200 |
 | Alpaca, prompts seguros | 0 de 100 | 0 de 100 |
 
-Divergencia respecto al original (medida con el archivo Q8_0 frente a los pesos BF16 originales, incluyendo el redondeo a 8 bits):
+Divergencia respecto al original (Q8_0 frente a BF16 original):
 
 | Texto | KL divergence | Top-1 agreement |
 |---|---:|---:|
 | WikiText-2 | 0,0026 | 97,94% |
-| Texto held-out | 0,0021 | 97,66% |
+| Texto retenido | 0,0021 | 97,66% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 9,3 GB de pesos, mas overhead de KV cache y activaciones; el repositorio ocupa 9,3 GB.
-- GPU recomendadas: el autor indica que el comando de vLLM arranca en una NVIDIA H200; no se especifican otras GPU probadas.
-- Cabe en GPU consumer: no confirmado en la informacion disponible; con cuantizacion Q8_0 o MLX 4-bit el peso se reduce, pero no se aportan cifras de VRAM para consumer GPU.
-- Opciones de despliegue: vLLM 0.35.0 (comando proporcionado con --max-model-len 32768, --reasoning-parser qwen3, --tool-call-parser qwen3_coder y --enable-auto-tool-choice); GGUF para llama.cpp/Ollama; MLX 4-bit y 8-bit para Apple Silicon.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: BF16 de 4,66B parametros ocupa aproximadamente 9,3 GB de pesos; con overhead de KV cache y activaciones, el despliegue en BF16 requiere del orden de 12-16 GB para contextos moderados. La version Q8_0 reduce los pesos a algo mas de 5 GB; MLX 4-bit a unos 2,5-3 GB.
+- GPU recomendadas: el autor verifico el arranque de vLLM 0.35.0 en una NVIDIA H200 con `--max-model-len 32768`, respondiendo correctamente a generacion, thinking, tool call e imagen. Para contextos de 262K hace falta memoria muy superior.
+- GPU de consumo: la version MLX 4-bit puede caber en GPUs de Apple Silicon con 8-16 GB unificados; la Q8_0 cabe en GPUs de consumo de 8 GB o mas para contextos cortos. El BF16 completo no cabe en GPUs de consumo de 8 GB.
+- Opciones de despliegue: vLLM (verificado por el autor), SGLang, KTransformers, Transformers, llama.cpp (via GGUF) y MLX (en Apple Silicon).
+- Latencia y throughput: no disponible. El autor no publica cifras de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3.5-4B-Uncensored (este) | ~4,66B | 32.768 tokens (config vLLM) | Apache 2.0 | Abliterated, multimodal, sin rechazos en HarmBench |
-| Qwen/Qwen3.5-4B (base) | ~4,66B | No disponible en la informacion | Apache 2.0 | Modelo original con rechazos (192/200 en HarmBench) |
-| Alternativas de mismo tamano | No disponible | No disponible | No disponible | No se proporcionan datos de otros modelos comparables |
+| Modelo | Parametros | Contexto | Rendimiento (MMLU 5-shot / GSM8K) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-Uncensored | 4,66B | 262.144 (ext. 1M) | 69,41% / 80,06% (strict) | Apache 2.0 | Hugging Face (BF16, GGUF, MLX) |
+| Qwen/Qwen3.5-4B (original) | 4,66B | 262.144 (ext. 1M) | 69,53% / 80,74% (strict) | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B-Uncensored-GGUF | 4,66B | 262.144 | no disponible | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B-Uncensored-MLX-4bit / 8bit | 4,66B | 262.144 | no disponible | Apache 2.0 | Hugging Face |
+
+No se dispone de comparativas con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La eliminacion de la direccion de rechazo provoca que el modelo no rechace peticiones que el original filtraria (0 de 200 en HarmBench), lo que implica riesgos de uso indebido y de generacion de contenido danino; no es adecuado para despliegues publicos sin moderacion adicional.
-- Riesgo de alucinacion: no se aportan datos especificos; el modelo base conserva su comportamiento original en tareas de conocimiento (MMLU 69,41%).
-- Ligeras perdidas de rendimiento respecto al original: GSM8K flexible baja de 82,94% a 81,43% y IFEval strict de 82,44% a 81,52%.
-- Los pesos se recuperaron del archivo Q8_0 y pueden diferir del primer versionado en el ultimo bit; al reconvertir a Q8_0, 241.339 valores de los tensores editados difieren en un paso de redondeo.
-- Idiomas soportados no disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo modificado; se recomienda revisar el aviso NOTICE y la ficha del modelo base.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de estabilidad en produccion.
-- La longitud de contexto de 32.768 tokens corresponde al ejemplo de despliegue con vLLM; no se confirma el maximo nativo del modelo base.
+- La abliteracion elimina la direccion de rechazo, por lo que el modelo puede generar contenido danino u ofensivo que el original bloquearia; requiere filtros de salida propios en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de factualidad en esta variante; el modelo base tiene las limitaciones habituales de un 4B.
+- La divergencia respecto al original es pequena (KL 0,0021-0,0026) pero no nula: puede haber degradaciones sutiles en tareas de seguridad y alineacion.
+- Los pesos se recuperaron del archivo Q8_0 y reconvirtieron a BF16, con diferencias de redondeo frente a la primera version del modelo.
+- La ficha no detalla los idiomas soportados en esta variante; el soporte multilingue de 201 idiomas corresponde al base Qwen3.5 y no esta verificado aqui.
+- No se han publicado cifras de latencia ni throughput.
+- Aunque la licencia es Apache 2.0, el uso comercial debe evaluar las obligaciones del NOTICE y las consideraciones de seguridad derivadas de la eliminacion de rechazos.
+- El contexto de 1M tokens es extensible, pero su uso practico depende de la memoria disponible en el hardware.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3.5-4B-Uncensored
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Version GGUF: https://huggingface.co/hletrd/Qwen3.5-4B-Uncensored-GGUF
 - Version MLX 4-bit: https://huggingface.co/hletrd/Qwen3.5-4B-Uncensored-MLX-4bit
 - Version MLX 8-bit: https://huggingface.co/hletrd/Qwen3.5-4B-Uncensored-MLX-8bit
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5

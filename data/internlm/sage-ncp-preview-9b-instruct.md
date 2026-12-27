@@ -2,106 +2,119 @@
 
 ## Resumen
 
-Sage-NCP-Preview-9B-Instruct es un modelo de lenguaje denso de 8,9 mil millones de parametros desarrollado por InternLM (Shanghai AI Laboratory) para generacion de texto en ingles y chino, con enfasis en razonamiento matematico, programacion y uso de herramientas. Se distribuye bajo licencia Apache 2.0 y esta disenado para despliegue en produccion mediante LMDeploy.
+Sage-NCP-Preview-9B-Instruct es un modelo de lenguaje denso de 8,9 mil millones de parametros desarrollado por InternLM (Shanghai AI Laboratory) y publicado en Hugging Face bajo licencia Apache 2.0. Forma parte de la familia Sage-NCP-Preview-9B, que incluye checkpoints Base, Instruct, Agent y Blender, todos compartiendo una arquitectura denominada Next Concept Prediction (NCP): el modelo predice tanto el siguiente token como una representacion conceptual de los cuatro tokens siguientes.
 
-Su rasgo diferencial es el objetivo de entrenamiento Next Concept Prediction (NCP): el modelo aprende a predecir tanto el siguiente token como una representacion conceptual del grupo de los cuatro tokens siguientes. Este checkpoint se construyo fusionando cuatro ejecuciones independientes de ajuste supervisado (SFT), sin fase de refuerzo por RL.
+El checkpoint Instruct es una mezcla ponderada (weighted merge) de cuatro checkpoints de ajuste fino supervisado (SFT) derivados de Base-Agentic: dos centrados en matematicas y seguimiento de instrucciones, y dos en tareas generales. La fusión se realizo en FP32 y se guardo en BF16, sin usar aprendizaje por refuerzo (RL). Incorpora un modo de razonamiento opcional (thinking mode) que el propio autor recomienda activar para matematicas, programacion y razonamiento complejo.
 
-La ventana de contexto alcanza 262.144 tokens combinados de entrada y salida gracias a un factor de escalado YaRN de 32x sobre la ventana original de 8.192 tokens. El modelo soporta modo de razonamiento explicito (etiquetas think activadas con `enable_thinking=True`) y llamadas a funciones, lo que lo posiciona como alternativa a modelos densos de tamano similar para agentes y asistentes conversacionales.
+Su relevancia actual radica en combinar una ventana de contexto de 262.144 tokens con una arquitectura hibrida de capas Gated DeltaNet y Multi-head Latent Attention (MLA), ademas de soporte de tool calling. El modelo esta disponible en ingles y chino, con pesos safetensors y codigo personalizado (`SageNCPForCausalLM`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con objetivo Next Concept Prediction (clase `SageNCPForCausalLM`, codigo personalizado) |
-| Parametros totales | 8.896.602.394 (8,9B) |
+| Arquitectura | Sage NCP (Next Concept Prediction): encoder de tokens + predictor de conceptos + decoder de tokens; capas hibridas Gated DeltaNet / MLA |
+| Parametros totales | 8,90B (8.896.602.394) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens combinados entrada+salida (32x YaRN desde 8.192) |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16; el despliegue documentado usa LMDeploy) |
-| Idiomas soportados | Ingles (`en`), chino (`zh`) |
+| Longitud de contexto | 262.144 tokens (codificacion posicional YaRN, escalado 32x desde 8.192) |
+| Tipos de cuantizacion | BF16 (pesos publicados); no se detallan otras cuantizaciones en la informacion disponible |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (5 archivos, indice `model.safetensors.index.json`) |
+| Formato de pesos | Safetensors (repo de 17,8 GB), codigo personalizado (`trust_remote_code`) |
+
+Parametros arquitectonicos adicionales:
+
+| Propiedad | Valor |
+|---|---|
+| Dimension oculta / feed-forward | 4.096 / 12.288 |
+| Capas del encoder de tokens | 8 |
+| Capas del predictor de conceptos | 16 |
+| Capas del decoder de tokens | 8 |
+| Gated DeltaNet | 16 cabezas query/key, 32 cabezas value, 128 dimensiones por cabeza |
+| MLA | 24 cabezas, rango query 1.536, rango key/value 512 |
+| Filas de embedding de tokens | 248.320 |
+| Codebooks del predictor | 32 codebooks de 128 vectores de dimension 128 |
+| Clase del modelo | `SageNCPForCausalLM` |
+| Clase de configuracion | `SageNCPConfig` |
+| Tipo de modelo | `sage_ncp` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer densa de 8,9B parametros. La innovacion principal es NCP (Next Concept Prediction), una segunda cabeza de prediccion que estima una representacion conceptual del grupo de cuatro tokens siguientes, complementando el objetivo clasico de predicion del siguiente token. Esta combinacion se implementa en la clase `SageNCPForCausalLM` incluida en el repositorio, lo que exige `trust_remote_code` en Transformers o el backend nativo de LMDeploy.
+Sage-NCP introduce un objetivo adicional al de prediccion del siguiente token: el modelo aprende a predecir una representacion conceptual de los cuatro tokens siguientes (Next Concept Prediction). El encoder promedia los estados ocultos de los tokens 1-4 para formar un concepto; el predictor estima el concepto correspondiente a los tokens 5-8; y el decoder utiliza esa prediccion para generar los tokens 5-8 uno a uno. El predictor emplea 32 codebooks, cada uno con 128 vectores de dimension 128, y una cabeza separada puntua los vectores de cada codebook; las puntuaciones brutas se usan como pesos y se concatenan las 32 sumas ponderadas para formar un vector de concepto de 4.096 dimensiones.
 
-El checkpoint Instruct se genero mediante model merging de cuatro ejecuciones de SFT y, segun la model card, no se utilizo aprendizaje por refuerzo en la fase de instruccion. El contexto extendido a 262.144 tokens se obtiene aplicando escalado YaRN de 32x sobre los 8.192 tokens nativos. La model card menciona un kernel FlashMLA especifico de NCP con verificacion de checksum, pensado para GPUs Hopper, y recomienda PyTorch 2.10.0 con CUDA 12.8 en el entorno de referencia.
+La arquitectura es hibrida: cada grupo de cuatro capas contiene tres capas Gated DeltaNet seguidas de una capa Multi-head Latent Attention (MLA). Conexiones residuales aprendidas mezclan estados entre capas y transmiten informacion del encoder y del predictor al decoder. Para un prompt de 4.096 tokens, cada una de las 16 capas del predictor de conceptos procesa 1.024 posiciones, un 75% menos que una capa a nivel de token, mientras que encoder y decoder siguen procesando todos los tokens.
+
+El checkpoint Instruct se obtuvo mediante un merge ponderado de cuatro checkpoints SFT derivados de Base-Agentic (dos de matematicas y seguimiento de instrucciones, dos de tareas generales), fusionados en FP32 y guardados en BF16. El entrenamiento no utilizo RL (ni RLHF ni DPO segun la informacion disponible). Base-Agentic procede de una cadena de entrenamiento continuado: Base -> Base-Long -> Base-Agentic.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento matematico: el autor reporta una media de 78,65 en el grupo de benchmarks de matematicas.
-- Programacion y uso de herramientas: media de 66,91 en el grupo Code & Tools.
-- Modo de razonamiento opcional: respuestas directas por defecto; con `enable_thinking=True` se activa un bloque de razonamiento previo a la respuesta (etiquetas think).
-- Soporte de tool calling / function calling, con argumentos validados en el chat template y en el cliente de ejemplo.
-- Uso en agentes y conversaciones de contexto largo, hasta 262.144 tokens combinados.
-- Capacidad de uso con definiciones de herramientas en el prompt mediante el chat template `chat_template.jinja`.
-- No se documentan capacidades de vision, audio ni multimodalidad.
+- Generacion de texto conversacional en ingles y chino con plantilla de chat (`chat_template.jinja`).
+- Seguimiento de instrucciones y respuesta a preguntas; el comportamiento por defecto es dar respuestas directas.
+- Modo de razonamiento opcional (thinking mode) activable con `enable_thinking=True`, recomendado para matematicas, programacion y razonamiento complejo.
+- Escritura y generacion de codigo.
+- Razonamiento matematico.
+- Tool calling / function calling, con servidor API local (LMDeploy) que admite definiciones de herramientas y resultados de herramientas.
+- Capacidad de agente y razonamiento multi-paso en la variante Agent (thinking activado por defecto en esa variante).
+- Contexto largo de hasta 262.144 tokens.
+- Capacidad especial: prediccion de conceptos (NCP) como mecanismo interno de generacion.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: conversaciones multi-turno en ingles y chino con hasta 262.144 tokens de contexto combinado, lo que permite mantener historicos extensos y politicas de negocio largas sin truncamiento.
-- Generacion de codigo asistida: el modelo puede generar y revisar codigo en pipelines de desarrollo, con soporte de function calling para integrarse en herramientas tipo copiloto o CI/CD.
-- Agentes con uso de herramientas: el servidor LMDeploy expone `/v1/chat/completions` con compatibilidad de templates y el modelo emite llamadas a funciones con argumentos validables, adecuado para flujos de varios pasos.
-- Razonamiento matematico de contexto largo: el modo thinking y los 262k tokens permiten resolver problemas encadenados con demostraciones extensas o conjuntos de datos intermedios dentro del prompt.
-- Analisis sobre documentos largos: resumen, extraccion y preguntas sobre informes de hasta 262k tokens combinados, orientado a informacion tecnica en ingles o chino.
-- Asistentes de programacion internos: despliegue autoalojado en una H200 con LMDeploy (pipeline o servidor) para equipos que no pueden enviar datos a APIs externas, gracias a la licencia Apache 2.0.
-- Evaluacion experimental de NCP: estudio de la cabeza de prediccion conceptual y su efecto en tareas de razonamiento o codigo, usando la clase `SageNCPForCausalLM` de referencia.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite mantener historiales extensos de cliente o documentacion de producto dentro de la misma sesion.
+- Generacion de codigo en produccion: al soportar tool calling, puede integrarse en pipelines para invocar linters, ejecutar pruebas o consultar APIs, con thinking mode para tareas de depuracion compleja.
+- Asistentes de analisis de codigo sobre repositorios completos: la ventana de 262.144 tokens permite cargar archivos multiple y hacer preguntas de arquitectura o refactorizacion sin trocear el contexto.
+- Razonamiento matematico y resolucion de problemas: el checkpoint procede de dos ejecuciones SFT centradas en matematicas, y el thinking mode mejora el rendimiento en este dominio.
+- Agentes multi-paso con herramientas: aunque la variante Agent esta optimizada para ello, Instruct tambien permite definir herramientas y procesar resultados; util para orquestacion de tareas automatizadas.
+- Analisis de documentos extensos en chino o ingles: resumenes, extraccion de entidades y preguntas sobre informes largos aprovechando el contexto extendido.
+- Generacion de contenido asistida en entornos bilingues en/z h: redaccion de correos, documentacion tecnica o articulos con cambio de idioma dentro de la misma conversacion.
 
 ## Benchmarks y rendimiento
 
-Segun la model card, el modelo fue evaluado en 22 benchmarks y se resumen tres medias agregadas: 66,91 en Code & Tools, 76,70 en General y 78,65 en Math. La grafica comparativa incluye siete modelos en 12 benchmarks. En GSM8K el autor reporta 95,00 en las tablas detalladas (95,30 en la grafica original) y 94,24 para Olmo 3 en las tablas (94,16 en la grafica).
+La model card indica que se publican resultados de 21 benchmarks para Sage-NCP-Preview-9B-Instruct y Qwen3.5-9B, pero las tablas completas no se incluyen en la informacion proporcionada. Dato de rendimiento disponible:
 
-| Benchmark / agregado | Sage-NCP-Preview-9B-Instruct | Olmo 3 | Otros modelos |
-|---|---|---|---|
-| Code & Tools (media) | 66,91 | No disponible en el texto | No disponible |
-| General (media) | 76,70 | No disponible en el texto | No disponible |
-| Math (media) | 78,65 | No disponible en el texto | No disponible |
-| GSM8K | 95,00 | 94,24 | No disponible |
+| Metrica | Valor |
+|---|---|
+| Velocidad de decodificacion (checkpoint Base) | 2,60x respecto a Qwen3.5-9B-Base |
+| Memoria GPU maxima (checkpoint Base, 16 peticiones concurrentes de 192K tokens de entrada) | 42,8 GiB en H200 |
 
-Los resultados detallados, los conteos de muestras y las metricas se publican en `assets/results.csv` del repositorio. Para benchmarks individuales adicionales no incluidos en el texto de la model card, el dato no esta disponible en la informacion proporcionada.
+No se han publicado en la informacion disponible los resultados numericos detallados de los 21 benchmarks de Instruct.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: los pesos ocupan aproximadamente 17,8 GB; en una GPU de 80 GB (H200) caben con holgura. El entorno de referencia declarado usa una unica NVIDIA H200.
-- GPU recomendadas segun la model card: NVIDIA H200 con CUDA 12.8; el instalador verifica dependencias de Hopper (FlashMLA). El modelo fue probado en Linux x86-64 con Python 3.12.
-- Consumo de disco: unos 18 GB para pesos, mas el entorno de ejecucion y la cache de compilacion.
-- Cabe en GPU de consumo: no hay datos publicados al respecto; la model card solo documenta despliegue en H200. Las cuantizaciones GGUF/4-bit no estan publicadas oficialmente.
-- Opciones de despliegue: LMDeploy (servidor local con `deploy/serve.sh` o pipeline de Python) y Transformers con la clase `SageNCPForCausalLM`. No se documentan integraciones oficiales con vLLM, llama.cpp, Ollama ni TGI.
-- Limite de sesion: el lanzador de LMDeploy fija un limite inicial de 8.192 tokens combinados; se puede ampliar con `SAGE_SESSION_LEN` hasta 262.144 tokens si la memoria de GPU lo permite.
-- Latencia y throughput: no disponibles. La model card advierte que la primera peticion puede tardar mas mientras se compilan los kernels CUDA.
+- VRAM estimada para inferencia en BF16: alrededor de 17,8 GB de pesos, mas espacio para el cache KV; el checkpoint Base consumio 42,8 GiB de pico en H200 con 16 peticiones concurrentes de 192K tokens de entrada.
+- GPU recomendadas: NVIDIA H200 (referencia del autor, ejecuta BF16 con contexto de 262.144 tokens en una sola GPU). No se proporcionan cifras para A100, H100 ni RTX 4090 en la informacion disponible.
+- Encaje en GPU de consumo: no confirmado; el repo ocupa 17,8 GB, por lo que en BF16 no cabe en tarjetas consumer de menos de 24 GB; no obstante, no se especifican cuantizaciones alternativas.
+- Opciones de despliegue documentadas: Transformers (conversaciones cortas), LMDeploy (respuestas largas, tool calling, servidor API local y pipeline Python), vLLM (seccion documentada en la model card).
+- Limites de servidor API: por defecto 8.192 tokens por sesion; la conversacion, definiciones y resultados de herramientas, razonamiento y respuesta cuentan contra ese limite.
+- Latencia y throughput de Instruct: dependen de la carga y de la configuracion de servicio; no se ofrecen cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sage-NCP-Preview-9B-Instruct | 8,9B denso | 262.144 | Math 78,65 / General 76,70 / Code&Tools 66,91; GSM8K 95,00 | Apache 2.0 | Hugging Face (internlm) |
-| Olmo 3 | No disponible | No disponible | GSM8K 94,24 | No disponible en la informacion | No disponible |
-| Otros modelos de la comparativa de 7 modelos | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Sage-NCP-Preview-9B-Instruct | 8,90B denso | 262.144 | 2,60x decodificacion vs Qwen3.5-9B-Base (checkpoint Base); 21 benchmarks publicados no detallados en la info disponible | Apache 2.0 | Hugging Face, llama-style integraciones via LMDeploy/vLLM |
+| Qwen3.5-9B | no disponible en la info proporcionada | no disponible | referencia de comparacion usada por el autor | no disponible | Hugging Face |
+| Sage-NCP-Preview-9B-Agent | 8,90B denso | 262.144 | thinking activado por defecto | Apache 2.0 | Hugging Face |
+| Sage-NCP-Preview-9B-Blender | 8,90B denso | 262.144 | especializado en scripts Python de Blender 5.0 | Apache 2.0 | Hugging Face |
 
-La model card menciona una comparativa de siete modelos en 12 benchmarks, pero el texto extraido solo identifica a Olmo 3 y a Sage 9B. Para el resto de comparaciones el dato no esta disponible.
+No se dispone de mas datos de modelos comparables en la informacion proporcionada (por ejemplo Llama, Mistral u otros 9B) para completar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card solo declara soporte de ingles y chino; el rendimiento en castellano no esta garantizado ni evaluado.
-- Riesgo de alucinacion: es un modelo de lenguaje sin mecanismo de verificacion documentado; las llamadas a funciones dependen de validacion externa.
-- Modo thinking desactivado por defecto: es necesario pasar `enable_thinking=True` en cada turno si se quiere razonamiento explicito; olvidarlo cambia el comportamiento de forma sustancial.
-- Codigo personalizado: el repositorio incluye `custom_code` con la implementacion de NCP; requiere actualizaciones de dependencias (PyTorch 2.10.0, CUDA 12.8) y un kernel FlashMLA especifico, lo que complica el despliegue en entornos distintos a Hopper.
-- Contexto condicionado a memoria: aunque NCP soporta 262.144 tokens, la sesion por defecto de LMDeploy es de 8.192 tokens combinados y debe configurarse explicitamente.
-- Ausencia de cuantizaciones oficiales: no hay GGUF ni versiones cuantizadas publicadas en la informacion disponible, lo que dificulta el uso en GPUs de consumo.
-- Sin RLHF/RL: el autor indica que la fase de instruccion no uso aprendizaje por refuerzo, lo que puede afectar a la alineacion en comparacion con modelos entrenados con RLHF o DPO.
-- Licencia Apache 2.0: permite uso comercial, pero al ser codigo personalizado conviene revisar `LICENSE` y los scripts de despliegue, que fijan revisiones concretas de LMDeploy.
-- Metadatos del Hub: el modelo registra 0 descargas y 0 likes en el momento de la consulta; es un lanzamiento reciente sin ecosistema de terceros verificado.
+- Idiomas limitados: solo ingles y chino; el rendimiento en otros idiomas no esta garantizado.
+- Riesgo de alucinacion: al ser un modelo generativo sin RL, no se manipulan mecanismos de verificacion de hechos; sus respuestas largas o matematicas deben validarse.
+- El thinking mode no esta activado por defecto en Instruct, y las respuestas directas pueden omitir pasos intermedios utiles en problemas complejos.
+- El servidor API de LMDeploy limita por defecto a 8.192 tokens por sesion; aunque el contexto maximo es 262.144, el limite practico depende de la configuracion.
+- Requiere `trust_remote_code` (codigo personalizado, clase `SageNCPForCausalLM`) y una version reciente de Transformers/LMDeploy; no es plug-and-play en cualquier runtime.
+- Licencia Apache 2.0: permite uso comercial y modificaciones, pero requiere conservar avisos de licencia y atribuciones; conviene revisar las condiciones de la plantilla de chat y del codigo personalizado.
+- Memoria en BF16: 17,8 GB de repo mas cache KV; en contexto extendido la memoria crece de forma notable (42,8 GiB de pico en el test del Base).
+- No se proporcionan cifras de benchmarks completos en la informacion disponible, por lo que el rendimiento en tareas especificas debe medirse antes de adoptarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Instruct
+- Modelo Instruct en Hugging Face: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Instruct
 - Checkpoint Base: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base
+- Checkpoint Base-Agentic: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base-Agentic
 - Checkpoint Agent: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Agent
 - Checkpoint Blender: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Blender
-- Coleccion de checkpoints: https://huggingface.co/collections/internlm/sage-ncp-preview-9b-6b2b82c737ef6b5d09c34811
-- Repositorio LMDeploy (revision fijada): https://github.com/InternLM/lmdeploy/tree/ac53d180ee4ada3cd349023b9f6814e8c3b1ae0e
-- Paper (arXiv): arxiv:2609.10715
-- Chat template en el repositorio: `./chat_template.jinja`
-- Resultados detallados en CSV: `./assets/results.csv`
-- Scripts de despliegue: `./deploy/install.sh`, `./deploy/runtime.sh`, `./deploy/serve.sh`, `./deploy/check.py`
+- Coleccion completa (todos los checkpoints): https://huggingface.co/collections/internlm/sage-ncp-preview-9b-6b2b82c737ef6b5d09c34811
+- Paper referenciado (arXiv): https://arxiv.org/abs/2609.10715

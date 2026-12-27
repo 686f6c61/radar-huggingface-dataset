@@ -2,115 +2,111 @@
 
 ## Resumen
 
-Inkling-2-Mini-Hadrian-Aether es una cuantización en formato nativo NVFP4 del modelo multimodal `thinkingmachines/Inkling-2-Mini`, publicada por Hadrian Labs (Nueva Zelanda) para su motor de inferencia open source Hadrian Aether. El paquete `.aether` (AETHERMF v2) integra en un único archivo los pesos cuantizados del transformer MoE, un borrador especulativo DFlash 2, la torre de visión `inkling2v` en BF16 y un tronco denso en Q8_0, manteniendo la ventana de contexto completa de 1.048.576 tokens del modelo base.
+Hadrian-Inkling-2-Mini-Hadrian-Aether es una cuantización empaquetada del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por Hadrian Labs, un laboratorio de IA con sede en Nueva Zelanda. Se distribuye en formato `.aether` (AETHERMF v2), un contenedor único y autocontenido diseñado para el motor de inferencia open source Hadrian Aether v1.0.2 o superior, con empaquetado NVFP4 nativo de Blackwell.
 
-El valor diferencial está en la combinación de tres piezas: cuantización NVFP4 bit-exact en las capas `L00-L19`, precisión mixta calibrada en el bloque Coda BF16 (`L20-L23`) con una reducción del 29,7 % al 35,9 % en el error de reconstrucción frente a RTN ingenuo, y decodificación especulativa embebida con aceleraciones de 1,88x a 2,00x. Según las métricas declaradas por el autor, la variante NVFP4 alcanza una perplejidad de 6,4754 en WikiText-2, por debajo del paquete de referencia `UD-Q8_K_XL` (6,4828).
+El modelo es un MoE multimodal (image-text-to-text) con torre de visión `inkling2v` embebida, un borrador DFlash 2 para decodificación especulativa y una ventana de contexto de 1.048.576 tokens, todo preservado tras la cuantización. Su propuesta principal es ofrecer una alternativa de alta fidelidad frente a cuantizaciones GGUF: el pack NVFP4 alcanza 6,4754 de perplejidad en WikiText-2 frente a 6,4828 de la referencia GGUF UD-Q8_K_XL, con 16,47 GiB frente a 21,30 GiB.
 
-Su relevancia es de nicho pero concreta: es una de las primeras cuantizaciones optimizadas específicamente para GPUs Blackwell (`sm_120`/`sm_121`) con un formato cerrado al ecosistema Hadrian Aether, lo que la hace útil para despliegues de 16 GB de VRAM pero incompatible con `llama.cpp`, Ollama, LM Studio o GPUs RTX 40 o anteriores.
+Es relevante ahora porque demuestra que cuantizar en NVFP4 con precisión mixta calibrada en las capas críticas permite igualar o superar una cuantización de 8 bits en calidad, reduciendo el tamaño del checkpoint y habilitando despliegue en GPU de 24 GB o menos. El caso más extremo es la variante Compact, de 15,04 GiB, que cabe con el 100 % en VRAM tra la GPU de 16 GB de Blackwell con contexto de 16K a 64K.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base `thinkingmachines/Inkling-2-Mini`) con torre de visión `inkling2v` y borrador especulativo DFlash 2 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE (etiqueta `inkling2_loop`, `moe`), multimodal con torre de visión ViT `inkling2v` embebida |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (es MoE, pero el autor no publica el recuento) |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | NVFP4 (cuerpo principal), Q8_0 (tronco denso), BF16 (embeddings, head, controladores de loop, torre de visión), F32 (routers, norms, biases); variante Compact con mezcla IQ2_S / IQ3_S / NVFP4 / IQ4_NL |
-| Idiomas soportados | inglés (`en`) |
+| Tipos de cuantización | NVFP4 (bit-exact en L0-L19; mixta calibrada NVFP4 en las capas BF16 Coda L20-L23); Compact: IQ2_S en L0-5, IQ3_S en L6-11, NVFP4 en L12-23; tronco denso Q8_0, embeddings y cabezales BF16, routers/normas/sesgos F32 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.aether` (AETHERMF v2), empaquetado único autocontenido; tamaño del repositorio 33,8 GB |
+| Formato de pesos | AETHERMF v2 (`.aether`); el modelo base se referencia también en GGUF (`UD-Q8_K_XL`, `Compact-IQ3_M`) |
+
+| Variante | Tamaño | Receta de capas |
+|---|---|---|
+| Hadrian-Inkling-2-Mini-NVFP4.aether | 16,47 GiB | 24/24 NVFP4, sin capas de 2/3 bits |
+| Hadrian-Inkling-2-Mini-Compact.aether | 15,04 GiB | L0-5 IQ2_S, L6-11 IQ3_S, L12-23 NVFP4 (down=IQ4_NL) |
 
 ## Arquitectura y entrenamiento
 
-La base es `thinkingmachines/Inkling-2-Mini`, un transformer de mezcla de expertos con atención estándar y un diseño de "loop" (`inkling2_loop` referenciado en las etiquetas) sobre 24 capas, de las cuales `L20-L23` constituyen el bloque Coda mantenido en BF16 calibrado. Hadrian Labs no aporta entrenamiento adicional de los pesos base: el proceso es exclusivamente de cuantización y empaquetado. La liberación NVFP4 aplica precisión 4-bit nativa sobre `L00-L19` sin pérdida de re-cuantización, mientras que el bloque crítico Coda recibe una asignación de precisión calibrada para minimizar el error de reconstrucción de capa.
+El modelo base Inkling-2-Mini es un modelo de mezcla de expertos (MoE) con capacidades visuales, identificado en los tags como `inkling2_loop` y `moe`. Hadrian Labs no modifica la arquitectura sino que la cuantiza: la capa de atención y los controladores de bucle se mantienen en BF16, los routers y normas en F32, el tronco denso en Q8_0 y la mayoría de los bloques MoE en NVFP4. Las capas L20-L23 (denominadas Coda, originalmente en BF16) reciben una cuantización NVFP4 calibrada que, según el autor, reduce el error de reconstrucción entre un 29,7 % y un 35,9 % frente a redondeo a más próximo (RTN) ingenuo.
 
-Los mecanismos auxiliares van embebidos en el mismo archivo: un borrador de bloques DFlash 2 (`incoai/Inkling-2-Mini-DFlash2`, 0,49 GiB de VRAM) para decodificación especulativa, y la torre de visión `inkling2v` en BF16 con 0 GiB de VRAM en reposo, que se carga dinámicamente cuando se envían imágenes. El tronco denso se mantiene en Q8_0 exacto junto con routers, norms y biases en F32, lo que conserva íntegro el control de `reasoning_effort` y la ventana de contexto.
-
-La variante Compact adopta una receta escalonada por capas para cruzar por debajo del umbral de 16 GB de VRAM: `L0-5` en IQ2_S, `L6-11` en IQ3_S, `L12-23` en NVFP4 y down projections en IQ4_NL. No se dispone de datos sobre composición del dataset de preentrenamiento, número de tokens, ni si se aplicaron fases de RLHF o DPO en el modelo base.
+El paquete `.aether` integra además dos componentes que en GGUF requerirían archivos separados: un drafter de bloques DFlash 2 (`incoai/Inkling-2-Mini-DFlash2`, 0,49 GiB de VRAM) que proporciona entre 1,88x y 2,00x de aceleración de decodificación, y la torre de visión `inkling2v` en BF16 que se carga dinámicamente cuando se envían imágenes (0 GiB de VRAM en reposo). El autor no documenta datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO); esa información no está disponible en el repositorio. Se conservan las etiquetas think y los controles de `reasoning_effort` del modelo original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con control explícito de esfuerzo (`reasoning_effort`), con etiquetas think internas para modos de razonamiento extendido.
-- Generación y depuración de código; el autor reporta 95,12 % de pass@1 en HumanEval con ejecución estricta y `effort=0`.
-- Comprensión de imagen y texto (`image-text-to-text`) mediante la torre de visión `inkling2v` integrada, sin necesidad de descargar archivos adicionales.
-- Decodificación especulativa integrada mediante el borrador DFlash 2, con factor declarado de 1,88x a 2,00x en velocidad de decodificación.
-- Contexto largo de hasta 1.048.576 tokens gracias a la preservación del tronco Q8_0 exacto y los embeddings BF16.
-- Memoria conductual multi-turno: en las pruebas del autor sobre 200 casos, la variante Compact retiene 196 de 200 (98,0 %), y la variante NVFP4 supera las 8 pruebas *canary* y los 40 casos de terminología.
-- Soporte exclusivo de inglés en el modelo base; no se declaran capacidades multilingües adicionales.
-- No se documenta soporte de tool calling / function calling ni de ejecución de agentes, pese a que la base MoE podría habilitarlo a nivel de arquitectura.
+- Generación de texto en inglés con razonamiento y control de esfuerzo (`reasoning_effort`, evaluado con `effort=0`).
+- Generación y ejecución de código; HumanEval pass@1 del 95,12 % en el pack NVFP4.
+- Razonamiento en varias etapas y memoria conductual de conversación (98,00 % en el test de 200 casos de la variante Compact).
+- Entrada de imágenes junto con texto (pipeline image-text-to-text) mediante la torre ViT `inkling2v`.
+- Ventana de contexto de 1.048.576 tokens, útil para documentos extensos y repositorios.
+- Decodificación especulativa integrada con DFlash 2 para acelerar la inferencia.
+- Compatibilidad con etiquetas think y control del presupuesto de razonamiento.
+- Soporte de tool calling y agentes: no disponible de forma explícita en la documentación proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente con contexto extenso: la ventana de 1.048.576 tokens permite mantener historiales multi-turno o bases de conocimiento fragmentadas sin recortes previos, lo que reduce la pérdida de contexto en consultas sobre documentos largos.
-- Asistente de programación local en GPU de 16 GB: la variante Compact (15,04 GiB) consigue 155,1 tok/s a 15K de contexto con 100 % de acierto de VRAM, lo que la hace adecuada para asistentes de autocompletado y revisión de código en un RTX 5060 Ti 16 GB.
-- Análisis de imágenes con descripción textual: la torre `inkling2v` se carga dinámicamente solo cuando se envían imágenes y se descarga tras la inferencia, manteniendo 0 GiB de VRAM en reposo, útil en pipelines con consultas multimodales ocasionales.
-- Inferencia de baja latencia con decodificación especulativa: el drafter DFlash 2 embebido multiplica por 1,88x-2,00x la velocidad de generación sin gestionar un modelo adicional, así que encaja en productos interactivos que requieren streaming por debajo del segundo de latencia percibida.
-- Procesamiento por lotes en un único archivo autocontenido: el empaquetado `.aether` evita coordinar varios checkpoints (pesos, visión, drafter), lo que simplifica despliegues en contenedores con imágenes fijas y reproducción determinista.
-- Evaluación de técnicas de cuantización NVFP4 en Blackwell: la receta calibrada del bloque Coda con reducción de error del 29,7 %-35,9 % es un artículo de referencia práctico para investigadores que comparen esquemas de cuantización en `sm_120`/`sm_121`.
-- Auditoría de comportamiento y adherencia terminológica: la métrica de memoria conductual (196/200 en Compact) permite usar el modelo en tareas de seguimiento de instrucciones largas con verificación de consistencia.
+- Análisis de documentación extensa: gracias a la ventana de 1.048.576 tokens, el modelo puede ingerir libros técnicos, expedientes o repositorios completos sin truncar y responder preguntas que cruzan decenas de secciones.
+- Generación de código en producción: con un 95,12 % de pass@1 en HumanEval puede usarse como asistente de programación en pipelines de revisión o generación de pruebas, siempre que se ejecute sobre Blackwell.
+- Despliegue en estación de trabajo con GPU de 16 GB: la variante Compact ofrece el 100 % en VRAM a 15K de contexto y 155,1 tok/s de decodificación en una RTX 5060 Ti, lo que permite prototipos locales con privacidad total.
+- Automatización con imágenes: la torre `inkling2v` embebida permite clasificar capturas, extraer texto de documentos escaneados o responder sobre diagramas sin un segundo proceso de visión.
+- Asistente conversacional con memoria de sesión: el 98,00 % de acierto en el test de memoria conductual lo hace apto para chats multi-turno largos en atención al cliente o soporte interno.
+- Evaluación comparativa de cuantizaciones: su perplejidad y divergencia KL publicadas lo convierten en referencia para experimentos de compresión NVFP4 frente a GGUF.
+- Prefill de documentos largos con baja latencia: con 3.659 tok/s de prefill en frío a 16K de contexto, es viable indexar o resumir lotes de documentos en un servicio por lotes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor, ejecutados en una NVIDIA RTX 5060 Ti 16 GB (PCIe Gen 5), con `temperature=0`, `seed=42`, `effort=0` y sin caché de prompt.
+Resultados declarados por el autor (no verificados), ejecutados en una RTX 5060 Ti de 16 GB por PCIe Gen 5 con `temperature=0`, `seed=42`, `effort=0` y sin caché de prompt.
 
-| Metrica | NVFP4 | Compact | Referencia GGUF UD-Q8_K_XL |
-|---|---:|---:|---:|
-| Tamaño del archivo | 16,47 GiB | 15,04 GiB | 21,30 GiB |
-| WikiText-2 Perplexity | 6,4754 | 6,5400 | 6,4828 (referencia) |
-| WikiText-2 KL Divergence (nats) | 0,01194 | 0,02006 | 0,00000 |
-| Top-1 Agreement | 95,70 % | 93,86 % | 100,0 % |
-| HumanEval pass@1 (n=164) | 95,12 % (156/164) | 94,51 % (155/164) | no se ejecuta completo (spills) |
-| IC95 % Wilson (HumanEval) | [90,7; 97,5] | [89,9; 97,1] | no disponible |
-| Memoria conductual (n=200) | 8/8 canary, 40/40 term | 98,00 % (196/200) | no disponible |
-| Visión + DFlash 2 | Sí (+0 MiB VRAM) | Sí (+0 MiB VRAM) | No |
+| Build | Formato | Tamaño | KLD WikiText-2 | PPL WikiText-2 | Top-1 agreement | HumanEval pass@1 | Memoria conductual |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Hadrian-Inkling-2-Mini-NVFP4.aether | AETHERMF v2 | 16,47 GiB | 0,01194 | 6,4754 | 95,70 % | 95,12 % (156/164) | 8/8 canary; 40/40 term |
+| Hadrian-Inkling-2-Mini-Compact.aether | AETHERMF v2 | 15,04 GiB | 0,02006 | 6,5400 | 93,86 % | 94,51 % (155/164) | 98,00 % (196/200) |
+| Hadrian Compact-IQ3_M (referencia GGUF) | GGUF | 11,97 GiB | 0,02728 | 7,2925 | ~92,0 % | 92,68 % (152/164) | ~90,6 % |
+| ISTA-DASLab GSQ-RCO | 4-bit pack | - | 0,04001 | 7,2764 | 91,84 % | - | - |
+| Unsloth UD-Q8_K_XL (referencia) | GGUF | 21,30 GiB | 0,00000 | 6,4828 | 100,0 % | - (spill de 4 capas) | - |
 
-Rendimiento adicional declarado para la variante Compact en RTX 5060 Ti 16 GB: 155,1 tok/s a 15K de contexto con 100 % de residencia en VRAM, 3.659 tok/s en prefill en frío con 16K (un 32 % más rápido que el paquete oficial de 19,6 GB) y mediana de 181,5 tok/s en HumanEval.
+La referencia de perplejidad base declarada es 6,4828 (UD-Q8_K_XL). Los intervalos de confianza del 95 % de Wilson para HumanEval son [90,7 %, 97,5 %] en NVFP4 y [89,9 %, 97,1 %] en Compact. No se han publicado resultados de benchmarks en MMLU, GSM8K ni otros datasets estándar en la información disponible.
 
-Comparativas incluidas en la model card con modelos cuantizados alternativos:
-
-| Build | Formato | Tamaño | KLD | PPL WT2 | Top-1 |
-|---|---|---:|---:|---:|---:|
-| Hadrian Compact-IQ3_M (GGUF ref) | GGUF | 11,97 GiB | 0,02728 | 7,2925 | ~92,0 % |
-| ISTA-DASLab GSQ-RCO | 4-bit pack | no disponible | 0,04001 | 7,2764 | 91,84 % |
-
-No se han publicado resultados en la información disponible para MMLU, GSM8K ni otros benchmarks de razonamiento general.
+Rendimiento de la variante Compact en RTX 5060 Ti de 16 GB: 155,1 tok/s a 15K de contexto con el 100 % en VRAM; prefill en frío de 3.659 tok/s a 16K (+32 % frente al pack oficial de 19,6 GB); mediana de 181,5 tok/s en HumanEval.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell exclusivamente: `sm_120` o `sm_121` (RTX 50-series y RTX PRO Blackwell). No funciona en RTX 40-series ni anteriores.
-- VRAM recomendada: 24 GB o más (o multi-GPU) para la variante NVFP4 (16,47 GiB); 16 GB en un único GPU Blackwell con contexto corto para la misma variante.
-- Variante Compact: encaja en un único GPU Blackwell de 16 GB con contexto de 16K a 64K, sin desbordamientos (100 % de acierto de VRAM a 15K).
-- Borrador DFlash 2: 0,49 GiB adicionales de VRAM, ya embebidos en el `.aether`; la torre de visión no consume VRAM en reposo y se carga solo al recibir imágenes.
-- Motores de despliegue compatibles: exclusivamente Hadrian Aether v1.0.2 o superior (releases precompilados para Windows y Linux que ya incluyen `inkling2`). No compatible con `llama.cpp`, Ollama, LM Studio, vLLM ni TGI.
-- Rendimiento declarado: hasta 155,1 tok/s a 15K de contexto y 181,5 tok/s de mediana en HumanEval con la variante Compact en una RTX 5060 Ti 16 GB; 3.659 tok/s en prefill de 16K.
+- VRAM estimada: 16,47 GiB para NVFP4 y 15,04 GiB para Compact, más 0,49 GiB del drafter DFlash 2; la torre de visión consume 0 GiB en reposo (se carga al recibir imágenes).
+- GPU recomendadas: RTX 50-series y RTX PRO Blackwell para servicio en tarjeta única (la Compact cabe en 16 GB; la NVFP4 requiere 24 GB o más para contexto largo). Para multi-GPU no hay especificaciones publicadas.
+- Restricción críptica: solo arquitecturas Blackwell, `sm_120` / `sm_121`; no arranca en RTX 40 o anteriores.
+- No cabe en GPU consumer no-Blackwell (por ejemplo, RTX 4090), ni es compatible con llama.cpp, Ollama, LM Studio ni TGI.
+- Único runtime documentado: Hadrian Aether v1.0.2 o superior, con entregas precompiladas para Windows y Linux; el binario incluye el soporte `inkling2`.
+- Latencia y throughput medidos en Compact sobre RTX 5060 Ti: 155,1 tok/s de decodificación a 15K, 181,5 tok/s mediana en HumanEval, 3.659 tok/s de prefill en frío a 16K. Para NVFP4 no se publican cifras de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Hadrian-Inkling-2-Mini-NVFP4 | 16,47 GiB | 1.048.576 | PPL 6,4754; HumanEval 95,12 % | Apache 2.0 | Hugging Face (`.aether`) |
-| Hadrian-Inkling-2-Mini-Compact | 15,04 GiB | 1.048.576 | PPL 6,5400; HumanEval 94,51 % | Apache 2.0 | Hugging Face (`.aether`) |
-| Unsloth UD-Q8_K_XL | 21,30 GiB | no disponible | PPL 6,4828; KLD 0,0 | Apache 2.0 (base) | GGUF, ecosistema llama.cpp |
-| Hadrian Compact-IQ3_M | 11,97 GiB | no disponible | PPL 7,2925; HumanEval 92,68 % | Apache 2.0 | GGUF de referencia |
-| ISTA-DASLab GSQ-RCO | no disponible | no disponible | PPL 7,2764; Top-1 91,84 % | no disponible | 4-bit pack |
+| Modelo | Formato | Tamaño | Contexto | KLD WT2 | PPL WT2 | HumanEval | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| Hadrian Inkling-2-Mini NVFP4 | AETHERMF v2 | 16,47 GiB | 1.048.576 | 0,01194 | 6,4754 | 95,12 % | Apache 2.0 | Aether, Blackwell |
+| Hadrian Inkling-2-Mini Compact | AETHERMF v2 | 15,04 GiB | 1.048.576 | 0,02006 | 6,5400 | 94,51 % | Apache 2.0 | Aether, Blackwell |
+| Unsloth UD-Q8_K_XL (Inkling-2-Mini) | GGUF | 21,30 GiB | 1.048.576 | 0,00000 (ref) | 6,4828 | no disponible | Apache 2.0 | llama.cpp y derivados |
+| ISTA-DASLab GSQ-RCO | 4-bit pack | no disponible | no disponible | 0,04001 | 7,2764 | no disponible | no disponible | no disponible |
+
+En términos de calidad frente a la referencia de 8 bits, el pack NVFP4 iguala la perplejidad con 4,83 GiB menos, a costa de limitar la plataforma a Blackwell y al motor Aether.
 
 ## Limitaciones y advertencias
 
-- Restricción de hardware severa: la cuantización NVFP4 solo se ejecuta en GPUs Blackwell (`sm_120`/`sm_121`). En RTX 40-series, A100 u H100 el modelo no arranca.
-- Bloqueo de ecosistema: no es compatible con `llama.cpp`, Ollama, LM Studio, vLLM ni TGI. Solo funciona con el motor Hadrian Aether v1.0.2+.
-- Idiomas: el modelo base está marcado como `en`, sin capacidades multilingües declaradas; el uso en castellano arriesga calidad degradada.
-- Riesgo de alucinación: los benchmarks publicados se limitan a perplejidad, KL y HumanEval; no hay evaluación de fidelidad factual, sesgos ni seguridad.
-- Sesgos: no se han publicado análisis de sesgos del modelo base ni de la cuantización.
-- Las cifras de benchmark están declaradas por el autor, no verificadas de forma independiente (`verified: false`), y han sido obtenidas en un único hardware (RTX 5060 Ti 16 GB).
-- El tamaño del repositorio (33,8 GB) duplica el tamaño del archivo `.aether` individual (16,47 GiB), probablemente por incluir las dos variantes y artefactos auxiliares; conviene descargar solo el archivo `.aether` necesario.
-- Licencia Apache 2.0 del paquete: no se especifica en la model card si los términos cubren también el borrador DFlash 2 o la torre `inkling2v`, que provienen de terceros (`incoai/Inkling-2-Mini-DFlash2`).
-- El modelo base `thinkingmachines/Inkling-2-Mini` no documenta en esta ficha el origen del dataset ni si hubo RLHF o DPO; falta información para evaluar riesgos de contenido dañino.
+- Solo funciona en GPU NVIDIA Blackwell (`sm_120` / `sm_121`) con el motor Hadrian Aether v1.0.2 o posterior; no hay soporte para llama.cpp, Ollama, LM Studio ni TGI, lo que bloquea despliegues estándar.
+- Idioma: el modelo solo declara inglés; el rendimiento en castellano u otros idiomas no está evaluado.
+- El empaquetado es de formato propietario (`AETHERMF v2`); migrar a otro runtime exigiría reprocesar los pesos.
+- Los benchmarks publicados son de autoría propia, marcados como no verificados y medidos en una única GPU de gama media; no hay resultados de MMLU, GSM8K ni evaluaciones externas independientes.
+- La variante Compact degrada calidad de forma medible (KLD 0,02006 frente a 0,01194; PPL 6,54 frente a 6,4754) y su límite de contexto práctico es de 16K a 64K, muy inferior al millón de tokens del modelo.
+- El pack NVFP4 en GPU de 16 GB obliga a contexto corto; no se documenta el punto exacto de desbordamiento a RAM.
+- Persiste el riesgo de alucinación intrínseco de los modelos de lenguaje; no hay documentación de sesgos del modelo base.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero no exime de revisar la licencia del modelo base `thinkingmachines/Inkling-2-Mini`.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; la comunidad y el soporte son mínimos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/HadrianLabs/Inkling-2-Mini-Hadrian-Aether
+- Repositorio de Hugging Face: https://huggingface.co/HadrianLabs/Inkling-2-Mini-Hadrian-Aether
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Borrador DFlash 2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Motor Hadrian Aether: https://github.com/hadrianlabs/aether
-- Organización Hadrian Labs en GitHub: https://github.com/hadrianlabs
+- Motor de inferencia Hadrian Aether: https://github.com/hadrian-labs/aether
+- Organización Hadrian Labs: https://github.com/hadrian-labs
+- Drafter DFlash 2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Dataset HumanEval: https://huggingface.co/datasets/openai/openai_humaneval

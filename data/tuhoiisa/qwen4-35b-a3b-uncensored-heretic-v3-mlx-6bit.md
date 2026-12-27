@@ -2,92 +2,93 @@
 
 ## Resumen
 
-`tuhoiisa/Qwen4-35B-A3B-Uncensored-Heretic-v3-MLX-6bit` es un checkpoint cuantizado en 6 bits y empaquetado para MLX (el stack de inferencia de Apple Silicon) a partir del modelo comunitario `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3`. El modelo de origen es una variante "abliterated" o "decensored" de la familia Qwen4 MoE, en la que se han eliminado o reducido los mecanismos de rechazo del modelo alineado original; el identificador indica una arquitectura de mezcla de expertos con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token.
+Qwen4-35B-A3B-Uncensored-Heretic-v3-MLX-6bit es una cuantizacion de 6 bits en formato MLX del modelo OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3, un modelo MoE multimodal de aproximadamente 35.000 millones de parametros totales con unos 3.000 millones de parametros activos, derivado del Qwen/Qwen4-35B-A3B original. La conversion la firma el usuario tuhoiisa y esta optimizada para inferencia en Apple Silicon mediante la libreria mlx-vlm.
 
-La relevancia de esta ficha es acotada y conviene ser explícito: se trata de un derivado de terceros, sin verificación independiente, publicado por un usuario individual (`tuhoiisa`) con cero descargas y cero likes en el momento de la consulta, y con un README que no aporta más metadatos que las etiquetas YAML. No hay model card técnica, no hay descripción del proceso de "abliteration", no hay evaluación de calidad ni avisos de uso responsable. Quien lo evalúe debe tratarlo como un artefacto experimental.
+El modelo usa una cuantizacion afina de 6 bits con group_size=64 para el language model, mientras que el encoder y el proyector de vision se mantienen en BF16 dentro del propio checkpoint, de modo que no hace falta un fichero mmproj separado. El repositorio ocupa unos 42,9 GiB distribuidos en nueve shards de safetensors, lo que exige al menos 64 GB de memoria unificada, y recomienda 96 GB o mas para contextos largos.
 
-La licencia declarada es Apache 2.0, coherente con la familia Qwen, pero las modificaciones de censura/descensura y la cuantización MLX son obra de terceros y no están respaldadas por el desarrollador original. El uso previsto es generación de texto conversacional en inglés y japonés sobre hardware Apple.
+Su relevancia practica esta en ser una opcion local para desarrolladores que trabajan en Mac con chips Apple y necesitan un modelo multimodal con vision y video, capacidades agenticas y de codigo, y con las restricciones de contenido del modelo base eliminadas o reducidas (variante denominada uncensored/heretic). La licencia Apache 2.0 del model base se mantiene en la conversion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), familia Qwen4; inferencia vía MLX |
-| Parámetros totales | ~35.000 millones (según el identificador; recuento no verificado) |
-| Parámetros activos | ~3.000 millones (según el identificador; no verificado) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 6 bits (checkpoint MLX cuantizado) |
-| Idiomas soportados | Inglés (en), japonés (ja) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato MLX (librería `mlx`) |
-
-Datos adicionales: tamaño del repositorio 46,1 GB; pipeline `text-generation`; etiquetas `uncensored`, `decensored`, `abliterated`, `heretic`, `moe`, `6-bit`. No se especifica el esquema exacto de cuantización MLX (tamaño de grupo, si cuantiza embeddings o head) ni el número de cabezas de atención o expertos.
+| Arquitectura | MoE (mixture of experts) del family Qwen4, con encoder de vision y proyector multimodal |
+| Parametros totales | ~35.000 millones (35B) segun el identificador del modelo; no se detalla variante |
+| Parametros activos | ~3.000 millones (3B) segun el identificador A3B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 6-bit affine quantization (group_size=64) para el LM; encoder de vision y proyector en BF16 |
+| Idiomas soportados | en; el tag language incluye multilingual y el listado concreto menciona en y ja |
+| Licencia | apache-2.0 |
+| Formato de pesos | MLX safetensors (9 shards, ~42,9 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint hereda la arquitectura del modelo base: un transformer de mezcla de expertos de la familia Qwen4, con un total reportado de ~35B parámetros y ~3B activos por token. Esta relación de esparsidad invertida (unos 3B activos para un cuerpo de 35B) implica que, en inferencia, el coste computacional por token se acerca al de un modelo denso de ~3B, mientras que la capacidad de memoria se acerca a la de un denso de 35B. Esa es la razón de ser de este tipo de modelos: buena calidad de conocimiento con memoria de pesos alta pero cálculo por token moderado.
+El modelo sigue la arquitectura Qwen4 MoE: un transformer de mezcla de expertos con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, lo que reduce el coste por token frente a un denso del mismo tamano. Ademas del language model incluye un encoder de vision y un proyector multimodal que permiten entrada de imagen y video (pipeline image-text-to-text). En esta conversion concreta, el language model se cuantiza a 6 bits con group_size=64 y el encoder de vision y el proyector permanecen en BF16 sin cuantizar.
 
-No hay información disponible sobre los datos de entrenamiento del modelo base Qwen4 (número de tokens, composición del corpus, uso de RLHF/DPO o RL con verificación), ni sobre el proceso concreto de "abliteration" aplicado para producir la variante Herectic/Uncensored. Tampoco se documenta si hubo fine-tuning adicional tras la eliminación de directivas de rechazo, ni qué método se empleó (típicamente ablación de direcciones en el espacio de activaciones o edición de pesos en capas específicas, pero no consta). El único dato de proceso verificable es la posterior cuantización a 6 bits y conversión a formato MLX.
+La model card no aporta informacion sobre el corpus de entrenamiento (numero de tokens, composicion del dataset) ni sobre si se aplico RLHF, DPO u otras tecnicas de alineacion. Tampoco hay detalles de innovaciones tecnicas concretas como decodificacion especulativa o attention lineal. Lo unico documentado es que la ligerisima variante "Uncensored-Heretic-v3" procede de OS-Software y se presenta como una version con menos restricciones de contenido que el Qwen/Qwen4-35B-A3B original, y que esta conversion MLX 6bit la genera tuhoiisa con mlx-vlm.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y japonés.
-- Razonamiento de dominio general y respuesta a instrucciones, heredado del modelo base Qwen4.
-- Generación de código, en la medida en que la familia Qwen4 la proporcione; no hay evaluación específica publicada para esta variante.
-- Capacidad de mezcla de expertos con activación selectiva, lo que reduce el coste por token frente a un denso de 35B.
-- Comportamiento "uncensored": el modelo está intervenido para reducir rechazos, lo que amplía el espectro de solicitudes que responde, pero también elimina barreras de seguridad.
-- Ejecución nativa en Apple Silicon mediante la librería MLX.
-- Tool calling, function calling, modo thinking o capacidades de visión: no disponible (no se documentan en la información proporcionada).
+- Generacion de texto y conversacion multi-turno (pipeline conversational).
+- Razonamiento y modo thinking del family Qwen4, segun los tags reasoning y agentic.
+- Generacion de codigo, segun el tag coding.
+- Capacidad multimodal: vision y video, entrada de imagen y texto a texto (image-text-to-text).
+- Soporte de agentes y flujos de multiples pasos, segun el tag agentic.
+- Capacidades multilingues, con ingles y japones listados y tag multilingual.
+- Variante uncensored/heretic: el model card no detalla mecanismos concretos, pero la intencion es ofrecer un modelo con menos rechazos o filtros de contenido que el base.
+- No se documenta explicitamente tool calling o function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipos de chat local en Mac con Apple Silicon: el formato MLX y la cuantización de 6 bits permiten cargar un modelo de ~35B totales en equipos con memoria unificada grande (por ejemplo, Mac Studio de 64 GB o más) sin depender de CUDA, usando `mlx_lm.generate` o `mlx_lm.server`.
-- Exploración de modelos sin filtros de seguridad en entornos de investigación controlados: útil para estudiar el comportamiento de modelos abliterated, comparar respuestas frente al modelo alineado o auditar qué contenidos emergen cuando se eliminan los rechazos, siempre con supervisión humana y sin exposición a usuarios finales.
-- Generación creativa en inglés y japonés: escritura de ficción, guiones o contenido con temáticas que los modelos alineados suelen rechazar (violencia narrativa, personajes moralmente ambiguos), en un entorno editorial con revisión posterior.
-- Investigación sobre cuantización: al ser un checkpoint de 6 bits derivado de una variante concreta, sirve como caso de estudio para medir la degradación de calidad introducida por la cuantización MLX frente al modelo base en tareas de inglés y japonés.
-- Traducción y asistencia bilingüe inglés-japonés en local: la ventana de contexto no está documentada, por lo que solo es recomendable para documentos cortos hasta validar el límite real del modelo base.
-- Evaluación comparativa de arquitecturas MoE esparsas: medir latencia y throughput en MLX de un MoE ~35B/3B frente a densos de 7B-8B para presupuestos de memoria unificada de 32-64 GB.
+- Asistentes personales locales en Mac: el modelo se puede desplegar con mlx-vlm, LM Studio u oMLX en Apple Silicon con memoria unificada de 64 GB o mas, para conversaciones privadas sin salida a la nube y con capacidad de entrada de imagen.
+- Analisis de imagenes y documentos visuales: en pipelines de extraccion de informacion, el modelo puede recibir una captura o PDF renderizado y responder en texto gracias a su encoder de vision integrado.
+- Procesamiento de video y transcripcion visual: el tag de video indica soporte para entrada de video, util en revisiones de material audiovisual o resumen de clips.
+- Generacion de codigo asistida: con el tag coding, el modelo sirve para autocompletado, explicacion de fragmentos y refactorizaciones en un IDE local, funcionalidad relevante cuando no se puede enviar codigo a servicios externos.
+- Agentes y automatizacion de multiples pasos: el tag agentic permite construir flujos donde el modelo planifica y ejecuta subtareas locales, encadenando razonamiento y llamadas a herramientas del propio entorno.
+- Prototipado de investigacion sobre alineacion y seguridad: al ser una variante uncensored, se usa para estudiar comportamiento de modelos con menor filtrado, hacer red-teaming controlado o comparar respuestas frente al Qwen4 base.
+- Tareas en japones y contextos multilingues: el listado de idiomas incluye ja, lo que abre uso en soporte o traduccion para mercados japoneses en inferencia local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de evaluación en japonés. Tampoco hay mediciones de latencia o throughput en MLX reportadas por el autor.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio es de 46,1 GB, correspondiente a los pesos cuantizados a 6 bits más el overhead de MLX. La memoria necesaria para cargar el modelo será del orden de ese tamaño más una reserva para activaciones y caché KV, por lo que conviene disponer de más de 50 GB de memoria unificada o VRAM. Cifra orientativa, no verificada por el autor.
-- Hardware objetivo: Apple Silicon con memoria unificada alta (Mac Studio M2/M3 Ultra de 64 GB o más, o MacBook Pro M3/M4 Max de 48-64 GB). En Apple Silicon, MLX suele ofrecer mejor rendimiento que backends genéricos.
-- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB, RTX 5090 de 32 GB) sin descuantizar y volver a cuantizar a un formato inferior (GGUF q4/q5), y el checkpoint publicado está en MLX, no en GGUF, por lo que no es directamente utilizable en llama.cpp ni Ollama.
-- Opciones de despliegue: `mlx_lm` (CLI y servidor HTTP compatible con la API de OpenAI) y `mlx` directamente. No hay conversión oficial a GGUF, vLLM ni TGI incluida en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria unificada estimada: el repositorio ocupa ~42,9 GiB en 9 shards. La model card recomienda 64 GB+ de memoria unificada, y sugiere 96 GB+ para contextos largos.
+- La model card indica explicitamente que la conversion es para Apple Silicon, usando el framework MLX; no se ofrecen recomendaciones para GPU NVIDIA o AMD.
+- Cabe en Mac con chip Apple de gama alta: 64 GB de memoria unificada como minimo, 96 GB o mas de forma recomendada. No cabe en consumer GPU con 24 GB o menos al tamano de pesos indicado.
+- Opciones de despliegue: mlx-vlm (CLI y libreria Python), LM Studio en modo MLX, oMLX. No se documenta soporte de vLLM, llama.cpp, TGI ni Ollama en la informacion disponible.
+- Otras cuantizaciones del mismo autor: 4-bit (~30,0 GiB) y 8-bit (~55,8 GiB).
+- Latencia y throughput estimados: no disponibles. Los parametros de muestreo recomendados son temperature 1.0, top_p 0.95, top_k 20, min_p 0.0, presence_penalty 0.0 y repeat_penalty 1.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tuhoiisa/Qwen4-35B-A3B-Uncensored-Heretic-v3-MLX-6bit` | ~35B totales, ~3B activos (según ID, no verificado) | No disponible | en, ja | Apache 2.0 (declarada) | Cuantización MLX 6 bits de un derivado abliterated; 0 descargas, 0 likes |
-| `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3` | ~35B totales, ~3B activos (según ID) | No disponible | en, ja | Apache 2.0 (declarada) | Modelo base sin cuantizar; no disponible en la información proporcionada |
-| Modelo Qwen4 MoE original (familia Qwen4) | Según variante | No disponible en la información proporcionada | Multilingüe | Apache 2.0 | Modelo alineado de referencia; sería el término de comparación natural para medir el efecto de la abliteración |
-| Modelos abliterated de la familia Qwen3/DeepSeek | Varios | Varios | Mayormente en (algunos multilingües) | Apache 2.0 o MIT según autor | Alternativas en el ecosistema comunitario de modelos sin filtros; no disponible en detalle en la información proporcionada |
+| tuhoiisa/Qwen4-35B-A3B-Uncensored-Heretic-v3-MLX-6bit | ~35B totales, ~3B activos | no disponible | MLX 6-bit, safetensors | apache-2.0 | Hugging Face, MLX |
+| OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3 | ~35B totales, ~3B activos | no disponible | pesos originales (no MLX) | apache-2.0 | Hugging Face |
+| tuhoiisa/Qwen4-35B-A3B-Uncensored-Heretic-v3-MLX-4bit | ~35B totales, ~3B activos | no disponible | MLX 4-bit (~30,0 GiB) | apache-2.0 | Hugging Face |
+| tuhoiisa/Qwen4-35B-A3B-Uncensored-Heretic-v3-MLX-8bit | ~35B totales, ~3B activos | no disponible | MLX 8-bit (~55,8 GiB) | apache-2.0 | Hugging Face |
 
-La comparación más relevante es contra el modelo base `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3` y contra el Qwen4 MoE original: sin evaluaciones publicadas, no es posible afirmar cuánto se degrada la calidad por la abliteración ni por la cuantización a 6 bits.
+La comparativa directa de rendimiento con otros modelos MoE multimodales similares no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: es un artefacto recién publicado y sin validación comunitaria. Tratarlo como experimental.
-- No hay model card técnica: se desconocen la ventana de contexto, el proceso de abliteración, los datos de entrenamiento adicionales y los esquemas exactos de cuantización. Todos esos parámetros son, por tanto, no verificados.
-- El modelo está intencionalmente descensurado: puede generar contenido dañino, ilegal en determinadas jurisdicciones, o inapropiado en contextos profesionales. No debe exponerse a usuarios finales sin filtros de entrada y salida propios.
-- Riesgo de alucinación: al eliminar los mecanismos de rechazo, el modelo puede responder con seguridad a preguntas sobre las que no tiene información, en lugar de admitir desconocimiento. La abliteración tiende a agravar este comportamiento.
-- Sesgos conocidos: no evaluados. Al ser un derivado de Qwen4 en inglés y japonés, se esperan sesgos culturales asociados a la pre-training data del modelo base, pero no hay mediciones.
-- Cobertura de idiomas limitada a inglés y japonés según las etiquetas; desaconsejado para español u otros idiomas sin validación.
-- Compatibilidad: el checkpoint está en formato MLX y es específico para Apple Silicon. No es directamente funcional en CUDA, llama.cpp, Ollama ni vLLM sin reconversión.
-- Licencia: Apache 2.0 declarada por el autor, lo que permite uso comercial y modificación, pero el autor no es el desarrollador original y no ofrece garantías sobre la procedencia o los derechos de los componentes modificados.
-- Los pesos cuantizados a 6 bits pueden presentar degradación de perplejidad y de capacidades de razonamiento prolongado frente al modelo sin cuantizar; sin benchmarks publicados no se puede cuantificar.
+- Es una cuantizacion de 6 bits: previsible perdida de calidad frente a BF16, no cuantificada en la informacion disponible.
+- La variante uncensored/heretic reduce los filtros de contenido; puede producir respuestas inapropiadas o no alineadas en entornos de produccion, y solo deberia desplegarse con moderacion y politicas claras.
+- Riesgo de alucinacion propio de los modelos de lenguaje; no hay datos de evaluacion de fiabilidad publicados.
+- Contexto maximo no documentado en la model card, lo que impide planificar despliegues con ventanas grandes sin verificarlo antes.
+- Idiomas listados de forma parcial (en, ja y tag multilingual): la calidad real en otros idiomas no se puede asumir.
+- Licencia Apache 2.0: permite uso comercial y modificaciones, pero debe conservarse el aviso de licencia y cumplir las condiciones de redistribucion.
+- La model card no detalla pesos de cuantizacion por capa ni mecanismos de vision: el encoder de vision en BF16 incrementa el peso total frente a un modelo puramente textual.
+- No hay datos de soporte de tool calling ni de benchmarks; cualquier uso en produccion debe validarse empiericamente antes.
+- Exige hardware Apple con memoria unificada elevada; no es viable en equipos con GPU consumer de VRAM limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tuhoiisa/Qwen4-35B-A3B-Uncensored-Heretic-v3-MLX-6bit
-- Modelo base: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3
-- Librería MLX: no disponible en la información proporcionada (referencia habitual: `ml-explore/mlx-lm` en GitHub)
-- Paper, blog o demos del autor: no disponibles en la información proporcionada.
+- Hugging Face: https://huggingface.co/tuhoiisa/Qwen4-35B-A3B-Uncensored-Heretic-v3-MLX-6bit
+- Modelo base (uncensored): https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizacion 4-bit: https://huggingface.co/tuhoiisa/Qwen4-35B-A3B-Uncensored-Heretic-v3-MLX-4bit
+- Cuantizacion 8-bit: https://huggingface.co/tuhoiisa/Qwen4-35B-A3B-Uncensored-Heretic-v3-MLX-8bit
+- Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm

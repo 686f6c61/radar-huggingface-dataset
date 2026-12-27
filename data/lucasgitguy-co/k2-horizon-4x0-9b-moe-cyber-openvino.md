@@ -2,93 +2,97 @@
 
 ## Resumen
 
-K2-Horizon-4x0.9B-MoE-Cyber-OpenVINO es la version compilada en formato OpenVINO IR del modelo base K2-Horizon-4x0.9B-MoE-Cyber, un transformer de tipo mezcla de expertos (MoE) con cuatro expertos de aproximadamente 0,9 mil millones de parametros cada uno. El autor, Lucasgitguy-co, ha exportado el modelo mediante optimum-intel y lo ha comprimido con NNCF usando la herramienta lvw-calibrate, generando dos variantes: una con pesos en int8 y otra en int4 con cuantizacion AWQ y estimacion de escala calibrada sobre wikitext2.
+K2-Horizon-4x0.9B-MoE-Cyber-OpenVINO es una version cuantizada y exportada a formato OpenVINO IR del modelo Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber, un modelo de mezcla de expertos (MoE) con 4 expertos de 0,9B parametros orientado a generacion de texto en el dominio de ciberseguridad. Lo publica el usuario Lucasgitguy-co y la exportacion se realizo con optimum-intel, comprimiendo con NNCF y las utilidades de lvw-calibrate.
 
-El objetivo de este repositorio no es ofrecer un modelo nuevo, sino facilitar el despliegue del modelo base en hardware Intel (CPU, GPU y NPU) y en CPU de Apple silicon, sin necesidad de GPU dedicada. Dado el tamano relativamente contenido del modelo base (cuatro expertos de 0,9B), las variantes cuantizadas ocupan entre 1,6 GB (int4) y 2,9 GB (int8), lo que lo hace viable en equipos de consumo.
+El paquete proporciona pesos en precision int8 e int4 (estos ultimos con cuantizacion AWQ y estimacion de escala calibrada over wikitext2) listos para ejecutarse sobre CPUs, GPUs y NPUs de Intel, asi como CPUs de Apple silicon mediante OpenVINO. Es relevante porque permite desplegar un modelo MoE de dominio ciberseguridad en hardware sin GPU dedicada, evitando la dependencia de CUDA y reduciendo la huella de memoria a 1,6 GB en int4.
 
-La relevancia actual reside en la combinacion de una arquitectura MoE ligera con un pipeline de cuantizacion reproducible y con metricas de divergencia KL publicadas frente al modelo original en BF16, lo que permite evaluar con rigor el coste de la compresion. El repositorio incluye ademas los conjuntos de calibracion, los resultados y las instrucciones de entrenamiento y ajuste fino.
+La model card indica que el exportador no conoce la arquitectura `k2_horizon`, por lo que se reutilizan nombres de tensores de Mixtral (router softmax top-k sobre expertos SwiGLU), con una diferencia maxima de logit de 0,00003 respecto al codigo original. Los idiomas soportados y los detalles finos de contexto no estan documentados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con router softmax top-k sobre expertos SwiGLU (equivalente a Mixtral) |
-| Parametros totales | 4 expertos x ~0,9B (total aproximado no disponible con exactitud) |
+| Arquitectura | Mezcla de expertos (MoE) con router softmax top-k sobre expertos SwiGLU, exportada bajo nombres de tensores de Mixtral |
+| Parametros totales | 4 expertos de aproximadamente 0,9B parametros (segun nomenglatura 4x0.9B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (pesos) e int4 (pesos, NNCF AWQ + estimacion de escala con calibracion wikitext2) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | int8 (pesos int8) e int4 (pesos int4 con NNCF AWQ + estimacion de escala, calibrado con wikitext2) |
+| Idiomas soportados | ingles (segun tag `language: en`); no disponible informacion adicional |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (exportado con optimum-intel); carpetas `int8/` e `int4/` |
+| Formato de pesos | OpenVINO IR (generado con optimum-intel) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con cuatro expertos de aproximadamente 0,9 mil millones de parametros cada uno. El router es un softmax top-k sobre expertos SwiGLU, el mismo esquema que emplea Mixtral. Esta similitud estructural permitio al autor exportar el modelo con optimum-intel usando una copia de la configuracion de Mixtral, ya que la libreria no reconoce el tipo `k2_horizon`; la diferencia maxima de logits frente al codigo original es de 0,00003, lo que confirma la equivalencia funcional del export.
+El modelo sigue una arquitectura MoE con 4 expertos de aproximadamente 0,9B parametros cada uno, y un router softmax top-k sobre expertos con SwiGLU, la misma estructura de enrutamiento que Mixtral. El exportador optimum-intel no reconoce el tipo `k2_horizon`, por lo que se ha realizado un mapeo de pesos a nombres de tensores de Mixtral; el autor documenta una diferencia maxima de logit de 0,00003 contra el codigo original, lo que indica que la equivalencia funcional se ha verificado.
 
-La cuantizacion se realizo con NNCF: la variante int8 aplica cuantizacion de pesos a 8 bits, mientras que la int4 emplea AWQ junto con estimacion de escala y un conjunto de calibracion basado en wikitext2. El repositorio incluye las carpetas `calibration/` (conjunto de calibracion, conjunto de validacion, resultados y comandos) y `training/` (explicacion del entrenamiento del modelo base y guia de ajuste fino). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
+Los datasets citados como fuente son Voidreaper2026/cybersec-master-dataset y Vyber07/cyber-security, lo que sugiere un enfoque de entrenamiento orientado al dominio ciberseguridad. La model card no detalla el numero de tokens de entrenamiento, la composicion completa del dataset, ni si se ha aplicado RLHF o DPO. El proceso de cuantizacion int4 usa AWQ con estimacion de escala y calibracion sobre wikitext2; el conjunto de calibracion, el held-out y los comandos estan en la carpeta `calibration/` del repositorio, y la carpeta `training/` documenta el entrenamiento y el proceso de fine-tuning del modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante el pipeline `OVModelForCausalLM` de optimum-intel.
-- Ejecucion en CPU, GPU y NPU de Intel, asi como en CPU de Apple silicon.
-- Dos niveles de compresion seleccionables (int8 e int4) para equilibrar fidelidad y huella de memoria.
-- Compatibilidad con el ecosistema Transformers a traves de optimum-intel y del tokenizador del modelo base.
-- Capacidades especificas de razonamiento, codigo, matematicas, tool calling, agentes o vision: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponibles.
+- Generacion de texto en ingles orientada al ambito de ciberseguridad.
+- Razonamiento y respuesta textual sobre contenido tecnico de seguridad, por el dominio de los datasets de entrenamiento.
+- Despliegue en CPU, GPU y NPU de Intel, y en CPU de Apple silicon gracias a OpenVINO.
+- Buen comportamiento de fidelidad tras cuantizacion: 95,7% de coincidencia de token top-1 respecto al modelo BF16 en la variante int8.
+- Tool calling, function calling y uso como agente: no disponible en la informacion proporcionada.
+- Capacidades multimodales y de vision: no disponible.
+- Modo thinking o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Despliegue en portatiles y equipos de sobremesa con CPU Intel: la variante int4 ocupa 1,6 GB, por lo que puede ejecutarse en maquinas sin GPU dedicada usando OpenVINO Runtime, lo que resulta adecuado para prototipos y demos locales.
-- Inferencia en dispositivos de borde con NPU Intel: el formato OpenVINO IR permite aprovechar aceleradores integrados en equipos compactos donde no cabe un modelo mayor.
-- Servicios de generacion de texto de baja latencia en CPU: con una tasa medida de 4,4 tok/s en un Apple M4 (16 GB) para 128 tokens nuevos en modo greedy, encaja en escenarios de generacion no interactiva o por lotes.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio publica divergencia KL frente a BF16, lo que permite estudiar el impacto de int8 frente a int4 en un MoE pequeno.
-- Integracion en pipelines de Transformers existentes: al usar optimum-intel, se puede sustituir el modelo original por la variante OpenVINO sin reescribir el codigo de inferencia.
-- Experimentacion academica con modelos MoE ligeros: el tamano reducido y la licencia Apache 2.0 facilitan su uso en laboratorios con recursos limitados.
-- Ajuste fino posterior: la carpeta `training/` documenta como entrenar y ajustar el modelo base, lo que permite adaptarlo a dominios concretos antes de recompilar a OpenVINO.
+- Clasificacion y triaje de alertas de seguridad en infraestructura on-premise: el modelo puede ejecutarse en CPUs Intel sin GPU dedicada gracias a OpenVINO IR, lo que encaja en entornos de seguridad con restricciones de hardware.
+- Asistencia en analisis de documentos y guias de hardening: el modelo se ha entrenado sobre datasets de ciberseguridad, por lo que es adecuado para resumir o responder sobre procedimientos tecnicos de seguridad.
+- Generacion de borradores de informes de vulnerabilidades: como modelo de texto pequeno y desplegable en local, permite redactar borradores de hallazgos sin enviar datos sensibles a servicios en la nube.
+- Integracion en herramientas internas tipo copiloto para equipos SOC: la cuantizacion int4 reduce la huella a 1,6 GB en disco, permitiendo despliegue en portatiles o servidores modestos.
+- Fine-tuning adicional sobre normativa o guias internas de seguridad: el repositorio documenta en `training/` como realizar el ajuste, partiendo de un modelo base ya especializado en dominio.
+- Aplicaciones en Apple silicon (macOS con MLX/CPU) para analisis de seguridad en entornos de desarrollo locales, aprovechando la exportacion OpenVINO compatible con CPUs Apple.
+- Evaluacion comparativa de cuantizaciones (int8 vs int4) en pipelines internos: la model card proporciona KLD y coincidencia top-1 que permiten decidir el compromiso tamano/calidad.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados miden la divergencia KL frente al modelo BF16 original (commit `586b147`, ejecutado en PyTorch) sobre el texto de validacion `calibration/heldout.txt`, con 32 fragmentos de 512 tokens y puntuando la segunda mitad de cada uno (8.160 tokens). La velocidad se midio generando 128 tokens nuevos en modo greedy sobre un Apple M4 con 16 GB (MLX en GPU, OpenVINO en CPU).
+La model card incluye una tabla de calidad y velocidad medida el 2026-12-08 sobre la mitad final de 32 fragmentos de 512 tokens (8.160 tokens) del conjunto `calibration/heldout.txt`, comparando contra el modelo BF16 de referencia (commit `586b147`). Velocidad medida en Apple M4 con 16 GB, 128 tokens nuevos en modo greedy, OpenVINO en CPU.
 
-| Variante | KLD media | Percentil 99 | Mismo token top | tok/s |
+| Variante | KLD medio | Percentil 99 | Coincidencia token top-1 | tok/s |
 |---|---:|---:|---:|---:|
-| OpenVINO int8 (CPU) (este repo) | 0,0060 | 0,033 | 95,7% | 4,4 |
-| OpenVINO int4 (CPU) (este repo) | 0,0993 | 0,661 | 84,0% | 4,4 |
+| OpenVINO int8 (CPU) | 0,0060 | 0,033 | 95,7% | 4,4 |
+| OpenVINO int4 (CPU) | 0,0993 | 0,661 | 84,0% | 4,4 |
 
-Como referencia, la tabla GGUF del modelo base, medida sobre el mismo texto con llama.cpp, reporta Q4_K_M con 0,0923 en modo plano y 0,0209 en modo dinamico. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Como referencia del mismo autor, la tabla GGUF medida en el mismo texto con llama.cpp reporta Q4_K_M con KLD 0,0923 en modo plano y 0,0209 en modo dinamico. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 2,9 GB para la variante int8 y 1,6 GB para la int4 (tamano de las carpetas del repositorio; el consumo real en ejecucion es algo superior por estados intermedios y cache KV).
-- GPU recomendadas: no se especifican; el formato esta pensado para CPU, GPU y NPU de Intel mediante OpenVINO Runtime.
-- Cabe en GPU de consumo: si, siempre que se disponga de al menos 3-4 GB de memoria libre para int8 y 2-3 GB para int4; no se detallan modelos concretos.
-- Opciones de despliegue: optimum-intel con `OVModelForCausalLM`, OpenVINO Runtime, y el ecosistema de herramientas del autor (lvw-calibrate). No se menciona soporte de vLLM, llama.cpp, Ollama o TGI para este formato.
-- Latencia y throughput: 4,4 tok/s en generacion greedy de 128 tokens sobre Apple M4 (16 GB) con OpenVINO en CPU; no se publican medidas para GPU o NPU Intel.
+- La exportacion int8 ocupa 2.934 MiB en disco y la int4 1.619 MiB; el repositorio completo ocupa 4,8 GB.
+- Hardware soportado: CPUs, GPUs y NPUs de Intel, y CPUs de Apple silicon segun la model card.
+- No se especifica una GPU dedicada recomendada (A100, H100, RTX 4090, etc.); el foco del paquete es OpenVINO en Intel y Apple silicon.
+- Encaje en consumer hardware: si, al menos en CPUs Apple M4 con 16 GB segun las medidas de velocidad reportadas.
+- Opciones de despliegue: OpenVINO mediante `optimum.intel.OVModelForCausalLM` (ejemplo en la model card) y utilidades lvw-calibrate para generar y calibrar cuantizaciones.
+- Latencia y throughput medidos: 4,4 tok/s en ambos formatos (int8 e int4) sobre Apple M4 con 16 GB en modo greedy; no hay mediciones publicadas en GPUs Intel ni en NPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
-|---|---|---|---|---|---|
-| K2-Horizon-4x0.9B-MoE-Cyber-OpenVINO (este) | 4 x ~0,9B (MoE) | no disponible | int8, int4 | Apache 2.0 | OpenVINO IR |
-| K2-Horizon-4x0.9B-MoE-Cyber (base) | 4 x ~0,9B (MoE) | no disponible | BF16 | Apache 2.0 | safetensors (presumiblemente) |
-| K2-Horizon-4x0.9B-MoE-Cyber-GGUF | 4 x ~0,9B (MoE) | no disponible | Q4_K_M y variantes dinamicas | Apache 2.0 | GGUF |
-
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+| Modelo | Parametros | Formato | Licencia | Notas |
+|---|---|---|---|---|
+| K2-Horizon-4x0.9B-MoE-Cyber-OpenVINO (este) | 4 expertos x ~0,9B | OpenVINO IR int8/int4 | Apache 2.0 | Cuantizacion NNCF, foco Intel/Apple CPU |
+| K2-Horizon-4x0.9B-MoE-Cyber (base BF16) | 4 expertos x ~0,9B | PyTorch/safetensors | Apache 2.0 | Referencia de calidad, requiere mas memoria |
+| K2-Horizon-4x0.9B-MoE-Cyber-GGUF | 4 expertos x ~0,9B | GGUF (Q4_K_M y variantes) | Apache 2.0 | Medido con llama.cpp; KLD 0.0923 / 0.0209 dinamico |
+| No disponible | no disponible | no disponible | no disponible | No se dispone de comparativa con modelos de otras familias |
 
 ## Limitaciones y advertencias
 
-- La variante int4 presenta una divergencia KL notablemente mayor que int8 (0,0993 frente a 0,0060) y solo coincide en el token top el 84,0% de las veces, frente al 95,7% de int8; para tareas sensibles a la fidelidad conviene usar int8.
-- No se han publicado datos sobre sesgos, alucinacion, cobertura idiomatica ni rendimiento en tareas estandar, por lo que la evaluacion cualitativa del modelo base queda fuera del alcance de esta ficha.
-- El export se realizo usando la configuracion de Mixtral como sustituto, lo que, aunque verificado con una diferencia maxima de logits de 0,00003, introduce una dependencia de esa equivalencia estructural.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base y de las herramientas de terceros empleadas (NNCF, optimum-intel, lvw-calibrate).
-- El rendimiento medido (4,4 tok/s) corresponde a un unico escenario (Apple M4, CPU, greedy, 128 tokens); no hay datos de latencia en GPU o NPU Intel ni de throughput en lote.
-- El modelo tiene solo 15 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- El modelo es un proyecto de usuario individual (Lucasgitguy-co) con 34 descargas y 0 likes en el momento de la ficha: no existe validacion externa ni evaluacion independiente.
+- La cuantizacion int4 degrada notablemente la fidelidad (KLD 0,0993 y coincidencia top-1 del 84%) frente a int8 (KLD 0,0060, 95,7%): en aplicaciones sensibles conviene preferir int8.
+- El modelo solo tiene documentado ingles; el rendimiento en otros idiomas no esta contrastado.
+- No se documentan longitudes de contexto, ventana de contexto ni detalles de tokenizador en la informacion disponible.
+- Riesgo de alucinacion propio de un modelo pequeno (~4 expertos x 0,9B) especializado en un dominio tecnico; requiere validacion humana en produccion.
+- El proceso de exportacion depende de un mapeo a nombres de tensores de Mixtral; aunque la diferencia de logits es minima (3e-5), futuras actualizaciones de optimum-intel podrian requerir revalidado.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los datos de entrenamiento (Voidreaper2026/cybersec-master-dataset, Vyber07/cyber-security) por si sus terminos imponen restricciones adicionales.
+- No se dispone de benchmarks estandar (MMLU, HumanEval, GSM8K): solo se reporta KLD y coincidencia top-1.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber-OpenVINO
-- Modelo base: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber
-- Version GGUF del modelo base: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber-GGUF
+- Repositorio Hugging Face (OpenVINO): https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber-OpenVINO
+- Modelo base BF16: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber
+- Repositorio de cuantizacion GGUF: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber-GGUF
 - Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
-- Script de benchmark lm_kld.py: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Script de evaluacion y bench-sweep: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Dataset Voidreaper2026/cybersec-master-dataset: https://huggingface.co/datasets/Voidreaper2026/cybersec-master-dataset
+- Dataset Vyber07/cyber-security: https://huggingface.co/datasets/Vyber07/cyber-security

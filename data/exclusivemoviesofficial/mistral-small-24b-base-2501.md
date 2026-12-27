@@ -1,117 +1,155 @@
 # ExclusiveMoviesOfficial/Mistral-Small-24B-Base-2501
 
 ## Resumen
-Mistral-Small-24B-Base-2501 es un modelo de lenguaje base de 24B de parámetros desarrollado por Mistral AI, publicado en enero de 2025 como la base de la familia Mistral Small 3. Está pensado para ofrecer capacidades de razonamiento y generación de texto comparables a modelos de mayor tamaño (por encima de 70B) dentro de una categoría "small" por debajo de esa cifra, con una ventana de contexto de 32k tokens y soporte multilingüe amplio (10 idiomas declarados en el Hub, decenas según la model card).
 
-El repositorio analizado, `ExclusiveMoviesOfficial/Mistral-Small-24B-Base-2501`, no contiene un entrenamiento propio: es una copia byte-identical de los pesos de `mistralai/Mistral-Small-24B-Base-2501` (revisión `b0a2e4ed093c26997495ae625528f81ea04b749f`), verificada por hash de objeto LFS el 15 de diciembre de 2026. La licencia Apache 2.0 pertenece a Mistral AI y permite uso comercial y modificación.
+Mistral-Small-24B-Base-2501 es un modelo de lenguaje de tipo transformer denso con 23.572.403.200 parametros, desarrollado por Mistral AI. Se presenta como el modelo base ("base") de la familia Mistral Small 3 (2501), pensado para tareas de generacion de texto y como punto de partida para ajuste fino, no como un asistente conversacional ya alineado.
 
-Su relevancia actual radica en dos factores: es un modelo base abierto de tamaño medio (23,57B de parámetros) con contexto largo y buen rendimiento multilingüe, adecuado para fine-tuning; y la disponibilidad de una versión instruct derivada (`Mistral-Small-24B-Instruct-2501`) permite usar el modelo directamente en tareas conversacionales.
+El problema que aborda es ofrecer capacidades cercanas a modelos de mayor tamano (categoria superior a 24B, por debajo de 70B) con una ventana de contexto de 32.000 tokens y un tokenizador Tekken de 131.000 entradas de vocabulario, lo que reduce el coste por token frente a vocabularios mas pequenos. Es relevante ahora porque combina un tamano manejable en GPUs de consumo de gama alta con soporte multilingue amplio (diez idiomas declarados en los metadatos del Hub) y resultados de referencia publicados por el autor.
 
-## Especificaciones técnicas
+La ficha corresponde a una copia alojada en el repositorio `ExclusiveMoviesOfficial/Mistral-Small-24B-Base-2501`, que segun su propia seccion de procedencia es una replica byte a byte del original `mistralai/Mistral-Small-24B-Base-2501`, sin ningun peso modificado ni entrenamiento adicional por parte del titular de la copia.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla en la información disponible) |
-| Parámetros totales | 23.572.403.200 (~23,6B) |
-| Parámetros activos | no disponible (no es MoE según la información) |
-| Longitud de contexto | 32k tokens |
-| Tipos de cuantización | no disponible explícitamente (pesos safetensors; compatible con cuantización posterior, no listada) |
-| Idiomas soportados | en, fr, de, es, it, pt, zh, ja, ru, ko (decenas adicionales según la model card: neerlandés, polaco) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería: vllm, mistral-common) |
+| Arquitectura | Transformer denso (decoder-only); detalles de capas y atencion no disponibles |
+| Parametros totales | 23.572.403.200 (segun metadatos del Hub) |
+| Parametros activos | No aplica: el modelo no es MoE |
+| Longitud de contexto | 32.000 tokens |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el repo contiene safetensors en precision completa |
+| Idiomas soportados | en, fr, de, es, it, pt, zh, ja, ru, ko (la model card menciona ademas neerlandes y polaco) |
+| Licencia | El repo marca `license: other` con nombre `proprietary-exclusive-movies-ltd`; la seccion de procedencia y la model card indican que el modelo subyacente es Apache 2.0 |
+| Formato de pesos | safetensors (tamano del repo: 94,3 GB) |
+| Tokenizador | Tekken, vocabulario de 131.000 entradas |
+| Libreria declarada | vllm |
+| Pipeline | text-generation |
+| Inferencia | `inference: false` en los metadatos de la model card |
 
 ## Arquitectura y entrenamiento
-La información disponible no detalla la arquitectura interna (tipo de atención, número de capas, estrategia de RoPE, etc.), más allá de tratarse de un transformer de 23,57B de parámetros con una ventana de 32k tokens y un tokenizador Tekken de 131k entradas de vocabulario. La model card describe el modelo como un "small LLM" por debajo de 70B con capacidades "state-of-the-art" en su categoría.
 
-No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alignment (RLHF, DPO) al modelo base. La información disponible indica únicamente que el modelo es la base a partir de la cual Mistral AI publica una versión fine-tuned instruct. El repositorio específico analizado no modifica ningún peso: es una copia exacta del repositorio upstream, con archivos LICENSE y NOTICE añadidos para acreditar la procedencia.
+Mistral-Small-24B-Base-2501 es un transformer denso de 24B parametros y 32.000 tokens de contexto, con tokenizador Tekken de 131.000 entradas de vocabulario. No es un modelo de mezcla de expertos, por lo que todos los parametros participan en cada paso de inferencia. En la informacion disponible no se detallan el numero de capas, la dimension del modelo, el tipo de atencion ni si emplea attention deslizante o agrupada.
+
+Tampoco se especifican en la documentacion proporcionada el numero de tokens de entrenamiento, la composicion del corpus, ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones. La model card indica que se trata de una version base y remite a la variante Instruct (`Mistral-Small-24B-Instruct-2501`) para uso conversacional alineado. No se describen innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal en el material disponible.
 
 ## Capacidades
-- Generación de texto en modo base (completado y few-shot prompting).
-- Razonamiento y conocimiento general: MMLU 5-shot de 80,73 y ARC-c 91,29.
-- Razonamiento matemático: GSM8K 5-shot 80,73 y MATH 4-shot 45,98.
-- Generación de código: MBPP pass@1 de 69,64.
-- Soporte multilingüe en 10 idiomas declarados en el Hub (en, fr, de, es, it, pt, zh, ja, ru, ko) y decenas más según la model card.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni modo thinking; son modelos **base**, no instruct, por lo que estas capacidades deberían obtenerse vía fine-tuning o usando la versión instruct.
+
+- Generacion de texto autoregresiva multilingue en diez idiomas declarados en los metadatos del Hub (ingles, frances, aleman, espanol, italiano, portugues, chino, japones, ruso y coreano); la model card anade neerlandes y polaco.
+- Razonamiento y conocimiento general evaluados con MMLU, MMLU Pro, GPQA, TriviaQA, ARC-c y AGIEval.
+- Generacion de codigo evaluada con MBPP (pass@1).
+- Razonamiento matematico evaluado con GSM8K y MATH.
+- Punto de partida para ajuste fino supervisado y posteriores fases de alineamiento, al ser una version base.
+- Soporte de tool calling / function calling: no disponible; al ser un modelo base, no se documenta formateo de llamadas a herramientas.
+- Uso como agente o razonamiento multi-paso en produccion: no disponible de forma nativa; depende de ajuste posterior o de prompts y plantillas propias.
+- Modo de razonamiento extendido con etiquetas think: no documentado en la informacion disponible.
+- Capacidades de vision, audio o multimodalidad: no disponibles; el pipeline es exclusivamente `text-generation`.
+- Compatibilidad declarada con vLLM y con la libreria `mistral-common` para tokenizacion y plantillas.
 
 ## Casos de uso
-- Fine-tuning para dominio específico: al ser un modelo base de 23,6B con licencia Apache 2.0, es un punto de partida para SFT/DPO en sectores verticales (legal, sanidad, financiero) sin coste de licencia.
-- Generación de texto multilingüe: cobertura de 10 idiomas declarados (español, francés, alemán, etc.) con resultados MMLU por idioma entre 56 y 79, adecuado para pipelines de contenido multi-idioma.
-- Completado de texto en producción con vLLM: la librería declarada es vllm y el formato safetensors, lo que permite desplegarlo con batching continuo para servicios de completado.
-- Evaluación interna de LLMs: uso como baseline de tamaño medio en comparativas contra modelos de 30B-70B para justificar elecciones arquitectónicas.
-- Generación de código asistida (pre-entrenamiento adicional): con MBPP pass@1 de 69,64, puede servir como base para fine-tuning en tareas de código antes de pasar a modelos mayores.
-- Investigación académica reproducible: la copia auditada con hashes permite reproducir experimentos sin depender de la disponibilidad del repositorio original de Mistral AI.
-- Sistemas de resumen y extracción sobre documentos largos: 32k tokens de contexto permiten procesar artículos, informes o transcripciones extensas en una sola pasada.
-- Chat conversacional (conversión a instruct): la propia Mistral AI publica `Mistral-Small-24B-Instruct-2501`, que hereda estas capacidades base y añade seguimiento de instrucciones.
+
+- Ajuste fino para dominio vertical: al ser una version base con 24B parametros y 32.000 tokens de contexto, sirve como punto de partida para SFT en sectores como legal, financiero o sanitario, donde se necesita adaptar el modelo a jerga y formatos propios sin partir de cero.
+- Generacion de codigo asistida y autocompletado en IDE: su resultado en MBPP (69,64 pass@1) y el vocabulario Tekken de 131.000 entradas permiten cubrir codigo y texto con menos tokens por comunicacion; se integraria como backend de modelos tras cuantizar o servir con vLLM.
+- Resumen y extraccion de informacion sobre documentos largos: la ventana de 32.000 tokens permite procesar contratos, informes tecnicos o articulos largos en una sola pasada, extrayendo entidades y estructuras sin troceado agresivo.
+- Traduccion y generacion multilingue: con diez idiomas declarados y resultados MMLU por idioma entre 56,42 (coreano) y 78,86 (espanol), es adecuado para pipelines de localizacion de contenido donde se requiere cobertura europea y asiatica.
+- Clasificacion y etiquetado a gran escala: como modelo base puede ajustarse para clasificacion de tickets, moderacion o enrutado de consultas, aprovechando su coste de inferencia inferior al de modelos de 70B o mayores.
+- Base para asistentes conversacionales con alineamiento propio: la model card remite a la variante Instruct para conversacion; con este modelo base se puede construir un asistente personalizado aplicando DPO o preferencias propias cuando no se quiere depender de la alineacion de terceros.
+- Evaluacion comparativa de pipelines de inferencia: con resultados publicados en MMLU, GSM8K, MBPP, MATH y AGIEval, sirve como referencia reproducible para medir impacto de cuantizacion, throughput en vLLM y calidad tras ajuste.
+- Investigacion academica en modelos "small" por debajo de 70B: permite comparar tecnicas de escalado, tokenizacion Tekken y efectos del contexto largo frente a alternativas de 20B a 30B.
 
 ## Benchmarks y rendimiento
-Resultados publicados por Mistral AI en la model card del modelo base:
 
-| Benchmark | Métrica | Mistral-Small-24B-Base |
+Resultados publicados en la model card del autor (Mistral-Small-24B-Base):
+
+| Benchmark | Metrica | Mistral-Small-24B-Base |
 |---|---|---|
 | MMLU | 5-shot | 80,73 |
 | MMLU Pro | 5-shot, CoT | 54,37 |
 | GPQA Main | 5-shot, CoT | 34,37 |
-| TriviaQA | 5-shot | 80,32 |
+| TriviaQA | 5-shot | 80,32 (fila duplicada en la model card con 76,6) |
 | ARC-c | 0-shot | 91,29 |
 | MBPP | pass@1 | 69,64 |
 | GSM8K | 5-shot, maj@1 | 80,73 |
 | MATH | 4-shot, MaJ | 45,98 |
-| AGIEval | - | 65,80 |
+| AGIEval | no especificada | 65,80 |
 
-Resultados multilingües (MMLU por idioma):
+Rendimiento multilingue (MMLU por idioma):
 
 | Idioma | MMLU |
 |---|---|
-| Francés | 78,03 |
-| Alemán | 77,69 |
-| Español | 78,86 |
+| Frances | 78,03 |
+| Aleman | 77,69 |
+| Espanol | 78,86 |
 | Ruso | 75,64 |
 | Chino | 70,35 |
 | Coreano | 56,42 |
-| Japonés | 74,46 |
+| Japones | 74,46 |
 
-No se han publicado resultados en la información disponible para comparaciones directas con modelos equivalentes de otros fabricantes.
+No se han publicado en la informacion disponible comparaciones numericas directas con otros modelos de la misma categoria. La model card repite la metrica de TriviaQA 5-shot con dos valores distintos (80,32 y 76,6), lo que conviene verificar contra la fuente original.
 
 ## Requisitos de hardware
-- VRAM estimada en FP16/BF16: ~47 GB (23,57B × 2 bytes) más overhead de activaciones y KV cache; requiere 2× GPU de 48 GB o una GPU de 80 GB.
-- VRAM en cuantización INT8: ~24-27 GB; viable en una RTX 4090 de 24 GB con margen ajustado o en A6000 / L40S.
-- VRAM en cuantización INT4 (GGUF Q4): ~13-15 GB; viable en RTX 4090, RTX 4080 o superior de consumo.
-- GPUs recomendadas: A100 40/80 GB, H100 80 GB, L40S, H200 para mayor throughput; RTX 4090/A6000 para cuantizado.
-- Opciones de despliegue: la model card declara `vllm` como librería principal; al estar en formato safetensors con tokenizer mistral-common es compatible con vLLM, TGI y transformers. Para consumo, GGUF (llama.cpp, Ollama) tras conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: el repositorio ocupa 94,3 GB en safetensors (probablemente con pesos en bfloat16 y alguna copia adicional). Cargar los pesos en bf16 requiere aproximadamente 47 GB de VRAM solo para el peso del modelo, mas memoria para el contexto de 32.000 tokens, que puede sumar varios GB adicionales.
+- GPU recomendadas por precision: en bf16 hace falta una A100 80GB, H100 80GB o H200 para servir con margen; en una unica GPU de 40GB no cabe en precision completa.
+- GPU de consumo: en cuantizacion 4 bits (formato GGUF no presente en el repo, pero generable) el peso cae a unos 12-13 GB, lo que permite ejecutarlo en RTX 4090 (24 GB) con contexto reducido y en GPUs de 16GB solo con cuantizaciones 4 bits agresivas y contexto limitado. En 8 bits ocuparia unos 24 GB, ajustado para una 4090.
+- Opciones de despliegue: vLLM es la libreria declarada por el repo, con tokenizacion via `mistral-common`. Para consumo local o CuDNN se puede convertir a GGUF y servir con llama.cpp u Ollama; tambien es compatible con TGI si se dispone de los pesos en safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia general para 24B densos en bf16 sobre una A100 80GB, el throughput suele ser de miles de tokens por segundo en batch alto, pero no se han aportado mediciones para este modelo concreto.
+- El repositorio marca `inference: false` en los metadatos de la model card; para uso productivo conviene revisar la configuracion y la plantilla antes de servir.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Mistral-Small-24B-Base-2501 (este) | 23,57B | 32k | Apache 2.0 | Hugging Face |
-| Mistral-Small-24B-Instruct-2501 | 23,57B | 32k | Apache 2.0 | Hugging Face (versión instruct del mismo modelo) |
-| Alternativas de la misma categoría (30B-70B) | no disponible | no disponible | no disponible | no disponible |
+| Mistral-Small-24B-Base-2501 (esta ficha) | 23,57B densos | 32.000 tokens | Apache 2.0 en el original; el espejo marca `other` | Hub (espejo y original) |
+| Mistral-Small-24B-Instruct-2501 | 23,57B densos | 32.000 tokens | Apache 2.0 | Hub |
+| Mistral 7B v0.3 | 7,2B densos | 32.000 tokens | Apache 2.0 | Hub |
+| Mistral Nemo 12B | 12,2B densos | 128.000 tokens | Apache 2.0 | Hub |
+| Modelos de 27B/32B de otros laboratorios | 27B a 32B | 32.000 a 131.000 tokens | Varias | Hub |
 
-La información disponible solo permite contrastar con la versión instruct del propio modelo. No se dispone de comparativas cuantitativas contra otros modelos de la misma categoría en los datos proporcionados.
+No se han proporcionado resultados comparativos de benchmarks frente a estas alternativas en la informacion disponible; la unica comparacion cualitativa es la afirmacion de la model card de que alcanza capacidades cercanas a modelos de mayor tamano por debajo de 70B.
 
 ## Limitaciones y advertencias
-- Es un modelo **base**, no instruct: no sigue instrucciones de forma fiable sin few-shot prompting o fine-tuning posterior.
-- Riesgo de alucinación no cuantificado en la información disponible; el modelo no incluye información de alignment (RLHF/DPO) declarada.
-- MMLU en coreano (56,42) y chino (70,35) muy por debajo del inglés (80,73): los idiomas no occidentales tienen cobertura inferior.
-- La model card no documenta datos sobre sesgos ni evaluaciones de toxicidad pese a enlazar papers de referencia.
-- Licencia Apache 2.0 permite uso comercial, pero el copyright y los términos del modelo pertenecen a Mistral AI; la copia del repositorio analizado no aporta garantías adicionales.
-- Ventana de 32k: suficiente para la mayoría de aplicaciones, pero limitada frente a modelos actuales con 128k o más.
-- No hay información pública en la ficha sobre cuantizaciones oficiales pre-publicadas; el repo pesa 94,3 GB (probablemente incluyendo múltiples shards y archivos duplicados).
-- La copia analizada tiene 217 descargas y 0 likes: no es la fuente oficial recomendada para producción; usar el repositorio upstream de Mistral AI.
+
+- Es un modelo base, no alineado: puede generar texto con sesgos, contenido sensible o respuestas no deseables si no se aplica ajuste o filtros. Para uso conversacional debe partirse de `Mistral-Small-24B-Instruct-2501` o de un ajuste propio.
+- Riesgo de alucinacion: como todo modelo autoregresivo, puede inventar hechos, citas y datos; no hay evidencia de mecanismos de grounding en la informacion disponible.
+- El rendimiento multilingue es desigual: MMLU en coreano (56,42) y chino (70,35) es claramente inferior al de espanol (78,86) o frances (78,03), lo que debe tenerse en cuenta en despliegues en esas lenguas.
+- No soporta multimodalidad, tool calling documentado ni modo de razonamiento extendido; dependeria de ajuste o de plantillas externas.
+- Licencia: el repositorio en el que se aloja esta ficha declara `proprietary-exclusive-movies-ltd`, mientras que la seccion de procedencia y la model card indican que el modelo subyacente es Apache 2.0. Antes de un uso comercial es necesario aclarar cual prevalece consultando el fichero LICENSE y NOTICE del repo; el titular del espejo no es el desarrollador del modelo.
+- Repo de origen: se trata de una copia byte a byte, con 20 ficheros identicos al original segun el propio registro de la copia; no hay entrenamiento ni modificacion de pesos. La fecha de comparacion declarada es 2026-12-15 y el revision upstream citado es `b0a2e4ed093c26997495ae625528f81ea04b749f`.
+- Almacenamiento: 94,3 GB de repositorio, lo que exige planificar espacio en disco y ancho de banda de descarga antes de servir el modelo.
+- La model card duplica la entrada de TriviaQA con valores distintos, lo cual debe verificarse antes de citarla en publicaciones tecnicas.
+- El metadato `inference: false` sugiere que los ejemplos de codigo de inferencia no estan garantizados; conviene validar la plantilla de conversacion que se use.
 
 ## Enlaces
-- Modelo en Hugging Face (copia): https://huggingface.co/ExclusiveMoviesOfficial/Mistral-Small-24B-Base-2501
-- Repositorio upstream: https://huggingface.co/mistralai/Mistral-Small-24B-Base-2501
-- Versión instruct: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501
-- Blog de Mistral AI: https://mistral.ai/news/mistral-small-3/
-- Política de privacidad de Mistral AI: https://mistral.ai/terms/
-- Paper MMLU: https://arxiv.org/abs/2009.03300
-- Paper MMLU Pro: https://arxiv.org/abs/2406.01574
-- Paper GPQA: https://arxiv.org/abs/2311.12022
-- Paper GSM8K: https://arxiv.org/abs/2110.14168
-- Paper MATH: https://arxiv.org/abs/2103.03874
-- Paper MBPP: https://arxiv.org/abs/2108.07732
-- Paper AGIEval: https://arxiv.org/abs/2304.06364
-- Paper ARC: https://arxiv.org/abs/1911.01547
-- Paper TriviaQA: https://arxiv.org/abs/1705.03551
+
+- Repositorio de esta ficha en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Mistral-Small-24B-Base-2501
+- Modelo original: https://huggingface.co/mistralai/Mistral-Small-24B-Base-2501
+- Variante Instruct: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501
+- Blog de Mistral Small 3: https://mistral.ai/news/mistral-small-3/
+- Politica de privacidad de Mistral AI: https://mistral.ai/terms/
+- Referencias de benchmarks citadas en la model card:
+  - MMLU: https://arxiv.org/abs/2009.03300
+  - HellaSwag: https://arxiv.org/abs/1905.07830
+  - PIQA: https://arxiv.org/abs/1911.11641
+  - SocialIQA: https://arxiv.org/abs/1904.09728
+  - BoolQ: https://arxiv.org/abs/1905.10044
+  - WinoGrande: https://arxiv.org/abs/1907.10641
+  - CommonsenseQA: https://arxiv.org/abs/1811.00937
+  - OpenBookQA: https://arxiv.org/abs/1809.02789
+  - ARC: https://arxiv.org/abs/1911.01547
+  - TriviaQA: https://arxiv.org/abs/1705.03551
+  - Natural Questions: https://github.com/google-research-datasets/natural-questions
+  - HumanEval: https://arxiv.org/abs/2107.03374
+  - MBPP: https://arxiv.org/abs/2108.07732
+  - GSM8K: https://arxiv.org/abs/2110.14168
+  - RealToxicityPrompts: https://arxiv.org/abs/2009.11462
+  - BOLD: https://arxiv.org/abs/2101.11718
+  - Crows-Pairs: https://aclanthology.org/2020.emnlp-main.154/
+  - BBQ: https://arxiv.org/abs/2110.08193v2
+  - WinoGender: https://arxiv.org/abs/1804.09301
+  - TruthfulQA: https://arxiv.org/abs/2109.07958
+  - WinoBias: https://arxiv.org/abs/1804.06876
+  - MATH: https://arxiv.org/abs/2103.03874
+  - AGIEval: https://arxiv.org/abs/2304.06364
+  - BIG-bench: https://arxiv.org/abs/2206.04615
+  - ToxiGen: https://arxiv.org/abs/2203.09509
+  - MMLU Pro: https://arxiv.org/abs/2406.01574
+  - GPQA: https://arxiv.org/abs/2311.12022

@@ -1,98 +1,93 @@
 # FunAudioLLM/Fun-ASR-Nano-2512
 
 ## Resumen
+Fun-ASR-Nano-2512 es un modelo de reconocimiento automático del habla (ASR) end-to-end de 800 millones de parametros desarrollado por FunAudioLLM dentro del ecosistema de codigo abierto FunASR. Resuelve la transcripcion de audio en chino, ingles y japones, con una cobertura especialmente amplia del chino: 7 grupos dialectales (wu, cantonés, min, hakka, gan, xiang y jin) y 26 acentos regionales, ademas de reconocimiento de letras de canciones y de rap. El checkpoint se publico en diciembre de 2025 y se actualiza de forma continua; la version disponible incluye 6,1 GB de pesos en el repositorio de Hugging Face.
 
-Fun-ASR-Nano-2512 es un modelo de reconocimiento automático del habla (ASR) end-to-end de tipo "nano", con 800 millones de parámetros, desarrollado por el equipo FunAudioLLM dentro del ecosistema FunASR. Resuelve la transcripción de voz a texto en chino, inglés y japonés, incluyendo variedades regionales: 26 acentos regionales del chino y siete grupos dialectales (wu, cantonés, min, hakka, gan, xiang y jin), además de acentos regionales en inglés y japonés.
+Su relevancia actual radica en que ofrece una alternativa abierta a Whisper con soporte nativo de streaming, hotwords, deteccion de actividad de voz y puntuacion, con licencia Apache 2.0 y despliegue tanto en GPU como en CPU (incluida una compilacion GGUF para llama.cpp). Frente al checkpoint hermano Fun-ASR-MLT-Nano-2512, que cubre 31 idiomas, este checkpoint se centra en una cobertura mas profunda de los dialectos y acentos del chino asiatico oriental.
 
-Su relevancia radica en que ofrece una alternativa abierta a Whisper con licencia Apache 2.0, soporte de streaming y de hotwords (listas de palabras clave para sesgar la decodificación), y despliegue tanto en GPU con vLLM como en CPU mediante archivos GGUF y llama.cpp. El checkpoint hermano Fun-ASR-MLT-Nano-2512 amplía la cobertura a 31 idiomas.
+## Especificaciones tecnicas
 
-El modelo se publicó en diciembre de 2025 y está entrenado con decenas de millones de horas de audio. La longitud de contexto, la arquitectura interna detallada y los formatos exactos de cuantización no están disponibles en la información proporcionada.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | end-to-end (ASR); arquitectura interna no disponible |
-| Parámetros totales | 800M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (existen archivos GGUF para CPU) |
-| Idiomas soportados | chino, inglés, japonés (checkpoint MLT: 31 idiomas) |
+| Arquitectura | No disponible (modelo end-to-end de reconocimiento del habla; libreria funasr) |
+| Parametros totales | 800M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No especificados en la model card; existe una version GGUF para llama.cpp |
+| Idiomas soportados | Chino (con 7 dialectos y 26 acentos regionales), ingles, japones, cantonés; la etiqueta del repositorio lista ademas coreano, vietnamita, indonesio, tailandes, malayo, tagalo, arabe, hindi y multilingue, pero la model card indica que el conjunto completo de 31 idiomas corresponde al checkpoint Fun-ASR-MLT-Nano-2512 |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 6,1 GB; variante GGUF publicada aparte) |
+| Formato de pesos | Pesos del repositorio de 6,1 GB (formato nativo de FunASR); version GGUF disponible en Fun-ASR-Nano-GGUF |
 
 ## Arquitectura y entrenamiento
+La model card no detalla la arquitectura interna del checkpoint, solo indica que se trata de un modelo de reconocimiento del habla end-to-end integrado en la libreria FunASR, con soporte para streaming, hotwords y reconocimiento de idioma. La documentacion del ecosistema menciona que Nano fue entrenado con decenas de millones de horas de audio ("tens of millions of hours"), lo que supone una diferencia sustancial frente al checkpoint MLT-Nano (cientos de miles de horas) y sugiere un enfasis en datos chinos con fuerte variabilidad dialectal y de acento.
 
-No se dispone de detalle sobre la arquitectura interna (transformer, encoder-decoder, etc.) en la información proporcionada. El modelo se describe como ASR end-to-end, con soporte de decodificación en streaming y de hotwords. El entrenamiento empleó decenas de millones de horas de audio para chino, inglés y japonés, cubriendo 26 acentos regionales chinos, siete grupos dialectales y acentos regionales de inglés y japonés. No se indica si hubo RLHF, DPO u otras fases de ajuste.
-
-El checkpoint hermano Fun-ASR-MLT-Nano-2512, con los mismos 800M de parámetros, se entrenó con cientos de miles de horas y cubre 31 idiomas (entre ellos coreano, vietnamita, indonesio, tailandés, malayo, filipino, árabe, hindi y varios idiomas europeos). El ruso queda fuera de las listas publicadas de ambos modelos. El argumento de idioma guía la transcripción pero no cambia de checkpoint.
+No se ha publicado informacion sobre la composicion exacta del dataset, si hubo alineamiento por refuerzo (RLHF/DPO) o tecnicas de decodificacion especulativa. El repositorio declara el dataset como "custom" y enlaza al paper arXiv 2509.12508 en las etiquetas, que presumiblemente documenta los detalles de entrenamiento.
 
 ## Capacidades
-
-- Reconocimiento de voz a texto en chino, inglés y japonés.
-- Cobertura de 26 acentos regionales chinos y siete grupos dialectales, incluido el cantonés.
-- Reconocimiento de letras de canciones y de rap.
-- Decodificación en streaming para transcripción en tiempo real.
-- Soporte de hotwords para sesgar el reconocimiento hacia términos concretos.
-- Despliegue en GPU con vLLM y en CPU con GGUF y llama.cpp.
-- No se indica soporte de tool calling, agentes ni otras modalidades (visión, audio generativo) en la información disponible.
+- Transcripcion de voz a texto end-to-end en chino, ingles, japones y cantonés.
+- Cobertura de 7 grupos dialectales chinos y 26 acentos regionales.
+- Reconocimiento de letras de canciones y de habla rapida (rap).
+- Decodificacion en streaming y transcripcion en tiempo real.
+- Soporte de hotwords (listas de palabras clave) para sesgar el reconocimiento hacia dominios concretos.
+- Deteccion de actividad de voz (VAD), puntuacion y diarizacion de hablantes integrados dentro de la herramienta FunASR.
+- Despliegue via vLLM y llama.cpp (GGUF en CPU sin Python).
+- Reconocimiento de palabras y eventos emocionales y sonoros del ecosistema FunASR (a traves de otros componentes del toolkit).
 
 ## Casos de uso
-
-- Subtitulado y transcripción de vídeo en chino con acentos regionales: el modelo cubre 26 acentos y siete dialectos, por lo que puede transcribir contenido de creadores de distintas regiones sin modelos separados.
-- Atención al cliente por voz en chino e inglés: el soporte de streaming y hotwords permite reconocer nombres de producto y términos de dominio en tiempo real.
-- Actas y notas de reuniones multilingües: con chino, inglés y japonés en un mismo checkpoint, se pueden transcribir reuniones mixtas sin cambiar de modelo.
-- Reconocimiento de letras y contenido musical: la capacidad declarada de reconocimiento de letras y rap sirve para indexar catálogos musicales o generar subtítulos de vídeos musicales.
-- Despliegue en dispositivos sin GPU: la variante GGUF con llama.cpp permite transcripción en CPU sin Python, útil en entornos de borde o servidores sin acelerador.
-- Integración en pipelines de procesado de audio: al formar parte del ecosistema FunASR (ASR, VAD, puntuación, diarización de hablantes), se puede encadenar con detección de actividad de voz y diarización para transcribir grabaciones de múltiples hablantes.
-- Transcripción de audio en japonés e inglés con acentos regionales: útil para archivos de centros de llamadas o contenido multimedia en esas lenguas.
+- Transcripcion de reuniones en chino con hablantes de mu san distintos dialectos: los 26 acentos regionales y 7 grupos dialectales permiten transcribir auditios donde Whisper pierde contenido al cambiar de region.
+- Subtitulado de contenido audiovisual en streaming: la decodificacion en tiempo real y el modelo de 800M lo hacen adecuado para subtitulos en vivo con baja latencia.
+- Atencion al cliente en call centers chinos: combina VAD, puntuacion y diarizacion del toolkit para procesar llamadas multi-turno sin postprocesado adicional.
+- Procesamiento de contenido musical: reconocimiento de letras de canciones y rap es una capacidad rara en modelos ASR generalistas.
+- Investigacion y analisis de corpus en ciencias sociales: transcripcion masiva de entrevistas con hablantes dialectales, con soporte de hotwords para terminologia especifica.
+- Despliegue en edge o sin GPU: la version GGUF permite ejecutar transcripcion en CPU en equipos sin aceleracion, lo que facilita escenarios de privacidad donde el audio no sale del dispositivo.
+- Generacion de datos para entrenamiento de modelos de voz en japones o ingles con acentos regionales: el checkpoint cubre acentos de esos idiomas y puede usarse como pseudo-etiquetador.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. El model-index del autor aparece con la lista de resultados vacía.
+No se han publicado resultados de benchmarks en la informacion disponible. El model-index del repositorio declara nombres de modelo pero sin entradas de resultados, y la model card no incluye tablas comparativas numericas (WER, CER, etc.).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 800M de parámetros, la inferencia en precisión completa requiere del orden de unos pocos GB, pero no se confirma el dato.
-- GPU recomendadas: no disponible.
-- Ejecución en CPU: sí, mediante archivos GGUF y llama.cpp, según la model card.
-- Opciones de despliegue: vLLM (etiqueta del modelo), FunASR, llama.cpp con GGUF; no se mencionan Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; con 800M de parametros, los pesos en precision de entrenamiento rondan los 1,6 GB (fp16) y con cuantizacion a 8 bits o 4 bits se reduce aproximadamente a 0,8 GB o 0,4 GB, aunque la model card no publica cifras concretas.
+- GPU recomendadas: no especificadas en la model card. Por tamano, cualquier GPU consumer con 4 GB o mas de VRAM deberia ser suficiente para inferencia, pero no hay datos oficiales.
+- Tamano del repositorio: 6,1 GB, lo que incluye pesos y artefactos asociados.
+- Opciones de despliegue: funasr (libreria oficial), vLLM (segun las etiquetas del repositorio), llama.cpp mediante GGUF en CPU sin Python.
+- Latencia y throughput: no disponibles en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Notas |
-|---|---|---|---|---|
-| Fun-ASR-Nano-2512 | 800M | chino, inglés, japonés (con dialectos y acentos) | Apache 2.0 | Streaming, hotwords, GGUF para CPU |
-| Fun-ASR-MLT-Nano-2512 | 800M | 31 idiomas | Apache 2.0 | Checkpoint hermano para cobertura multilingüe amplia |
-| Whisper (variantes) | no disponible en la información | multilingüe | no disponible en la información | La model card lo cita como alternativa ("whisper-alternative") |
-| SenseVoiceSmall | no disponible en la información | no disponible en la información | no disponible en la información | Citado en la model card como ejemplo del demo |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Fun-ASR-Nano-2512 | 800M | zh, en, ja, yue (+ dialectos y acentos), 31 idiomas solo en MLT-Nano | No disponible | Apache 2.0 | Streaming, hotwords, GGUF CPU |
+| Fun-ASR-MLT-Nano-2512 | 800M | 31 idiomas (incluidos ko, vi, ar, hi) | No disponible | Apache 2.0 | Checkpoint hermano para cobertura multilingue amplia; entrenado con menos horas (cientos de miles) |
+| Whisper (OpenAI) | 0,039M a 1,55B segun variante | ~99 idiomas | 30 s de audio por ventana | MIT | No publica cobertura dialectal china especifica ni streaming nativo; no es comparable en dialectos chinos |
+| SenseVoiceSmall | No disponible | zh, yue, en, ja, ko | No disponible | MIT (segun repositorio) | Modelo mas pequeño del mismo ecosistema FunASR; la model card lo invoca como referencia |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento (WER/CER) para realizar una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
-
-- El checkpoint principal solo reconoce chino, inglés y japonés; para coreano, griego y el resto de los 31 idiomas hay que cargar Fun-ASR-MLT-Nano-2512.
-- El ruso no está soportado en ninguno de los dos modelos.
-- Cambiar el argumento de idioma no cambia de checkpoint: si se carga el modelo Nano, no se obtiene la cobertura multilingüe del MLT.
-- No hay benchmarks publicados que permitan verificar el rendimiento frente a Whisper u otras alternativas.
-- No se dispone de información sobre sesgos, tasas de alucinación ni límites de longitud de audio.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias del ecosistema FunASR.
-- La arquitectura interna y los formatos de cuantización no están documentados en la información disponible, lo que dificulta estimar requisitos de hardware con precisión.
+- La model card aclara que el argumento de idioma guia la transcripcion pero no cambia el checkpoint: usar un idioma fuera de zh/en/ja/yue con este checkpoint no lo convierte en un modelo multilingue completo.
+- El ruso queda explicitamente fuera de las listas de idiomas publicadas para ambos checkpoints.
+- Para el conjunto completo de 31 idiomas (coreano, griego, etc.) hay que cargar Fun-ASR-MLT-Nano-2512, no este checkpoint.
+- El cobertura de acentos regionales de ingles y japones esta declarada pero no cuantificada; el numero concreto de acentos solo se especifica para chino (26).
+- Riesgo de alucinacion en audio con ruido o solapamiento de hablantes no evaluado en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial sin restricciones de peso, pero conviene verificar la licencia de los datos de entrenamiento dado que el dataset figura como "custom".
+- No hay datos publicados de rendimiento en benchmarks, por lo que la calidad real frente a Whisper o SenseVoice no puede verificarse con cifras.
+- La model card recomienda un ejemplo en CPU como alternativa si falla el espacio de demostracion, lo que sugiere inestabilidad puntual de las demos alojadas.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
-- Modelo en ModelScope: https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512
-- Checkpoint multilingüe: https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512
-- Archivos GGUF: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano
-- Demo en ModelScope Studio: https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano
-- Repositorio FunASR: https://github.com/modelscope/FunASR
-- Repositorio Fun-ASR: https://github.com/QwenAudio/Fun-ASR
-- Repositorio SenseVoice: https://github.com/QwenAudio/SenseVoice
-- Repositorio FunClip: https://github.com/modelscope/FunClip
-- Documentación FunASR: https://www.funasr.com/en/docs/
-- Blog de despliegue con llama.cpp: https://www.funasr.com/en/blog/funasr-llama-cpp-whisper-cpp-alternative.html
-- Guía de ejecución en CPU: https://github.com/QwenAudio/Fun-ASR/tree/main/runtime/llama.cpp#first-cpu-transcript
-- Paper: https://arxiv.org/abs/2509.12508
+- Repositorio Hugging Face: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
+- Version GGUF: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF
+- ModelScope: https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512
+- ModelScope Studio: https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano
+- Repositorio GitHub de Fun-ASR: https://github.com/QwenAudio/Fun-ASR
+- Repositorio GitHub de FunASR: https://github.com/modelscope/FunASR
+- SenseVoice: https://github.com/QwenAudio/SenseVoice
+- FunClip: https://github.com/modelscope/FunClip
+- Documentacion y guias de despliegue: https://www.funasr.com/en/docs/
+- Guia de despliegue con llama.cpp: https://www.funasr.com/en/blog/funasr-llama-cpp-whisper-cpp-alternative.html
+- Paper arXiv: https://arxiv.org/abs/2509.12508
+- Demo web (ingles): https://funaudiollm-fun-asr-nano.hf.space/?demo=nano-en
+- Demo web (mandarin): https://funaudiollm-fun-asr-nano.hf.space/?demo=nano-zh
+- Demo web (cantonés): https://funaudiollm-fun-asr-nano.hf.space/?demo=nano-yue
+- Demo web (japones): https://funaudiollm-fun-asr-nano.hf.space/?demo=nano-ja
+- Checkpoint multilingue hermano: https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512
+- Coleccion Fun-ASR: https://huggingface.co/collections/FunAudioLLM/fun-asr-6b300d7f4f5cdcc24f0ede59

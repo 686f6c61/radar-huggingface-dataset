@@ -33,7 +33,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-25T02:48:58.824Z",
-  "removal_pattern": "isolated",
+  "removal_pattern": "account_gone",
   "renamed_to": "BlurCue/rfdetr-nano-384-face-plate-onnx",
   "renamed_at": "2026-11-29T02:52:11.644Z",
   "benchmarks": [],

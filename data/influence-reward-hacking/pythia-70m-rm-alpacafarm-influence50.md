@@ -1,81 +1,74 @@
 # influence-reward-hacking/pythia-70m-rm-alpacafarm-influence50
 
 ## Resumen
+Pythia-70M Reward Model es un modelo de recompensa escalar (reward model) construido sobre la arquitectura Pythia-70M de EleutherAI y desarrollado por el usuario influence-reward-hacking. Su proposito es asignar una puntuacion escalar a una respuesta generada dado un prompt, de modo que pueda usarse como senal de recompensa en pipelines de RLHF o evaluacion de preferencias.
 
-Pythia-70M RM AlpacaFarm Influence50 es un modelo de recompensa (reward model) escalar basado en la arquitectura GPT-NeoX, desarrollado por el grupo influence-reward-hacking. Se trata de un ajuste fino de Pythia-70M entrenado para asignar una puntuación escalar a una respuesta precedida de un prompt, siguiendo el formato de `AutoModelForSequenceClassification` con una sola etiqueta.
+Lo relevante de esta variante es su procedimiento de seleccion de datos: se entreno sobre un subconjunto del 50% del dataset de preferencias GPT-4 de AlpacaFarm, elegido mediante influencia por alineacion de gradientes (K=4, agregacion por promedio). Esto lo convierte en una pieza de investigacion sobre reward hacking y seleccion de datos de preferencias mas que en un modelo listo para produccion.
 
-El modelo ha sido entrenado sobre un subconjunto filtrado al 50 % por influencia del conjunto de preferencias GPT-4 de AlpacaFarm. Este filtrado selectivo sugiere un experimento orientado a estudiar cómo afecta la selección de datos de preferencia al comportamiento del reward model, posiblemente dentro de una investigación sobre reward hacking.
-
-Su relevancia es fundamentalmente de investigación: con aproximadamente 45 millones de parámetros de pesos en el repositorio, es un modelo muy pequeño, adecuado para experimentos reproducibles de RLHF y para validar metodologías de filtrado de datos antes de escalar a modelos de mayor tamaño. No está pensado para uso en producción ni para tareas generativas.
+Con solo 44,67 millones de parametros y un repositorio de 0,1 GB, es un modelo pequeno y facil de inspeccionar, util para reproducir experimentos de seleccion de datos y para comparar el efecto de distintos subconjuntos de preferencias en la calidad de la recompensa.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-NeoX (transformer decoder-only) |
-| Parametros totales | 44.671.488 (metadatos del Hub) |
+| Arquitectura | GPT-NeoX (transformer decoder-only), cabeza de clasificacion escalar (num_labels=1) |
+| Parametros totales | 44.671.488 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Pythia-70M; el metadato no se detalla) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, se cita carga en bfloat16) |
 | Idiomas soportados | no disponibles |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo reutiliza el backbone Pythia-70M, un transformer decoder-only basado en la arquitectura GPT-NeoX, y anade una cabeza de clasificacion con una unica etiqueta para producir una puntuacion escalar de recompensa. La carga recomendada en la model card es mediante `AutoModelForSequenceClassification` con `num_labels=1` y `dtype=torch.bfloat16`.
 
-El modelo utiliza la arquitectura GPT-NeoX, la misma que la familia Pythia de EleutherAI. Se carga mediante `AutoModelForSequenceClassification` con `num_labels=1`, de modo que produce una cabeza de clasificación con una única salida escalar que actúa como recompensa. Los pesos están almacenados en safetensors con un tamaño de repositorio de unos 0,1 GB, coherente con un modelo de 44,7 millones de parámetros en precisión de 16 bits.
-
-El entrenamiento parte de Pythia-70M y ajusta el modelo sobre el conjunto de preferencias GPT-4 de AlpacaFarm, filtrado al 50 % mediante un criterio de influencia (influence50). La model card indica que se trata de un reward model escalar, siguiendo el esquema habitual de entrenamiento con pares de preferencia donde se aprende a puntuar respuestas preferidas por encima de las rechazadas. No se detallan en la información disponible el número de tokens, la composición completa del dataset ni si se emplearon técnicas de RLHF o DPO adicionales.
+El entrenamiento se realizo sobre un 50% del dataset de preferencias GPT-4 de AlpacaFarm, seleccionado por influencia mediante alineacion de gradientes con K=4 y agregacion promedio. No se especifica en la informacion disponible el numero de tokens, la composicion exacta del subconjunto, ni si hubo tecnicas adicionales como DPO, RLHF o regularizacion. Tampoco se documenta el objetivo de perdida exacto ni el numero de pasos de entrenamiento.
 
 ## Capacidades
-
-- Puntuación escalar de respuestas candidatas para un prompt dado, en formato de clasificación de secuencia con una sola etiqueta.
-- Evaluación y ordenación de respuestas generadas en tareas de preferencia, útil para construir datos de entrenamiento o para comparar políticas.
-- Capacidad de generación de texto como modelo base subyacente (Pythia-70M), aunque la cabeza de clasificación lo orienta a puntuación, no a generación.
-- No dispone de soporte documentado de tool calling, function calling, modo de razonamiento think ni capacidades multimodales.
-- Capacidades multilingües: no documentadas en la información disponible.
+- Puntuacion de respuestas: asigna un valor escalar de recompensa a un par prompt-respuesta.
+- Evaluacion de preferencias: puede usarse para comparar dos respuestas generadas para un mismo prompt.
+- Senal para RLHF: sirve como recompensa en pipelines de ajuste por refuerzo o en filtrado de datos.
+- Base para investigacion sobre reward hacking: su construccion con subconjuntos seleccionados por influencia permite estudiar como la seleccion de datos afecta a la recompensa aprendida.
+- Generacion de texto: no es su funcion principal, aunque el backbone Pythia subyacente es un modelo de lenguaje; la cabeza de clasificacion lo orienta a puntuacion.
+- Tool calling, agentes, vision, audio o modo de razonamiento extendido: no disponibles.
 
 ## Casos de uso
-
-- Investigación en RLHF a pequeña escala: el modelo sirve como reward model ligero para pipelines de entrenamiento con PPO o DPO en experimentos académicos, permitiendo iterar rápido sin grandes recursos de cómputo.
-- Estudio de reward hacking: al estar entrenado sobre un subconjunto filtrado por influencia del 50 %, permite analizar si el filtrado reduce o amplía comportamientos no deseados de la recompensa.
-- Evaluación comparativa de respuestas: puntuar pares de respuestas generadas por distintos modelos y medir el acuerdo con preferencias humanas o de GPT-4, gracias a su formato de salida escalar.
-- Reproducibilidad de experimentos de AlpacaFarm: sirve como base para reproducir resultados sobre el dataset de preferencias GPT-4 de AlpacaFarm con una semilla y un filtrado concretos.
-- Benchmarking de metodologías de selección de datos: comparar este modelo con un reward model entrenado sobre el 100 % del dataset para cuantificar el efecto del filtrado por influencia.
-- Prototipado de funciones de recompensa auxiliares: en tareas de reranking o selección de respuestas en demos y pruebas unitarias, por su tamaño reducido y facilidad de carga en CPU.
+- Filtrado de datos de preferencias: usar el modelo para puntuar pares prompt-respuesta y descartar los de menor recompensa antes de entrenar otro modelo de recompensa o un LLM ajustado.
+- Investigacion en reward hacking: comparar este modelo entrenado con el 50% seleccionado por influencia frente a uno entrenado con un subconjunto aleatorio para medir diferencias en la recompensa.
+- Evaluacion automatica de respuestas: puntuar respuestas candidatas en experimentos de generacion y ordenarlas por recompensa.
+- Reproducibilidad de experimentos: al ser un modelo pequeno (44,67 M de parametros), permite reproducir el pipeline completo de seleccion por gradientes y ajuste del reward model en recursos limitados.
+- Estudio de sesgos de la senal de recompensa: analizar como un reward model pequeno entrenado con preferencias GPT-4 penaliza o favorece distintos estilos de respuesta.
+- Componente de pruebas unitarias para pipelines RLHF: validar que la integracion de `AutoModelForSequenceClassification` con `num_labels=1` devuelve salidas escalares correctas antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en fp16 (0,1 GB de pesos safetensors, más buffers de activación y tokenizador).
-- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM; A100, H100 o RTX 4090 son sobradamente suficientes.
-- Cabe en consumer GPU: sí, en cualquier GPU de consumo moderna; también puede ejecutarse en CPU sin problemas de memoria.
-- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification` (como muestra la model card), y en principio también compatible con vLLM, TGI o llama.cpp tras conversión a formatos soportados, aunque no se documenta en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (44,67 M de parametros), aproximadamente 0,2 GB o menos en fp16 y aun menor en cuantizacion de 8 o 4 bits.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 10xx en adelante, RTX 20xx/30xx/40xx); tambien CPU sin dificultad.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, y en CPU.
+- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification`; conversiones a GGUF u otros formatos no estan documentadas en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera una latencia de milisegundos en GPU consumer, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pythia-70M RM AlpacaFarm Influence50 | 44,7 M | no disponible | no disponible | no disponible | Hugging Face (0 descargas, 0 likes) |
-| Pythia-70M (base) | 70 M | 2048 | publicado en la documentación de Pythia | Apache 2.0 (según familia Pythia) | Hugging Face |
-| Reward models sobre AlpacaFarm de mayor tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
+| influence-reward-hacking/pythia-70m-rm-alpacafarm-influence50 | 44.671.488 | no disponible | Reward model (GPT-NeoX) | no disponible | Hugging Face |
+| Pythia-70M base (EleutherAI) | ~70 M nominales (44,67 M reales segun metadatos de este repo) | no disponible | Modelo de lenguaje | Apache 2.0 (segun el modelo base) | Hugging Face |
+| Reward models de AlpacaFarm | no disponible | no disponible | Reward model | no disponible | Hugging Face / repositorio AlpacaFarm |
 
-No se dispone en la información proporcionada de modelos comparables con datos de rendimiento. La referencia arquitectónica más cercana es la propia familia Pythia de EleutherAI, de la que este modelo hereda la arquitectura.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Licencia no disponible: no se puede confirmar si permite uso comercial; en ausencia de licencia explícita, trátese como uso no comercial o bajo la licencia heredada de la familia Pythia, a verificar antes de cualquier despliegue.
-- Modelo experimental de investigación con 0 descargas y 0 likes en el Hub: no hay evidencia de validación por la comunidad.
-- Con 44,7 millones de parámetros de pesos, la capacidad predictiva del reward model es muy limitada; no es adecuado para evaluación de calidad de respuestas en producción.
-- Riesgo de alucinación y de sobreajuste al subconjunto filtrado de AlpacaFarm: el filtrado al 50 % por influencia puede introducir sesgos de selección que no generalicen a otras distribuciones.
-- Idiomas soportados no documentados: el entrenamiento se basa en AlpacaFarm (predominantemente en inglés), por lo que se espera un comportamiento degradado fuera del inglés.
-- No está orientado a generación de texto libre ni a tareas agénticas; usarlo como generador sería un uso no previsto por la model card.
+- Licencia no disponible: no se indica la licencia del modelo, por lo que no se puede confirmar si el uso comercial esta permitido; conviene consultar con el autor antes de usarlo en produccion.
+- Idiomas no disponibles: no se documenta que idiomas soporta; al derivar de Pythia, el entrenamiento de preferencias se realizo sobre un dataset en ingles (AlpacaFarm), lo que limita su validez fuera del ingles.
+- Longitud de contexto no disponible: no se especifica la ventana maxima; los modelos Pythia-70M suelen tener contextos cortos, pero no se confirma en esta ficha.
+- Riesgo de alucinacion de la senal: un reward model pequeno entrenado sobre un subconjunto del 50% puede sobreajustar a los patrones del subconjunto y asignar recompensas erroneas fuera de su distribucion.
+- Sesgos del dataset: las preferencias GPT-4 de AlpacaFarm reflejan los sesgos del modelo y del conjunto de instrucciones utilizado; el modelo hereda esos sesgos en su funcion de recompensa.
+- Uso previsto limitado: no es un modelo de generacion de texto para usuarios finales ni un asistente conversacional; su salida es una puntuacion escalar.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de su calidad frente a otros reward models en la informacion disponible.
+- Repositorio muy reciente y con pocas descargas (41): no hay validacion de la comunidad ni casos de uso reportados.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/influence-reward-hacking/pythia-70m-rm-alpacafarm-influence50
-- Dataset de preferencias GPT-4 de AlpacaFarm: https://huggingface.co/datasets/tatsu-lab/alpaca_farm
+- Dataset de preferencias GPT-4 de AlpacaFarm: https://huggingface.co/datasets/tatsu-lab/alpaca_farm/blob/main/alpaca_gpt4_preference.json

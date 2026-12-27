@@ -5,7 +5,7 @@
   "author": "FlagRelease",
   "url": "https://huggingface.co/FlagRelease/MiniCPM-V-4.7-35B-A3B-BF16-mthreads-FlagOS",
   "created_at": "2026-10-01T10:54:58.000Z",
-  "updated_at": "2026-11-03T03:22:28.000Z",
+  "updated_at": "2026-12-24T07:09:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 35212875824,
   "parameters_human": "35.21B",

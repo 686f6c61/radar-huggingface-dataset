@@ -2,103 +2,119 @@
 
 ## Resumen
 
-`sd-forge-neo-BetterLoRAforQuantized` no es un modelo de lenguaje, sino una extensión de código para SD WebUI Forge - Neo que mejora la aplicación de LoRAs sobre checkpoints de difusión cuantizados. La publica el usuario NekoPatsu bajo licencia Apache 2.0 y se distribuye como un archivo ZIP de menos de 10 KiB que se extrae en el directorio `extensions/` de Forge-Neo, sin modificar el núcleo de la aplicación.
+sd-forge-neo-BetterLoRAforQuantized es una extensión para SD WebUI Forge - Neo, no un modelo de lenguaje generativo. La desarrolla el usuario NekoPatsu y se publica en Hugging Face bajo licencia Apache 2.0 el 23 de diciembre de 2026 (actualizada el 26 de diciembre de 2026). Su propósito es resolver dos pérdidas de precisión que aparecen al aplicar LoRAs sobre checkpoints cuantizados de difusión: la pérdida sub-LSB al fusionar y recuantizar en INT8, y la truncación de pesos en BF16 que introduce el parcheo online de LoRAs de Forge-Neo.
 
-El problema que resuelve es doble. Por un lado, al fusionar LoRAs pequeños (por ejemplo, LoRAs Turbo con deltas de peso de en torno al 0,1 %) y recuantizar a INT8, se pierde precisión por debajo del bit menos significativo (paso de cuantización de aproximadamente el 0,88 %). Por otro, el `OnlineLoRAPatch` de Forge-Neo deconvierte los pesos cuantizados a bfloat16 en cada paso, lo que anula la aceleración de los Tensor Cores INT8 y, además, trunca alrededor del 71 % de los deltas de LoRA quirúrgicos debido a la mantisa de 7 bits de bfloat16 (paso del 0,78 %).
+La extensión divide el tratamiento de LoRAs de "Diffusion in Low Bits" en tres modos explícitos: Synced LoRA (fusión offline en FP32 y recuantización), Bypassed LoRA (manto de pesos nativo cuantizado con cálculo del delta de LoRA en espacio de activaciones) y 16-bit-up LoRA (decuantización a 16 bits con delta separado del peso base). Cubre los cinco backends lineales de Forge-Neo (MixedPrecisionOps, ForgeOperations, ForgeOperationsFP8, ForgeOperationsBNB4bits y ForgeOperationsGGUF) y soporta cuantizaciones INT8 ConvRot, W6A8, W5A8, W4A8, W3A8, W4A4, FP8, MXFP8, NVFP4, BNB-NF4 y GGUF.
 
-La extensión divide el manejo de LoRAs de `Diffusion in Low Bits` en tres modos explícitos (Synced LoRA, Bypassed LoRA y 16-bit-up LoRA) para checkpoints cuantizados en INT8 ConvRot, W6A8, W5A8, W4A8, W4A4, FP8, GGUF y BNB, así como para modelos BF16, con migración automática de configuraciones y presets heredados.
+Es relevante ahora porque la cuantización agresiva de checkpoints de difusión (MOSS-Image, Anima, Krea-2, Flux.1d, Qwen-Image, Z-Image) se ha vuelto común para reducir VRAM, y las LoRAs quirúrgicas (Turbo, distill, estilo, personaje) requieren precisión que los flujos estándar de Forge-Neo no preservan. El paquete distribuido es un ZIP de menos de 10 KiB con la extensión, sin pesos de modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (extension de software para SD WebUI Forge - Neo; no es un modelo neuronal) |
+| Arquitectura | No aplica: extensión de software para SD WebUI Forge - Neo (no es un modelo) |
 | Parametros totales | No disponible (no es un modelo) |
-| Parametros activos | No disponible |
+| Parametros activos | No aplica |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 ConvRot, W6A8, W5A8, W4A8, W4A4, FP8 (float8-e4m3fn, float8-e5m2), GGUF, BNB (bnb-nf4, bnb-fp4), BF16 |
-| Idiomas soportados | No disponible (documentacion en ingles y chino simplificado) |
+| Tipos de cuantizacion | INT8 ConvRot, W6A8, W5A8, W4A8, W3A8, W4A4, SVDQ/SmoothQuant, FP8, MXFP8, NVFP4, BNB-NF4, BNB-FP4, GGUF, GGUF-NVFP4, BF16, FP16 |
+| Idiomas soportados | No disponible (documentación en inglés y chino simplificado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica (archivo ZIP de extension Python, < 10 KiB) |
+| Formato de pesos | No aplica: paquete ZIP con código de extensión (< 10 KiB); no incluye pesos |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, sino de una extensión de inferencia escrita en Python que se integra en el flujo de carga de LoRAs de SD WebUI Forge - Neo. El componente principal es `scripts/better_lora_for_quantized.py`, que intercepta la gestión de LoRAs en el selector `Diffusion in Low Bits` sin editar el código del núcleo.
+No es un modelo entrenado, por lo que no hay datos de entrenamiento ni proceso de RLHF/DPO. La extensión implementa tres estrategias de aplicación de LoRA sobre pesos cuantizados:
 
-Los tres modos implementados son los siguientes. `Synced LoRA` realiza una fusión offline en FP32 y recuantiza en los pesos cuantizados nativos (`online_lora = False`). `Bypassed LoRA` mantiene los pesos base al 100 % en los kernels cuantizados nativos y calcula los LoRAs estándar en el espacio de activaciones mediante `y = QuantizedLinear(x, W_q) + scale * (x @ down.T) @ up.T`, con las matrices A/B cacheadas en GPU y sin copias por paso; para adaptadores DoRA, LoKr y LoHa hace un fallback automático a 16-bit-up con delta separado. `16-bit-up LoRA` deconvierte los pesos base a 16 bits y calcula los deltas separados de los pesos base BF16 (`F.linear(x, W_16) + delta`), lo que elimina el truncado de 7 bits de BF16 y evita el riesgo de desbordamiento de FP16.
+- **Synced LoRA**: fusiona el delta de LoRA offline en FP32 sobre los pesos decuantizados, recuantiza y usa `online_lora = False`. Es el modo más rápido, pero pierde precisión sub-LSB con LoRAs de delta pequeño (por ejemplo, LoRAs Turbo con deltas de peso del ~0,1 %) cuando el paso de cuantización INT8 es del ~0,88 %.
+- **Bypassed LoRA**: mantiene los pesos base en su kernel cuantizado nativo (`INT8 ConvRot`, `W6A8`, `W4A8`, `FP8`, `GGUF`, `BNB`) y calcula el delta de LoRA en el espacio de activaciones mediante `y = QuantizedLinear(x, W_q) + scale * (x @ down.T) @ up.T`, con las matrices A/B cacheadas en GPU y sin copias por paso. Elimina la pérdida sub-LSB de INT8 y evita la truncación a BF16 en pesos. Para adaptadores exóticos (DoRA, LoKr, LoHa) cae automáticamente a split-delta en 16 bits.
+- **16-bit-up LoRA**: decuantiza los pesos base a 16 bits y mantiene el delta de LoRA separado del peso base en BF16 (`F.linear(x, W_16) + delta`), con lo que evita la truncación de mantisa de 7 bits de BF16 (paso del 0,78 %, que según el autor trunca ~71 % de los deltas quirúrgicos). Aporta +4,24 dB frente al `fp16 LoRA` de serie, según el autor.
 
-La extensión también gestiona la migración automática de `config.json` heredados y de las etiquetas de preset existentes.
+La versión 2.1 añade `addmm_` sin asignaciones temporales y fusión horizontal multi-LoRA (3,52× más rápido con tres LoRAs apiladas: 0,174 ms a 0,050 ms), soporte completo de capas fusionadas de Flux.1d (3,1× más rápido y hasta 3,5 GB menos de VRAM), cobertura de los cinco backends lineales de Forge-Neo (incluidos `MixedPrecisionOps.Linear`, `ForgeOperationsFP8.Linear`, `ForgeOperationsBNB4bits.Linear` y `ForgeOperationsGGUF.Linear`), desbloqueo de `smooth_factor` en el modo Bypassed y caché de `delta_w_16` en FP32 para DoRA/LoKr/LoHa (9,7×–9,9× más rápido) con desalojo cuando se eliminan LoRAs.
 
 ## Capacidades
 
-- Aplicación de LoRAs sobre checkpoints cuantizados sin pérdida de precisión por debajo del LSB de INT8.
-- Cálculo de LoRAs en espacio de activaciones con pesos base cuantizados intactos (modo Bypassed LoRA).
-- Cálculo de LoRAs en 16 bits con deltas separados de los pesos base BF16 (modo 16-bit-up LoRA).
-- Compatibilidad con adaptadores estándar y con adaptadores exóticos (DoRA, LoHa, LoKr, LyCORIS) mediante fallback automático.
-- Compatibilidad con múltiples formatos de cuantización: INT8 ConvRot, W6A8, W5A8, W4A8, W4A4, FP8 (e4m3fn y e5m2), GGUF y BNB (nf4 y fp4).
-- Migración automática de configuraciones y presets heredados.
-- Integración sin edición del núcleo de Forge-Neo (instalación por extracción en `extensions/`).
-- Nota del autor: en ComfyUI no se necesita la extensión porque ya existe el nodo integrado `Load LoRA (Bypass, Model Only)`.
+- Aplicación de LoRA sobre checkpoints cuantizados de difusión en SD WebUI Forge - Neo sin editar el núcleo (`Zero-core-edit`).
+- Tres modos seleccionables por dtype de almacenamiento (`Automatic`, `float8-e4m3fn`, `float8-e5m2`, `bnb-nf4`, `bnb-fp4`): Synced, Bypassed, 16-bit-up.
+- Migración automática de `config.json` y etiquetas de presets heredados al nuevo esquema de tres modos.
+- Soporte de adaptadores estándar LoRA en modo Bypassed y de adaptadores exóticos (DoRA, LoKr, LoHa, LyCORIS) mediante split-delta 16-bit-up.
+- Apilado multi-LoRA con fusión horizontal y escalas escalares pre-horneadas en FP32.
+- Integración con `sd-forge-gguf-boost` para habilitar la caché de FP8 TensorCore en modo Bypassed y decuantización Triton de 12 formatos en 16-bit-up.
+- Soporte específico de checkpoints Flux.1d en formato Diffusers, incluidos `dim=0` (QKV, linear1) y `dim=1` (SingleStreamBlock.linear2).
+- Evaluación de LoRAs `linear2` con slicing de entrada (`15360 → 3072`) en espacio de rango bajo.
+- Compatibilidad declarada con MOSS-Image, Anima y Krea-2, además de Flux.1d, FLUX.2, Qwen-Image y Z-Image en BF16.
+- No aplica modelado generativo propio: la extensión modifica cómo se aplican adaptadores sobre checkpoints existentes.
 
 ## Casos de uso
 
-- Generación de imágenes con checkpoints INT8 y LoRAs Turbo pequeños: el modo `Bypassed LoRA` evita tanto la pérdida sub-LSB de INT8 como el truncado de BF16, con un PSNR de 20,74 dB frente a los 15,49 dB del modo `fp16 LoRA` original en el benchmark del autor.
-- Flujos de trabajo diarios en Forge-Neo con MOSS-Image, Anima o Krea-2 cuantizados: el modo `Bypassed LoRA` es el recomendado por el autor como opción por defecto para checkpoints `int-quality`, `int-balanced` e `int-compact`.
-- Aplicación de LoRAs de estilo o de personaje sobre modelos cuantizados: el cálculo en espacio de activaciones conserva la fidelidad de los deltas sin deconverter los pesos base.
-- Uso de adaptadores DoRA, LoHa, LoKr o LyCORIS sobre modelos cuantizados: el fallback automático a 16-bit-up con delta separado mantiene la precisión sin desbordamiento FP16.
-- Inferencia con restricciones de VRAM: el modo `Synced LoRA` reduce el pico a 4,97 GiB en el benchmark del autor (RTX 4070, 1024×1024), frente a 9,41 GiB del merge BF16 estándar.
-- Integración en pipelines de generación de imágenes que combinan checkpoints GGUF o BNB con LoRAs: el modo 16-bit-up LoRA cubre estos formatos y los checkpoints BF16 exactos.
-- Evaluación comparativa de modos de LoRA en cuantización: los tres modos permiten medir el compromiso entre velocidad, VRAM y fidelidad (PSNR y similitud coseno latente) sobre el mismo checkpoint.
+- Generación de imágenes con checkpoints INT8 ConvRot y LoRAs Turbo: usar Bypassed LoRA mantiene los kernels INT8 nativos y evita la pérdida sub-LSB del paso INT8 (~0,88 %), con lo que las LoRAs de delta pequeño (~0,1 %) no se degradan.
+- Pipelines de alta resolución con varias LoRAs apiladas: la fusión horizontal multi-LoRA y `addmm_` sin asignaciones reducen el tiempo del kernel bypass a 0,050 ms con tres LoRAs apiladas, útil en generación en lote con Turbo, estilo y personaje simultáneamente.
+- Despliegue en GPU de consumo con cuantización agresiva: en una RTX 4070 de 12 GB, el modo Bypassed con MOSS-Image-Base int-balanced a 1024×1024 consume 5,15 GiB de VRAM y 7,44 s por imagen (con HaDeS Faithful 8 step), frente a 5,25 GiB y 9,47 s del modo 16-bit-up.
+- Flux.1d en formato Diffusers con LoRAs de capas fusionadas: el slicing de `linear2` en espacio de rango bajo evita cachear la matriz completa, con 3,1× de aceleración (0,91 ms frente a 2,81 ms) y hasta 3,5 GB menos de VRAM.
+- Inferencia con FP8 y activaciones con valores atípicos: en `ForgeOperationsFP8.Linear` la extensión precalcula intermedios LoRA compactos `[N, R]` antes del `clamp(..., out=input)` in-place de `fp8_linear`, con lo que las activaciones atípicas no corrompen la rama LoRA.
+- Despliegue con checkpoints GGUF o BNB-NF4/FP4: el modo 16-bit-up cubre GGUF y NF4 con split-delta, y la sinergia con `sd-forge-gguf-boost` habilita FP8 TensorCore Cache en Bypassed.
+- Uso de adaptadores LyCORIS (DoRA, LoKr, LoHa): la extensión cachea `delta_w_16` calculado en FP32 con 9,7×–9,9× de aceleración frente al cálculo por paso, con desalojo sin fugas al retirar LoRAs.
+- Evaluación comparativa de fidelidad de LoRA: los datos PSNR y similitud latente frente a una referencia matemática exacta (BF16 + Split-Delta) permiten comparar modos de aplicación en un mismo hardware.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en el benchmark `MOSS-Image-Base int-balanced` + `HaDeS Faithful 8steps`, RTX 4070, resolución 1024×1024, sobre 4 escenas no vistas y comparados con la referencia `True Exact Math` (BF16 + Split-Delta, sin truncado de pesos BF16):
+Los datos disponibles provienen del autor, medidos en una RTX 4070 de 12 GB con BF16 y sobre MOSS-Image-Base int-balanced más la LoRA HaDeS Faithful de 8 pasos a 1024×1024, en 4 escenas no vistas. La referencia es el cálculo exacto BF16 + Split-Delta, sin truncación de pesos BF16.
 
-| Modo | Tiempo en caliente | VRAM pico | PSNR vs Exact | Latent Cos |
+| Modo | Tiempo en caliente | VRAM pico | PSNR frente a exacto | Cos. latente |
 |---|---|---|---|---|
 | Automatic (Bypassed LoRA) | 7,44 s | 5,15 GiB | 20,74 dB | 0,9222 |
 | Automatic (16-bit-up LoRA) | 9,47 s | 5,25 GiB | 19,73 dB | 0,9156 |
-| Automatic (Synced LoRA) | 5,75 s | 4,97 GiB | 19,21 dB | 0,8917 |
-| Upstream Automatic (fp16 LoRA) | 10,37 s | 5,22 GiB | 15,49 dB | 0,7752 |
-| Upstream BF16 + Standard Merge | 13,44 s | 9,41 GiB | 15,04 dB | 0,7596 |
+| Automatic (Synced LoRA) | 5,75 s | 4,9 GiB (dato truncado en la model card) | no disponible | no disponible |
 
-El autor indica que en arquitecturas sin activaciones de entrada `situ` fusionadas, como Anima y Krea-2, el modo `Bypassed LoRA` funciona con una sobrecarga prácticamente nula frente a `Synced LoRA`. También señala una mejora de +4,24 dB del modo 16-bit-up frente al `fp16 LoRA` original, con mayor velocidad.
+Datos adicionales declarados por el autor:
+
+| Escenario | Métrica | Valor |
+|---|---|---|
+| Kernel bypass con 3 LoRAs apiladas | Latencia | 0,174 ms a 0,050 ms (3,52×) |
+| LoRA `linear2` de Flux.1d (15360 → 3072) | Latencia | 0,91 ms frente a 2,81 ms (3,1×) |
+| LoRA `linear2` de Flux.1d | Ahorro de VRAM | Hasta 3,5 GB |
+| Adaptadores DoRA/LoKr/LoHa | Aceleración | 9,7×–9,9× |
+| 16-bit-up frente a `fp16 LoRA` de serie | Ganancia de calidad | +4,24 dB |
+
+Nota: PSNR y similitud de latente miden fidelidad frente a la referencia exacta, no calidad absoluta de imagen. Los tiempos del modo Synced corresponden a un valor de VRAM de 4,9 GiB cuyo dígito final aparece truncado en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en el benchmark del autor, entre 4,97 GiB (Synced LoRA) y 5,25 GiB (16-bit-up LoRA) de pico para MOSS-Image-Base int-balanced a 1024×1024; el merge BF16 estándar requiere 9,41 GiB.
-- GPU recomendadas: el benchmark se realizó en una RTX 4070; no se publican datos para A100, H100 ni otras GPU.
-- Cabe en GPU de consumo: sí, según el benchmark en RTX 4070 con 5,15 GiB de pico en el modo Bypassed LoRA.
-- Opciones de despliegue: SD WebUI Forge - Neo (instalación de la extensión en `extensions/`); en ComfyUI se usa el nodo integrado `Load LoRA (Bypass, Model Only)`.
-- Latencia y throughput: tiempos en caliente de 5,75 s (Synced), 7,44 s (Bypassed) y 9,47 s (16-bit-up) por imagen a 1024×1024 en RTX 4070 según el benchmark del autor.
+- VRAM estimada: no está tabulada de forma general. Las mediciones publicadas indican 5,15 GiB (Bypassed) y 5,25 GiB (16-bit-up) con MOSS-Image-Base int-balanced a 1024×1024 en una RTX 4070 de 12 GB; el modo Synced usa ligeramente menos (4,9 GiB, dato truncado).
+- GPU recomendadas: RTX 4070 de 12 GB (hardware de referencia del autor). El soporte de Tensor Cores INT8 y FP8 es relevante para los modos Bypassed y FP8; no se publican pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, con al menos 12 GB de VRAM en el caso medido. No se especifican requisitos mínimos para cuantizaciones más agresivas (W4A8, W4A4, BNB-NF4).
+- Opciones de despliegue: SD WebUI Forge - Neo como entorno anfitrión, con la extensión colocada en `extensions/sd-forge-neo-BetterLoRAforQuantized/`. Integración opcional con `sd-forge-gguf-boost`. No aplica vLLM, llama.cpp ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: 7,44 s por imagen a 1024×1024 con 8 pasos en modo Bypassed y 9,47 s en 16-bit-up, sobre RTX 4070 de 12 GB y MOSS-Image-Base int-balanced.
+- SO y dependencias: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Opcion | Mecanismo | Tiempo (s) | VRAM pico (GiB) | PSNR (dB) | Licencia |
+| Sistema | Tipo | Modos de LoRA sobre cuantizado | Cuantizaciones cubiertas | Licencia | Estado |
 |---|---|---|---|---|---|
-| Bypassed LoRA (esta extension) | LoRA en espacio de activaciones sobre kernels cuantizados | 7,44 | 5,15 | 20,74 | Apache 2.0 |
-| 16-bit-up LoRA (esta extension) | Base en 16 bits con delta separado | 9,47 | 5,25 | 19,73 | Apache 2.0 |
-| Synced LoRA (esta extension) | Fusion offline FP32 y recuantizacion | 5,75 | 4,97 | 19,21 | Apache 2.0 |
-| Upstream Automatic (fp16 LoRA) de Forge-Neo | Deconversion a BF16 por paso con truncado | 10,37 | 5,22 | 15,49 | No disponible |
-| Upstream BF16 + Standard Merge | Merge estandar en BF16 | 13,44 | 9,41 | 15,04 | No disponible |
-| Nodo `Load LoRA (Bypass, Model Only)` de ComfyUI | Bypass de LoRA en espacio de activaciones | No disponible | No disponible | No disponible | No disponible |
+| sd-forge-neo-BetterLoRAforQuantized | Extensión para Forge-Neo | Synced, Bypassed, 16-bit-up | INT8 ConvRot, W6A8, W5A8, W4A8, W3A8, W4A4, FP8, MXFP8, NVFP4, BNB-NF4/FP4, GGUF, BF16/FP16 | Apache 2.0 | Publicada en Hugging Face, 1 like, 0 descargas |
+| `OnlineLoRAPatch` y `fp16 LoRA` de serie en Forge-Neo | Funcionalidad nativa | Online (decuantiza a BF16 por paso) y fusión FP16 | INT8 y FP8 en configuraciones de Forge-Neo | La del propio proyecto Forge-Neo | Integrado en el núcleo |
+| `sd-forge-gguf-boost` | Extensión complementaria | No aplica | GGUF, GGUF-NVFP4 | No disponible | Citado en la model card como sinérgico |
+| Bibliotecas de inferencia para LLM cuantizados (llama.cpp, vLLM) | Motor de inferencia | No aplica | GGUF, AWQ, GPTQ, FP8 | No disponible | No aplicable al caso de uso |
+
+No hay comparativas contra otras extensiones de manejo de LoRA en forja de difusión distintas de las funcionalidades nativas del propio Forge-Neo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, codigo ni imagenes por si mismo; solo modifica como se aplican LoRAs en Forge-Neo.
-- La extension solo funciona con SD WebUI Forge - Neo; en ComfyUI el autor remite al nodo integrado y no se distribuye extension propia.
-- El benchmark publicado corresponde a un unico checkpoint (MOSS-Image-Base int-balanced), una unica GPU (RTX 4070) y cuatro escenas; no hay datos para otros modelos, resoluciones o hardware.
-- El modo `Synced LoRA` presenta deriva sub-LSB en LoRAs Turbo quirurgicos muy pequenos, segun el propio autor.
-- El modo `Bypassed LoRA` hace fallback automatico a 16-bit-up para DoRA, LoKr y LoHa, con el coste de velocidad asociado.
-- En arquitecturas sin activaciones `situ` fusionadas (Anima, Krea-2) la ventaja de velocidad de Bypassed LoRA frente a Synced LoRA es practicamente nula segun el autor.
-- La licencia Apache 2.0 cubre la extension; los checkpoints y LoRAs sobre los que se aplique tienen sus propias licencias que deben verificarse por separado.
-- El repositorio no incluye pesos ni codigo fuente descomprimido en la informacion disponible; el contenido se distribuye como ZIP de menos de 10 KiB.
-- No hay datos publicados de sesgos, alucinacion ni idiomas porque no es un modelo de lenguaje.
+- El paquete pesa menos de 10 KiB y contiene solo el código de la extensión; no incluye pesos de modelo, por lo que su utilidad depende de un checkpoint de difusión y de Forge-Neo instalados por separado.
+- Los benchmarks son del propio autor, en una única GPU (RTX 4070 de 12 GB) y sobre un caso concreto (MOSS-Image-Base int-balanced con HaDeS Faithful 8 step); no hay validación independiente ni replicación en otras GPU o checkpoints.
+- El dato de VRAM del modo Synced aparece truncado en la model card (4,9 GiB), de modo que no se puede citar con precisión.
+- Los modos Bypassed y 16-bit-up requieren kernels nativos de cuantización disponibles (INT8, FP8 TensorCore, BNB 4 bits, GGUF); en hardware sin soporte Tensor Core o sin los kernels correspondientes el beneficio de velocidad puede no materializarse.
+- Los adaptadores exóticos (DoRA, LoKr, LoHa, LyCORIS) no usan la ruta Bypassed y caen a split-delta 16-bit-up, con mayor consumo de memoria.
+- El soporte de `MixedPrecisionOps.Linear` incluye entradas pre-cacheadas en `_MP_OPS_CACHE`, detalle específico de implementación de Forge-Neo que puede divergir en versiones futuras.
+- La extensión declara `Zero-core-edit`, pero depende de las interfaces internas de Forge-Neo (`MixedPrecisionOps`, `ForgeOperations`, `ForgeOperationsFP8`, `ForgeOperationsBNB4bits`, `ForgeOperationsGGUF`); un cambio de API en el núcleo puede romperla.
+- No se documentan requisitos de sistema operativo, versiones de Python, PyTorch, Triton ni CUDA.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan cláusulas sobre redistribución de los checkpoints cuantizados con los que se combine la extensión.
+- Al aplicarse sobre modelos de difusión, persisten los sesgos y riesgos del checkpoint subyacente y de las LoRAs empleadas; la extensión no los atenúa.
+- El soporte multilingüe no aplica al ser una extensión de software.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterLoRAforQuantized
-- Krea-2 Dynamic Quant (Raw & Turbo): https://huggingface.co/NekoPatsu/Krea-2-Dynamic-Quant
-- MOSS-Image Dynamic Quant (Base & SFT): https://huggingface.co/NekoPatsu/MOSS-Image-Dynamic-Quant
-- Anima Dynamic Quant V2 (2B & 2.9B): https://huggingface.co/NekoPatsu/Anima-Dynamic-Quant-ComfyUI
-- Fast 2D Pixel Decoder (Wan2.1 / Qwen / Krea-2): https://huggingface.co/NekoPatsu/QwenVAE-to-PixelDecoder
+- Hugging Face: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterLoRAforQuantized
+- Model card en chino simplificado: ./README_zh.md (ruta relativa dentro del repositorio)
+- Repositorio descargable: `sd-forge-neo-BetterLoRAforQuantized.zip` (incluido en la model card)
+- Extensión sinérgica citada: `sd-forge-gguf-boost` (no se proporciona URL)
+- No se proporcionan enlaces a papers, blogs, demos ni repositorios adicionales en la información disponible.

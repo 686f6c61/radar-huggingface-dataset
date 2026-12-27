@@ -1,99 +1,103 @@
 # FlagRelease/Qwen3.8-Flash-Next-BF16-zhenwu-FlagOS
 
 ## Resumen
+Qwen3.8-Flash-Next-BF16-zhenwu-FlagOS es una distribucion adaptada del modelo multimodal MoE Qwen3.8-Flash-Next, publicado originalmente por Alibaba el 26 de agosto de 2026 y adaptado por la comunidad FlagOS para chips PPU-ZW810E de Zhenwu (Pingtouge). El repositorio incluye pesos en BF16, scripts de inferencia preconfigurados y una imagen Docker que integra el stack FlagOS (FlagTree, FlagGems, plugin-FL y vLLM) para habilitar despliegue en cuestion de minutos sin recompilar kernels.
 
-Qwen3.8-Flash-Next es un modelo multimodal de arquitectura MoE (mixture of experts) publicado por Alibaba el 26 de agosto de 2026. Esta ficha concreta, FlagRelease/Qwen3.8-Flash-Next-BF16-zhenwu-FlagOS, no es el modelo original de Alibaba, sino una redistribucion en precision BF16 producida por la comunidad FlagOS (FlagRelease) como parte de su adaptacion multi-chip del dia 0, con versiones para ocho aceleradores distintos (T-Head, NVIDIA, Moore Threads, Ascend, MetaX, Kunlunxin, Hygon e Iluvatar CoreX).
+El modelo tiene 179.999.981.459 parametros totales segun los metadatos del Hub (180.000 millones aproximadamente), aunque el numero de parametros activos no figura en la informacion disponible. Su relevancia radica en dos factores: por un lado, es una verwork de un modelo multimodal de generacion textual y vision con resultados reportados en Mmbench_en (92.2) y MmStar (72.83); por otro, demuestra la portabilidad de un modelo de 180B BF16, con un repositorio de 360 GB, sobre ocho aceleradores PPU mediante tensor-parallel de 8.
 
-El repositorio contiene 179.999.981.459 parametros totales en formato safetensors (aproximadamente 180.000 millones), con un tamano de repositorio de 360 GB en BF16. La model card declara soporte para chino e ingles y licencia Apache 2.0. El pipeline no esta especificado en los metadatos de Hugging Face.
-
-La relevancia de esta publicacion es fundamentalmente de infraestructura: demuestra la portabilidad del modelo sobre el stack FlagOS (FlagScale, FlagGems, FlagCX, FlagTree) y ofrece una imagen de contenedor lista para desplegar con vLLM 0.24.0 sobre el backend PPU. Los benchmarks publicados (GPQA_Diamond y MuSR) miden la consistencia numerica del stack FlagOS frente al stack nativo de NVIDIA, no el rendimiento absoluto del modelo.
+La ficha describe la variante FlagOS/Zhenwu, no el modelo original de Alibaba. Las diferencias entre ambas versiones se aprecian en la tabla de evaluacion del autor, donde la variante Zhenwu obtiene valores cercanos a la linea base NVIDIA.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (familia Qwen3.8-Flash-Next) |
-| Parametros totales | 179.999.981.459 (~180B) |
+| Arquitectura | MoE multimodal (transformer; detalles de rutado y atencion no disponibles) |
+| Parametros totales | 179.999.981.459 |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 100.000 tokens en la configuracion de servicio de referencia (--max-model-len 100000) |
-| Tipos de cuantizacion | BF16 (unica precision publicada en este repositorio) |
-| Idiomas soportados | chino (zh), ingles (en) |
+| Longitud de contexto | no disponible en la model card; el script de despliegue usa `--max-model-len 100000` |
+| Tipos de cuantizacion | BF16 (unicas versiones publicadas en el primer lote; no se anuncia GGUF ni FP8) |
+| Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (requiere --trust-remote-code en vLLM) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 360.0 GB |
+| Hardware de referencia | PPU-ZW810E 96 GB (8 a 15 placas, TP8) |
+| Framework de inferencia | vLLM 0.24.0 con plugin-FL sobre FlagOS |
 
 ## Arquitectura y entrenamiento
+Qwen3.8-Flash-Next es un modelo MoE multimodal: procesa texto e imagenes, como evidencian los ejemplos de invocacion con `image_url` en la model card y las metricas de vision Mmbench_en y MmStar. La informacion disponible no detalla el numero de expertos, la dimension oculta, el mecanismo de atencion ni la composicion del dataset de entrenamiento original. Tampoco se documenta si hubo fase de RLHF, DPO u otro ajuste posterior; los datos de tokens de entrenamiento son no disponibles.
 
-La informacion disponible confirma que se trata de un modelo MoE multimodal de la familia Qwen3.8-Flash-Next, con aproximadamente 180.000 millones de parametros totales. El tag `qwen4_exp` en Hugging Face sugiere una variante experimental dentro del linaje Qwen, aunque no se detalla su composicion interna. No se especifican en la documentacion proporcionada el numero de expertos, el numero de parametros activos por token, la composicion del dataset de entrenamiento ni si se aplicaron fases de RLHF o DPO.
-
-La innovacion tecnica documentada no esta en el modelo sino en el stack de despliegue. FlagOS proporciona FlagScale (framework distribuido de entrenamiento e inferencia), FlagGems (libreria de operadores genericos en Triton), FlagCX (libreria de comunicacion) y FlagTree (compilador unificado multi-backend). La imagen de contenedor incluye vLLM 0.24.0 con plugin 0.2.0, PyTorch 2.10 y Python 3.12, y la configuracion de referencia activa CUDA graphs en modo `FULL_AND_PIECEWISE` con tamanos de captura de 1 a 128. El objetivo declarado es "desarrollar una vez, ejecutar en cualquier sitio" sobre aceleradores heterogeneos.
+La innovacion destacable de esta publicacion no esta en el modelo base sino en la capa de sistema: FlagOS unifica modelo, sistema y chip mediante FlagTree (compilador unificado), FlagGems (libreria universal de operadores), FlagCX (comunicacion) y FlagScale, con un plugin de vLLM para ejecutar kernels portables sobre aceleradores de distintos fabricantes. La adaptacion se realizo el mismo dia del lanzamiento (Day-0) en ocho chips: T-Head (Pingtouge), NVIDIA, Moore Threads, Ascend, MetaX, Kunlunxin, Hygon e Iluvatar CoreX. La consistencia se validó comparando el stack FlagOS con el stack nativo de NVIDIA en benchmarks publicos de FlagEval.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento de nivel alto, evidenciado por los resultados en GPQA_Diamond (89,9 en el stack FlagOS) y MuSR (78,04).
-- Capacidades multimodales: la model card describe el modelo como multimodal, aunque no se detallan las modalidades concretas soportadas (vision, audio u otras).
-- Razonamiento multi-paso y tareas de sentido comun y narrativa (medido con MuSR).
-- Soporte bilingue chino-ingles segun los metadatos del repositorio.
-- Servicio compatible con la API OpenAI `/v1/chat/completions`, lo que habilita integracion con clientes estandar y con plataformas como AnythingLLM.
-- Soporte de contexto largo de hasta 100.000 tokens en la configuracion de despliegue publicada.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generacion de texto en chino e ingles.
+- Comprension de imagenes y respuesta multimodal (entrada de texto e imagen en la API de chat completions).
+- Razonamiento y conocimiento general, evidenciado por GPQA_Diamond (89.9) y MuSR (78.04) en la variante Zhenwu.
+- Vision y comprension de escenas, con Mmbench_en (92.2) y MmStar (72.83).
+- Servicio compatible con la API OpenAI de chat completions, con parametros como `temperature` y `max_tokens`.
+- Soporte de decodificacion acelerada mediante CUDA Graphs configurados en el script de despliegue (modo FULL_AND_PIECEWISE con 21 tamanos de captura).
+- Capacidades de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Despliegue sobre aceleradores no NVIDIA: el caso de uso principal de este repositorio es ejecutar el modelo sobre chips Ascend, MetaX, Kunlunxin, Hygon, Moore Threads, Iluvatar CoreX o T-Head mediante el stack FlagOS, evitando reescribir kernels o pipelines por proveedor.
-- Validacion de paridad numerica en migraciones: los benchmarks GPQA_Diamond y MuSR permiten comprobar que una migracion a un chip nuevo mantiene la calidad dentro de tolerancias aceptables (diferencias de 3 puntos en GPQA y 0,5 en MuSR frente al stack nativo NVIDIA).
-- Razonamiento cientifico y tecnico asistido: con 89,9 en GPQA_Diamond, el modelo es adecuado para responder preguntas de nivel posgrado en fisica, quimica y biologia dentro de asistentes de investigacion.
-- Documentos largos en chino e ingles: la ventana de 100.000 tokens permite resumir, extraer y comparar contratos, informes tecnicos o articulos academicos completos en una sola pasada.
-- Atencion al cliente bilingue: la combinacion de contexto largo y soporte zh/en permite mantener conversaciones multi-turno con historial extenso y documentacion de referencia inyectada.
-- Backend de asistentes de escritorio autoalojados: la guia de integracion con AnythingLLM y el endpoint compatible con OpenAI permiten montar un asistente privado sobre la imagen Docker sin depender de APIs externas.
-- Evaluacion comparativa de stacks de inferencia: util como baseline BF16 para medir throughput y latencia de vLLM sobre hardware alternativo frente a la referencia NVIDIA.
+- Despliegue en infraestructura domestica china: el repositorio permite ejecutar el modelo de 180B sobre PPU-ZW810E sin portar kernel a kernel, mediante la imagen Docker de FlagOS y tensor-parallel de 8, reduciendo el coste de entrada a infraestructura no NVIDIA.
+- Descripcion y analisis de imagenes en producción: el endpoint `/v1/chat/completions` acepta imagenes codificadas en base64 dentro de `image_url`, lo que permite clasificar, describir o extraer informacion de documentos escaneados y capturas en chino o ingles.
+- Asistentes conversacionales en chino: el modelo responde tanto a consultas simples como el ejemplo de la capital de China como a peticiones mas largas, lo que lo hace apto para chat multi-turno en aplicaciones orientadas al mercado chino.
+- Evaluacion de razonabilidad de sistemas con herramientas de UI: la guia de AnythingLLM incluida permite montar una interfaz de chat y probar prompts rapidamente sobre el servidor vLLM local, util para prototipado interno o demos.
+- Migracion de cargas existentes: las metricas de FlagEval comparan la variante FlagOS con la nativa NVIDIA, lo que facilita evaluar si una prueba de concepto en NVIDIA puede trasladarse a PPU sin reentrenar e incluso con rendimiento ligeramente superior en Mmbench_en (92.2 frente a 91.6).
+- Evaluacion comparativa de modelos MoE multimodales: al estar bajo Apache 2.0 y con pesos safetensors publicos, el modelo puede integrarse como candidato en pipelines de analisis de calidad y evaluacion comparativa de modelos propios, al que se le anaden datos de GPQA_Diamond y MuSR reportados por el autor.
 
 ## Benchmarks y rendimiento
+Datos publicados en la model card. La columna de la variante FlagOS corresponde a la version Zhenwu; la columna de NVIDIA corresponde a la linea base oficial referenciada en FlagEval. Los campos vacios no figuran en la model card.
 
-Los unicos datos publicados comparan el stack FlagOS con el stack nativo de NVIDIA sobre el mismo modelo. No son comparaciones frente a otros modelos.
+| Metrica | Qwen3.8-Flash-Next-Nvidia-Origin | Qwen3.8-Flash-Next-Zhenwu-FlagOS |
+|---|---:|---:|
+| Mmbench_en | 91.6 | 92.2 |
+| MmStar | 73.67 | 72.83 |
+| GPQA_Diamond | no disponible | 89.9 |
+| MuSR | no disponible | 78.04 |
 
-| Metrica | NVIDIA Origin | Zhenwu-FlagOS | Diferencia |
-|---|---|---|---|
-| GPQA_Diamond | 92,9 | 89,9 | -3,0 |
-| MuSR | 78,57 | 78,04 | -0,53 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible. Tampoco se publican cifras de latencia o throughput.
+Tabla de evaluacion de la model card:
+- Mmbench_en 91.6 frente a 92.2: mejora de 0.6 puntos en la variante FlagOS.
+- MmStar 73.67 frente a 72.83: ligera bajada de 0.84 puntos.
+- No se ofrecen resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada en BF16: aproximadamente 360 GB solo para pesos, mas cache KV para contexto largo. La configuracion de referencia usa `--gpu-memory-utilization 0.85`.
-- La configuracion oficial emplea `--tensor-parallel-size 8`, es decir, ocho aceleradores en paralelo.
-- GPU recomendadas: ocho aceleradores del backend PPU (dispositivos `/dev/alixpu`) segun la guia; en el ecosistema NVIDIA, el equivalente practico serian 8x H100 80 GB o 8x A100 80 GB para BF16.
-- No cabe en GPU de consumo: 180B en BF16 excede cualquier tarjeta individual del mercado consumer.
-- Opciones de despliegue: vLLM 0.24.0 con plugin FlagOS dentro de la imagen `harbor.baai.ac.cn/flagrelease-public/qwen3.8-flash-ppu001-...`; llama.cpp, Ollama y TGI no estan documentados para este repositorio.
-- Requisitos de host: Docker 28.1.0, Ubuntu 24.04.2 LTS, acceso a `/dev/infiniband` para comunicacion entre nodos y limites de memoria elevados (`memlock` sin limite).
+- Hardware de referencia del autor: PPU-ZW810E de 96 GB, entre 8 y 15 tarjetas, con tensor-parallel de 8. La configuracion del contenedor expone `CUDA_VISIBLE_DEVICES=8,9,10,11,12,13,14,15`.
+- VRAM estimada: los pesos BF16 de 180B ocupan aproximadamente 360 GB, de modo que el modelo requiere al menos 8 aceleradores de 96 GB (768 GB agregados) en la configuracion probada. No se documenta una estimacion para cuantizaciones de 8 bits o 4 bits.
+- GPUs recomendadas en la practica: PPU-ZW810E en el entorno FlagOS; para el stack NVIDIA no se publica una receta equivalente en el repositorio.
+- Consumer GPU: el modelo no cabe en una GPU de consumo por su tamano, salvo que se cuantizara a 4 bits (opcion no publicada).
+- Opciones de despliegue: vLLM 0.24.0 con plugin-FL; la model card emplea `--trust-remote-code`, `--tensor-parallel-size 8`, `--max-model-len 100000`, `--gpu-memory-utilization 0.85` y decodificacion con CUDA Graphs. No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Otros requisitos del entorno probado: Docker 28.1.0, Alibaba Cloud Linux 3, driver 2.1.1-rbd225061717, FlagTree 0.6.1+ppu3.6, FlagGems 0.0.post1.dev3333 y plugin-FL 0.2.0, con `--shm-size=32g` y almacenamiento para 360 GB de pesos.
 
 ## Comparativa con modelos similares
+| Aspecto | Qwen3.8-Flash-Next-Zhenwu-FlagOS | Qwen3.8-Flash-Next-Nvidia-Origin | Otros MoE de 180B multilingues |
+|---|---|---|---|
+| Parametros totales | 179.999.981.459 | no disponible (mismo modelo base) | no disponible |
+| Contexto | 100000 en script de despliegue | no disponible | no disponible |
+| Mmbench_en | 92.2 | 91.6 | no disponible |
+| MmStar | 72.83 | 73.67 | no disponible |
+| Licencia | Apache 2.0 | Apache 2.0 (modelo base) | no disponible |
+| Formato de pesos | safetensors BF16 | safetensors BF16 | no disponible |
+| Hardware objetivo | 8 PPU-ZW810E | GPUs NVIDIA | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3.8-Flash-Next (este repo, FlagOS) | ~180B MoE | 100.000 tokens | Apache 2.0 | BF16, multi-chip, GPQA 89,9 |
-| Qwen3.8-Flash-Next (NVIDIA Origin) | ~180B MoE | no disponible | Apache 2.0 | Referencia nativa, GPQA 92,9 |
-| Otras variantes FlagOS del mismo modelo | ~180B MoE | 100.000 tokens | Apache 2.0 | Una por chip (Ascend, MetaX, etc.) |
-
-No se dispone de datos de benchmarks frente a modelos de otras familias en la informacion proporcionada, por lo que no es posible establecer una comparativa de rendimiento con alternativas de terceros.
+La comparativa de models similares no es posible con rigor: la informacion solo permite comparar la variante FlagOS con la nativa NVIDIA del mismo modelo, cuyas cifras se muestran. No se han identificado modelos alternativos de tamaño o tarea comparables en los datos disponibles.
 
 ## Limitaciones y advertencias
-
-- Diferencias de precision frente al stack nativo: la caida de 3 puntos en GPQA_Diamond indica que el stack FlagOS no reproduce exactamente el comportamiento del original; conviene validar la tarea concreta antes de migrar cargas criticas.
-- Idiomas limitados: solo chino e ingles declarados; el rendimiento en castellano no esta verificado y previsiblemente sera inferior.
-- Modelo experimental: el tag `qwen4_exp` sugiere caracter experimental; no hay garantia de estabilidad de API ni de soporte a largo plazo.
-- Ausencia de datos de entrenamiento: sin informacion sobre composicion del dataset, sesgos o filtrado, no es posible evaluar sesgos conocidos. Como todo modelo de gran escala, existe riesgo de alucinacion, especialmente en dominios especializados.
-- Requiere `--trust-remote-code`: la ejecucion implica cargar codigo remoto del repositorio, lo que supone un riesgo de seguridad en entornos no controlados.
-- Dependencia de hardware especifico: la imagen publicada esta construida para el backend PPU (`alixpu`); en otros chips debe usarse la variante correspondiente del repositorio FlagRelease.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar por su cuenta las obligaciones de atribucion y las condiciones de los pesos originales de Alibaba.
-- Repositorio de gran tamano (360 GB): la descarga y el almacenamiento requieren planificacion de infraestructura.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no evaluado en los datos disponibles; los benchmarks publicados no incluyen metricas de fidelidad.
+- Cobertura linguistica restringida: solo chino e ingles; no se garantiza rendimiento en castellano ni en otros idiomas.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, sin restricciones copyleft (se recomienda verificar la LICENCIA en el repositorio porque la informacion disponible la declara Apache 2.0).
+- Baja adopcion observada: 49 descargas y 0 likes en el momento de la consulta; no hay señales externas de validacion comunitaria.
+- Parametros activos no publicados: impide calcular con precision la memoria de inferencia y comparar la eficiencia del MoE.
+- Dependencia de hardware especifico: la receta solo se valida sobre PPU-ZW810E con el stack FlagOS; el uso en otras GPUs requiere el modelo original o portar el plugin de vLLM.
+- Gran huella: 360 GB de pesos y, con `--max-model-len 100000`, memoria KV que puede requerir mas de los 8 aceleradores usados en la prueba.
+- Versiones de software muy concretas (FlagTree 0.6.1+ppu3.6, FlagGems pre-release): la reproducibilidad depende de la imagen Docker `20261211`, no de paquetes estables.
+- Modelo de fecha futura (creado en agosto de 2026 y actualizado en diciembre de 2026): verificad la vigencia de driver, plugin y kernel antes de comprometer un entorno de produccion.
+- Los resultados GPQA_Diamond y MuSR solo aparecen para la variante Zhenwu, sin contraparte NVIDIA; no permite evaluar opiniones de perdida en esas pruebas.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/FlagRelease/Qwen3.8-Flash-Next-BF16-zhenwu-FlagOS
-- FlagGems (libreria de operadores en Triton): https://github.com/openai/triton
-- AnythingLLM: https://anythingllm.com/
-- Imagen Docker de referencia: `harbor.baai.ac.cn/flagrelease-public/qwen3.8-flash-ppu001-gems0.0-tree0.6.1-cxnone-plugin0.2.0-vllm0.24.0-cp312-pt210-x64-none:20261211`
-- Repositorios de FlagScale, FlagCX y FlagTree: no disponibles como enlaces en la informacion proporcionada.
+- Linea base NVIDIA en FlagEval (referenciada en la model card): https://flageval.baai.ac.cn/#/eval/detail?id=3928
+- AnythingLLM (cliente de chat sugerido en la guia): https://anythingllm.com/
+- FlagOS / FlagRelease (documentacion del stack): no disponible un enlace directo en la informacion
+- Modelo original Qwen3.8-Flash-Next en ModelScope: no disponible un enlace directo en la informacion
+- Resultado de busqueda web adicional: https://dsccommunity.org/ (DSC Community; no relacionado con el modelo, aparecido en la busqueda)

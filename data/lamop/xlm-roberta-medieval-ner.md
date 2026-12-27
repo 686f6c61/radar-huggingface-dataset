@@ -2,82 +2,88 @@
 
 ## Resumen
 
-`LaMOP/xlm-roberta-medieval-ner` es un modelo de reconocimiento de entidades nombradas (NER) especializado en latín medieval y francés medieval, desarrollado por el laboratorio LaMOP (Laboratoire de Médiévistique Occidentale de Paris). Se construye a partir de `FacebookAI/xlm-roberta-base` mediante un proceso en dos fases: adaptación lingüística por modelado de lenguaje enmascarado (MLM) sobre transcripciones latinas y medievales, seguida de un ajuste fino supervisado para clasificación de tokens.
+XLM-RoBERTa medieval NER es un modelo de clasificación de tokens derivado de `FacebookAI/xlm-roberta-base`, especializado en reconocimiento de entidades nombradas (NER) sobre textos en latin medieval, latin clásico y frances medieval (antiguo y medio). Lo publica el proyecto LaMOP (Laboratoire de médiévistique occidentale de Paris) bajo licencia MIT y está orientado a humanidades digitales.
 
-El modelo resuelve un problema específico de las humanidades digitales: la extracción automática de personas, lugares, grupos y otras entidades en corpus históricos medievales, donde los modelos NER genéricos rinden mal por la variación ortográfica, el vocabulario arcaico y la mezcla de latín con francés antiguo. Con 277.459.977 parámetros y arquitectura XLM-RoBERTa Base, produce etiquetas BIO sobre el conjunto `PER`, `LOC`, `NORP`, `MISC` y `O`.
+El modelo se entrena en dos fases: una adaptación lingüística mediante modelado de lenguaje enmascarado (MLM) sobre transcripciones latinas y medievales, seguida de un ajuste supervisado de clasificación de tokens con datos NER anotados. Produce etiquetas BIO para cuatro tipos de entidad: `PER` (persona), `LOC` (lugar), `NORP` (grupo nacional, religioso o político) y `MISC` (otras entidades diversas), con `O` fuera de entidad.
 
-Es relevante porque cubre un nicho escasamente servido (NER histórico multilingüe latino-romance) con licencia MIT y pesos en safetensors, lo que facilita su integración en pipelines de investigación y su reutilización comercial sin restricciones.
+Su relevancia actual radica en que la mayoría de los NER multilingües modernos rinden mal sobre latin medieval y frances antiguo por la variación ortográfica y la escasez de datos anotados. Este modelo cubre esa laguna con un backbone de 277 millones de parámetros y ~512 tokens de contexto, encajable en una GPU de consumo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa Base) |
-| Parametros totales | 277.459.977 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (XLM-RoBERTa Base admite hasta 512 tokens, no confirmado en la ficha) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | la (latín), fro (francés antiguo), frm (francés medio) |
+| Arquitectura | Transformer tipo XLM-RoBERTa Base, encoder-only con tokenización SentencePiece |
+| Parámetros totales | 277.459.977 (según metadatos del Hub) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de XLM-RoBERTa Base; no especificado en la model card) |
+| Tipos de cuantización | No disponible en la información proporcionada (formato safetensors en fp32; cuantizaciones parciales/imparciales en vestigios estándar de transformers, sin publicar) |
+| Idiomas soportados | Latin (`la`), francés antiguo (`fro`), francés medio (`frm`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamaño del repo: 1.1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `FacebookAI/xlm-roberta-base`, un encoder transformer multilingüe con 277 millones de parámetros. El entrenamiento se realizó en dos etapas documentadas en la model card: primero una adaptación lingüística mediante MLM sobre transcripciones latinas y medievales, y después un ajuste fino supervisado para clasificación de tokens (token classification) sobre datos NER anotados.
+El modelo parte de `FacebookAI/xlm-roberta-base`, un encoder transformer preentrenado con tokenizador SentencePiece y vocabulario de 250.000 fichas. Sobre ese backbone se aplica una adaptación de dominio mediante MLM sobre transcripciones latinas y medievales, y a continuación un fine-tuning para token classification con etiquetas BIO. La etiqueta original `PERSON` se normalizó a `PER`.
 
-La salida sigue el esquema BIO con las etiquetas `PER`, `LOC`, `NORP`, `MISC` y `O`. La etiqueta original `PERSON` se armonizó a `PER`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del corpus ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un encoder de clasificación). Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se detalla en la information disponible el número de tokens empleados en la fase MLM, la composición exacta del corpus ni si se usó RLHF/DPO (no aplica a un encoder). Tampoco se documentan innovaciones como decodificación especulativa o attention lineal. La salida es una secuencia de etiquetas BIO por subword (por ejemplo, `Fulco Nerra` se descompone en `▁Ful/co/▁Ne/rra` y se agrupa como `PER` con `aggregation_strategy="simple"`).
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en latín medieval y francés medieval con etiquetas BIO (`PER`, `LOC`, `NORP`, `MISC`, `O`).
-- Clasificación a nivel de subword con tokenizador SentencePiece (marcador `▁` para inicio de palabra).
-- Agrupación automática de subwords en entidades mediante `aggregation_strategy="simple"` en la pipeline `token-classification` de Transformers.
-- Procesamiento de textos históricos con variación ortográfica y vocabulario arcaico.
-- Soporte multilingüe limitado a los tres idiomas declarados (la, fro, frm).
-- No dispone de generación de texto, razonamiento generativo, tool calling, capacidades de agente, visión ni audio: es un modelo discriminativo de etiquetado de tokens.
+- Reconocimiento de entidades nombradas con etiquetas BIO: `PER`, `LOC`, `NORP`, `MISC` y `O`.
+- Procesamiento de texto en latin medieval, latin clásico y frances antiguo/medio.
+- Compatible con la pipeline `token-classification` de Transformers y con los endpoints de Hugging Face.
+- Regroupement automático de subwords mediante `aggregation_strategy="simple"`.
+- Inspección directa de logits y etiquetas por subword con `AutoModelForTokenClassification` y `AutoTokenizer`.
+- **No soporta** generación de texto, razonamiento generativo, tool calling, agentes ni visión: es un modelo encoder discriminativo.
 
 ## Casos de uso
 
-- Indexación de corpus diplomáticos medievales: extraer automáticamente nombres de personas y lugares en cartularios latinos para construir índices onomásticos y toponímicos consultables, aprovechando el ajuste específico al latín medieval.
-- Enriquecimiento de ediciones digitales: anotar entidades en transcripciones de textos franceses antiguos (`fro`) y medios (`frm`) para alimentar bases de datos de humanidades digitales con enlaces a autoridades.
-- Búsqueda semántica en archivos históricos: preprocesar colecciones documentales extrayendo entidades para habilitar consultas por personaje, lugar o grupo religioso sobre corpus de gran volumen.
-- Análisis de redes históricas: extraer menciones de `PER` y `NORP` en crónicas y actas para construir grafos de relaciones entre individuos e instituciones.
-- Normalización de topónimos: identificar `LOC` en documentos medievales para reconciliar variantes ortográficas con catálogos geográficos.
-- Pipelines de investigación reproducible: integrar el modelo en flujos de Transformers con `AutoModelForTokenClassification` y `AutoTokenizer` para experimentos de NER histórico comparables.
-- Filtrado y clasificación previa en proyectos de digitalización: detectar entidades relevantes en transcripciones OCR antes de la revisión humana.
+- **Edición diplomática y regesta**: extracción automática de nombres de personas y lugares en cartas y diplomas medievales transcritos en latin, para indexar colecciones archivísticas completas sin anotación manual.
+- **Enriquecimiento de corpus de humanidades digitales**: etiquetado previo de entidades en corpus latinos medievales y textos franceses antiguos antes de análisis prosopográfico o geográfico.
+- **Indexación de chartriers y bases documentales**: generación automática de listas de personas y lugares citados en un volumen de documentos para su posterior búsqueda y cruce.
+- **Investigación sobre onomástica medieval**: normalización y agrupación de menciones de la misma entidad con variantes ortográficas, mediante la salida BIO y el agrupado de subwords.
+- **Construcción de corpus anotados**: extracción asisitida de candidatos a entidad para su validación humana, reduciendo el coste de crear gold standards en proyectos de filología medieval.
+- **Pipelines de análisis histórico con NER**: integración en flujos de búsqueda de personalidades o instituciones (grupos `NORP`) en textos medievales para prosopografía y estudios de redes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no reporta F1 por conjunto de validación ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB (tamaño del repo de pesos); en fp16 alrededor de 550 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para inferencia en fp16; RTX 3060, RTX 4090, A100 o H100 son suficientes y sobredimensionadas para este tamaño.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (por ejemplo, GTX 1660, RTX 2060 en adelante) e incluso en CPU para lotes pequeños.
-- Opciones de despliegue: pipeline `token-classification` de Transformers, `AutoModelForTokenClassification`, servidores de inferencia compatibles con Transformers (TGI, endpoints de Hugging Face); no se documenta soporte GGUF ni llama.cpp en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada**: ~1,1 GB en fp32 para inferencia (277 M de parámetros, ~1,1 GB). En fp16/bf16 ronda ~0,6 GB; cuantizaciones en 8 bits o 4 bits reducen aún más el uso, aunque no se publican formatos cuantizados.
+- **GPU recomendadas**: cualquier GPU con ≥2–4 GB de VRAM; encaja en RTX 2060, RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin problemas.
+- **Consumer GPU**: sí, cabe en cualquier GPU de consumo con ≥4 GB de VRAM; también corre en CPU con latencia moderada.
+- **Despliegue**: Transformers (pipeline `token-classification`), Hugging Face Inference Endpoints; llama.cpp, vLLM u Ollama no son opciones documentadas para este modelo encoder de token classification en la información disponible.
+- **Latencia/throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Base | Parámetros | Contexto | Idiomas | Licencia |
 |---|---|---|---|---|---|
-| LaMOP/xlm-roberta-medieval-ner | 277 M | no disponible | NER latín/francés medieval | MIT | Hugging Face |
-| FacebookAI/xlm-roberta-base | 278 M | 512 tokens (estándar) | MLM multilingüe (base) | MIT | Hugging Face |
-| Modelos NER genéricos multilingües (p. ej. basados en XLM-R) | variable | variable | NER general | variable | Hugging Face |
+| LaMOP/xlm-roberta-medieval-ner | XLM-RoBERTa Base | 277 M | 512 | la, fro, frm | MIT |
+| FacebookAI/xlm-roberta-base | - | 277 M | 512 | multilingüe (100 idiomas) | MIT |
+| Modelos NER latinos específicos (p. ej. LatinBERT-based) | LatinBERT / similares | no disponible | no disponible | la | variable |
+| Modelos NER históricos en francés (p. ej. CamemBERT-histórico) | CamemBERT | ~110 M | 512 | fr | Apache-2.0 / MIT |
 
-La comparativa con alternativas específicas de NER histórico no está disponible en la información proporcionada. Frente a `xlm-roberta-base`, este modelo añade adaptación al latín y francés medieval más ajuste fino NER, a costa de perder capacidades generativas (que el base tampoco ofrece como encoder puro).
+La comparativa con modelos específicos de NER medieval no está documentada en la información proporcionada; las filas alternativas indican el tipo de alternativa funcional y su disponibilidad, no cifras de rendimiento verificadas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; cabe esperar sesgos derivados del corpus histórico de entrenamiento (predominio de fuentes occidentales medievales).
-- Riesgo de alucinación: bajo en sentido generativo (es un clasificador), pero puede producir etiquetas erróneas en entidades ambiguas o fuera de dominio.
-- Limitaciones de contexto o idioma: restringido a latín, francés antiguo y francés medio; el rendimiento en otros idiomas o en latín clásico no está garantizado.
-- Restricciones de licencia: MIT, permite uso comercial sin restricciones significativas, con atribución.
-- Caveats para producción: el modelo tiene 0 descargas y 1 like en el Hub en el momento de la consulta, lo que sugiere validación limitada por la comunidad; no se publican métricas de evaluación (F1, precisión, recall) en la información disponible; el tamaño de contexto no está confirmado en la ficha; la tokenización SentencePiece requiere agrupación de subwords para obtener entidades completas.
+- **Riesgo de alucinación**: no aplica como generación, pero el NER puede producir falsos positivos y agrupar mal entidades con ortografía medieval variante.
+- **Cobertura de entidades**: sólo `PER`, `LOC`, `NORP`, `MISC`; no detecta entidades de tiempo, obras, cargos, instituciones específicas ni relaciones.
+- **Contexto limitado a 512 tokens** (estándar de XLM-RoBERTa Base); documentos largos deben segmentarse y las menciones que cruzan segmentos se perderán.
+- **Idiomas**: entrenado para `la`, `fro`, `frm`; no se garantiza rendimiento en otros idiomas o en francés moderno.
+- **Sesgos**: puede heredar los sesgos del corpus medieval (perspectiva eclesiástica, nobiliaria, sesgo geográfico europeo). No se documentan evaluaciones de sesgo.
+- **Licencia**: MIT, permite uso comercial sin restricciones más allá de mantener el aviso de copyright. Debe citarse el proyecto LaMOP.
+- **Producción**: no se publican métricas F1 ni calibración de la confianza; validar manualmente antes de usar en pipelines críticos. El tamaño del repo (1,1 GB) indica que probablemente sólo estén los pesos en un formato; no se distribuyen cuantizaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LaMOP/xlm-roberta-medieval-ner
-- DOI: 10.57967/hf/12603
+- DOI del modelo: 10.57967/hf/12603
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Paper original de XLM-RoBERTa (referencia del backbone): https://arxiv.org/abs/1911.02116
+- Proyecto LaMOP: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

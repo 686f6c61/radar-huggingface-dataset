@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "MineAITechnology/mine-opera-voice",
+  "slug": "mineaitechnology-mine-opera-voice",
+  "author": "MineAITechnology",
+  "url": "https://huggingface.co/MineAITechnology/mine-opera-voice",
+  "created_at": "2026-12-26T23:15:46.000Z",
+  "updated_at": "2026-12-26T23:15:47.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "pytorch",
+  "languages": [
+    "ur",
+    "hi",
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "text-to-speech",
+    "automatic-speech-recognition",
+    "speech-to-speech",
+    "conversational",
+    "urdu",
+    "hindi",
+    "english",
+    "mimi",
+    "from-scratch",
+    "ur",
+    "hi",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1038514,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Top 5 Common Mistakes in Vendor Payments: Strategies for Prevention",
+      "url": "https://www.payem.co/blog/strengthen-vendor-partnerships",
+      "snippet": "Mar 17, 2025 · Managing vendor payments is critical for maintaining positive business relationships and ensuring smooth operations. …Read more"
+    },
+    {
+      "title": "Boost Productivity with Vendor Payment Automation - EnKash",
+      "url": "https://www.enkash.com/resources/blog/enhance-productivity-with-vendor-payment-automation",
+      "snippet": "Apr 7, 2025 · Integrated solutions are another aspect that ensures the non-duplication of invoices and payment entries in the …Read more"
+    }
+  ]
+}

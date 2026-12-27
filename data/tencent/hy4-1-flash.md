@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Hy4.1 flash es un modelo multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Tencent, publicado en Hugging Face bajo el identificador `tencent/Hy4.1-flash`. Acepta entradas de texto e imagen y genera texto, con una ventana de contexto de hasta 1 millón de tokens (1.048.576). Segun la model card, es el modelo Hy con mejor relacion coste-rendimiento hasta la fecha, con 220.000 millones de parametros totales —de los cuales 63.500 millones corresponden a parametros Engram (embeddings de n-gramas)— y solo 12.000 millones de parametros activos por token.
+Hy4.1-flash es un modelo multimodal de tipo mixtura de expertos (MoE) desarrollado por Tencent Hunyuan, presentado como su modelo Hy mas rentable hasta la fecha. Acepta de forma nativa entradas de texto e imagen y genera texto, con una ventana de contexto de hasta 1M de tokens (1.048.576). Combina un tronco linguistico de 42 capas (una densa y 41 MoE) con un codificador visual derivado de SigLIP2-So400m-Patch16-Res512 conectado mediante un proyector MLP.
 
-La arquitectura combina un backbone de lenguaje de 42 capas (1 capa densa y 41 capas MoE), atencion hibrida que intercala atencion dispersa (IndexPool) y atencion de ventana deslizante (SWA) en proporcion 1:3, LatentMoE con expertos en un espacio latente de menor dimension, y representaciones de bigramas y trigramas (Engram) recuperadas mediante hash mult cabeza. El backbone se conecta a un codificador visual adaptado de SigLIP2-So400m-Patch16-Res512 mediante un proyector MLP.
+El modelo declara 220.257.630.765 parametros totales en los metadatos del Hub. La model card desglosa 155,5B en el tronco (excluyendo Engram, ViT y DFly2.1), 63,5B en parametros Engram (embeddings de n-gramas), 0,43B en el ViT y 0,85B en el drafter DFly2.1. Por token se activan 11,3B de parametros de texto mas 0,43B de vision.
 
-Es relevante porque introduce tres cambios arquitectonicos notables respecto a Hy4 (atencion hibrida, LatentMoE y Engram) y porque incorpora un borrador integrado de 5 capas, DFly2.1 (0,85B parametros), que reutiliza la cache KV y los indices dispersos del modelo objetivo para decodificacion especulativa de contexto largo a coste constante. Su licencia es propia (Tencent Hy License), no estandar de codigo abierto.
+Su relevancia actual reside en la combinacion de contexto de 1M tokens, activacion dispersa de bajo coste computacional (16 de 512 expertos enrutados por token en espacio latente) y decodificacion especulativa integrada mediante un drafter de 5 capas que reutiliza la cache KV y los indices dispersos del modelo objetivo. Se publica bajo licencia Tencent Hy License, con soporte para transformers, vLLM, SGLang, cuantizacion y GGUF de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con atencion hibrida dispersa + ventana deslizante, LatentMoE y Engram (embeddings de n-gramas) |
-| Parametros totales | 220.257.630.765 (220,3B); segun la model card: 155,5B excluyendo Engram, ViT y DFly2.1; 63,5B de Engram; 0,43B de ViT; 0,85B de DFly2.1 |
-| Parametros activos | 11,3B de texto + 0,43B de vision por token (16 de 512 expertos enrutados por capa MoE, mas 1 experto compartido) |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | no disponible (la model card menciona una seccion de cuantizacion, sin detalle en la informacion proporcionada) |
-| Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (licencia propia de Tencent, enlace a LICENSE en el repositorio) |
-| Formato de pesos | safetensors; libreria transformers; tamano del repo 440,5 GB |
+| Arquitectura | Mixture-of-Experts (MoE) con atencion hibrida: atencion dispersa (IndexPool) + sliding-window attention (SWA) en proporcion 1:3, formulacion MLA, MRoPE intercalado, iHC (identity Hyper-Connections) con 4 flujos residuales |
+| Parametros totales | 220.257.630.765 (~220B). Desglose: 155,5B tronco (excluyendo Engram, ViT y DFly2.1) + 63,5B Engram + 0,43B ViT + 0,85B DFly2.1 |
+| Parametros activos | Texto 11,3B + vision 0,43B por token (16 de 512 expertos enrutados + 1 experto compartido por capa MoE) |
+| Longitud de contexto | 1M (1.048.576 tokens) |
+| Tipos de cuantizacion | No disponible en la model card; existe repositorio GGUF de terceros (AngelSlim/Hy4.1-flash-GGUF) |
+| Idiomas soportados | No disponible |
+| Licencia | Tencent Hy License (license:other) |
+| Formato de pesos | safetensors (tamano del repo: 440,5 GB) |
+
+Especificaciones adicionales del tronco: capas 42 (1 densa + 41 MoE), hidden size 3.072, vocabulario 120.832. Atencion: 12 capas dispersas (32 cabezas de atencion, RoPE base 10.000.000) y 30 capas SWA (64 cabezas, RoPE base 10.000); q_lora_rank 1.024, kv_lora_rank 512, dimension QK 192+64, dimension V 256; seleccion dispersa de hasta 2.048 tokens mediante seleccion a nivel de grupo; ventana SWA causal de 512 tokens (511 precedentes + actual). Patron de capas: 2 × dispersa → 10 × (3 × SWA → dispersa). FFN: intermedia densa 13.824, 512 expertos enrutados y 1 compartido por capa MoE, dimension latente MoE 1.536, intermedia de experto 1.536. Engram: bigramas y trigramas, aplicados en las capas 1, 11, 21 y 31 (indices desde 0), 8 cabezas hash por orden, vocabulario hash de 10,3M por cabeza, dimension 768 por orden (8 × 96), tabla de embeddings de 63,4B parametros. Codificador visual: 27 capas, hidden size 1.152, intermedia 4.304, 16 cabezas, patch 16 × 16, embedding posicional 128 × 128, fusion de caracteristicas visuales 2 × 2.
 
 ## Arquitectura y entrenamiento
 
-El backbone de lenguaje tiene 42 capas: 1 capa densa y 41 capas MoE. El patron de capas atencionales es 2 capas de atencion dispersa seguidas de 10 bloques de (3 SWA → 1 dispersa), lo que da 12 capas dispersas y 30 capas SWA. La formulacion atencional es Multi-head Latent Attention (MLA), con codificacion posicional RoPE intercalada multimodelo (MRoPE). Las capas dispersas usan 32 cabezas, `q_lora_rank` 1.024, `kv_lora_rank` 512, dimension de cabeza QK de 192 + 64, dimension de cabeza V de 256 y RoPE base 10.000.000, con seleccion de contexto disperso de hasta 2.048 tokens mediante seleccion a nivel de grupo. Las capas SWA usan 64 cabezas, los mismos rangos LoRA, dimensiones de cabeza identicas y RoPE base 10.000, con ventana causal de 512 tokens (511 precedentes + actual). El tamaño oculto es 3.072, el vocabulario 120.832 y las conexiones residuales son iHC (identity Hyper-Connections) con 4 flujos residuales.
+Hy4.1-flash es un transformer multimodal MoE con tres cambios arquitectonicos destacados respecto a Hy4. En primer lugar, atencion hibrida: se intercalan atencion dispersa con IndexPool (seleccion de hasta 2.048 tokens a nivel de grupo) y sliding-window attention de 512 tokens en una proporcion 1:3, lo que reduce el coste de atencion en secuencias largas de hasta 1M de tokens. En segundo lugar, LatentMoE: los expertos enrutados operan en un espacio latente de dimension 1.536, con 16 de 512 expertos enrutados activados por token mas un experto compartido. En tercer lugar, N-gram embedding (Engram): el tronco se aumenta con representaciones aprendidas de bigramas y trigramas recuperadas mediante busquedas hash multicabezal, con 63,4B parametros en tablas de embeddings distribuidas en cuatro capas concretas.
 
-En las redes feed-forward, la capa densa tiene tamaño intermedio 13.824; cada capa MoE tiene 512 expertos enrutados y 1 experto compartido, con dimension latente MoE de 1.536 y tamaño intermedio de experto de 1.536. Los embeddings Engram son de bigramas y trigramas, se insertan en las capas del backbone con indices 1, 11, 21 y 31, con 8 cabezas hash por orden de n-grama y vocabulario hash de 10,3M por cabeza, dimension de embedding 768 por orden (8 cabezas x 96 dimensiones) y una tabla de embeddings de 63,4B parametros. El codificador visual tiene 27 capas, tamaño oculto 1.152, tamaño intermedio 4.304, 16 cabezas de atencion, parches de 16x16, embedding posicional de 128x128 y fusion de caracteristicas visuales 2x2.
+El codificador visual deriva de SigLIP2-So400m-Patch16-Res512 (0,43B parametros) y se conecta al tronco via proyector MLP, con MRoPE intercalado para la codificacion posicional multimodal. Adicionalmente, el modelo integra un drafter DFly2.1 de 5 capas y 0,85B parametros que reutiliza la cache KV y los indices dispersos del modelo objetivo para decodificacion especulativa de contexto largo a coste constante y bajo.
 
-Sobre los datos de entrenamiento (numero de tokens, composicion, uso de RLHF/DPO), los detalles de finetuning y las innovaciones adicionales no se proporciona informacion en la documentacion disponible. La model card incluye una grafica de bits-per-byte sobre una validacion interna de codigo y agentes (menor es mejor) en funcion de los parametros activos, sin cifras numericas extraidas.
+Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La model card menciona una grafica interna de bits-per-byte sobre validacion de codigo y agentes, pero no se recogen valores numericos.
 
 ## Capacidades
 
-- Generacion de texto a partir de entradas de texto y de imagen (pipeline `image-text-to-text`).
-- Razonamiento y trabajo de conocimiento cotidiano, segun las secciones de mejoras de la model card ("Everyday knowledge work").
-- Desarrollo frontend, segun la seccion dedicada de la model card.
-- Computer use (uso de ordenador/agentes que interactuan con interfaces), segun la seccion dedicada de la model card.
-- Formato instruct y conversacional.
-- Ventana de contexto de hasta 1M de tokens, con decodificacion especulativa de contexto largo mediante DFly2.1.
-- Hasta 2.048 tokens de contexto disperso seleccionado por capa en las capas de atencion dispersa.
-- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada.
-- Capacidades multilingues: no detalladas; los idiomas soportados no estan disponibles.
-- Modo de razonamiento explicito ("thinking"): no mencionado en la informacion proporcionada.
+- Generacion de texto con razonamiento y trabajo de conocimiento cotidiano (la model card destaca la mejora en "everyday knowledge work").
+- Comprension nativa de imagenes y generacion de texto a partir de texto e imagen (pipeline image-text-to-text).
+- Desarrollo frontend, segun las mejoras destacadas por el autor.
+- Computer use (uso de ordenador/agentes de interaccion con interfaz).
+- Soporte de contexto extremadamente largo: hasta 1M tokens.
+- Decodificacion especulativa integrada de bajo coste mediante DFly2.1, que reutiliza la cache KV y los indices dispersos del modelo objetivo.
+- Capacidades multilingues: no disponibles (no se especifican idiomas soportados).
+- Tool calling / function calling: no se menciona explicitamente en la informacion disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Analisis de documentos largos: con una ventana de 1M de tokens, el modelo puede ingestar informes, expedientes o libros completos en una sola pasada y responder preguntas sobre ellos sin fragmentacion ni recuperacion externa.
-- Atencion al cliente multirronda: conversaciones de largo alcance con memoria de contexto extensa, manteniendo el hilo de interacciones previas gracias a la ventana de 1M tokens y al formato conversacional/instruct.
-- Desarrollo frontend asistido: generacion de codigo de interfaz de usuario (componentes, estilos, maquetacion) apoyandose en la seccion de mejoras de desarrollo frontend documentada por el autor.
-- Agentes de computer use: automatizacion de tareas sobre interfaces graficas o navegadores, donde el modelo recibe capturas de pantalla (entrada de imagen) y produce acciones en texto, en linea con la seccion de computer use de la model card.
-- Despliegue en flujos agenteicos con decodificacion especulativa: el borrador DFly2.1 (0,85B) reutiliza la cache KV y los indices dispersos del objetivo, lo que permite servir contextos muy largos con coste de generacion constante y bajo, adecuado para pipelines de agentes con muchas llamadas.
-- Analisis de imagenes con texto asociado: clasificacion y descripcion de documentos escaneados, capturas y figuras, usando el codificador visual SigLIP2-So400m-Patch16-Res512 con fusion 2x2 de caracteristicas.
-- Investigacion sobre eficiencia de modelos MoE: la combinacion de LatentMoE, atencion hibrida y Engram lo convierte en un objeto de estudio para experimentos de reduccion de activaciones y memoria en contexto largo.
+- Atencion al cliente automatizada con historial extenso: la ventana de 1M tokens permite mantener conversaciones multi-turno con documentos y tickets completos en contexto sin troceado agresivo ni recuperacion externa constante.
+- Desarrollo frontend asistido: el modelo esta orientado explicitamente a tareas de frontend, por lo que puede generar y depurar componentes de interfaz a partir de descripciones en texto y capturas de pantalla.
+- Automatizacion de tareas con ordenador (computer use): el soporte multimodal texto-imagen lo hace apto para agentes que interpretan capturas de pantalla y emiten acciones sobre interfaces.
+- Analisis de documentos tecnicos largos con imagenes: combinacion de contexto de 1M tokens y entrada visual para revisar manuales, diagramas y tablas en un unico pase.
+- Asistente de investigacion y trabajo de conocimiento cotidiano: el autor lo posiciona como su modelo Hy mas rentable para tareas de conocimiento general.
+- Integracion como API compatible con OpenAI: la model card documenta un "OpenAI-compatible API" en el quickstart, lo que permite sustituir un endpoint existente sin reescribir clientes.
+- Servicio en produccion autoalojado con vLLM o SGLang: la documentacion incluye despliegue en ambos frameworks, ademas de cuantizacion y GGUF comunitario para equipos con menos VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card incluye dos referencias graficas: bits-per-byte en una validacion interna de codigo y agentes frente a parametros activos (menor es mejor) y un apartado de "few-shot pretrain benchmark eva..." que queda truncado en la informacion proporcionada. No se han podido extraer cifras numericas de esas graficas.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card menciona una grafica interna de bits-per-byte sobre validacion de codigo y agentes, pero no se proporcionan valores comparativos con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como cifra oficial. Como referencia aritmetica, con 220,3B parametros totales, la carga en FP16/BF16 requiere del orden de 440 GB de pesos (el repositorio ocupa 440,5 GB en safetensors); con cuantizacion agresiva de 4 bits el peso teorico baja a ~110 GB, sin contar cache KV ni activaciones. Estos calculos son estimaciones, no datos del autor.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano de pesos, el despliegue en precision completa requiere multiples aceleradores de gama alta (clase H100/H200 o superior) y nodos multi-GPU.
-- ¿Cabe en GPU de consumo? No en precision completa. Solo seria viable con cuantizacion muy agresiva y reparto en varias GPU de gran VRAM; no hay datos oficiales que lo confirmen.
-- Opciones de despliegue documentadas: transformers (libreria indicada), API compatible con OpenAI, vLLM, SGLang, y una seccion de "Inference Frameworks" con vLLM y SGLang. La model card menciona tambien DFly2.1 para decodificacion especulativa y una seccion de cuantizacion sin detalle extraido.
-- Latencia y throughput estimados: no disponibles. La decodificacion especulativa con DFly2.1 se describe como de coste bajo y constante para contexto largo, pero sin cifras publicadas en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita. A partir del tamaño del repo (440,5 GB en safetensors, aproximadamente FP8/16-bit dados los 220B parametros), la inferencia en precision completa precisa del orden de cientos de GB de memoria; la model card referencia opciones de cuantizacion y un repo GGUF de terceros para reducir la huella.
+- GPU recomendadas: no disponibles de forma explicita. Por el tamaño del tronco y la activacion de 11,3B parametros por token, el despliegue requiere multiples GPU de centro de datos (por ejemplo A100/H100/H200), aunque no se confirma en la informacion disponible.
+- Consumer GPU: no cabe en GPUs de consumo individuales por el tamano total de 220B parametros, presentacion de pesos y el requisito de contexto de 1M tokens; son necesarias cuantizaciones GGUF agresivas y sharding o un despliegue multi-GPU.
+- Opciones de despliegue: transformers, vLLM, SGLang, API compatible con OpenAI, cuantizacion documentada, y GGUF comunitario (AngelSlim/Hy4.1-flash-GGUF). La documentacion tambien describe DFly2.1 para decodificacion especulativa.
+- Latencia y throughput: no disponibles. La decodificacion especulativa DFly2.1 se describe como de coste constante y bajo en contexto largo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoria.
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hy4.1 flash (Tencent) | 220,3B (155,5B sin Engram/ViT/DFly2.1) | 11,3B texto + 0,43B vision | 1.048.576 | tencent-hy-license | Hugging Face, ModelScope, AtomGit |
-| Hy4 (referencia citada) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye datos de benchmarks ni de rendimiento de modelos comparables que permitan una comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- Licencia propia: `tencent-hy-license`, no una licencia de codigo abierto estandar. Es imprescindible revisar el archivo LICENSE del repositorio antes de cualquier uso comercial o redistribucion; no se detallan aqui los terminos.
-- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingue ni calidad fuera de los idiomas evaluados por el autor.
-- Riesgo de alucinacion: no se documenta evaluacion de veracidad ni tasa de alucinacion en la informacion proporcionada.
-- Sesgos: no se documentan analisis de sesgos ni evaluaciones de seguridad en la informacion disponible.
-- En la model card aparece la etiqueta de razonamiento habitual en este tipo de fichas, pero no se describe un modo de razonamiento activable ni sus costes asociados; no hay datos sobre el efecto de esa etiqueta en el rendimiento.
-- Tamano muy grande: 440,5 GB en safetensors y 220,3B parametros totales implican requisitos de memoria e infraestructura considerables; la cuantizacion disponible no esta detallada.
-- Datos de entrenamiento no publicados en la informacion disponible (tokens, composicion, RLHF/DPO), lo que limita la evaluacion de riesgos de contaminacion y de sesgo.
-- El modelo es reciente (creado el 22 de diciembre de 2026, actualizado el 24 de diciembre de 2026) y con muy poca actividad en el Hub (6 descargas, 3 likes): el ecosistema de herramientas, cuantizaciones de terceros y validaciones independientes es practicamente inexistente.
-- La seccion de benchmarks de la model card aparece truncada en la informacion proporcionada; no se deben asumir cifras de rendimiento.
-- La decodificacion especulativa con DFly2.1 requiere soporte especifico en el framework de inferencia; no se detalla la compatibilidad con todas las opciones de despliegue.
+- Licencia: Tencent Hy License (license:other). Se recomienda leer el texto completo del LICENSE antes del uso comercial, ya que las condiciones pueden incluir restricciones especificas.
+- Sesgos: no se documenta informacion sobre sesgos conocidos en la model card disponible.
+- Alucinacion: como modelo generativo de texto, presenta riesgo de alucinacion. El autor no publica tasas ni evaluaciones de fidelidad.
+- Contexto e idioma: no se detalla que idiomas estan soportados, por lo que el comportamiento en castellano no esta garantizado ni documentado.
+- Multimodalidad: la vision esta limitada a entrenamiento y patch 16×16 con embedding posicional 128×128; no se describen capacidades de audio, video ni salida multimodal.
+- Derecho de uso en agentes: aunque la model card cita "computer use" como mejora, no se detalla el conjunto de herramientas, el nivel de autonomia permitido ni las salvaguardas de seguridad.
+- Coste de despliegue: con 220B parametros totales y 440,5 GB de repositorio, la inferencia en precision completa exige infraestructura de centro de datos; el uso en entornos limitados depende de cuantizaciones, que pueden degradar la calidad.
+- Faltan datos detallados de entrenamiento (tokens, composicion del dataset, uso de RLHF/DPO), lo que limita la evaluacion de riesgos de contaminacion y sesgo.
+- El nombre de los parametros "Engram" (63,5B) conviene tenerlo presente al calcular el tamano y el coste de memoria: representa casi el 29% de los parametros totales pero no se activa igual que el tronco.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tencent/Hy4.1-flash
-- Licencia: https://huggingface.co/tencent/Hy4.1-flash/blob/main/LICENSE
-- Model card en chino: https://huggingface.co/tencent/Hy4.1-flash/blob/main/README_CN.md
-- Web oficial: https://hy.tencent.ai/research/hy4-flash
-- GitHub: https://github.com/Tencent-Hunyuan/Hy4.1-flash
+- Hugging Face: https://huggingface.co/tencent/Hy4.1-flash
 - ModelScope: https://modelscope.cn/models/Tencent-Hunyuan/Hy4.1-flash
+- Repositorio GitHub: https://github.com/Tencent-Hunyuan/Hy4.1-flash
+- Sitio oficial del modelo: https://hy.tencent.ai/research/hy4-flash
+- GGUF comunitario: https://huggingface.co/AngelSlim/Hy4.1-flash-GGUF
 - AtomGit: https://ai.gitcode.com/tencent_hunyuan/Hy4.1-flash
+- Licencia: https://huggingface.co/tencent/Hy4.1-flash/blob/main/LICENSE
+- README en chino: https://huggingface.co/tencent/Hy4.1-flash/blob/main/README_CN.md

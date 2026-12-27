@@ -5,7 +5,7 @@
   "author": "CreeJee",
   "url": "https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-MLX-Splash-oQ3e-mtp",
   "created_at": "2026-12-15T06:06:54.000Z",
-  "updated_at": "2026-12-26T00:06:58.000Z",
+  "updated_at": "2026-12-26T06:24:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -59,7 +59,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 656,
+  "downloads_30d": 728,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

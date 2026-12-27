@@ -2,109 +2,93 @@
 
 ## Resumen
 
-Inkling-2-Mini-Pascal-sm61-GGUF es un paquete de cuantizaciones GGUF del modelo base thinkingmachines/Inkling-2-Mini, publicado por el usuario Beer-Gut-Boomer dentro de su proyecto "Pascal Factory". Su objetivo es permitir la ejecucion de un modelo de mezcla de expertos (MoE) de 26.070.385.152 parametros totales en tarjetas NVIDIA de arquitectura Pascal (compute capability sm_61), como la GTX 1080 Ti, la GTX 1070, la Quadro P4000/P5000/P6000 y la Tesla P40, hardware sin Tensor Cores de FP16/BF16.
+Inkling-2-Mini-Pascal-sm61-GGUF es una cuantizacion en formato GGUF del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario Beer-Gut-Boomer en Hugging Face. Se trata de una variante optimizada especificamente para GPU con arquitectura Pascal de NVIDIA (compute capability sm_61), es decir, tarjetas como la GTX 1080 Ti, Quadro P6000 y otros chips GP102/GP104, que no disponen de las instrucciones tensor core de generaciones posteriores. El modelo base emplea una arquitectura Mixture of Experts (MoE) con un mecanismo denominado "inkling2_loop" segun las etiquetas del repositorio.
 
-El paquete incluye cinco cuantizaciones auditadas de los pesos (Q4_1, Q4_0, P6000-Optimum, Q8_0 y el borrador DSpark Q8_0) disenadas para el motor de inferencia propio sFNX, que aprovecha instrucciones INT8x4 __dp4a sobre cuantizaciones K-quant alineadas a 128 bytes. El repositorio ocupa 81,0 GB y acumula 3.359 descargas con 1 like.
+El interes de esta publicacion radica en que permite ejecutar un modelo MoE de aproximadamente 26.000 millones de parametros totales en hardware legacy que normalmente queda excluido de los flujos de inferencia modernos. El repositorio ocupa 81 GB e incluye cuantizaciones GGUF, con soporte declarado para endpoints compatibles y uso conversacional. La licencia es Apache 2.0, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
-Su relevancia radica en que ofrece una via practica para ejecutar modelos MoE grandes en GPU consumer de gama alta antiguas, actualmente fuera del soporte oficial de drivers NVIDIA 590+ y CUDA 13.0+, mediante el uso de drivers alternativos (nvdriver) y CUDA 12.8/12.9.
+La ficha se elabora a partir de los metadatos disponibles en el Hub; no se ha dispuesto de model card detallada ni de resultados de benchmarks publicados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) |
-| Parametros totales | 26.070.385.152 |
+| Arquitectura | Mixture of Experts (MoE) con mecanismo "inkling2_loop" (segun etiquetas del repositorio) |
+| Parametros totales | 26.070.385.152 (~26,1 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_1, Q4_0, Q8_0, Q4_K, Q6_K, F32 (norms/routers); sin BF16, F16, IQ*, Q3_K ni Q5_K |
+| Tipos de cuantizacion | GGUF (niveles concretos no especificados en los metadatos) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repo) |
+| Formato de pesos | GGUF |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Hardware objetivo | GPU NVIDIA Pascal sm_61 (GP102, GP104): GTX 1080 Ti, Quadro P6000 |
+| Tamano del repositorio | 81,0 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Pipeline | text-generation |
+| Descargas / likes | 4.107 descargas, 1 like |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Inkling-2-Mini de thinkingmachines, una arquitectura de mezcla de expertos (MoE) con 26.070 millones de parametros totales. Esta ficha corresponde a las cuantizaciones GGUF, no al entrenamiento del modelo original. El autor clasifica el modelo con la etiqueta inkling2_loop, sugerente de una arquitectura con bucle iterativo, aunque no se detallan en la informacion disponibles los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se utilizaron tecnicas de RLHF o DPO.
+El modelo base es thinkingmachines/Inkling-2-Mini, una arquitectura de tipo Mixture of Experts segun las etiquetas del repositorio ("moe", "inkling2_loop"). El sufijo "loop" sugiere un mecanismo de iteracion o reutilizacion de capas, pero no se dispone de documentacion tecnica que detalle su funcionamiento exacto. Los metadatos del Hub indican 26.070.385.152 parametros totales; no se ha publicado el numero de parametros activos por token ni la configuracion de expertos.
 
-La innovacion tecnica mas destacable del paquete reside en la cuantizacion especifica para Pascal: en Inkling-2-Mini, la dimension de las capas FF es 1152 = 36 x 32, no divisible por 256, por lo que Q4_K no puede cuantizar ffn_down_exps. El autor usa Q4_1 (escala y offset minimo por bloque) en esas capas, lo que segun sus mediciones supera a Q4_0 en +20,0 puntos porcentuales en evaluacion de codigo sin modo thinking (11/20 frente a 7/20). Ademas incluye un borrador DSpark de 3 capas (386 MiB, Q8_0 + F32) para decodificacion especulativa, marcado como REQUIRED para todas las configuraciones y que acelera la especulacion 3,0x.
+No hay informacion disponible sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. La cuantizacion GGUF de este repositorio esta orientada a maximizar la compatibilidad con GPUs Pascal (sm_61), lo que implica kernels adaptados a esa generacion de hardware, aunque los detalles de implementacion no se documentan en los metadatos.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Resolucion de tareas de codigo: la evaluacion del autor usa coding_eval_v1 con modo chain-of-thought (CoT).
-- Modo thinking (etiquetas think) con temperatura diferenciada para razonamiento (T_think=0.6) y respuesta (T_ans=0.0).
-- Decodificacion especulativa mediante el borrador DSpark.
-- Razonamiento multi-paso orientado a reparacion de codigo (hasta 1 intento de repair en los benchmarks del autor).
-- Capacidades multilingues: no disponible.
+- Generacion de texto en modo conversacional (etiqueta "conversational").
+- Razonamiento y procesamiento de lenguaje natural, por su condicion de modelo de texto de proposito general.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Capacidades especiales (modo thinking, vision, audio): no disponible. El nombre del modelo base contiene "thinkingmachines", pero no se confirma ninguna capacidad de razonamiento extendido en los metadatos.
+- Ejecucion en GPU Pascal sm_61 mediante cuantizacion GGUF, lo que constituye la capacidad diferencial de esta publicacion.
 
 ## Casos de uso
 
-- Ejecucion local de un MoE de 26B en GPU Pascal consumer: permite correr el modelo en 2x GTX 1080 Ti (22 GB combinados) con el archivo GP104-Q4_1 de 14,98 GiB, aprovechando BAR1 Peer-to-Peer con nvdriver para un throughput medido de 103,7 tok/s medianos (145,9 pico) en el benchmark del autor.
-- Servidores de inferencia economicos con hardware de segunda mano: el archivo P6000-Optimum (19,62 GiB) esta pensado para 1x o 2x Quadro P6000 o Tesla P40 (24-48 GB), reduciendo coste frente a A100/H100 en despliegues experimentales.
-- Evaluacion de codigo asistido con reparacion automatica: segun el autor, el quant GP104-Q4_1 alcanza 19/20 (95,0%) pass@1 en 1-shot y 20/20 (100%) con hasta 1 repair sobre coding_eval_v1 con CoT, util en entornos de generacion y depuracion de codigo.
-- Aplicaciones conversacionales en estaciones de trabajo existentes: el modelo base esta marcado como conversational y el pack esta etiquetado como endpoints_compatible, lo que permite integrarlo en servicios compatibles con la API de endpoints de Hugging Face sobre hardware ya amortizado.
-- Investigacion sobre cuantizacion en hardware antiguo: el repositorio sirve como caso de estudio reproducible (con SHA-256 por archivo y auditoria de 704/704 tensores) para comparar Q4_1 frente a Q4_0 y Q8_0 en Pascal.
-- Despliegue multi-GPU con memoria heterogenea: los quants Q4_0 (14,52 GiB) y Q8_0 (25,91 GiB) cubren configuraciones desde 4x 8 GB GP104 hasta 2x Quadro P5000 (32-48 GB), facilitando pruebas de escalado en ensamblajes dispares.
+- Inferencia local en estaciones de trabajo con GTX 1080 Ti o Quadro P6000: el modelo esta cuantizado para sm_61, por lo que permite desplegar un MoE de ~26.000 millones de parametros en equipos que no soportan tensor cores ni kernels modernos de FlashAttention.
+- Prototipado de asistentes conversacionales en entornos de investigacion con hardware legacy: el pipeline es text-generation y la etiqueta conversational indica que el modelo esta preparado para dialogos multi-turno, aunque la ventana de contexto no esta documentada.
+- Evaluacion comparativa de cuantizaciones GGUF: al ser un fork cuantizado del modelo base, sirve para medir el impacto de la cuantizacion en calidad y velocidad frente a los pesos originales.
+- Despliegue en servidores de bajo coste con GPUs de segunda mano: el parque de GP102/GP104 es abundante en mercados de reutilizacion, y este repositorio ofrece una ruta de ejecucion viable para modelos MoE grandes.
+- Integracion en pipelines de generacion de texto mediante endpoints compatibles: la etiqueta "endpoints_compatible" sugiere compatibilidad con APIs de inferencia estandar, aunque no se detalla el servidor concreto.
+- Experimentacion academica con arquitecturas MoE en entornos con restricciones de hardware: permite estudiar el comportamiento de un MoE de ~26B sin acceso a A100/H100.
+- Generacion de texto por lotes en modo offline: el formato GGUF y el tamano del repositorio (81 GB) facilitan la distribucion de varias cuantizaciones para distintos presupuestos de memoria.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en HP Z420 (Intel Xeon E5-2697 v2, 12C/24T, 128 GiB DDR3-1866 ECC, Dual Quadro P6000 24 GB, driver 580.196.07, CUDA 12.8.93) sobre coding_eval_v1 (N=20, CoT T_think=0.6 / T_ans=0.0, penalizacion 0.0, DRY 0.0):
-
-| Cuantizacion (+ DSpark) | Tamano | pass@1 (1-shot) | repair <= 1 | Med pp (t/s) | Med tg (pico) |
-|---|---|---|---|---|---|
-| GP104-Q4_1 | 14,98 GiB | 19/20 (95,0%) | 20/20 (100%) | 407,15 | 103,7 (145,9) |
-| GP104-Q4_1 (sin thinking, codigo) | no disponible | 11/20 (55,0%) | no disponible | no disponible | no disponible |
-| GP104-Q4_0 (sin thinking, codigo) | 14,52 GiB | 7/20 (35,0%) | no disponible | no disponible | no disponible |
-| Sobre 2x GTX 1080 Ti con nvdriver | no disponible | no disponible | no disponible | no disponible | 106,28 tok/s (frente a 91,68 con drivers de fabrica) |
-
-Nota: los resultados de la tabla de evaluacion del autor estan truncados en la informacion disponible; no se han publicado datos para MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
+No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de datos de MMLU, HumanEval, GSM8K ni de mediciones de latencia o throughput para esta cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 14,52 GiB (Q4_0), 14,98 GiB (Q4_1), 19,62 GiB (P6000-Optimum), 25,91 GiB (Q8_0), mas 386 MiB para el borrador DSpark obligatorio.
-- GPU recomendadas: 2x GTX 1080 Ti con nvdriver (Q4_1, la opcion mas rapida segun el autor); 4x GP104 de 8 GB o 2x P6000; 1x Quadro P5000 16 GB (Q4_0); 1x o 2x Quadro P6000 o Tesla P40 de 24-48 GB (P6000-Optimum y Q8_0).
-- Cabe en GPU consumer: si, en GTX 1070/1080/P4000 de 8 GB (2 unidades para Q4_0/Q4_1), GTX 1080 Ti y en Titan Xp.
-- Opciones de despliegue: motor sFNX + DSpark con GUI Studio del autor (no se mencionan vLLM, llama.cpp, Ollama ni TGI; el repo solo indica compatibilidad con endpoints).
-- Requisitos de software: CUDA 12.8 o 12.9 (< 13.0); los drivers NVIDIA 590+/R595+ y CUDA 13.0+ no funcionan en Pascal. Drivers de fabrica 580 LTS solo para Quadro/Tesla (P4000, P5000, P6000, P40) o configuraciones de una sola GPU. En Linux: nvdriver/nvdriver; en Windows: nvdriver/nvdriver-windows.
-- Latencia y throughput: 103,7 tok/s medianos y 145,9 pico en 2x P6000 (Q4_1); 407,15 tok/s de prompt processing; 106,28 tok/s en 2x GTX 1080 Ti con nvdriver frente a 91,68 tok/s con drivers de fabrica (-13,7% a -15,9%).
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 26.070.385.152 parametros totales, una cuantizacion de 4 bits requeriria del orden de 13-15 GB de pesos, y una de 8 bits del orden de 26-28 GB, mas el overhead de contexto y del runtime; estas cifras son estimaciones a partir del numero de parametros y no estan confirmadas por el autor.
+- GPU recomendadas: NVIDIA GTX 1080 Ti (11 GB) y Quadro P6000 (24 GB), ambas sm_61, segun las etiquetas del repositorio. El modelo esta explicitamente orientado a GP102 y GP104.
+- Cabe en GPU consumer: si, en GTX 1080 Ti con cuantizaciones bajas (sujeto a verificacion), y con mayor holgura en Quadro P6000 de 24 GB.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio) son los runtimes habituales para GGUF; la etiqueta "endpoints_compatible" sugiere compatibilidad con servidores de endpoints, aunque no se especifica cuales. vLLM y TGI no soportan GGUF de forma nativa en Pascal.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Pascal-sm61-GGUF (este) | 26,07B MoE | no disponible | 19/20 pass@1 en coding_eval_v1 (Q4_1) | Apache 2.0 | GGUF en HF, motor sFNX |
-| thinkingmachines/Inkling-2-Mini | 26,07B MoE | no disponible | no disponible | no disponible | pesos base en HF |
-| Qwen4-35B-A3B-Pascal-GP102-sFNX-Race (proyecto hermano del autor) | 35B A3B MoE | no disponible | no disponible | no disponible | GGUF en HF, motor sFNX |
-| Otros modelos de la misma categoria (tamano o tarea) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-Pascal-sm61-GGUF | ~26,1B | no disponible | Apache 2.0 | GGUF | Cuantizacion para Pascal sm_61 |
+| thinkingmachines/Inkling-2-Mini | ~26,1B | no disponible | no disponible | no disponible | Modelo base original |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-Existe un proyecto hermano del mismo autor orientado a GP102 (Qwen4-35B-A3B), pero la informacion proporcionada no incluye sus datos comparativos.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Requisito estricto de driver: los drivers NVIDIA 590+/R595+ y CUDA 13.0+ no funcionan en sm_61; con drivers de fabrica en GeForce GTX se pierde del 13,7% al 15,9% de throughput al no habilitar BAR1 P2P.
-- El borrador DSpark (386 MiB) es obligatorio en todas las configuraciones segun el autor, no un componente opcional.
-- Solo funciona con el motor sFNX propio del autor; no se documenta compatibilidad con llama.cpp, Ollama, vLLM o TGI.
-- Riesgo de alucinacion: no disponible (no se publican evaluaciones de factualidad).
-- Sesgos conocidos: no disponibles.
-- Limitaciones de idioma y contexto: no disponibles; el repositorio no lista idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card no aclara las condiciones del modelo base thinkingmachines/Inkling-2-Mini.
-- Los benchmarks codificados dependen de un harness propio del autor (coding_eval_v1, N=20) y no de evaluaciones estandarizadas; el autor advierte que la informacion de la model card son sus propias mediciones.
-- Los datos de la tabla de benchmarks estan parcialmente truncados en la informacion disponible.
-- Para produccion, el ecosistema es reducido (un solo autor, una GPU arquitectura obsoleta) y el soporte futuro de CUDA en Pascal es incierto.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el repositorio.
+- No se documentan los niveles de cuantizacion incluidos ni su calidad relativa; el repositorio de 81 GB sugiere varias variantes, pero no se detallan.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad del modelo base.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; como modelo generativo de texto, es aplicable el caveat habitual.
+- Longitud de contexto e idiomas soportados no declarados, lo que impide garantizar su comportamiento en tareas de contexto largo o multilingues.
+- La cuantizacion para sm_61 puede degradar la calidad respecto a los pesos originales en precision completa; no se han publicado mediciones.
+- La licencia Apache 2.0 del repositorio cubre la cuantizacion, pero conviene verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini antes de uso comercial.
+- El autor es un particular (Beer-Gut-Boomer) y no el desarrollador original; no hay garantias de mantenimiento ni soporte.
+- No se especifican los kernels o parches de NVIDIA driver necesarios para el sufijo "nvdriver" mencionado en las etiquetas; la compatibilidad exacta con versiones de driver y de llama.cpp debe verificarse.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Inkling-2-Mini-Pascal-sm61-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Motor, instalador y GUIs (GitHub): https://github.com/Hypo30285/Inkling-2-Mini-Pascal-sFNX
-- Proyecto hermano Qwen4-35B-A3B GP102: https://github.com/Hypo30285/Qwen4-35B-A3B-Pascal-GP102-sFNX-Race
-- Espacio guia de arquitectura sm_61: https://huggingface.co/spaces/Beer-Gut-Boomer/Pascal-sm61-Architecture-Guide
-- Coleccion completa Pascal Factory: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
-- Coleccion GP102 Flagship: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-gp102-flagship-tier-1148-gb-6b28a1b89c724b64abd44f31
-- Estudio economico: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/economics.html
-- Documento de filosofia: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/philosophy.html
-- Monitor en la nube: https://hypo30285.github.io/pascal-factory-monitor/
-- nvdriver (Linux): https://github.com/nvdriver/nvdriver
-- nvdriver (Windows): https://github.com/nvdriver/nvdriver-windows
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

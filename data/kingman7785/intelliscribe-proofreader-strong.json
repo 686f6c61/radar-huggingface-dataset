@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "kingman7785/intelliscribe-proofreader-strong",
+  "slug": "kingman7785-intelliscribe-proofreader-strong",
+  "author": "kingman7785",
+  "url": "https://huggingface.co/kingman7785/intelliscribe-proofreader-strong",
+  "created_at": "2026-12-27T03:30:14.000Z",
+  "updated_at": "2026-12-27T03:36:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "bart",
+    "grammar",
+    "proofreading",
+    "int8",
+    "en",
+    "base_model:facebook/bart-large",
+    "base_model:quantized:facebook/bart-large",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 322316994,
+  "storage_human": "322 MB",
+  "context_length": null,
+  "base_model": "facebook/bart-large",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "What is the best way to build a strong bank statement for a visa ...",
+      "url": "https://xix.ai/ainews/build-strong-bank-statement-visa-applications.html",
+      "snippet": "Dec 10, 2025 · Navigating the visa application process can be complex, with numerous documents and requirements to fulfill. Among …Read more"
+    }
+  ]
+}

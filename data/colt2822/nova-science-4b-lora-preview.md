@@ -2,93 +2,84 @@
 
 ## Resumen
 
-Nova Science 4B LoRA Preview es un adaptador LoRA de dominio cientifico publicado por el usuario colt2822 bajo el paraguas de ELYRAON, entrenado sobre el modelo base Qwen/Qwen3.5-4B. Se distribuye como un repositorio PEFT de aproximadamente 0,1 GB con pesos en safetensors, lo que implica que no es un modelo autonomo sino un delta de bajo rango que debe combinarse con el modelo base para su uso.
+Nova Science 4B LoRA (public preview) es un adaptador LoRA de dominio cientifico e ingenieria industrial desarrollado por colt2822 (marca ELYRAON) y publicado bajo licencia Apache 2.0. Se entrena sobre el modelo base Qwen/Qwen3.5-4B mediante la libreria PEFT, con un unico adaptador de aproximadamente 0,1 GB de peso, lo que lo convierte en un complemento ligero sobre un modelo de 4.000 millones de parametros.
 
-El adaptador se entrena con 40.651 pares de datos industriales y cientificos de dominio publico del Gobierno de Estados Unidos (ELYRAON/usgov-industrial-science-40k), con el objetivo de mejorar respuestas tecnicas verificadas en 18 categorias cientificas. El autor reporta una reduccion de la perdida de holdout de 2,4755 a 1,6846 y una mejora en respuestas exactas de 4/10 a 6/10, con reproducibilidad bit a bit tras recarga en proceso limpio.
+El adaptador se ha entrenado con 40.651 pares verificados procedentes de fuentes publicas del gobierno estadounidense (NIST WebBook, NASA NTRS, NIOSH, ATSDR y OSTI, entre otras), recogidos en el dataset colt2822/usgov-industrial-science-40k. La motivacion es especializar un modelo local en consultas de propiedades termofisicas, conversiones de unidades, calculos de ingenieria, higiene industrial y preguntas sobre materiales y mecanizado, manteniendo el despliegue en GPU de consumo de 8 GB.
 
-Su relevancia es limitada pero concreta: es un ejemplo de adaptacion eficiente mediante LoRA (rank 8, 16,2 millones de parametros entrenables) entrenada en una unica GPU de consumo profesional antigua, la NVIDIA Tesla P40 de 24 GB, y publicada con licencia Apache 2.0, lo que facilita su inspeccion y reutilizacion.
+Es relevante porque representa una plantilla de ajuste fino de bajo coste (entrenado en una Tesla P40 de 24 GB) orientada a nichos tecnicos regulados, con corpus de dominio publico y trazabilidad de la fuente de datos. Al ser un preview publico y con 35 descargas en dos dias, debe tratarse como material experimental y no como un modelo validado para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
-| Parametros totales | 16.232.448 parametros entrenables en el adaptador (rank 8); el modelo base Qwen3.5-4B no se distribuye en este repo |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer causal Qwen/Qwen3.5-4B |
+| Parametros totales | No disponible el numero de parametros del adaptador; el modelo base tiene 4B |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen3.5-4B, no especificada en la ficha) |
-| Tipos de cuantizacion | No disponible (el adaptador se entrena con base fp16 y LoRA fp32; no se documentan cuantizaciones del adaptador) |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base Qwen3.5-4B) |
+| Tipos de cuantizacion | No especificados; al ser LoRA se puede combinar con cuantizaciones del modelo base |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); tamano del repo 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 8 acoplado a Qwen/Qwen3.5-4B. El entrenamiento se realizo con la base en fp16 y los pesos LoRA en fp32, sobre 40.651 pares de dominio publico procedentes del dataset ELYRAON/usgov-industrial-science-40k, cubriendo 18 categorias industriales y cientificas. El hardware empleado fue una NVIDIA Tesla P40 de 24 GB, lo que confirma que el ajuste es viable en una GPU de gama profesional con memoria moderada.
+El adaptador es un LoRA (Low-Rank Adaptation) aplicado sobre el modelo base Qwen/Qwen3.5-4B, cargado con la libreria transformers y peft. Los pesos se distribuyen en formato safetensors y el repositorio ocupa aproximadamente 0,1 GB, lo que confirma que solo se publican las matrices de bajo rango y no el modelo completo. No se detallan en la informacion disponible el rango (rank) del adaptador, el modulo objetivo (q_proj, v_proj, etc.), ni los hiperparametros de entrenamiento.
 
-No se documenta en la informacion disponible si hubo RLHF, DPO, SFT puro u otras fases de alineamiento, ni el numero total de tokens vistos durante el entrenamiento. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El autor unicamente reporta metricas de evaluacion: perdida de holdout de 2,4755 a 1,6846 (con mejora en las 18 categorias) y exactitud de respuestas exactas de 4/10 a 6/10, ademas de una verificacion de reproducibilidad bit a bit de la perdida (1,6846) al recargar el adaptador en un proceso nuevo.
+El entrenamiento se realizo sobre 40.651 pares verificados del dataset colt2822/usgov-industrial-science-40k, procedente de fuentes del gobierno de Estados Unidos de dominio publico. La model card menciona el uso de una unica NVIDIA Tesla P40 (24 GB) y cita fuentes como NIST WebBook, NASA NTRS, NIOSH, ATSDR y OSTI. No se indica el numero de tokens totales, la composicion exacta del dataset, la presencia de RLHF o DPO, ni si se aplico decodificacion especulativa u otras tecnicas de inferencia.
 
 ## Capacidades
 
-- Generacion de texto tecnico y cientifico en el dominio de los pares industriales y cientificos usados en el entrenamiento.
-- Razonamiento y respuesta a preguntas de caracter cientifico dentro de las 18 categorias cubiertas por el dataset.
-- Hereda las capacidades del modelo base Qwen/Qwen3.5-4B (generacion, codigo, matematicas, multilingue), aunque no se documentan explicitamente en la ficha del adaptador.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (dependera del modelo base).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Consulta y calculo de propiedades termofisicas (densidad, viscosidad, calor especifico, etc.) a partir de datos de NIST WebBook y NASA NTRS.
+- Conversiones de unidades y calculos de ingenieria (por ejemplo, numero de Reynolds en flujos de tuberia, segun el ejemplo de la model card).
+- Higiene industrial y limites de exposicion (NIOSH, ATSDR).
+- Preguntas y respuestas sobre materiales y mecanizado.
+- Razonamiento tecnico multi-paso procedente de documentacion de dominio publico (FAA, NIST, NASA, OSHA en datasets relacionados).
+- Despliegue local en GPU de consumo de 8 GB, segun la propia model card.
+- Las capacidades de tool calling, uso de agentes, vision, audio o modo de razonamiento no estan confirmadas en la informacion disponible y dependen del modelo base.
 
 ## Casos de uso
 
-- Asistencia en consultas tecnicas industriales: el adaptador puede responder preguntas sobre procesos, materiales o normativa de dominio publico estadounidense, aprovechando los 40.651 pares verificados de entrenamiento para reducir respuestas genericas del modelo base.
-- Generacion de documentacion tecnica de dominio publico: util para redactar fichas, procedimientos o resumenes de contenido cientifico-industrial de fuentes gubernamentales de EE. UU., donde el adaptador ha sido ajustado.
-- Prototipado de asistentes cientificos de bajo coste: al ser un LoRA de 0,1 GB sobre un modelo de 4B, puede desplegarse en entornos con recursos limitados combinando el adaptador con el base en una unica GPU de 24 GB o inferior.
-- Evaluacion de pipelines de ajuste fino: sirve como referencia reproducible para validar flujos PEFT (carga, fusion, recarga bit a bit) en proyectos de investigacion aplicada.
-- Filtrado y clasificacion de pares pregunta-respuesta cientificos: el ajuste sobre pares verificados permite usar el modelo como generador o re-ranker en tareas de curacion de datasets de dominio publico.
-- Base para adaptaciones sectoriales adicionales: al ser un adaptador Apache 2.0 sobre Qwen3.5-4B, puede servir de punto de partida para LoRA adicionales en nichos industriales concretos sin reentrenar desde cero.
+- Asistente tecnico en laboratorio de ingenieria: responder consultas de propiedades termofisicas y conversiones de unidades de forma local y sin conexion, usando el adaptador sobre Qwen3.5-4B en una GPU de 8 GB.
+- Soporte a higiene industrial: resolver dudas sobre limites de exposicion y fichas de seguridad a partir de fuentes NIOSH y ATSDR, con la ventaja de que el corpus es de dominio publico y auditable.
+- Calculo preliminar de ingenieria: generar calculos guiados como el numero de Reynolds o caidas de presion a partir de parametros de proceso.
+- Formacion y documentacion tecnica: redactar explicaciones sobre materiales y mecanizado para manuales internos, partiendo de fuentes OSTI y NASA NTRS.
+- Prototipado en entornos aislados (air-gapped): desplegar el adaptador en plantas industriales sin acceso a internet, donde el modelo base Qwen3.5-4B y el LoRA caben en una GPU de consumo.
+- Evaluacion de calidad de pipelines de datos cientificos: usar el adaptador como generador de referencia para validar respuestas extraidas de documentos del gobierno estadounidense.
+- Investigacion academica sobre ajuste fino de bajo coste: replicar el entrenamiento con una Tesla P40 y el dataset publico para estudiar el efecto del LoRA en dominios tecnicos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Antes del adaptador | Despues del adaptador |
-|---|---|---|
-| Perdida de holdout (18 categorias) | 2,4755 | 1,6846 |
-| Respuestas exactas en holdout | 4/10 | 6/10 |
-| Reproducibilidad de perdida tras recarga | No aplica | 1,6846 (bit a bit) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas (MMLU, HumanEval, GSM8K ni evaluaciones especificas del dominio) ni comparaciones con modelos alternativos.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa aproximadamente 0,1 GB en disco; el modelo base Qwen/Qwen3.5-4B debe cargarse aparte.
-- VRAM estimada para inferencia: depende del modelo base de 4B; en fp16 se situa en el entorno de 8-10 GB, y en cuantizacion de 4 bits puede bajar a 3-4 GB (estimacion orientativa, no confirmada en la ficha).
-- GPU recomendadas: el adaptador se entreno en una NVIDIA Tesla P40 de 24 GB; para inferencia son adecuadas GPUs consumer como RTX 3090, RTX 4090 o RTX 4070 Ti, y GPUs de datacenter como A100 o H100 si se sirve el modelo base a mayor escala.
-- Cabe en GPU consumer: si, siempre que se cuantice el modelo base a 4 u 8 bits en GPUs con 8-16 GB de VRAM.
-- Opciones de despliegue: al ser un adaptador PEFT/LoRA, puede cargarse con la libreria peft y servirse con vLLM (soporte LoRA), TGI o llama.cpp tras fusionar el adaptador con el base y convertir a GGUF; Ollama es posible tras la fusion y cuantizacion.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base Qwen3.5-4B en fp16 requiere aproximadamente 8-10 GB, y con cuantizacion a 4 bits puede reducirse a 3-4 GB (depende del esquema de cuantizacion, no especificado). El adaptador LoRA anade unos 0,1 GB.
+- GPU recomendadas: la model card indica despliegue en GPU de consumo de 8 GB; el entrenamiento se realizo en una NVIDIA Tesla P40 (24 GB).
+- Cabe en GPU de consumo: si, segun la model card, en GPU de 8 GB; para cuantizaciones de 4 bits podria caber en GPU de 6-8 GB, aunque conviene verificarlo con la libreria de cuantizacion elegida.
+- Opciones de despliegue: transformers + peft (ejemplo incluido en la model card). No se confirman vLLM, llama.cpp, Ollama ni TGI para este adaptador; con llama.cpp/Ollama habria que fusionar el LoRA con el modelo base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nova Science 4B LoRA Preview | 16,2 M entrenables (LoRA r=8) sobre Qwen3.5-4B | No disponible | Perdida holdout 1,6846; 6/10 exactas | Apache 2.0 | Hugging Face (preview) |
-| Qwen/Qwen3.5-4B (base) | ~4 B | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Adaptadores LoRA cientificos genericos | No disponible | No disponible | No disponible | Variable | Variable |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria.
+No disponible. No se han proporcionado modelos comparables en la informacion consultada; las alternativas naturales (el modelo base Qwen/Qwen3.5-4B sin adaptar, u otros LoRA de dominio cientifico) no tienen datos de rendimiento publicados en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador de vista previa publica; los pesos propietarios de NOVA Shop Box (entornos CNC/ITAR aislados) no estan incluidos.
-- El dominio de entrenamiento se limita a 40.651 pares de fuentes gubernamentales de EE. UU.; fuera de ese dominio el adaptador puede degradar el comportamiento del modelo base.
-- No se documentan sesgos conocidos, pero el dataset de origen (fuentes gubernamentales estadounidenses) puede introducir sesgos geograficos y regulatorios.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; como cualquier modelo generativo de 4B, es esperable en preguntas fuera de dominio.
-- No se especifican idiomas soportados; el entrenamiento se realizo presumiblemente en ingles, por lo que el rendimiento en castellano no esta garantizado.
-- La licencia Apache 2.0 permite uso comercial del adaptador, pero el uso comercial combinado depende tambien de la licencia del modelo base Qwen/Qwen3.5-4B, que debe verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en 2026-12-24, por lo que no hay validacion independiente de las metricas reportadas.
-- La metrica de "respuestas exactas" se basa en una muestra muy pequena (10 elementos), con una mejora de 2 puntos, lo que limita la significacion estadistica.
+- Es una version preview publica con 35 descargas y 0 likes; no hay senales de validacion externa ni evaluaciones.
+- No se han publicado benchmarks, por lo que no se puede cuantificar la mejora real frente al modelo base.
+- El adaptador hereda los sesgos y las limitaciones del modelo base Qwen3.5-4B y puede alucinar propiedades o valores numericos si la consulta queda fuera del corpus de entrenamiento.
+- El corpus es exclusivamente estadounidense (NIST, NASA, NIOSH, ATSDR, OSTI); la normativa de otros paises o regiones no esta cubierta.
+- No se especifican los idiomas soportados; el corpus es en ingles, por lo que el rendimiento en castellano no esta garantizado.
+- La licencia del adaptador es Apache 2.0, pero el uso comercial debe respetar tambien la licencia del modelo base Qwen/Qwen3.5-4B.
+- No se detallan los hiperparametros de entrenamiento ni el esquema de evaluacion; la reproducibilidad es limitada.
+- Al ser un LoRA, depende de compatibilidad exacta con la version del modelo base; cambios en Qwen/Qwen3.5-4B pueden romper la carga del adaptador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/colt2822/nova-science-4b-lora-preview
+- Hugging Face (adaptador): https://huggingface.co/colt2822/nova-science-4b-lora-preview
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de entrenamiento: https://huggingface.co/datasets/ELYRAON/usgov-industrial-science-40k
-- Sitio del autor: https://elyraon.com.co
+- Dataset de entrenamiento: https://huggingface.co/datasets/colt2822/usgov-industrial-science-40k
+- Dataset relacionado: https://huggingface.co/datasets/colt2822/usgov-engineering-wave2
+- Dataset relacionado: https://huggingface.co/datasets/colt2822/hermes-systems-130k
+- Dataset relacionado: https://huggingface.co/datasets/colt2822/edge-routing-train-175k
+- Dataset relacionado: https://huggingface.co/datasets/colt2822/edge-routing-eval-43k

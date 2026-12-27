@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Neurobrix/Phi-4-reasoning-nbx es una adaptacion del modelo de razonamiento Phi-4-reasoning de Microsoft, publicada por Neurobrix. Se distribuye como un paquete de inferencia local empaquetado con la libreria propia `neurobrix`, con soporte declarado para kernels Triton, y se presenta como un fine-tune del checkpoint original de razonamiento de Microsoft. El modelo esta pensado para generacion de texto y tareas de razonamiento por pasos, en el contexto de ejecucion local.
+Phi-4-reasoning-nbx es una conversión del modelo de razonamiento Phi-4-reasoning de Microsoft al formato y runtime "nbx" desarrollado por Neurobrix, una librería orientada a inferencia local con kernels en Triton. El modelo mantiene el pipeline de generación de texto del original y se distribuye con licencia MIT, aunque el acceso al repositorio está restringido (gated) y exige aceptar las condiciones en Hugging Face.
 
-El repositorio ocupa 58,7 GB, un tamano coherente con la publicacion de pesos en precisiones altas del modelo base, pero la model card no detalla parametros, contexto ni tipos de cuantizacion. La licencia declarada es MIT, aunque el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. Es relevante porque combina un modelo base de razonamiento conocido con un runtime de inferencia local alternativo, un patron habitual para despliegues sin dependencia de servicios en la nube.
+El interés de esta ficha radica en que no es un modelo nuevo entrenado desde cero, sino una variante empaquetada de Phi-4-reasoning para ejecutarse con la pila Neurobrix, lo que puede simplificar el despliegue de un modelo de razonamiento con decodificación en formato de etiquetas think en entornos locales con GPU. El repositorio ocupa 29,3 GB y fue publicado el 21 de diciembre de 2026, con únicos 12 descargas y 0 "likes" en el momento de consulta.
 
-Dado que el modelo deriva de `microsoft/Phi-4-reasoning`, gran parte de sus caracteristicas heredadas dependen del checkpoint original; no obstante, la informacion disponible sobre esta publicacion concreta es muy limitada y se refleja como "no disponible" en numerosos campos.
+Los detalles de arquitectura, parámetros y datos de entrenamiento no están documentados en la información disponible más allá de lo que hereda del modelo base de Microsoft; no se han publicado benchmarks ni especificaciones propias de esta conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformador derivado de microsoft/Phi-4-reasoning (detalle especifico no disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (conversión del modelo base microsoft/Phi-4-reasoning; arquitectura exacta no documentada en la información proporcionada) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (empaquetado con la libreria neurobrix; tamano del repo 58,7 GB) |
+| Formato de pesos | Formato de Neurobrix (librería `neurobrix`); no se indica GGUF ni safetensors |
+| Tamano del repositorio | 29,3 GB |
+| Modelo base | microsoft/Phi-4-reasoning |
+| Pipeline | text-generation |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica unicamente que el modelo es un fine-tune de `microsoft/Phi-4-reasoning` publicado bajo la libreria `neurobrix`. Los tags del repositorio mencionan `triton`, `local-inference` y `reasoning`, lo que sugiere que el paquete incorpora kernels de inferencia acelerada para GPU y esta orientado a ejecucion local de tareas de razonamiento. No se proporciona informacion sobre detalle de capas, dimensiones ocultas, atencion, datos de entrenamiento, numero de tokens, composicion del dataset ni metodos de alineacion como RLHF o DPO.
+La información disponible indica únicamente que el modelo es una finetune/conversión de microsoft/Phi-4-reasoning etiquetada como `base_model:finetune` y distribuida bajo el formato nbx de Neurobrix, con soporte de kernels en Triton para inferencia local. No se documentan el número de parámetros, la composición de los datos de entrenamiento, ni si se emplearon RLHF, DPO u otras técnicas de alineamiento en esta variante.
 
-No se halla informacion sobre innovaciones tecnicas propias de esta adaptacion, mas alla del soporte de Triton para inferencia. Cualquier alusion a la metodologia de entrenamiento del modelo base deberia consultarse en la model card oficial de `microsoft/Phi-4-reasoning`, que no forma parte de la informacion proporcionada.
+El autor declara los tags `reasoning` y `text-generation`, coherentes con el modelo base, pero no se incluyen detalles sobre innovaciones técnicas concretas de la conversión (por ejemplo, decodificación especulativa, atención lineal o cuantización específica). Cualquier afirmación sobre estas características quedaría fuera de la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, con el pipeline declarado `text-generation`.
-- Razonamiento por pasos, dado que el modelo base es de la familia de razonamiento de Phi-4; la model card original emplea etiquetas think para el razonamiento, aunque este repositorio no documenta explicitamente su manejo.
-- Soporte de kernels Triton segun los tags, orientado a inferencia local en GPU.
-- Ejecucion local sin depender de APIs externas, segun los tags `local-inference` y `neurobrix`.
-- Capacidades de codigo, matematicas, tool calling, vision, audio, agentes o multilingues: no disponibles para esta publicacion concreta.
+- Generación de texto en modo razonamiento, heredado de microsoft/Phi-4-reasoning (uso interno de etiquetas think).
+- Generación de texto estándar bajo pipeline `text-generation`.
+- Compatibilidad con el runtime de Neurobrix y kernels en Triton para inferencia local.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (solo se indica el tag genérico `reasoning`).
+- Capacidades multilingües: no disponibles.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de runtimes alternativos: util para comparar el rendimiento del runtime `neurobrix` y sus kernels Triton frente a vLLM, llama.cpp o TGI con un checkpoint de razonamiento conocido.
-- Inferencia local en GPU con requisitos de privacidad: el modelo puede desplegarse en maquinas propias sin enviar datos a servidores externos, lo que resulta adecuado para prototipos con datos sensibles.
-- Prototipado de asistentes de razonamiento: el modelo base esta orientado a tareas que se benefician de cadenas de razonamiento, y la adaptacion permite probar ese comportamiento dentro del ecosistema `neurobrix`.
-- Integracion en pipelines de investigacion: permite ejecutar experimentos reproducibles con un paquete que fija la libreria y los kernels, facilitando la comparacion entre entornos.
-- Generacion de codigo asistida (si se confirman capacidades de programacion heredadas del modelo base): puede usarse en tareas de autocompletado y revision en entornos locales; conviene validar el comportamiento antes de adopciones en produccion.
-- Benchmarking interno de precisiones: el tamano del repo sugiere pesos en precisiones altas; puede servir para medir el impacto en latencia y memoria de distintas formulas de cuantizacion dentro del runtime.
-- Uso educativo y demostraciones: la licencia MIT y el empaquetado local facilitan montar demos de razonamiento sin infraestructura en la nube.
+- Inferencia local de un modelo de razonamiento en entornos con GPU: dado su enfoque en Triton y en la librería Neurobrix, es adecuado para ejecuciones locales donde se quiere controlar el stack y evitar servicios en la nube.
+- Experimentación con cadenas de razonamiento: el modelo produce trazas internas mediante etiquetas think, útil para analizar pasos intermedios en tareas de matemáticas o lógica (sin benchmarks publicados que garanticen calidad).
+- Integración en prototipos de generación de texto con el pipeline estándar `text-generation` en transformadores o runtimes compatibles.
+- Entornos de investigación con acceso controlado: el estado gated obliga a aceptar condiciones, lo que puede encajar en despliegues internos de laboratorios.
+- Evaluación comparativa frente al modelo base de Microsoft: al mantener la arquitectura del original, sirve para medir rendimiento del runtime Neurobrix frente a otros backends.
+- Despliegue en pipelines de automatización de texto que requieran licencia MIT para proyectos derivados, siempre que se respeten las condiciones de acceso del repositorio original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en el repositorio. El tamano del repo (58,7 GB) sugiere pesos en precisiones altas de un modelo de decenas de miles de millones de parametros, pero no hay confirmacion oficial.
-- Reduccion de memoria esperada: con cuantizacion de 8 bits o 4 bits la huella se reduce aproximadamente a 1/2 y 1/4 del tamano en precision completa, aunque los formatos soportados no se documentan.
-- GPU recomendadas: no disponible. Los tags `triton` y `local-inference` apuntan a GPUs con soporte de kernels Triton (familia NVIDIA); no se especifican modelos concretos.
-- Encaje en GPU de consumo: no confirmado. Si el modelo base corresponde a un modelo de decenas de miles de millones de parametros, la ejecucion en GPUs de 24 GB (por ejemplo RTX 4090) requerira cuantizacion agresiva o descarga de capas a RAM/CPU.
-- Opciones de despliegue: la libreria `neurobrix` es el camino documentado por el autor; no se menciona soporte con vLLM, llama.cpp, Ollama, TGI ni otros runtimes.
+- VRAM estimada: no disponible explícitamente; el tamaño del repositorio (29,3 GB) sugiere pesos en precisión alta y requeriría al menos ~30 GB de VRAM si se carga sin cuantización adicional.
+- GPU recomendadas: no disponible. Por el tamaño del repositorio, cabría esperar GPUs con 40-80 GB, pero no se confirma en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible (el tamaño del repositorio hace improbable la ejecución en GPUs consumer sin cuantización adicional).
+- Opciones de despliegue: librería `neurobrix` con kernels Triton; compatibilidad con vLLM, llama.cpp, Ollama o TGI no disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Neurobrix/Phi-4-reasoning-nbx | no disponible | no disponible | no disponible | MIT | Hugging Face, acceso restringido |
-| microsoft/Phi-4-reasoning (modelo base) | no disponible en la informacion | no disponible | no disponible | consultar ficha oficial | Hugging Face |
-| Otras adaptaciones NBX | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Neurobrix/Phi-4-reasoning-nbx | No disponible | No disponible | No disponible | MIT | Gated en HF |
+| microsoft/Phi-4-reasoning | No disponible en la información proporcionada | No disponible | No disponible | No disponible | Público (modelo base) |
+| Otros modelos de razonamiento de tamaño comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes sobre modelos comparables para establecer una comparativa cuantitativa. La referencia natural es `microsoft/Phi-4-reasoning`, del cual este repositorio se declara fine-tune.
+La única comparativa posible con la información disponible es frente a su modelo base, microsoft/Phi-4-reasoning, del que esta variante hereda arquitectura y capacidades de razonamiento, con la diferencia de packaging en formato nbx, licencia MIT declarada y acceso gated.
 
 ## Limitaciones y advertencias
 
-- Informacion tecnica escasa: la ficha no documenta parametros, contexto, idiomas, formato de pesos ni cuantizaciones, lo que dificulta la evaluacion sin inspeccionar los ficheros del repositorio.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Numero de descargas muy bajo (5) y sin likes, lo que indica un paquete muy reciente y con poca validacion comunitaria.
-- Licencia MIT declarada, pero al derivar de `microsoft/Phi-4-reasoning` conviene revisar la licencia del modelo base para usos comerciales y obligaciones de atribucion.
-- Riesgo de alucinacion: los modelos de razonamiento pueden producir cadenas internas plausibles que no corresponden a hechos verificados; no hay evaluacion disponible para esta adaptacion.
-- Sin datos de sesgos ni de cobertura linguistica; no se garantiza rendimiento en castellano ni en otros idiomas.
-- Dependencia de la libreria `neurobrix`: el uso correcto del paquete puede requerir versiones especificas y soporte de Triton en GPU, con riesgo de incompatibilidades en entornos sin NVIDIA.
-- No se especifican benchmarks ni pruebas de seguridad; cualquier uso en produccion deberia acompanarse de evaluaciones propias.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el modelo.
+- Escasa documentación: no se detallan parámetros, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar su idoneidad en producción.
+- Ausencia de benchmarks: no hay evidencia publicada de calidad frente al modelo base ni frente a alternativas.
+- Licencia MIT declarada en los metadatos, pero el modelo base microsoft/Phi-4-reasoning puede imponer condiciones adicionales que deben verificarse antes de uso comercial.
+- Poca adopción: 12 descargas y 0 "likes" en la fecha de consulta, lo que reduce la validación comunitaria.
+- Formato específico de Neurobrix: la portabilidad a otros runtimes (vLLM, llama.cpp, etc.) no está garantizada.
+- Riesgo de alucinación inherente a los modelos de razonamiento generativos; no hay advertencias específicas documentadas.
+- Compatibilidad de idiomas no verificada.
+- Etiquetas think: el modelo base las utiliza internamente; en producción conviene filtrarlas o exponerlas según el caso de uso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Neurobrix/Phi-4-reasoning-nbx
 - Modelo base: https://huggingface.co/microsoft/Phi-4-reasoning
-- Repositorio de la libreria neurobrix: no disponible en la informacion proporcionada
-- Paper, blog o demo: no disponibles en la informacion proporcionada

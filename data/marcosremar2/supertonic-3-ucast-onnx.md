@@ -1,82 +1,77 @@
 # marcosremar2/supertonic-3-ucast-onnx
 
 ## Resumen
+`marcosremar2/supertonic-3-ucast-onnx` es una derivacion no oficial de Supertonic 3, el sistema de sintesis de voz (TTS) de Supertone Inc., publicado por el usuario `marcosremar2` para su uso con el motor ucast-engine. No es un modelo nuevo: es una modificacion de artefactos del modelo original `Supertone/supertonic-3`, en la que el estimador vectorial (`vector_estimator.onnx`) ha sido cuantizado a pesos de 8 bits y las cuatro redes del sistema se han reorganizado en carpetas `split/` con pesos en archivos `.onnx.data` separados.
 
-Supertonic 3 UCAST ONNX es una variante cuantizada a 8 bits del modelo de síntesis de voz Supertone/supertonic-3, desarrollado originalmente por Supertone Inc. y modificado por el usuario marcosremar2. La modificación consiste en sustituir el fichero `vector_estimator.onnx` original por una versión con pesos en int8, generada mediante el script `quantize_estimator.py`, mientras que el resto de componentes del pipeline (encoder de texto, predictor de duración, vocoder y voces) provienen sin cambios del repositorio original.
+La relevancia es practica: segun la model card, la cuantizacion reduce el espacio en disco de la voz de 401 MB a 211 MB, aproximadamente la mitad de tiempo de ejecucion en CPU y una perdida pequena de naturalidad medida por puntuacion automatica (sin pruebas de escucha). Ademas, la particion de pesos permite que ONNX Runtime mapee en memoria el archivo `.onnx.data` en lugar de copiarlo, bajando la memoria privada del proceso de 619 MB a 105 MB en la variante original y de 417 MB a 148 MB en la int8 (medido en Linux, 2 hilos, ONNX Runtime 1.22).
 
-El modelo está diseñado para la tarea text-to-speech y se distribuye en formato ONNX, lo que permite su despliegue en entornos de inferencia ligeros sin necesidad de frameworks de deep learning pesados. La cuantización reduce el tamaño en disco de 401 MB a 211 MB y aproximadamente a la mitad el tiempo de inferencia en CPU, a costa de una pequeña pérdida de naturalidad medida por una métrica automática (no se realizó prueba de escucha subjetiva).
-
-Su relevancia radica en que ofrece una alternativa de TTS compacta y ejecutable en CPU con requisitos de memoria reducidos, aunque se trata de un artefacto no oficial y con restricciones de uso heredadas de la licencia Open RAIL-M del modelo base.
+El repositorio ocupa 0.5 GB, tiene 0 descargas y 0 likes en el momento de la consulta, y se distribuye bajo la licencia BigScience Open RAIL-M (OpenRAIL-M). Es un artefacto de inferencia, no un modelo con parametros o contexto documentados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline TTS por componentes ONNX (encoder de texto, predictor de duración, vector estimator y vocoder); arquitectura interna no detallada en la información disponible |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 (solo el vector estimator; el resto de componentes sin cuantizar) |
-| Idiomas soportados | No disponible |
-| Licencia | OpenRAIL (BigScience Open RAIL-M, 18 de agosto de 2022) |
-| Formato de pesos | ONNX |
+| Arquitectura | Sistema TTS de cuatro redes ONNX: codificador de texto, predictor de duracion, estimador vectorial (con pesos int8) y vocoder |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es un MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (solo el estimador vectorial; el resto de redes en su precision original) |
+| Idiomas soportados | no disponible |
+| Licencia | BigScience Open RAIL-M (18 de agosto de 2022) |
+| Formato de pesos | ONNX, con archivos de pesos externos `.onnx.data` en `split/` |
 
 ## Arquitectura y entrenamiento
+El modelo base es Supertonic 3 de Supertone Inc., un sistema TTS que la model card descompone en cuatro redes: codificador de texto, predictor de duracion, estimador vectorial y vocoder. En esta derivacion solo se modifica `vector_estimator.onnx`, que se sustituye por una version con pesos de 8 bits obtenida con el script `quantize_estimator.py`; todos los demas archivos (codificador de texto, predictor de duracion, vocoder y voces) provienen sin cambios del repositorio original.
 
-El modelo sigue un pipeline de síntesis de voz dividido en varios módulos ONNX independientes: un encoder de texto, un predictor de duración, un vector estimator (el componente cuantizado en esta variante) y un vocoder, además de los ficheros de voces. La información disponible no detalla la arquitectura interna de cada módulo ni el número de parámetros del modelo original.
-
-No se dispone de datos sobre el entrenamiento del modelo base: no se indica el número de tokens, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras. La única innovación técnica documentada en esta variante es la cuantización a 8 bits del vector estimator mediante `quantize_estimator.py`, que reduce el tamaño en disco de 401 MB a 211 MB y aproximadamente a la mitad el tiempo de inferencia en CPU. No se realizó una prueba de escucha para validar la calidad perceptual tras la cuantización; la pérdida de naturalidad se evaluó únicamente con una métrica automática.
+La segunda modificacion estructural es la particion de pesos: `supertonic-3/split/` contiene las cuatro redes originales y `supertonic-3-int8/split/` las mismas con el estimador int8, cada una acompanada de un archivo `.onnx.data` con sus pesos. Las redes y los pesos son identicos, solo cambia su ubicacion para que ONNX Runtime pueda mapearlos en memoria en vez de copiarlos. El script que genera esta particion es `scripts/split-weights.py` del repositorio https://github.com/marcosremar/ucast-engine. No se documentan datos de entrenamiento, numero de tokens ni proceso de ajuste, porque se trata de una cuantizacion posterior sobre pesos ya entrenados.
 
 ## Capacidades
-
-- Síntesis de voz (text-to-speech) a partir de texto de entrada.
-- Generación de audio mediante pipeline ONNX con componentes separados (encoder de texto, predictor de duración, vector estimator y vocoder).
-- Inferencia en CPU con requisitos de memoria reducidos gracias a la cuantización int8.
-- Selección de voces a través de los ficheros de voces incluidos en el repositorio.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- Sintesis de voz a partir de texto (pipeline `text-to-speech`), usando las redes de codificador de texto, predictor de duracion, estimador vectorial y vocoder del modelo original.
+- Inferencia en CPU con ONNX Runtime; la model card reporta aproximadamente la mitad de tiempo de ejecucion frente a la variante original en procesador.
+- Uso con menor huella de memoria privada gracias a los pesos externos `.onnx.data` mapeados en memoria.
+- Empleo de las voces incluidas en el repositorio original (archivos de voces copiados sin cambios).
+- Soporte de tool calling, agentes, razonamiento, codigo, matematicas, vision o audio: no disponible (es un modelo TTS).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
-
-- Generación de locuciones para contenido web o podcasts: el pipeline ONNX permite sintetizar voz a partir de texto en entornos sin GPU, integrándose en scripts de publicación automatizados.
-- Sistemas de accesibilidad: lectura en voz alta de contenido textual en aplicaciones de escritorio o navegador, aprovechando el tamaño reducido (211 MB) y la ejecución en CPU.
-- Asistentes de voz en dispositivos con recursos limitados: el formato ONNX y la cuantización int8 facilitan el despliegue en equipos embebidos o servidores sin acelerador gráfico.
-- Generación de audio para prototipos y demos: permite producir clips de voz en pipelines de desarrollo sin depender de servicios en la nube.
-- Automatización de avisos y notificaciones: síntesis de mensajes de voz dinámicos en sistemas de alertas o telefonía, con latencia reducida al ejecutarse en CPU.
-- Investigación en TTS: sirve como punto de partida para experimentar con cuantización y comparar calidad frente al modelo base sin cuantizar.
+- Sintesis de voz integrada en aplicaciones de escritorio: el sistema completo ocupa 211 MB con el estimador int8 y reduce la memoria privada del proceso a 148 MB, lo que permite embarcar TTS en clientes ligeros sin GPU.
+- Lectura de texto en sistemas de accesibilidad: la inferencia en CPU con ONNX Runtime y la mitad de tiempo de ejecucion en procesador lo hacen viable para narradores de pantalla sin aceleracion hardware.
+- Generacion de avisos y locuciones en kioscos o terminales: el formato ONNX es portable entre sistemas y el mapeo de pesos reduce el pico de memoria, adecuado para dispositivos con RAM limitada.
+- Preproduccion de audio en pipelines offline: permite sintetizar lotes de texto en servidores sin GPU usando ONNX Runtime con dos hilos, segun las mediciones de la model card en Linux.
+- Prototipado de voces conversacionales con el motor ucast-engine: el repositorio esta pensado explicitamente para `ucast-engine`, que consume los archivos `split/` con sus `.onnx.data` apareados.
+- Evaluacion comparativa de cuantizacion int8 en TTS: sirve como referencia para medir el compromiso entre tamano (401 MB a 211 MB), latencia en CPU y naturalidad, aunque la model card advierte que no se realizo prueba de escucha.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La única métrica documentada es la reducción de tamaño en disco (de 401 MB a 211 MB) y la reducción aproximada a la mitad del tiempo de inferencia en CPU, junto con una pequeña pérdida de naturalidad medida por una puntuación automática no especificada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta las mediciones de tamano y memoria citadas (voz de 401 MB a 211 MB; memoria privada de 619 a 105 MB en la variante original y de 417 a 148 MB en la int8, en Linux, 2 hilos, ONNX Runtime 1.22), junto con la afirmacion de aproximadamente la mitad de tiempo de ejecucion en procesador y una perdida pequena de naturalidad segun puntuacion automatica.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no aplica para ejecución en CPU; el modelo ocupa 211 MB en disco con la cuantización int8.
-- GPU recomendadas: no se especifican; el modelo está orientado a inferencia en CPU mediante ONNX.
-- Cabe en GPU de consumo: sí, por tamaño, aunque no se documenta soporte ni rendimiento en GPU.
-- Opciones de despliegue: runtime de ONNX (ONNX Runtime); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS ONNX.
-- Latencia y throughput: no disponibles; solo se indica que el tiempo de inferencia en CPU se reduce aproximadamente a la mitad respecto al modelo original.
+- VRAM: no disponible; el sistema esta orientado a ejecucion en CPU mediante ONNX Runtime.
+- GPU recomendadas: no disponible.
+- GPU consumer: no disponible; la model card describe mediciones en procesador, no en GPU.
+- Opciones de despliegue: ONNX Runtime (version 1.22 en las mediciones reportadas) con los archivos `split/` y sus `.onnx.data` en la misma carpeta. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican o no estan documentadas para este artefacto).
+- Memoria privada del proceso: 105 MB (variante original `split/`) y 148 MB (variante int8 `split/`) tras la sintesis, medido en Linux con 2 hilos y ONNX Runtime 1.22; no medido en Windows, macOS ni telefonos.
+- Latencia y throughput: aproximadamente la mitad de tiempo en procesador frente al modelo original; sin cifras absolutas disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Supertonic 3 UCAST ONNX (este) | No disponible | No disponible | Inferencia en CPU ~2x más rápida que el base; 211 MB en disco | OpenRAIL-M | Hugging Face (no oficial) |
-| Supertone/supertonic-3 (base) | No disponible | No disponible | Referencia sin cuantizar; 401 MB en disco | OpenRAIL-M | Hugging Face (oficial) |
-| Otros modelos TTS ONNX | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tamano en disco de la voz | Precision | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `marcosremar2/supertonic-3-ucast-onnx` (int8 + split) | 211 MB | int8 en el estimador vectorial | OpenRAIL-M | Hugging Face (0 descargas, 0 likes) |
+| `Supertone/supertonic-3` (base) | 401 MB | original | OpenRAIL-M | Hugging Face (repositorio oficial de Supertone) |
 
-No se dispone de información sobre otros modelos TTS comparables en la documentación proporcionada.
+No se dispone de datos de terceros comparables (misma tarea y formato ONNX) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Se trata de un artefacto no oficial: no es un fichero publicado por Supertone Inc. y la modificación solo afecta al vector estimator.
-- La cuantización int8 introduce una pequeña pérdida de naturalidad según una métrica automática; no se realizó prueba de escucha subjetiva.
-- La licencia Open RAIL-M incluye restricciones de uso (párrafo 5 y Apéndice A) que se aplican a este fichero y a cualquier obra derivada, y deben transmitirse a quien lo reciba.
-- No se documentan los idiomas soportados ni la longitud de contexto, lo que limita la evaluación de su idoneidad multilingüe.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia comunitaria de uso o validación en producción.
+- No son archivos oficiales de Supertone: los avisos y nombres de autor figuran en `split-NOTICE.md`, no en la documentacion del modelo original.
+- Las restricciones por uso (parrafo 5 y Anexo A) de la licencia BigScience Open RAIL-M aplican a estos archivos y a cualquier derivado, y deben heredarse a quien los reciba.
+- La cuantizacion int8 comporta una perdida pequena de naturalidad, medida solo con puntuacion automatica; no se realizo ninguna prueba de escucha.
+- Las mediciones de memoria y velocidad provienen de un unico entorno (Linux, 2 hilos, ONNX Runtime 1.22) y no se han verificado en Windows, macOS ni dispositivos moviles.
+- Es obligatorio mantener `<nombre>.onnx` y `<nombre>.onnx.data` en la misma carpeta; el primero referencia el segundo.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni requisitos de contexto; el artefacto no es un modelo de lenguaje generativo, sino un sistema TTS.
+- Descargas y likes registrados en el momento de la consulta: 0 y 0, sin evidencia de uso en produccion por terceros.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/marcosremar2/supertonic-3-ucast-onnx
+- Repositorio en Hugging Face: https://huggingface.co/marcosremar2/supertonic-3-ucast-onnx
 - Modelo base: https://huggingface.co/Supertone/supertonic-3
-- Revisión del modelo base referenciada: https://huggingface.co/Supertone/supertonic-3/tree/3cadd1ee6394adea1bd021217a0e650ede09a323
+- Version concreta del modelo base citada: https://huggingface.co/Supertone/supertonic-3/tree/3cadd1ee6394adea1bd021217a0e650ede09a323
+- Repositorio del motor: https://github.com/marcosremar/ucast-engine

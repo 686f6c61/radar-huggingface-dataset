@@ -2,85 +2,85 @@
 
 ## Resumen
 
-BandRank-8B es un modelo publicado en Hugging Face por el usuario yixin1121 bajo el identificador `yixin1121/BandRank-8B`. Por el nombre se deduce que se trata de un modelo de aproximadamente 8.000 millones de parametros, pero la model card disponible no aporta ninguna descripcion funcional, arquitectonica ni de entrenamiento: unicamente declara la licencia Apache 2.0. El repositorio se creo el 24 de diciembre de 2026 y, en el momento de la consulta, registra 0 descargas y 0 likes.
+BandRank-8B es un checkpoint de reranking multimodal para recuperación de vídeo, desarrollado por yixin1121 (Yixin Qin y colaboradores) y publicado bajo licencia Apache-2.0. Se trata de un ajuste fino del modelo base Qwen/Qwen3-VL-8B-Instruct, orientado a puntuar la relevancia de pares consulta-documento (query-video) en una sola pasada. El modelo implementa el método BandRank, descrito en el artículo "BandRank: Interval-Anchored ListMLE for Threshold-Transferable Pointwise Reranking" (arXiv:2612.36574).
 
-La relevancia practica de este modelo es, por tanto, muy limitada a dia de hoy. Al no existir documentacion tecnica, no es posible verificar que problema resuelve, sobre que arquitectura se construye ni que datos de entrenamiento ha utilizado. Cualquier evaluacion seria requiere inspeccionar directamente los ficheros de pesos del repositorio (configuracion, tokenizer y safetensors) antes de considerar su uso.
+Su relevancia radica en que propone un esquema de puntuación puntual (pointwise) calibrado: la puntuación de relevancia se obtiene como `s(q, d) = sigmoid(logit("yes") - logit("no"))` en la posición final del prompt de generación, con bandas de grado objetivo [0, 0.4], [0.4, 0.6], [0.6, 0.8] y [0.8, 1.0] que centran el umbral operativo sin ajuste en τ = 0.5. Esto permite transferir umbrales entre dominios sin recalibración, algo útil en pipelines de recuperación donde el umbral de corte debe ser estable.
 
-Esta ficha recoge toda la informacion verificable disponible y marca explicitamente como "no disponible" cada parametro que el autor no ha publicado.
+El checkpoint está entrenado sobre el conjunto MultiVENT 2.0 y se distribuye como pesos fusionados en `bfloat16` (formato `Qwen3VLForConditionalGeneration`), cargables directamente con `transformers` o `vLLM`. El repositorio ocupa 17,5 GB y los metadatos del Hub reportan 8.767.123.696 parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~8B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer multimodal basado en Qwen3-VL (clase `Qwen3VLForConditionalGeneration`) |
+| Parametros totales | 8.767.123.696 (aproximadamente 8,77 mil millones) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoint publicado en bfloat16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (checkpoint fusionado en bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio no incluye ninguna seccion tecnica: no se especifica si el modelo emplea una arquitectura transformer densa, un esquema Mixture-of-Experts, un modelo de estado recurrente o una combinacion hibrida. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni tecnicas de optimizacion como atencion lineal o decodificacion especulativa.
+BandRank-8B parte del backbone Qwen/Qwen3-VL-8B-Instruct, un modelo vision-lenguaje de la familia Qwen3-VL con capacidad de procesar imagen y vídeo junto con texto. El ajuste fino se realizó sobre el conjunto MultiVENT 2.0, un corpus de recuperación de vídeo multilingüe con anotaciones bajo licencia CC BY 4.0. El modelo se entrena como reranker puntual: en lugar de generar una respuesta libre, produce una puntuación escalar de relevancia a partir de los logits de los tokens "yes" y "no" en la posición final del prompt de generación.
 
-El unico metadato tecnico implicito es el sufijo "8B" del nombre, que sugiere un tamano de aproximadamente 8.000 millones de parametros, convencion habitual en la nomenclatura de modelos abiertos. Esta cifra no esta respaldada por ningun documento y debe confirmarse leyendo el fichero `config.json` del repositorio.
+La innovación técnica principal es el objetivo de entrenamiento ListMLE anclado en intervalos (interval-anchored ListMLE), que asigna a cada par consulta-documento una banda de grado objetivo y centra el umbral operativo en 0,5 sin necesidad de ajuste posterior. Según la model card, el anotador utilizado fue Qwen/Qwen3.6-27B (también Apache-2.0). No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- No hay informacion publicada sobre capacidades de generacion de texto, razonamiento, codigo o matematicas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para agentes ni razonamiento multi-paso.
-- No se documenta comportamiento multilingue ni lista de idiomas.
-- No se documenta ninguna capacidad especial (modo de razonamiento, vision, audio o etiquetas think).
-- La unica capacidad verificable es la de ser un repositorio descargable con licencia Apache 2.0.
+- Reranking multimodal de pares consulta-vídeo en una sola pasada (pointwise scoring).
+- Recuperación de vídeo y recuperación multimodal texto-vídeo.
+- Puntuación calibrada con umbral transferible (τ = 0.5 por defecto) gracias a las bandas de grado objetivo.
+- Procesamiento de entradas de imagen y vídeo junto con texto (pipeline `video-text-to-text`).
+- Generación de texto y razonamiento heredados del backbone Qwen3-VL-8B-Instruct.
+- Compatible con endpoints del Hub (`endpoints_compatible`) y con despliegue mediante `transformers` y `vLLM`.
+- No se documenta en la información disponible soporte explícito de tool calling, modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- Evaluacion experimental en laboratorio: el modelo puede descargarse y someterse a pruebas de perplejidad y generacion para caracterizar su comportamiento, dado que no existe documentacion previa que lo describa.
-- Fine-tuning de investigacion: al estar bajo Apache 2.0, puede servir como punto de partida para ajuste supervisado en tareas concretas, siempre que los pesos se inspeccionen primero para confirmar arquitectura y tokenizer.
-- Comparativa interna de modelos: util como referencia adicional en un banco de pruebas propio junto a otros modelos de ~8B, sin valor de comparacion publica al no haber benchmarks.
-- Pruebas de infraestructura de despliegue: sirve para validar pipelines de carga de pesos, cuantizacion y servido en entornos de desarrollo antes de adoptar un modelo documentado.
-- Analisis de seguridad y licencias: al ser un repositorio sin documentacion, es un caso de estudio para revisar procedencia de pesos y cumplimiento de la licencia Apache 2.0 en entornos corporativos.
-- Docencia sobre evaluacion de modelos abiertos: ilustra la importancia de exigir model cards completas antes de integrar un modelo en produccion.
-
-No se recomienda su uso en produccion ni en aplicaciones orientadas a usuario final mientras no exista documentacion tecnica verificable.
+- Reranking en motores de búsqueda de vídeo: dado un conjunto de candidatos recuperados por un retriever inicial (por ejemplo, búsqueda híbrida BM25 + embeddings), BandRank-8B puntúa cada par consulta-vídeo y reordena los resultados; su umbral calibrado en 0,5 permite filtrar directamente sin recalibrar por dominio.
+- Filtrado de resultados en plataformas de vídeo bajo demanda: el modelo puede descartar candidatos con puntuación inferior a 0,5 antes de mostrar resultados, reduciendo falsos positivos en la primera página de resultados.
+- Pipelines de recuperación multimodal en investigación: evaluación reproducible sobre MultiVENT 2.0 y otros benchmarks de recuperación de vídeo, con scripts de reranking y evaluación incluidos en el repositorio GitHub del proyecto.
+- Búsqueda dentro de archivos audiovisuales empresariales: indexación de vídeos corporativos (formación, reuniones grabadas) y recuperación de segmentos relevantes para una consulta textual, aprovechando la capacidad de Qwen3-VL para procesar vídeo.
+- Sistemas de recomendación con reordenación semántica: uso como etapa final de reranking en un pipeline de recomendación de contenido audiovisual, donde la puntuación calibrada facilita la mezcla con señales de negocio.
+- Moderación y clasificación de contenido audiovisual: la puntuación de relevancia respecto a una consulta o criterio textual puede emplearse para priorizar revisiones humanas de vídeos candidatos.
+- Integración en servicios de API compatibles con OpenAI: el tag `endpoints_compatible` permite desplegarlo en infraestructura de inferencia gestionada y consumirlo desde aplicaciones existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia generica para un modelo de ~8B (sin confirmar), en FP16 rondaria los 16 GB, en int8 unos 8-9 GB y en int4 unos 5-6 GB, siempre que la arquitectura resulte ser un transformer denso.
-- GPU recomendadas: no disponibles. Para un modelo de ~8B en FP16 serian necesarias GPUs con al menos 16 GB de memoria (A100 40GB, H100, L40S o similares); para cuantizacion int4 podria caber en RTX 4090 (24 GB) o RTX 3090.
-- Cabe en consumer GPU: no confirmado, pero previsiblemente si en RTX 4090, RTX 3090 y GPUs con 16 GB o mas en cuantizacion.
-- Opciones de despliegue: no documentadas por el autor. Dependera del formato real de los pesos; si son safetensors en formato transformers, seria compatible con vLLM, TGI y transformers; si se publican GGUF, con llama.cpp y Ollama.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 17,5 GB solo para pesos, más memoria para el contexto y las entradas de vídeo; en la práctica se recomienda al menos 24 GB de VRAM para inferencia en bfloat16 con contexto moderado.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16 con contexto limitado; GPUs con menos VRAM requerirían cuantización, que no está documentada en la información disponible.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bfloat16 con margen ajustado; no se documentan recetas de cuantización para GPUs de 16 GB o menos.
+- Opciones de despliegue: `transformers` (carga directa de `Qwen3VLForConditionalGeneration`) y `vLLM`, según la model card; también compatible con endpoints del Hub.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BandRank-8B | no disponible (~8B segun nombre) | no disponible | Apache 2.0 | practicamente inexistente | Hugging Face, 0 descargas |
-| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community | completa | muy extendida |
-| Qwen2.5 7B | 7,6B | 128K | Apache 2.0 | completa | muy extendida |
-| Mistral 7B v0.3 | 7,2B | 32K | Apache 2.0 | completa | muy extendida |
+| BandRank-8B | 8,77 mil millones | No disponible | Reranking multimodal de vídeo | Apache-2.0 | Hugging Face (yixin1121/BandRank-8B) |
+| Qwen/Qwen3-VL-8B-Instruct (base) | Aproximadamente 8 mil millones | No disponible | Vision-lenguaje general | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.6-27B (anotador citado) | 27 mil millones (según nombre) | No disponible | Modelo general | Apache-2.0 | Hugging Face |
 
-La comparativa debe interpretarse con cautela: BandRank-8B no publica arquitectura ni benchmarks, por lo que no es posible contrastar rendimiento con los modelos citados, que si cuentan con evaluaciones publicas y ecosistema de herramientas probado.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: se desconocen arquitectura, datos de entrenamiento, contexto e idiomas.
-- Riesgo de alucinacion: no evaluable, pero al no existir informacion sobre entrenamiento ni ajuste, el riesgo es completamente desconocido.
-- Sesgos conocidos: no disponibles; no hay informacion sobre composicion del dataset.
-- Limitaciones de idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias sobre la procedencia de los pesos ni sobre posibles derechos de terceros en los datos de entrenamiento.
-- Caveat para produccion: 0 descargas y 0 likes indican que el modelo no ha sido validado por la comunidad; no se recomienda su despliegue en produccion sin una auditoria tecnica completa.
-- Riesgo de seguridad: conviene escanear los ficheros de pesos antes de cargarlos, especialmente si se usan formatos que ejecutan codigo (por ejemplo, `trust_remote_code`).
+- Sesgos conocidos: no documentados en la información disponible; al estar entrenado sobre MultiVENT 2.0, puede heredar los sesgos de ese corpus y de las anotaciones generadas por Qwen/Qwen3.6-27B.
+- Riesgo de alucinación: el modelo está diseñado para puntuación puntual, no para generación libre; su uso como generador de texto no está validado por el autor.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados; MultiVENT 2.0 es multilingüe, pero no se detalla la cobertura efectiva.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las anotaciones de MultiVENT 2.0 están bajo CC BY 4.0, lo que exige atribución si se redistribuyen datos derivados.
+- Caveats para producción: el umbral operativo de 0,5 está calibrado para las bandas de grado del entrenamiento; en dominios muy distintos puede requerir validación. El repo ocupa 17,5 GB y el checkpoint está en bfloat16 sin cuantizaciones oficiales publicadas. El número de descargas (29) y likes (0) indica un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/yixin1121/BandRank-8B
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Artículo (arXiv): https://arxiv.org/abs/2612.36574v1
+- Repositorio GitHub: https://github.com/qyx1121/BandRank
+- Dataset de entrenamiento: https://huggingface.co/datasets/yixin1121/BandRank_Data
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct

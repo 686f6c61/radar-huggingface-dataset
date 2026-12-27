@@ -2,82 +2,91 @@
 
 ## Resumen
 
-`mradermacher/sedweave-7b-synthetic-i1-GGUF` es una recopilación de cuantizaciones en formato GGUF generada por mradermacher a partir del modelo base `asterbraid/sedweave-7b-synthetic`. El identificador indica un modelo de 7.000 millones de parámetros, pero los metadatos del Hub informan de un total de 2.267.636 parámetros en los pesos, una discrepancia que conviene verificar antes de desplegarlo.
+`s edweave-7b-synthetic-i1-GGUF` es la coleccion de cuantizaciones GGUF con calibracion imatrix (esquema i1) del modelo base `asterbraid/sedweave-7b-synthetic`, publicada por el cuantizador mradermacher. El modelo original es un transformer de 7.615.616.512 parametros (~7,6 B) orientado a generacion de codigo y text-to-code, con etiquetas que lo vinculan a la familia Qwen y a un entrenamiento con verificacion de ejecucion ("execution-verified"). El repositorio incluye 25 variantes de cuantizacion, desde IQ1_S (2,0 GB) hasta Q6_K (6,4 GB), ademas del fichero imatrix para generar cuantizaciones propias.
 
-El repositorio agrupa cuantizaciones de tipo weighted/imatrix, es decir, calculadas con una matriz de importancia para reducir la pérdida de calidad en bits bajos. Incluye una veintena de variantes que cubren desde cuantizaciones de 2 bits agresivas hasta Q6_K, lo que permite ajustar el equilibrio entre tamaño en disco y fidelidad de la inferencia.
+Su relevancia practica radica en que permite ejecutar un modelo de ~7,6 B especializado en codigo en hardware de consumo mediante llama.cpp y derivados, con licencia Apache 2.0 y pesos en formato GGUF listos para despliegue local. El repo completo ocupa 89,0 GB porque agrupa todas las variantes simultaneamente; el usuario solo necesita descargar el fichero de la cuantizacion elegida. La model card del cuantizador no aporta informacion sobre arquitectura interna, contexto o datos de entrenamiento del modelo base, por lo que varios campos de esta ficha quedan como "no disponible".
 
-Es relevante para desarrolladores que quieran ejecutar el modelo base en hardware de consumo mediante llama.cpp, Ollama o servidores compatibles con GGUF, sin necesidad de descargar los pesos en precisión completa. El repositorio se creó el 24 de diciembre de 2026 y, en el momento de la consulta, registra 0 descargas y 0 likes y un tamaño reportado de 0,0 GB, lo que sugiere que el paquete aún no está completo o no ha sido replicado en el Hub.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 2.267.636 (según metadatos del Hub; el nombre indica 7B, discrepancia sin resolver) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, small-IQ4_NL, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (convert_type: hf, quantize_version: 2, output_tensor_quantised: 1) |
+| Arquitectura | Transformer (familia Qwen, segun etiquetas del repo); detalles internos no disponibles |
+| Parametros totales | 7.615.616.512 (~7,6 B) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (calibracion imatrix, esquema i1) |
+| Idiomas soportados | Ingles (segun el campo `language: en` de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base esta en formato Hugging Face/transformers |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura, los datos de entrenamiento ni el proceso de alineación del modelo base. El único dato técnico explícito son los campos de conversión: `convert_type: hf`, `quantize_version: 2` y `output_tensor_quantised: 1`, que indican una conversión desde pesos en formato Hugging Face a GGUF con cuantización por tensor.
+La informacion disponible solo permite afirmar que el modelo base es un transformer de ~7,6 B de parametros asociado a la familia Qwen mediante las etiquetas del repositorio (`qwen`, `small-model`). El dataset declarado es `asterbraid/sedweave-data` y la etiqueta `execution-verified` sugiere que el entrenamiento incorpora verificacion de ejecucion del codigo generado, aunque no se detalla la metodologia, el numero de tokens ni la composicion del dataset.
 
-Las cuantizaciones se generan como weighted/imatrix: se emplea una matriz de importancia calculada sobre datos de calibración para asignar menos bits a los tensores menos sensibles. La lista de variantes abarca desde formatos heredados (Q4_0, Q4_1) hasta los esquemas K-quant e IQ (IQ1_M, IQ2_XXS, IQ3_XXS, IQ4_XS), lo que sugiere compatibilidad con versiones recientes de llama.cpp. La model card no incluye datos sobre tokens de entrenamiento, composición del dataset, RLHF/DPO ni innovaciones como decodificación especulativa.
+El repositorio aqui descrito es exclusivamente una publicacion de cuantizaciones: mradermacher aplica cuantizacion con pesos calibrados mediante un fichero imatrix (generado con llama.cpp) y ofrece tanto variantes IQ como K-quants estandar. No hay informacion sobre RLHF, DPO, decodificacion especulativa ni innovaciones tecnicas adicionales del modelo base.
 
 ## Capacidades
 
-- Generación de texto en formato GGUF: no se documentan capacidades específicas del modelo base en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas en los metadatos).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Ejecución en CPU y GPU mediante el ecosistema llama.cpp, Ollama y servidores GGUF compatibles, por el propio formato de los pesos.
-- Ajuste de tamaño y calidad mediante selección de cuantización (desde IQ1_S hasta Q6_K).
+- Generacion de codigo y text-to-code: el modelo esta etiquetado explicitamente como `code-generation` y `text-to-code`.
+- Verificacion de ejecucion: la etiqueta `execution-verified` indica entrenamiento orientado a codigo que se ejecuta correctamente.
+- Conversacion: etiqueta `conversational`, apto para dialogos multi-turno.
+- Ejecucion local: disenado para despliegue en equipos locales (`local`, `small-model`).
+- Compatibilidad con endpoints: etiqueta `endpoints_compatible`.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado; no disponible para otros idiomas.
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Despliegue local en portátiles y estaciones de trabajo: las variantes Q4_K_M y Q5_K_M permiten ejecutar el modelo con llama.cpp u Ollama en equipos con 8-16 GB de VRAM o en CPU, manteniendo un equilibrio razonable entre tamaño y calidad.
-- Inferencia en entornos con memoria limitada: las variantes IQ2_XXS, IQ2_XS e IQ1_M reducen el peso del modelo a un dígito de gigabytes, útiles para pruebas de concepto en GPUs de gama de entrada o en contenedores con cuotas estrictas de memoria.
-- Servidores de desarrollo sin GPU: la combinación de formato GGUF y cuantización Q4_0/Q4_K_S permite servir el modelo en CPU con llama.cpp, adecuado para entornos de integración continua o demostraciones internas.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 24 variantes del mismo modelo, lo que facilita medir la degradación de calidad entre IQ1/IQ2, Q3, Q4, Q5 y Q6 sobre el mismo conjunto de prompts.
-- Prototipado de aplicaciones de generación de texto: integrar el GGUF en scripts con `llama-cpp-python` o en un endpoint compatible con la API de OpenAI para validar flujos de chat o completado antes de migrar a un modelo en producción.
-- Distribución offline: al ser un único archivo GGUF autocontenido, se puede copiar a máquinas aisladas sin acceso a Internet ni a la infraestructura del Hub.
+- Asistente de programacion local en IDE: el modelo puede integrarse mediante llama.cpp u Ollama en extensiones de editor para autocompletado y generacion de funciones, aprovechando su entrenamiento en text-to-code y su tamano de ~7,6 B, que cabe en GPU de consumo con cuantizaciones Q4_K_M (4,8 GB).
+- Generacion de scripts y utilidades en pipelines de datos: al estar entrenado con verificacion de ejecucion, es adecuado para producir scripts de automatizacion que se validan en un sandbox antes de desplegarse.
+- Prototipado de APIs y pruebas unitarias: puede generar codigo de endpoints y tests a partir de descripciones en lenguaje natural, con la ventaja de ejecutarse en infraestructura propia sin enviar codigo a terceros.
+- Educacion y aprendizaje de programacion: un modelo local en ingles permite explicar fragmentos de codigo y proponer ejercicios sin coste de API, usando la cuantizacion Q5_K_M (5,5 GB) para mayor fidelidad.
+- Generacion de codigo en entornos con requisitos de privacidad: al ser Apache 2.0 y ejecutarse en local, encaja en organizaciones que no pueden enviar codigo propietario a servicios en la nube.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 25 variantes del mismo modelo, lo que permite medir el compromiso calidad/tamano en tareas de generacion de codigo con un mismo prompt y hardware.
+- Chat conversacional tecnico en ingles: la etiqueta `conversational` habilita su uso como asistente de preguntas y respuestas tecnicas en ingles en estaciones de trabajo sin GPU dedicada (variantes IQ3/IQ4).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; como referencia, un modelo de 7B en Q4_K_M suele ocupar en torno a 4-5 GB y en Q6_K en torno a 6-7 GB, pero estas cifras no proceden de la información proporcionada.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; depende del tamaño real del modelo y de la cuantización elegida.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier servidor que acepte GGUF (por ejemplo, llama.cpp server). No se documenta compatibilidad con vLLM ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): ~2,0 GB con IQ1_S; ~3,6-3,9 GB con IQ3_S/Q3_K_M; ~4,5-4,8 GB con IQ4_XS/Q4_K_M; ~5,5 GB con Q5_K_M; ~6,4 GB con Q6_K. Anadir entre 0,5 y 2 GB adicionales para KV cache segun contexto (longitud de contexto no disponible).
+- GPU recomendadas: para las cuantizaciones Q4_K_M y superiores, RTX 3060 12 GB, RTX 4070, RTX 4090; en datacenter, A100, H100 o L40S con amplio margen. Las variantes IQ2/IQ3 pueden ejecutarse en GPUs de 6-8 GB.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas con cuantizaciones Q4_K_M o inferiores; en 6 GB con IQ3/IQ2.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa y requeririan el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles; dependen de la GPU y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mradermacher/sedweave-7b-synthetic-i1-GGUF | 2.267.636 según metadatos (7B por nombre) | no disponible | GGUF | no disponible | Cuantizaciones weighted/imatrix del modelo base |
-| asterbraid/sedweave-7b-synthetic | no disponible | no disponible | no disponible (origen en formato HF) | no disponible | Modelo base referenciado en la model card |
+| sedweave-7b-synthetic (i1-GGUF) | ~7,6 B | No disponible | Codigo / text-to-code, execution-verified | Apache 2.0 | GGUF en HF; base en HF |
+| Qwen2.5-Coder-7B | 7,6 B | 32.768 tokens | Codigo | Apache 2.0 | Safetensors y GGUF (comunidad) |
+| DeepSeek-Coder-6.7B | 6,7 B | 16.384 tokens | Codigo | Licencia propia permisiva | Safetensors y GGUF (comunidad) |
+| CodeLlama-7B | 6,7 B | 16.384 tokens | Codigo | Licencia Llama | Safetensors y GGUF (comunidad) |
 
-No se dispone de información sobre otros modelos comparables en la búsqueda realizada.
+La comparativa se limita a parametros, contexto, enfoque y licencia, ya que no hay benchmarks publicados del modelo tratado que permitan contrastar rendimiento. Los datos de los modelos alternativos corresponden a sus fichas publicas conocidas y se incluyen solo como referencia de categoria.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta licencia: antes de usar el modelo en producción o con fines comerciales es imprescindible verificar la licencia del modelo base `asterbraid/sedweave-7b-synthetic`.
-- Discrepancia en el número de parámetros: los metadatos del Hub indican 2.267.636 parámetros, mientras que el nombre del repositorio sugiere 7B. Es necesario comprobar el tamaño real antes de planificar el hardware.
-- Tamaño del repositorio reportado como 0,0 GB y 0 descargas: el paquete puede no estar completo o no haberse subido íntegramente.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible.
-- Cobertura de idiomas: no declarada; no asumir soporte multilingüe sin validación.
-- Las cuantizaciones IQ1/IQ2 y Q2_K pueden degradar notablemente la calidad respecto a los pesos originales; conviene medir el impacto con una batería de evaluación propia.
-- No hay datos de benchmarks ni de latencia que permitan garantizar un rendimiento concreto en producción.
+- Sesgos conocidos: no disponibles; al estar entrenado principalmente en ingles y en codigo, es previsible un sesgo hacia ese dominio y hacia convenciones de programacion anglosajonas.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; la etiqueta `execution-verified` no garantiza correccion en todos los casos, por lo que conviene validar el codigo generado.
+- Limitaciones de contexto o idioma: solo ingles declarado; la longitud de contexto no esta documentada, lo que impide planificar tareas de contexto largo con fiabilidad.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; el modelo base declara la misma licencia.
+- Caveats para produccion: las cuantizaciones IQ1/IQ2 degradan notablemente la calidad (la propia model card las marca como "for the desperate" o "very low quality"); para produccion se recomienda Q4_K_M o superior. El repo de 89,0 GB agrupa todas las variantes: descargar solo el fichero necesario. No hay informacion sobre contexto maximo, tool calling ni soporte multilingue, por lo que no deben asumirse en despliegues criticos.
+- El modelo es una cuantizacion de terceros (mradermacher), no la publicacion oficial del autor original (asterbraid); para auditar el entrenamiento hay que consultar el modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/sedweave-7b-synthetic-i1-GGUF
+- Repositorio GGUF (esta ficha): https://huggingface.co/mradermacher/sedweave-7b-synthetic-i1-GGUF
 - Modelo base: https://huggingface.co/asterbraid/sedweave-7b-synthetic
+- Dataset declarado: https://huggingface.co/datasets/asterbraid/sedweave-data
+- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/sedweave-7b-synthetic-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#sedweave-7b-synthetic-i1-GGUF
+- Guia de uso de GGUF (README de referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests

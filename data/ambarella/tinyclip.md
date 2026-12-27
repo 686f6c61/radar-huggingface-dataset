@@ -2,92 +2,89 @@
 
 ## Resumen
 
-TinyCLIP es una familia de modelos visión-lenguaje compactos que comprimen la arquitectura CLIP mediante destilación de conocimiento, con el objetivo de reducir de forma drástica los requisitos de cómputo y memoria manteniendo un rendimiento razonable en tareas de representación imagen-texto. El modelo original fue propuesto por Wu et al. en el artículo "TinyCLIP: CLIP Distillation via Affinity Mimicking and Weight Inheritance" (2023), y esta ficha concreta corresponde a la variante TinyCLIP-ViT8M16 publicada por Ambarella, que empaqueta los codificadores de imagen y texto en formatos binarios optimizados para sus aceleradores N1-655, X7, CV7, CV72 y CV75.
+TinyCLIP es una familia de modelos compactos de vision y lenguaje que comprime la arquitectura CLIP mediante destilacion de conocimiento, segun el articulo de Wu et al. (2023) "TinyCLIP: CLIP Distillation via Affinity Mimicking and Weight Inheritance". El objetivo es obtener representaciones conjuntas de imagen y texto con un coste computacional y de memoria muy reducido respecto al CLIP original, manteniendo un rendimiento solido en clasificacion zero-shot y recuperacion de imagenes.
 
-La relevancia de esta publicación no reside en un nuevo entrenamiento, sino en el despliegue en hardware de borde: Ambarella distribuye los pesos convertidos y cuantizados (act16) para sus SoC de visión, lo que permite ejecutar búsqueda multimodal y clasificación zero-shot directamente en dispositivos con recursos limitados. El repositorio tiene un tamaño de 0,1 GB y se distribuye bajo la librería PyTorch, aunque los ficheros principales son binarios propietarios para el SDK Cooper.
+El autor del repositorio en Hugging Face es Ambarella, que publica la variante TinyCLIP-ViT8M16 adaptada a sus plataformas de hardware edge (Cooper SDK 3.0.0 y Cooper Foundry 3.0). El modelo se distribuye como dos codificadores separados (imagen y texto) con pesos en formato binario precompilado (.bin) para cada SoC: N1-655, X7, CV7, CV72 y CV75.
 
-Se trata, por tanto, de un modelo de embeddings imagen-texto (no generativo) orientado a inferencia en el borde, no de un modelo de lenguaje. Su utilidad principal es la recuperación y clasificación multimodal en entornos embebidos, y su interés para desarrolladores depende de si trabajan con el ecosistema Cooper de Ambarella.
+Su relevancia actual reside en el despliegue de busqueda multimodal y clasificacion zero-shot en dispositivos de vision por computador con recursos limitados. El repositorio ocupa 0,1 GB y emplea resolucion de entrada de 3x224x224.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP (dos torres: ViT para imagen y transformer de texto), destilado |
-| Parametros totales | no disponible (variante ViT8M16, aproximadamente 8M en el codificador de imagen segun la nomenclatura) |
+| Arquitectura | CLIP compacto con destilacion (vision encoder ViT8M16 y text encoder) |
+| Parametros totales | no disponible (la nomenclatura ViT8M16 sugiere aproximadamente 8 millones en el encoder de imagen; no confirmado en la informacion) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de embeddings, no generativo) |
-| Tipos de cuantizacion | pesos binarios con activaciones de 16 bits (act16) para el SDK Cooper |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos .bin activados a 16 bits, segun el sufijo act16 de los ficheros) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | binarios propietarios para N1-655, X7, CV7, CV72 y CV75; pesos originales en .pt (PyTorch) enlazados externamente |
-| Resolucion de entrada | 3x224x224 |
-| Version de SDK | Cooper SDK 2.5.4 / Cooper Foundry 2.3 |
+| Formato de pesos | .bin por dispositivo (N1-655, X7, CV7, CV72, CV75) para Cooper SDK; implementacion de referencia en PyTorch |
 
 ## Arquitectura y entrenamiento
 
-TinyCLIP sigue el esquema de dos torres de CLIP: un codificador de imagen basado en Vision Transformer (ViT) y un codificador de texto basado en transformer. La variante ViT8M16 indica un ViT de aproximadamente 8 millones de parámetros con parche de 16x16, y el codificador de texto se corresponde con la variante "Text-3M" del checkpoint original (TinyCLIP-ViT-8M-16-Text-3M-YFCC15M). El entrenamiento se realizó mediante destilación de conocimiento desde un CLIP de mayor tamaño, empleando dos técnicas descritas en el artículo: imitación de afinidad (affinity mimicking), que transfiere las similitudes entre pares imagen-texto del profesor al alumno, y herencia de pesos (weight inheritance), que inicializa el modelo pequeño a partir de subredes del profesor.
+TinyCLIP comprime CLIP mediante dos tecnicas principales descritas en el paper: affinity mimicking, que destila las relaciones de similitud de la matriz de afinidades del profesor CLIP hacia el estudiante compacto, y weight inheritance, que transfiere pesos del modelo profesor al estudiante para acelerar la convergencia. De esta forma se reduce drasticamente el numero de parametros y la carga computacional sin perder calidad en los embeddings.
 
-El checkpoint original fue entrenado sobre el conjunto YFCC15M, según se desprende del nombre del fichero de pesos enlazado. Ambarella no documenta en la model card el proceso de conversión ni los detalles de cuantización más allá de la etiqueta act16, ni indica si se aplicó algún ajuste posterior. No se dispone de información sobre número de tokens de entrenamiento, composición exacta del dataset ni uso de RLHF/DPO (no aplicable en un modelo de embeddings).
+En este repositorio la variante concreta es TinyCLIP-ViT8M16, con resolucion de entrada 3x224x224, y el checkpoint original procede de los pesos TinyCLIP-ViT-8M-16-Text-3M entrenados sobre YFCC15M, segun la model card. No se detallan en la informacion disponible los datos de entrenamiento exactos, el numero de tokens ni si se aplicaron fases de RLHF o DPO (no aplicable a un modelo de embeddings de vision-lenguaje). El articulo de referencia se publico el 21 de septiembre de 2023 (arXiv 2309.12314) y cuenta con implementacion oficial en el repositorio microsoft/Cream.
 
 ## Capacidades
 
-- Generación de embeddings conjuntos imagen-texto en un espacio compartido, base para tareas de recuperación y comparación.
-- Clasificación zero-shot de imágenes mediante prompts de texto.
-- Búsqueda y recuperación multimodal (image-to-text y text-to-image).
-- Similitud semántica entre imágenes y descripciones textuales.
-- Extracción de características visuales para pipelines downstream (detección, agrupamiento, filtrado).
-- Inferencia en hardware de borde Ambarella (N1-655, X7, CV7, CV72, CV75) mediante el SDK Cooper.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo generativo.
-- Capacidades multilingües: no disponibles (no documentadas).
+- Generacion de embeddings de imagen y de texto en un espacio comun, aptos para similitud semantica.
+- Clasificacion zero-shot de imagenes mediante prompts textuales.
+- Recuperacion de imagenes a partir de texto y recuperacion de texto a partir de imagenes.
+- Busqueda multimodal y filtrado semantico de imagenes.
+- Ejecucion optimizada en SoC de Ambarella para inferencia edge.
+- No es un modelo generativo: no produce texto ni imagenes, solo representaciones vectoriales.
+- No se indica soporte de tool calling, agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Búsqueda visual en dispositivos de borde: indexar imágenes capturadas por cámaras Ambarella y recuperarlas mediante consultas de texto, aprovechando los binarios optimizados para los SoC CV7/CV72/CV75 y evitando el envío de datos a la nube.
-- Clasificación zero-shot en cámaras inteligentes: definir categorías mediante prompts de texto sin reentrenar, útil para segmentación de escenas o filtrado de eventos en el propio dispositivo.
-- Moderación y filtrado de contenido visual: comparar imágenes contra descripciones textuales de contenido no deseado en tiempo real, con bajo consumo energético gracias al reducido tamaño del modelo.
-- Organización automática de galerías y archivos multimedia: agrupar imágenes por similitud semántica usando los embeddings del codificador de imagen en aplicaciones de gestión de fotos.
-- Etiquetado automático de datasets: generar descripciones candidatas para imágenes mediante búsqueda en un banco de textos predefinido, acelerando la anotación previa a entrenamientos supervisados.
-- Recuperación multimodal en asistentes de accesibilidad: permitir consultas textuales sobre el entorno captado por la cámara, con latencia baja al ejecutarse localmente en el dispositivo.
-- Integración en pipelines de visión industrial: usar los embeddings como característica compacta para tareas de inspección o control de calidad en entornos con conectividad limitada.
+- Clasificacion zero-shot en camaras conectadas: el modelo permite etiquetar escenas con etiquetas textuales sin reentrenamiento, adecuado para instalaciones de videovigilancia en SoC edge N1-655, X7, CV7, CV72 o CV75.
+- Recuperacion de imagenes en galerias locales: los embeddings de imagen y texto permiten buscar fotos por descripcion textual dentro de un dispositivo con menos de 1 GB de pesos.
+- Busqueda multimodal en aplicaciones de consumo: integracion de la doble torre en asistentes de galeria para encontrar contenido por concepto.
+- Inventario visual en industria: comparacion de imagenes de producto o piezas contra catalogos textuales en tiempo real, reduciendo dependencia de la nube.
+- Filtrado de contenido en dispositivos: deteccion de escenas con etiquetas textuales definidas dinamicamente, util en sistemas de proteccion de menores en camaras domesticas.
+- Prototipado de modelos de recomendacion de imagenes: extraccion de embeddings compactos para indexar y agrupar contenidos por similitud semantica.
+- Integracion en pipelines de Cooper Foundry: despliegue de la inferencia con los ficheros .bin act16 compilados para el SoC concreto, evitando conversiones en el borde.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de zero-shot, recuperación ni latencia para esta conversión concreta.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo está pensado para acceleradores Ambarella, no para GPU de propósito general.
-- GPU recomendadas: no aplica para los binarios publicados; los pesos originales en PyTorch podrían ejecutarse en cualquier GPU, pero no se documentan requisitos.
-- Cabe en GPU de consumo: probablemente sí dado el tamaño reducido (repo de 0,1 GB y ViT de ~8M de parámetros), pero no hay datos oficiales.
-- Opciones de despliegue: SDK Cooper (2.5.4) y Cooper Foundry (2.3) sobre N1-655, X7, CV7, CV72 y CV75; para los pesos originales, el repositorio oficial de Microsoft (Cream/TinyCLIP) y el model zoo de wkcn.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible, si bien el repo ocupa 0,1 GB y la variante ViT8M16 apunta a un footprint muy reducido (del orden de centenares de MB en funcion de la cuantizacion).
+- GPU recomendadas: no se especifican; el repositorio esta orientado a SoC Ambarella N1-655, X7, CV7, CV72 y CV75 (usando Cooper SDK 3.0.0).
+- Compatibilidad con GPU consumer: no disponible de forma explicita; al estar la implementacion de referencia en PyTorch, es probable que pueda ejecutarse en GPUs de escritorio con poca VRAM, pero no hay datos en la informacion proporcionada.
+- Opciones de despliegue: Cooper SDK 3.0.0 y Cooper Foundry 3.0 (formatos .bin optimizados); la implementacion oficial de TinyCLIP (microsoft/Cream) es PyTorch.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (imagen) | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TinyCLIP-ViT8M16 (esta ficha) | ~8M (ViT8M16) | no aplica | no disponible | Hugging Face (Ambarella) + binarios Cooper |
-| CLIP ViT-B/32 (OpenAI) | ~88M (imagen) | no aplica | MIT (pesos originales) | Abierto |
-| MobileCLIP (Apple) | ~11M–150M segun variante | no aplica | no disponible en esta ficha | Abierto |
-| SigLIP (Google) | desde ~90M | no aplica | Apache 2.0 (segun variante) | Abierto |
+No se dispone de datos numericos del modelo en la informacion proporcionada, por lo que no es posible construir una comparativa cuantitativa fiable.
 
-La comparación es aproximada: TinyCLIP se posiciona por debajo de CLIP ViT-B/32 en tamaño y por encima de las variantes más pequeñas de MobileCLIP en algunos casos, pero no se dispone de métricas de rendimiento para esta conversión concreta que permitan una comparación cuantitativa fiable.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TinyCLIP-ViT8M16 (este repo) | no disponible (aprox. 8 M encoder imagen segun nomenclatura) | no disponible | no disponible | Pesos .bin para SoC Ambarella; referencia PyTorch |
+| CLIP (ViT-B/32) | no disponible en esta informacion | no disponible | no disponible | disponible publicamente |
+| TinyCLIP-ViT-8M-16 (original) | no disponible | no disponible | no disponible | checkpoint .pt en release de wkcn/TinyCLIP-model-zoo |
 
 ## Limitaciones y advertencias
 
-- Modelo de embeddings, no generativo: no produce texto libre ni mantiene conversaciones.
-- Sesgos: al derivar de CLIP entrenado sobre YFCC15M, hereda los sesgos sociales y culturales de ese corpus; no se documenta mitigación específica.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero las similitudes pueden producir recuperaciones irrelevantes en dominios alejados del entrenamiento.
-- Idiomas: no se especifican los idiomas soportados por el codificador de texto.
-- Licencia no disponible: la model card no indica términos de uso, lo que impide confirmar si se permite uso comercial de los binarios o de los pesos originales.
-- Dependencia de hardware: los binarios publicados solo son ejecutables en SoC Ambarella con el SDK Cooper; no son portables a GPU estándar.
-- Documentación escasa: no hay métricas, detalles de cuantización ni instrucciones de uso más allá de la tabla de enlaces.
-- Fecha de creación futura en los metadatos (2026): conviene verificar la vigencia del repositorio antes de integrarlo en producción.
+- Licencia no declarada en el repositorio, lo que impide confirmar permisos de uso comercial sin consultar con el autor.
+- Modelo de embeddings, no generativo: no puede responder preguntas ni producir texto.
+- Destilado a partir de CLIP: hereda sesgos del modelo original, no cuantificados aqui.
+- Riesgo de alucinacion en clasificacion zero-shot entendida como falsos positivos en etiquetas no presentes en la imagen; el modelo siempre asigna una etiqueta de entre las candidatas.
+- Idiomas soportados no disponibles: la entrada de texto deberia tratarse con cautela para idiomas distintos del ingles.
+- Longitud de contexto del encoder de texto no declarada.
+- Los pesos .bin estan especializados por SoC; usarlos fuera de las plataformas Cooper puede requerir conversion.
+- No hay datos de benchmarks ni evaluaciones independientes en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ambarella/TinyCLIP
-- Artículo original: https://arxiv.org/abs/2309.12314
-- Código oficial TinyCLIP (Microsoft Cream): https://github.com/microsoft/Cream/tree/main/TinyCLIP
-- Pesos originales TinyCLIP-ViT8M16: https://github.com/wkcn/TinyCLIP-model-zoo/releases/download/checkpoints/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M.pt
-- Model zoo de TinyCLIP: https://github.com/wkcn/TinyCLIP-model-zoo
+- Repositorio Hugging Face: https://huggingface.co/Ambarella/TinyCLIP
+- Articulo TinyCLIP: https://arxiv.org/abs/2309.12314
+- Implementacion oficial (microsoft/Cream): https://github.com/microsoft/Cream/tree/main/TinyCLIP
+- Checkpoint original TinyCLIP-ViT-8M-16-Text-3M: https://github.com/wkcn/TinyCLIP-model-zoo/releases/download/checkpoints/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M.pt
+- Pesos .bin por SoC (N1-655, X7, CV7, CV72, CV75): enlazados en el README del repositorio de Hugging Face.

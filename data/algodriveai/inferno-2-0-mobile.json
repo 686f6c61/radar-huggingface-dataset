@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AlgoDriveAI/Inferno-Exp-2.0-MATH-500",
+  "renamed_at": "2026-12-27T02:24:00.442Z",
   "benchmarks": [],
   "sources": []
 }

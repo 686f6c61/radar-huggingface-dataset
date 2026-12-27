@@ -5,7 +5,7 @@
   "author": "Nanthasit",
   "url": "https://huggingface.co/Nanthasit/sakthai-context-1.5b-merged-GGUF",
   "created_at": "2026-12-26T16:38:00.000Z",
-  "updated_at": "2026-12-26T16:38:01.000Z",
+  "updated_at": "2026-12-26T22:53:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

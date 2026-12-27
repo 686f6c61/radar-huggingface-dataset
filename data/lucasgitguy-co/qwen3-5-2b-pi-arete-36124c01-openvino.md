@@ -2,96 +2,109 @@
 
 ## Resumen
 
-Qwen3.5-2B-Pi-Arete-36124c01-OpenVINO es una distribucion en formato OpenVINO IR del modelo Qwen3.5-2B-Pi-Arete-36124c01, un transformer de 2.000 millones de parametros derivado de la familia Qwen3.5. El autor de esta publicacion es el usuario de Hugging Face Lucasgitguy-co, que ha exportado los pesos originales mediante optimum-intel y los ha comprimido con NNCF a traves de la herramienta lvw-calibrate. El resultado son dos variantes cuantizadas, int8 e int4, pensadas para ejecutarse en CPU, GPU y NPU de Intel, asi como en CPU de Apple silicon.
+Qwen3.5-2B-Pi-Arete-36124c01-OpenVINO es una exportación a OpenVINO IR del modelo Qwen3.5-2B-Pi-Arete-36124c01, un modelo de generación de texto de 2B parámetros afinado por Lucasgitguy-co sobre la base Qwen3.5-2B. El autor lo publica en dos variantes cuantizadas (int8 e int4) generadas con optimum-intel y comprimidas con NNCF mediante la herramienta lvw-calibrate. El objetivo es ofrecer inferencia eficiente en CPU, GPU y NPU de Intel, así como en CPU de Apple silicon, sin depender de GPUs dedicadas.
 
-El interes de esta ficha no reside en un modelo nuevo, sino en el proceso de compresion y en la evaluacion cuantitativa de la degradacion que introduce cada nivel de cuantizacion. El autor publica una tabla de divergencia KL frente al modelo BF16 de referencia, con percentil 99 y tasa de coincidencia del token mas probable, lo que permite decidir con datos que variante usar en produccion. La variante int8 alcanza una KLD media de 0,0050 y un 94,8 % de coincidencia de token superior, mientras que int4 sube a 0,0701 y un 86,1 %.
+La relevancia de esta ficha radica en que demuestra un pipeline completo de cuantización post-entrenamiento con datos de calibración propios y una evaluación rigurosa de la degradación (KL divergence respecto al modelo BF16 original). Con 1,8 GB en int8 y 1,2 GB en int4, el modelo cabe en portátiles y equipos de escritorio convencionales, lo que lo hace interesante para despliegues en el borde y entornos sin aceleradores NVIDIA.
 
-El modelo base tiene 2.000 millones de parametros y esta orientado a generacion de texto y razonamiento general, con etiquetas think segun la nomenclatura habitual de la familia Qwen3.5. La licencia es "other", lo que obliga a revisar los terminos del modelo original antes de cualquier uso comercial. El repositorio ocupa 3,1 GB e incluye los conjuntos de calibracion y la documentacion de entrenamiento y ajuste fino.
+El modelo se publicó el 6 de diciembre de 2026 y se actualizó el 22 de diciembre de 2026. El repositorio ocupa 3,1 GB e incluye los pesos en formato OpenVINO, los conjuntos de calibración y la documentación del proceso de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5), exportado a OpenVINO IR |
-| Parametros totales | 2.000 millones (2B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (pesos int8, 1833 MiB) e int4 (NNCF AWQ + scale-estimation con calibracion wikitext2, 1202 MiB) |
-| Idiomas soportados | no disponible |
-| Licencia | other (heredada del modelo base, requiere revision) |
-| Formato de pesos | OpenVINO IR (compatible con optimum-intel); el modelo base ofrece tambien GGUF y MLX en repositorios separados |
+| Arquitectura | Qwen3.5-2B (modelo base Lucasgitguy-co/Qwen3.5-2B-Pi-Arete-36124c01); detalles internos no disponibles en la información proporcionada |
+| Parametros totales | 2B (según la denominación del modelo base; número exacto no disponible) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 (pesos int8) e int4 (pesos int4, NNCF awq + scale-estimation con calibración en wikitext2) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | OpenVINO IR (archivos exportados con optimum-intel); subcarpetas int8 e int4 |
+| Libreria | openvino, optimum-intel, nncf |
+| Tamano del repo | 3,1 GB |
+| Tamano de cada variante | int8: 1833 MiB; int4: 1202 MiB |
+| Modelo base | Lucasgitguy-co/Qwen3.5-2B-Pi-Arete-36124c01 |
+| Relacion con el base | quantized |
+| Datasets de entrenamiento / calibracion | NousResearch/arete-data-pairs, harness-hub/termgrade-train-harbor, ai-and/termgrade-environments |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de 2.000 millones de parametros perteneciente a la familia Qwen3.5. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. La model card del repositorio OpenVINO remite a la carpeta `training/` del propio repositorio para la explicacion del entrenamiento y del proceso de ajuste fino, pero ese contenido no se ha facilitado.
+La arquitectura subyacente corresponde a Qwen3.5-2B, un transformer de 2 mil millones de parámetros de la familia Qwen3.5. Esta ficha no dispone de detalles adicionales sobre capas, atención lineal, decodificación especulativa ni otras innovaciones del modelo base; el autor no los documenta en la información proporcionada. El modelo ha sido afinado sobre los datasets NousResearch/arete-data-pairs, harness-hub/termgrade-train-harbor y ai-and/termgrade-environments, orientados a pares de datos y entornos de evaluación tipo harness. No se especifica si hubo RLHF, DPO u otras etapas de alineamiento.
 
-La innovacion tecnica de esta publicacion es el pipeline de compresion. La exportacion se realiza con optimum-intel y la cuantizacion con NNCF: la variante int4 emplea AWQ combinado con estimacion de escala y un conjunto de calibracion basado en wikitext2. El autor incluye ademas un conjunto de validacion reservado (`calibration/heldout.txt`) y mide la divergencia KL siguiendo el mismo procedimiento que llama-perplexity para GGUF: 32 fragmentos de 512 tokens, puntuando solo la segunda mitad de cada uno, lo que suma 8.160 tokens evaluados.
+La contribución técnica de esta versión concreta es el pipeline de cuantización: exportación a OpenVINO IR con optimum-intel y compresión con NNCF. La variante int4 emplea cuantización AWQ con estimación de escalas, calibrada sobre wikitext2. El autor publica además conjuntos de calibración y held-out junto con los comandos utilizados, lo que permite reproducir el proceso. La carpeta `training/` del repositorio documenta cómo se entrenó el modelo base afinado y cómo reentrenarlo.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y razonamiento general, heredadas del modelo base Qwen3.5-2B.
-- Modo de razonamiento con etiquetas think, segun la convencion de la familia Qwen3.5.
-- Inferencia en CPU, GPU y NPU de Intel mediante OpenVINO, y en CPU de Apple silicon.
-- Dos perfiles de precision intercambiables (int8 e int4) para ajustar el equilibrio entre calidad y huella de memoria.
-- Compatibilidad con el ecosistema Hugging Face Transformers a traves de `OVModelForCausalLM` y `AutoTokenizer`.
-- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto en inglés con 2B parámetros.
+- Modelo de propósito general derivado de Qwen3.5-2B; no se documentan capacidades específicas adicionales (razonamiento, código, matemáticas) en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Ejecución en Intel CPU, GPU y NPU, y en Apple silicon CPU mediante OpenVINO.
 
 ## Casos de uso
 
-- Despliegue en portatiles y equipos de sobremesa sin GPU dedicada: la variante int8 ocupa 1833 MiB y la int4 1202 MiB, de modo que caben holgadamente en la memoria de un portatil convencional y se ejecutan sobre la CPU con OpenVINO.
-- Inferencia en dispositivos Intel con NPU: al estar exportado como OpenVINO IR, el modelo puede aprovechar la unidad neuronal integrada en procesadores Intel recientes para tareas de generacion de texto en local sin depender de la nube.
-- Prototipado de asistentes conversacionales en local: un modelo de 2B cuantizado a int8 permite iterar sobre prompts y flujos multi-turno en una maquina de desarrollo, con una calidad cercana al BF16 segun la KLD medida (0,0050).
-- Evaluacion de pipelines de cuantizacion: el repositorio sirve como referencia reproducible para comparar int8 frente a int4 y frente a alternativas GGUF y MLX sobre el mismo texto de validacion, con scripts publicos en `lm_kld.py`.
-- Filtrado y clasificacion de texto por lotes en servidores sin acelerador: la variante int4, con 1202 MiB, permite mantener el modelo residente en memoria junto a otros procesos en un servidor de CPU.
-- Educacion e investigacion: el paquete incluye conjuntos de calibracion, resultados y comandos, lo que facilita estudiar el efecto de AWQ y la estimacion de escala en un modelo pequeno antes de aplicar la tecnica a modelos mayores.
-- Generacion de texto en entornos con requisitos de privacidad: al ejecutarse en local sobre CPU, los datos no salen del equipo, lo que encaja en escenarios con datos sensibles.
+- Despliegue en portátiles y equipos sin GPU: la variante int4 ocupa 1,2 GB y puede ejecutarse en CPU Intel mediante OpenVINO, lo que permite integrar generación de texto en aplicaciones de escritorio o herramientas locales.
+- Inferencia en el borde con NPU Intel: el formato OpenVINO IR está pensado para NPU de Intel, de modo que el modelo puede ejecutarse en dispositivos con acelerador integrado sin GPU dedicada.
+- Prototipado rápido de aplicaciones de generación de texto en inglés: con 2B parámetros y una API estándar de optimum-intel (`OVModelForCausalLM`), el modelo se integra en notebooks y scripts con pocas líneas de código.
+- Evaluación de pipelines de cuantización: el repositorio incluye conjuntos de calibración, held-out y resultados de KLD, por lo que sirve como caso de estudio reproducible para comparar int8, int4 y cuantizaciones GGUF en el mismo modelo.
+- Generación de texto en entornos con restricciones de memoria: la variante int8 (1,8 GB) ofrece una degradación muy baja (KLD medio 0,0050) y resulta adecuada cuando se prioriza fidelidad al modelo BF16 sobre el ahorro de memoria.
+- Integración en servidores CPU de bajo coste: el modelo puede servir peticiones de generación de texto en infraestructura sin tarjetas gráficas, aunque con throughput limitado (12,6 tok/s en Apple M4 CPU).
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla de divergencia KL frente al modelo BF16 de referencia (commit `b76d26d`, ejecutado en PyTorch) sobre el texto reservado `calibration/heldout.txt`. Menor es mejor. La velocidad se mide generando 128 tokens nuevos con decodificacion greedy en un Apple M4 con 16 GB (MLX en GPU, OpenVINO en CPU).
+El autor publica una evaluación de degradación por cuantización frente al modelo BF16 original (commit `b76d26d`), medida sobre el texto held-out de `calibration/heldout.txt` con 32 fragmentos de 512 tokens y puntuando la segunda mitad (8.160 tokens). La velocidad se midió generando 128 tokens con decodificación greedy en un Apple M4 de 16 GB (MLX en GPU, OpenVINO en CPU).
 
-| Variante | KLD media | Percentil 99 | Coincidencia token superior | tok/s |
+| Variante | KLD medio | Percentil 99 | Mismo token top | tok/s |
 |---|---:|---:|---:|---:|
 | MLX 4bit | 0,0877 | 0,412 | 83,2 % | 84,7 |
-| OpenVINO int8 (CPU) (este repositorio) | 0,0050 | 0,023 | 94,8 % | 12,6 |
-| OpenVINO int4 (CPU) (este repositorio) | 0,0701 | 0,421 | 86,1 % | 12,5 |
+| OpenVINO int8 (CPU) (este repo) | 0,0050 | 0,023 | 94,8 % | 12,6 |
+| OpenVINO int4 (CPU) (este repo) | 0,0701 | 0,421 | 86,1 % | 12,5 |
+| GGUF Q4_K_M (referencia) | 0,0326 | — | — | — |
+| GGUF Q4_K_M dynamic (referencia) | 0,0145 | — | — | — |
 
-Como referencia, el autor cita la tabla GGUF medida sobre el mismo texto con llama.cpp: Q4_K_M obtiene 0,0326 en modo estandar y 0,0145 en modo dinamico. La variante int8 de este repositorio es la que menor degradacion presenta de todas las comparadas, mientras que int4 queda en un rango similar a MLX 4bit. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los valores GGUF proceden de la tabla publicada en el repositorio GGUF del mismo modelo, medida con llama.cpp sobre el mismo texto. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria estimada: 1833 MiB para int8 y 1202 MiB para int4, segun los tamanos de carpeta publicados; a ello hay que sumar el overhead del runtime OpenVINO y del tokenizador.
-- GPU recomendadas: no disponible; el autor no especifica modelos de GPU concretos. El soporte declarado cubre CPU, GPU y NPU de Intel.
-- Cabe en GPU de consumo: si, en cualquier GPU con al menos 2 GB de memoria libre para int8 y 1,2 GB para int4, aunque el rendimiento medido en la tabla corresponde a CPU.
-- Opciones de despliegue: OpenVINO con optimum-intel (`OVModelForCausalLM`), NNCF para la compresion y lvw-calibrate como herramienta de calibracion. El modelo base dispone ademas de variantes GGUF (llama.cpp) y MLX en repositorios separados.
-- Latencia y throughput: 12,6 tok/s en int8 y 12,5 tok/s en int4 sobre CPU de Apple M4 con 16 GB, generando 128 tokens en modo greedy. No se han publicado mediciones sobre hardware Intel.
+- VRAM/RAM estimada: int8 ocupa 1833 MiB y int4 1202 MiB en disco; en memoria, el consumo es del orden de 2 GB (int8) y 1,3 GB (int4), más el espacio de trabajo del runtime.
+- GPU recomendadas: no se especifican; el formato está orientado a CPU, GPU y NPU de Intel, y a CPU de Apple silicon.
+- Cabe en GPU de consumo: no disponible (no se documenta soporte para GPUs NVIDIA/AMD consumer).
+- Opciones de despliegue: OpenVINO Runtime mediante optimum-intel (`OVModelForCausalLM`), con subcarpetas `int8` e `int4`; también existe una versión GGUF del mismo modelo base para llama.cpp.
+- Latencia y throughput: 12,6 tok/s (int8, CPU Apple M4) y 12,5 tok/s (int4, CPU Apple M4) con 128 tokens nuevos y decodificación greedy; para GPU/NPU Intel no hay datos en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KLD media (texto de validacion) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Qwen3.5-2B-Pi-Arete OpenVINO int8 (este) | 2B | no disponible | 0,0050 | other | Hugging Face, OpenVINO |
-| Qwen3.5-2B-Pi-Arete OpenVINO int4 (este) | 2B | no disponible | 0,0701 | other | Hugging Face, OpenVINO |
-| Qwen3.5-2B-Pi-Arete MLX 4bit | 2B | no disponible | 0,0877 | other | Hugging Face, MLX |
-| Qwen3.5-2B-Pi-Arete GGUF Q4_K_M | 2B | no disponible | 0,0326 (0,0145 dinamico) | other | Hugging Face, llama.cpp |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-2B-Pi-Arete-36124c01-OpenVINO (este) | 2B | No disponible | KLD int8 0,0050; int4 0,0701 (vs BF16) | Apache-2.0 | Hugging Face, formato OpenVINO |
+| Qwen3.5-2B-Pi-Arete-36124c01 (BF16) | 2B | No disponible | Referencia BF16 (KLD 0) | Apache-2.0 | Hugging Face, PyTorch |
+| Qwen3.5-2B-Pi-Arete-36124c01-GGUF | 2B | No disponible | Q4_K_M 0,0326; dynamic 0,0145 (KLD) | Apache-2.0 | Hugging Face, GGUF/llama.cpp |
+| Qwen3.5-2B (base) | 2B | No disponible | No disponible | No disponible | No disponible |
 
-Las cuatro variantes derivan del mismo modelo base, por lo que la comparacion mide exclusivamente el efecto del formato y del nivel de cuantizacion, no diferencias de capacidad. No se dispone de datos para comparar con modelos de otros autores de tamano similar.
+La comparativa se limita a variantes del mismo modelo base; no se dispone de datos de otros modelos de la familia Qwen3.5 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" y no se detalla en la informacion proporcionada; es imprescindible consultar los terminos del modelo base antes de cualquier uso comercial.
-- La variante int4 presenta una degradacion notable frente a int8: la KLD media pasa de 0,0050 a 0,0701 y la coincidencia del token superior cae del 94,8 % al 86,1 %, con un percentil 99 de 0,421 que indica colas de error apreciables.
-- La variante int8, aunque mas fiel al BF16, es un 52 % mas grande (1833 MiB frente a 1202 MiB) y su velocidad medida es practicamente identica a int4 en CPU.
-- Las mediciones de velocidad se han realizado unicamente en un Apple M4 con 16 GB; no hay datos de rendimiento en CPU, GPU o NPU de Intel, que es el objetivo principal del formato.
-- No se dispone de informacion sobre sesgos, tasas de alucinacion, idiomas soportados ni longitud de contexto del modelo base.
-- Al ser un modelo de 2B, su capacidad de razonamiento y de codigo es limitada en comparacion con modelos mayores; la cuantizacion anade ademas ruido sobre esa base.
-- El repositorio tiene un uso muy bajo (15 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que no cuenta con validacion independiente de la comunidad.
-- El pipeline no esta declarado en Hugging Face, lo que puede afectar a la integracion automatica con algunas herramientas.
+- Idiomas: el modelo está etiquetado únicamente como inglés (`en`); no hay garantía de calidad en castellano u otros idiomas.
+- Sesgos: no documentados en la información disponible; el modelo hereda los posibles sesgos del dataset de afinamiento y del base Qwen3.5-2B.
+- Alucinación: no hay evaluaciones de fidelidad factual publicadas; como cualquier modelo de 2B, es propenso a alucinar en dominios especializados.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-2B y de los datasets (NousResearch/arete-data-pairs, harness-hub/termgrade-train-harbor, ai-and/termgrade-environments) antes de producción.
+- Contexto: la longitud de contexto no está documentada, lo que dificulta planificar despliegues con ventanas largas.
+- Cuantización int4: la KLD media (0,0701) es más de diez veces superior a la de int8 (0,0050) y comparable a MLX 4bit (0,0877); en aplicaciones sensibles conviene preferir int8 o el modelo BF16.
+- Throughput en CPU: 12,6 tok/s en Apple M4 es bajo para cargas de servidor de alta concurrencia; el modelo está pensado para uso local o de baja concurrencia.
+- Dependencia de OpenVINO: requiere el runtime de OpenVINO y optimum-intel; no es directamente compatible con vLLM, TGI ni llama.cpp sin conversión.
+- Repositorio pequeño: 35 descargas y 0 likes; el modelo tiene poca validación comunitaria.
+- Soporte de tool calling, agentes y modo thinking: no documentado; no debe asumirse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Pi-Arete-36124c01-OpenVINO
-- Modelo base: https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Pi-Arete-36124c01
-- Variante GGUF del modelo base: https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Pi-Arete-36124c01-GGUF
-- Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
-- Script de evaluacion lm_kld.py: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Pi-Arete-36124c01-OpenVINO
+- Modelo base (BF16): https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Pi-Arete-36124c01
+- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Pi-Arete-36124c01-GGUF
+- Herramienta de cuantización lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
+- Script de benchmark lm_kld.py: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Dataset NousResearch/arete-data-pairs: https://huggingface.co/datasets/NousResearch/arete-data-pairs
+- Dataset harness-hub/termgrade-train-harbor: https://huggingface.co/datasets/harness-hub/termgrade-train-harbor
+- Dataset ai-and/termgrade-environments: https://huggingface.co/datasets/ai-and/termgrade-environments

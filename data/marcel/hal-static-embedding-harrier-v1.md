@@ -2,117 +2,103 @@
 
 ## Resumen
 
-`hal-static-embedding-harrier-v1` es un modelo de embeddings estaticos de texto desarrollado por el usuario marcel, publicado en Hugging Face bajo licencia Apache 2.0. Implementa la arquitectura HAL (Hashed Additive Lookup, version 2), un enfoque sin tokenizador ni vocabulario que opera directamente sobre bytes UTF-8 y produce vectores de 448 dimensiones mediante tablas hash de n-gramas de palabras y caracteres. Se inicializa a partir de una destilacion PCA-448 del modelo `microsoft/harrier-oss-v1-27b` de Microsoft y se entrena con pares de recuperacion contrastiva.
+`hal-static-embedding-harrier-v1` es un modelo de embeddings estáticos de texto en inglés desarrollado por el usuario de Hugging Face "marcel". Pertenece a la familia HAL (Hashed Additive Lookup) y se construye sobre una destilación PCA-448 del modelo `microsoft/harrier-oss-v1-27b`, seguida de entrenamiento contrastivo a gran escala para recuperación. El modelo convierte texto UTF-8 en vectores densos de 448 dimensiones mediante una tabla de búsqueda hasheada con cuantización int8, sin tokenizador ni vocabulario.
 
-El modelo resuelve el problema de la recuperacion densa de alto rendimiento en CPU: al no requerir red neuronal en tiempo de inferencia, alcanza 660.000 frases por segundo en Rust compilado, entre 3,3 y 4,1 veces mas rapido que alternativas como `minishlab/blink-8M` o los `StaticEmbedding` de Sentence Transformers. Con 446 MB de pesos en `safetensors` cuantizados a int8, obtiene 0,5332 de NDCG@10 medio en NanoBEIR (13 conjuntos) y 0,7241 en la media de 7 tareas MTEB, superando a `blink-8M` y a `static-retrieval-mrl-en-v1`.
+Su relevancia radica en que combina calidad de recuperación competitiva con una velocidad de inferencia en CPU muy superior a la de otros modelos estáticos. Según la model card, alcanza 55.31 de media en MTEB(eng, v2) y 1.054.420 consultas por segundo en GooAQ en Rust compilado, lo que lo sitúa como candidato para búsqueda y deduplicación a gran escala en entornos con recursos limitados. El repositorio ocupa 0.4 GB y expone 442.368.448 parámetros en safetensors.
 
-Es relevante ahora porque demuestra que los embeddings estaticos por hash pueden acercarse al 95% del rendimiento de `all-MiniLM-L6-v2` con un coste de inferencia de milisegundos y dependencias practicamente nulas, lo que habilita busqueda semantica y filtrado de candidatos en entornos con CPU exclusivamente.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HAL (Hashed Additive Lookup) v2: lookup estatico sobre tablas hash de n-gramas, sin tokenizador ni capas neuronales en inferencia |
-| Parametros totales | 442.368.448 (metadatos del Hub; tabla de buckets int8 mas escalas) |
+| Arquitectura | Hashed Additive Lookup (HAL): tabla de búsqueda hasheada con acumulación ponderada por TF-IDF; sin transformer ni tokenizador |
+| Parametros totales | 442.368.448 (metadatos del Hub); se corresponden con la tabla de búsqueda cuantizada |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo estatico sin ventana de contexto; depende del numero de n-gramas extraidos del texto) |
-| Tipos de cuantizacion | int8 por fila en la tabla de lookup, con `row_scales` en fp16; `idf_scale` y `mean_offset` en fp32; tag de 8-bit |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 por fila con escalas (`row_scales`); metadatos del Hub indican 8-bit |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (repo de 0,4 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El pipeline de inferencia parte del texto UTF-8 en bruto: se normalizan las palabras (minusculas ASCII, UTF-8 no ASCII preservado, eliminacion de etiquetas HTML) y se extraen cinco flujos de n-gramas que se hashifican con FNV-1a de 64 bits y SplitMix64 en tablas de buckets potencia de dos. En concreto: unigramas de palabra (262.144 buckets), bigramas (262.144), trigramas (131.072), 4-gramas (65.536, enmascarados a 0,0) y 3-5-gramas de bytes/caracteres delimitados por palabra (262.144), para un total de 983.040 buckets. Cada bucket activo se pondera con TF sublineal (`1 + ln(tf)`) multiplicado por un `idf_scale` aprendido, se L2-normaliza el vector disperso y se acumulan las filas int8 correspondientes escaladas por `row_scales`. Finalmente se suma un `mean_offset` y se L2-normaliza el embedding de 448 dimensiones.
+El modelo procesa texto UTF-8 sin tokenizador: extrae cortes de bytes de palabras normalizadas (ASCII en minúsculas, UTF-8 no ASCII preservado, etiquetas HTML eliminadas) y hashea cinco flujos en tablas de buckets con potencia de dos (983.040 buckets en total) usando FNV-1a de 64 bits y SplitMix64. Los flujos son: 1-gramas de palabra (262.144 buckets), 2-gramas (262.144), 3-gramas (131.072), 4-gramas (65.536, enmascarados a 0.0) y 3-5-gramas de bytes/caracteres delimitados por palabra (262.144). Cada bucket activo se pondera con TF sublineal (`1 + ln(tf)`) multiplicado por un `idf_scale` aprendido, se normaliza L2 el vector disperso y se acumulan las filas int8 correspondientes escaladas con `row_scales`. Finalmente se suma `mean_offset` y se normaliza L2 el embedding resultante de 448 dimensiones.
 
-El entrenamiento combina varias fases: inicializacion por destilacion PCA-448 del modelo centrado `microsoft/harrier-oss-v1-27b`, seguida de entrenamiento contrastivo de recuperacion de gran lote y baja temperatura sobre 41,7 millones de pares zero-BEIR con IDF aprendible, destilacion KL con hard negatives de un cross-encoder y souping de pesos en tres vias (la variante publicada como "Best Ret" prioriza recuperacion; existe una variante equilibrada 30/25/45 con mejor media MTEB). No se menciona RLHF ni DPO, al no tratarse de un modelo generativo.
+El entrenamiento parte de una destilación PCA-448 del modelo `microsoft/harrier-oss-v1-27b` ya centrado, seguida de entrenamiento contrastivo de recuperación a gran escala con baja temperatura (41,7 millones de pares zero-BEIR con IDF aprendido), destilación KL con negativos duros de un cross-encoder y una combinación de pesos en tres vías (3-way weight souping). No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de embeddings estaticos de 448 dimensiones para similitud de frases y recuperacion de pasajes.
-- Extraccion de caracteristicas (`feature-extraction`) y `sentence-similarity`.
-- Recuperacion densa de documentos (retrieval) sin tokenizador, sin fichero de vocabulario y sin tokens `[UNK]`, procesando bytes UTF-8 en bruto.
-- Encoder alternativo en Python puro de biblioteca estandar (`hal_stdlib.py`) que hace `mmap` directo de `model.safetensors`, sin numpy, torch ni safetensors.
-- Motor en Rust compilado (`hal_rust.py`) con solo `std`, sin crates externas, para inferencia a maxima velocidad en CPU.
-- No incluye tool calling, razonamiento multi-paso, generacion de texto, vision ni audio: es exclusivamente un codificador de frases de un solo paso.
-- Capacidad multilingue limitada al ingles.
+- Extracción de características y generación de embeddings de frases en inglés.
+- Similitud semántica entre frases y pasajes.
+- Recuperación de información (retrieval) densa sobre corpus en inglés.
+- Reranking ligero mediante similitud de embeddings.
+- Clasificación de pares de frases y tareas de clasificación de texto mediante embeddings.
+- Funcionamiento sin tokenizador ni archivo de vocabulario, evitando tokens desconocidos sobre UTF-8 crudo.
+- Inferencia en CPU a muy alta velocidad: 1.054.420 consultas/segundo en GooAQ y más de 660.000 frases/segundo en STS-B según la model card.
+- Aceleración adicional mediante implementación en Rust sin dependencias (`std` únicamente) y un codificador Python de biblioteca estándar con `mmap` (`hal_stdlib.py`).
+- Soporte de despliegue mediante `sentence-transformers`.
 
 ## Casos de uso
 
-- Busqueda semantica en produccion sobre CPU: indexar y consultar corpus de documentacion o soporte con el encoder en Rust, que procesa mas de 660.000 frases por segundo y evita GPU por completo.
-- Recuperacion previa al re-ranking (primer nivel de un pipeline RAG): usar HAL para recuperar los candidatos mas relevantes con coste minimo y delegar en un cross-encoder o reranker mas caro solo sobre el top-k.
-- Deduplicacion de documentos a gran escala: calcular embeddings de millones de registros y agrupar por similitud coseno con un tiempo de proceso de 1,5 ms por cada 1.000 frases.
-- Filtrado en entornos con restricciones de dependencias: integrar `hal_stdlib.py` en un sistema con Python estandar aislado (sin pip, sin numpy) donde no se puede instalar una pila de ML.
-- Agrupacion y clasificacion no supervisada de tickets o mensajes: usar los vectores como entrada a un modelo de clustering o un clasificador lineal entrenado aparte, con el beneficio de que la extraccion de caracteristicas es practicamente gratuita.
-- Recuperacion en dispositivos de borde o sin red: el formato de 446 MB en int8 y la ausencia de runtime neuronal permiten ejecutarlo en portatiles, Raspberry Pi o contenedores minimos.
-- Deteccion de plagio o similitud de parrafos en documentacion tecnica: la tarea SciFact con 0,6758 y STS15 con 0,8368 indican buen comportamiento en corpus cientificos y pares de similitud.
+- Búsqueda semántica sobre grandes bases documentales: el modelo genera embeddings de 448 dimensiones a más de un millón de consultas por segundo en CPU, por lo que permite indexar y recuperar documentos en inglés a escala masiva sin depender de GPU.
+- Deduplicación de catálogos: la similitud de embeddings permite detectar registros duplicados o casi duplicados en corpus de texto de forma rápida y económica.
+- Atención al cliente basada en recuperación: para sistemas de FAQ o base de conocimiento en inglés, ofrece una latencia mínima en CPU y calidad de recuperación destacada según MTEB Retrieval (39.84).
+- Clasificación y enrutado de tickets: al servir de extractor de características, se puede entrenar un clasificador sencillo sobre los embeddings para asignar categorías o prioridades sin cargar un modelo generativo.
+- Reranking en pipelines de búsqueda: utilizable como segunda fase de ordenación de resultados por similitud semántica cuando se busca un equilibrio entre coste y precisión.
+- Detección de contenido duplicado en ingesta de datos de entrenamiento: la velocidad de procesamiento permite revisar millones de pares de frases en pocos minutos.
+- Búsqueda en tiempo real en dispositivos con recursos limitados: la ausencia de tokenizador y el formato int8 sin dependencias permiten integrarlo en servicios o aplicaciones embebidas en CPU, tanto en Rust como en Python estándar.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (mismo hardware, CPU):
+La model card reporta evaluaciones en MTEB(eng, v2), BEIR descontaminado y NanoBEIR. Se muestran los resultados principales:
 
-| Modelo | Tamano | CPU 1k (sent/s) | NanoBEIR (13) | Media MTEB (7 tareas) | STS-B | SICK-R | STS12 | STS15 | Bank77 | SciFact | TwSemAP |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `hal-static-embedding-harrier-v1` (Best Ret) | 446 MB | 1,52 ms (660k/s) | 0,5332 | 0,7241 | 0,7738 | 0,6617 | 0,6023 | 0,8368 | 0,9187 | 0,6758 | 0,5995 |
-| `HAL-448 v2` (soup equilibrado 30/25/45) | 446 MB | 1,48 ms (677k/s) | 0,5265 | 0,7313 | 0,7847 | 0,6742 | 0,6134 | 0,8431 | 0,9191 | 0,6711 | 0,6138 |
-| `minishlab/blink-8M` (256-d) | 31 MB | 5,06 ms (198k/s) | 0,5180 | 0,7157 | 0,7641 | 0,6378 | 0,6276 | 0,8190 | 0,9135 | 0,6559 | 0,5919 |
-| `static-retrieval-mrl-en-v1` (1024-d) | 125 MB | 6,16 ms (162k/s) | 0,5035 | 0,6883 | 0,7402 | 0,6474 | 0,6043 | 0,8007 | 0,8969 | 0,5935 | 0,5350 |
-| `static-similarity-mrl-multilingual-v1` | 434 MB | 5,74 ms (174k/s) | 0,4350 | 0,7209 | 0,7994 | 0,6832 | 0,7157 | 0,8253 | 0,9086 | 0,4958 | 0,6184 |
+| Modelo | MTEB(eng, v2) (41) | Retrieval | PairClassification | Summarization | BEIR nDCG@10 | BEIR R@100 | NanoBEIR | Velocidad CPU (GooAQ) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `hal-static-embedding-harrier-v1` (448-d) | 55.31 | 39.84 | 78.73 | 25.96 | 45.96 | 65.14 | 53.32 | 1.054k q/s |
+| `minishlab/blink-8M` (256-d) | 55.35 | 38.86 | 78.42 | 22.47 | 46.71 | 64.95 | 51.80 | 234k q/s |
+| `lattice-retrieval` (256-d) | 55.24 | 38.01 | 77.51 | 22.56 | 46.26 | 64.71 | — | — |
+| `bekko-static-embedding-v1` (256-d) | 55.21 | 37.62 | 78.32 | 22.24 | 45.47 | 64.48 | — | — |
+| `potion-base-32M` (256-d) | 54.02 | 31.94 | 77.33 | 24.14 | 40.35 | 60.54 | — | — |
+| `potion-retrieval-32M` (256-d) | 53.70 | 34.64 | 75.94 | 19.95 | 43.68 | 63.68 | — | — |
+| `static-retrieval-mrl-en-v1` (256-d/1024-d) | 52.00 | 33.87 | 74.68 | 18.95 | 42.14 | 62.29 | 50.35 | 156k q/s |
 
-Desglose por tarea de NanoBEIR (NDCG@10):
-
-| Tarea | `hal-static-embedding-harrier-v1` | `minishlab/blink-8M` | `static-retrieval-mrl-en-v1` |
-|---|---:|---:|---:|
-| NanoFiQA2018 | 0,5148 | 0,3406 | 0,3651 |
-| NanoNQ | 0,5671 | 0,4725 | 0,4534 |
-| NanoDBPedia | 0,5730 | 0,5293 | 0,5681 |
-| NanoMSMARCO | 0,4981 | 0,4556 | 0,4041 |
-| NanoHotpotQA | 0,7528 | 0,7146 | 0,6547 |
-| NanoNFCorpus | 0,3525 | 0,3162 | 0,3242 |
-| NanoSCIDOCS | 0,3578 | 0,3477 | 0,2643 |
-| NanoQuoraRetrieval | 0,9160 | 0,9162 | 0,8951 |
-| NanoSciFact | 0,6499 | 0,6605 | 0,6111 |
-| NanoFEVER | 0,7006 | 0,7332 | 0,6922 |
-| NanoTouche2020 | 0,4866 | 0,5244 | 0,5703 |
-| NanoClimateFEVER | 0,2454 | 0,3080 | 0,3309 |
-| NanoArguAna | 0,3173 | 0,4154 | 0,4122 |
-| Media 13 tareas | 0,5332 | 0,5180 | 0,5035 |
-
-Segun el autor, el modelo alcanza el 94,8% del rendimiento de `all-MiniLM-L6-v2`.
+También se detalla el desglose por conjunto en BEIR descontaminado (12 conjuntos), con una media de nDCG@10 de 45.96 y Recall@100 de 65.14, y un desglose por tarea en NanoBEIR (13 conjuntos), con una media de NDCG@10 de 0.5332. La model card destaca que el modelo supera a `static-retrieval-mrl-en-v1` y se sitúa ligeramente por debajo de `blink-8M` en NanoBEIR y BEIR, pero muy por encima en velocidad (4,5 veces más rápido que `blink-8M` en GooAQ).
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la inferencia es CPU pura sobre tablas en memoria.
-- Memoria RAM: alrededor de 446 MB para los pesos en int8 mas la estructura de buckets; el uso real depende del formato de carga (Rust nativo o `mmap` en Python).
-- GPU recomendadas: no aplica; puede ejecutarse en CPU de cualquier portatil moderno. Las cifras publicadas corresponden a CPU (no se especifica el modelo exacto).
-- Cabe en GPU de consumo: si, pero no se aprovecha; el despliegue natural es CPU.
-- Opciones de despliegue: `hal_rust.py` (motor Rust compilado, solo `std`), `hal_stdlib.py` (Python estandar con `mmap`), y cargadores genericos basados en `safetensors`.
-- Latencia y throughput estimados: 1,52 ms por 1.000 frases (660.000 frases/s) en Rust compilado; la via Python estandar es mas lenta pero sin dependencias. Diferencia maxima absoluta entre Rust y Python: 4,47e-08.
+- Inferencia en CPU es el escenario principal: la model card reporta más de un millón de consultas por segundo en GooAQ con Rust compilado y hogar de consultas, y más de 660k frases/segundo en STS-B.
+- El repositorio ocupa 0.4 GB, con tabla int8 por fila; la memoria necesaria es principalmente la tabla de búsqueda, adecuada para ejecución en servidores CPU sin GPU.
+- No se especifican requisitos de VRAM para GPU en la información disponible; el formato y el diseño están orientados a CPU.
+- GPU recomendadas: no disponible.
+- Opciones de despliegue: `sentence-transformers`, implementación Rust sin dependencias y codificador Python estándar con `mmap` (`hal_stdlib.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1.054.420 q/s en GooAQ y más de 660k frases/s en STS-B según la model card, medidos en la misma máquina que los modelos comparados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Dimension | Contexto | NanoBEIR | MTEB 7 tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| `hal-static-embedding-harrier-v1` | 442M / 446 MB | 448 | No aplica (estatico) | 0,5332 | 0,7241 | Apache 2.0 | Hugging Face |
-| `minishlab/blink-8M` | 8M / 31 MB | 256 | No aplica (estatico) | 0,5180 | 0,7157 | No disponible en la informacion | Hugging Face |
-| `static-retrieval-mrl-en-v1` | No disponible / 125 MB | 1024 | No aplica (estatico) | 0,5035 | 0,6883 | No disponible en la informacion | Hugging Face |
-| `static-similarity-mrl-multilingual-v1` | No disponible / 434 MB | No disponible | No aplica (estatico) | 0,4350 | 0,7209 | No disponible en la informacion | Hugging Face |
+| Modelo | Dimensión | MTEB(eng, v2) | BEIR nDCG@10 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| `hal-static-embedding-harrier-v1` | 448 | 55.31 | 45.96 | Apache 2.0 | Hugging Face, repositorio 0.4 GB |
+| `minishlab/blink-8M` | 256 | 55.35 | 46.71 | No disponible en la información | Hugging Face |
+| `static-retrieval-mrl-en-v1` | 256/1024 | 52.00 | 42.14 | No disponible en la información | Hugging Face |
+| `lattice-retrieval` | 256 | 55.24 | 46.26 | No disponible en la información | Hugging Face |
+| `bekko-static-embedding-v1` | 256 | 55.21 | 45.47 | No disponible en la información | Hugging Face |
+
+El modelo HAL se posiciona como el más rápido de la categoría (4,5 veces más rápido que `blink-8M` y 6,8 veces más rápido que `static-retrieval-mrl-en-v1`), con calidad MTEB(eng, v2) muy cercana a la cabeza y mejor Recall@100 que sus comparables en BEIR (65.14 frente a 64.95 de `blink-8M`). En dimensión de salida, 448 frente a 256 de la mayoría de alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el tag de idioma es `en` y no se han publicado evaluaciones multilingues.
-- Riesgo de colisiones hash: al mapear n-gramas en 983.040 buckets con FNV-1a, palabras distintas pueden compartir bucket; el impacto exacto no esta cuantificado en la informacion disponible.
-- El modelo es estatico y no captura contexto sintactico ni orden de palabra mas alla de 4-gramas (los 4-gramas estan enmascarados a 0,0), por lo que tareas de razonamiento semantico fino o negacion pueden degradarse.
-- No genera texto ni soporta tool calling; debe combinarse con otro modelo generativo si se integra en un pipeline RAG.
-- El souping y los entrenamientos contrastivos se realizaron sobre pares zero-BEIR; el rendimiento en dominios muy alejados de esos datasets (por ejemplo ClimateFEVER con 0,2454 o ArguAna con 0,3173) es bajo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial siempre que se mantengan los avisos; el modelo base `microsoft/harrier-oss-v1-27b` tiene su propia licencia que conviene revisar antes de redistribuir derivados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica que no hay validacion comunitaria independiente de las cifras declaradas.
-- La model card puede contener etiquetas think; el modelo no es generativo y no debe usarse como chat.
+- Solo soporta inglés; no se han reportado capacidades multilingües.
+- No dispone de longitud de contexto en el sentido de modelos basados en transformer: el procesamiento es por hashing de n-gramas, por lo que el comportamiento con textos largos no está detallado en la información disponible.
+- Al ser un modelo de embeddings estáticos, no realiza generación de texto, razonamiento ni tool calling; únicamente produce vectores de similitud.
+- Riesgo de colisiones por hashing: al usar tablas de buckets fijas, textos distintos pueden compartir buckets, lo que puede degradar la precisión en dominios muy específicos.
+- La calidad en tareas fuera de inglés o en lenguajes no ASCII queda sin evaluar.
+- La model card indica que se usan datos de entrenamiento de 41,7 millones de pares zero-BEIR; no se detalla composición ni posibles sesgos de esos datos.
+- Con respecto a la licencia Apache 2.0 del modelo no se reportan restricciones adicionales; sin embargo, la información sobre licencias de los modelos base y comparativos no está disponible.
+- El número de descargas (59) y likes (0) en el momento de la consulta indican adopción temprana y limitada validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/marcel/hal-static-embedding-harrier-v1
-- Modelo base: https://huggingface.co/microsoft/harrier-oss-v1-27b
-- `minishlab/blink-8M` (comparativa): https://huggingface.co/minishlab/blink-8M
-- `sentence-transformers/static-retrieval-mrl-en-v1` (comparativa): https://huggingface.co/sentence-transformers/static-retrieval-mrl-en-v1
-- Archivos del repo: `model.safetensors`, `config.json`, `hal_stdlib.py`, `hal_rust.py`
+- Modelo base citado: https://huggingface.co/microsoft/harrier-oss-v1-27b
+- Referencia comparativa `blink-8M`: https://huggingface.co/minishlab/blink-8M
+- Repositorio de evaluación de BEIR descontaminado mencionado: `lightonai/*-decontaminated` (no se proporciona URL directa en la información disponible)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la búsqueda web proporcionada.

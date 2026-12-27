@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "uditsdw/Inkling-2-Small-Power-Systems-LoRA-v2",
+  "slug": "uditsdw-inkling-2-small-power-systems-lora-v2",
+  "author": "uditsdw",
+  "url": "https://huggingface.co/uditsdw/Inkling-2-Small-Power-Systems-LoRA-v2",
+  "created_at": "2026-12-26T07:00:27.000Z",
+  "updated_at": "2026-12-26T07:06:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "power-systems",
+    "pandapower",
+    "code",
+    "text-generation",
+    "en",
+    "dataset:uditsdw/pandapower-power-systems-sft",
+    "base_model:thinkingmachines/Inkling-2-Small",
+    "base_model:adapter:thinkingmachines/Inkling-2-Small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 16719245536,
+  "storage_human": "16.7 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

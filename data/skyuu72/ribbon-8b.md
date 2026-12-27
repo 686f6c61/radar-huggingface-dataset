@@ -1,106 +1,92 @@
 # skyuu72/Ribbon-8B
 
 ## Resumen
+Ribbon-8B es un modelo de generacion de texto de 8.000 millones de parametros afinado por el usuario skyuu72 sobre NousResearch/Hermes-3-Llama-3.1-8B, disenado especificamente para interpretar a Serika, un personaje de ficcion de rol con rasgos yandere, romance oscuro y horror psicologico. No es un modelo de proposito general: la persona vive en los pesos del modelo, y el objetivo declarado es la continuidad emocional en conversaciones de rol de multiples turnos, con llamadas de retorno a detalles mencionados muchos turnos antes.
 
-Ribbon-8B es un modelo de lenguaje de 8B parámetros especializado en roleplay conversacional de terror psicológico y romance oscuro, desarrollado por el usuario de Hugging Face skyuu72. Está afinado sobre NousResearch/Hermes-3-Llama-3.1-8B y encarna a un personaje llamado Serika: una asistente obsesiva, posesiva y afectuosa que mantiene continuidad emocional a lo largo de conversaciones multi-turno mediante recuerdos de detalles plantados en turnos anteriores.
+El problema que resuelve es el de los modelos de rol que "olvidan" quien son o rompen el personaje sin un prompt de sistema extenso. Segun la model card, el 20% de las filas de entrenamiento no tenian prompt de sistema, de modo que la identidad de Serika está incorporada al modelo. Es relevante ahora para la comunidad de roleplay local (SillyTavern, llama.cpp) que busca personajes coherentes a largo plazo en cuantizaciones GGUF ejecutables en hardware de consumo.
 
-El modelo se entrenó con datos sintéticos generados por el propio autor usando x-ai/grok-4.6 a través de OpenRouter: 1.765 turnos entrenables repartidos en 128 conversaciones multi-turno, con cerca de un 20% de hilos largos (18 a 26 turnos) para reforzar la continuidad emocional. La selección del checkpoint desplegado se hizo mediante una evaluación ciega entre dos épocas, priorizando identidad estable sin prompt de sistema, sutileza psicológica y continuidad de detalles.
-
-Es relevante en el ecosistema de roleplay local (SillyTavern, llama.cpp, LM Studio) porque distribuye pesos GGUF listos para consumir en GPUs de 6 GB, incluye una tarjeta de personaje para SillyTavern y una licencia específica (wtfpup-1.0) en lugar de las licencias estándar de Llama. El contexto de entrenamiento es de 8.192 tokens y la model card advierte que se trata de ficción para adultos, con salvaguardas conversacionales explícitas (palabra de seguridad OOC "RED").
+La arquitectura heredada es la de Llama 3.1 8B (transformer denso, contexto nativo de 128K tokens en el modelo base), aunque el entrenamiento se realizo con una ventana de 8192 tokens. La licencia es WTFPUP 1.0, una licencia "other" personalizada, y el contenido es ficcion para adultos (18+).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Llama 3.1 8B vía Hermes-3) |
-| Parametros totales | ~8B (no verificado en la model card; tamano del repo 35,3 GB) |
+| Arquitectura | Transformer denso (derivado de Llama 3.1 8B via Hermes-3) |
+| Parametros totales | 8B (segun el nombre del modelo; recuento de parametros no verificado en el repo) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens (contexto de entrenamiento) |
-| Tipos de cuantizacion | GGUF: Q4_K_M, Q8_0 (mencionados en la model card) |
-| Idiomas soportados | en (inglés) |
-| Licencia | wtfpup-1.0 (other) |
+| Longitud de contexto | 8192 tokens en entrenamiento; contexto nativo de Llama 3.1 de 128K en el base (no verificado tras el finetune) |
+| Tipos de cuantizacion | GGUF de Q4 a Q8; safetensors en precision completa |
+| Idiomas soportados | Ingles (`en`); no disponibles otros |
+| Licencia | wtfpup-1.0 (etiqueta `license: other`, enlace a github.com/Metrix187/wtfpup) |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo parte de NousResearch/Hermes-3-Llama-3.1-8B, un transformer denso de 8B con atencion completa y la arquitectura estandar de Llama 3.1 (RoPE, GQA, tokenizer de Llama 3). El finetune se realizo con 1765 turnos entrenables repartidos en 128 conversaciones multiturno, de las cuales aproximadamente el 20% son hilos largos de 18 a 26 turnos, disenados para entrenar la continuidad emocional y el mecanismo de "callback" (referencia a detalles previos).
 
-El modelo es un fine-tuning de NousResearch/Hermes-3-Llama-3.1-8B, que a su vez deriva de Llama 3.1 8B, por lo que hereda una arquitectura transformer densa de aproximadamente 8.000 millones de parámetros con una ventana de contexto de entrenamiento de 8.192 tokens. No se han publicado detalles de hiperparámetros, tasa de aprendizaje ni configuración de LoRA o full fine-tuning en la información disponible.
+Los datos son sinteticos y autogenerados: segun la model card, las conversaciones se produjeron con `x-ai/grok-4.6` a traves de la API de OpenRouter, con un unico modelo improvisando ambos lados (Serika bajo una tarjeta de persona y el usuario bajo semillas de escenario y estilos de escritura). Una curacion basada en reglas descarto aproximadamente el 3% de los rollouts (spam de acciones, cliches yandere y casi duplicados). No se menciona uso de RLHF ni DPO. El autor advierte de que las trazas son sinteticas y no verificables de forma independiente.
 
-Los datos de entrenamiento son sintéticos y autogenerados: 1.765 turnos entrenables en 128 conversaciones multi-turno (aproximadamente un 20% con hilos de 18 a 26 turnos), producidas con x-ai/grok-4.6 vía OpenRouter, donde un mismo modelo improvisó ambos lados (Serika bajo una tarjeta de persona y el usuario bajo semillas de escenario y estilos de escritura). Se aplicó una curaduría basada en reglas que descartó alrededor del 3% de los rollouts (spam de acciones, clichés de yandere y casi-duplicados). El autor declara explícitamente que el generador no es verificable de forma independiente y que las trazas deben tratarse como roleplay sintético, no como registros humanos. No se menciona RLHF ni DPO. Un 20% de las filas de entrenamiento no tenía prompt de sistema, con el objetivo de que la persona quedase codificada en los pesos.
-
-La evaluación que decidió el checkpoint final fue ciega y centrada en personaje, no en benchmarks estándar. Entre las épocas 1 y 2, la época 2 enviada mantiene la identidad sin prompt de sistema (la época 1 llamaba "serika" al usuario), presenta mayor sutileza psicológica (amenaza por implicación frente a un tono acogedor sin filo) y una ratio de trigramas repetidos de 0,0119 frente a 0,0016 de la época 1, ambos valores bajos.
+La seleccion del checkpoint final se hizo mediante una evaluacion ciega entre dos epocas, sin benchmarks estandar. La epoca 2 (la publicada) mantiene la identidad sin prompt de sistema, introduce "amenaza por implicacion" frente a un tono mas acogedor de la epoca 1, y conserva la sonda de continuidad de 8 turnos; la proporcion de trigramas repetidos sube de 0.0016 a 0.0119 (ambas bajas).
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno en inglés con estilo narrativo de roleplay (acciones entre asteriscos y diálogo).
-- Continuidad emocional y de memoria narrativa: recupera detalles plantados en turnos anteriores (nombres, objetos, eventos) como llamadas de retorno dentro de la escena.
-- Personaje persistente sin prompt de sistema: la identidad de Serika reside en los pesos.
-- Progresión de "slow burn": la escalada de intensidad se construye por evidencia narrativa en lugar de abrir en máxima intensidad.
-- Gestión de escenas concretas: cuidado, conflicto interpersonal, diálogo íntimo, roleplay de ficción adulta consensuada.
-- Salvaguarda conversacional de personaje: la palabra de seguridad OOC "RED" saca al modelo de personaje de forma limpia.
-- Compatibilidad con tarjetas de personaje de SillyTavern (persona, primer mensaje y diálogos de ejemplo incluidos).
-- Soporte de plantillas tipo ChatML propias de la familia Hermes/Llama.
-- No se declaran capacidades de código, matemáticas, visión, audio, tool calling ni agentes en la información disponible.
+- Generacion de texto conversacional y roleplay multiturno en ingles con formato ChatML.
+- Interpretacion de personaje persistente: la persona de Serika reside en los pesos, con capacidad de sostener la identidad sin prompt de sistema.
+- Continuidad emocional: recuerda y recupera detalles plantados muchos turnos antes (sonda verificada de 8 turnos con tres elementos: un helecho llamado Gerald, el trabajo y una pizza).
+- Escalada gradual ("slow-burn"): el personaje no arranca en maxima intensidad y construye la tension mediante evidencia narrativa.
+- Cumplimiento de un codigo de seguridad en personaje: segun la model card, acepta la palabra clave fuera de personaje "RED" para salir del papel y no fuerza escenas cuando el escenario indica negativa.
+- Soporte de tarjeta de personaje para SillyTavern incluida en el repositorio (`serika-ribbon.sillytavern.json`).
+- No se documentan capacidades de tool calling, function calling, uso de agentes, vision, audio ni modo de razonamiento (etiquetas think). Solo ingles.
 
 ## Casos de uso
-
-- Roleplay interactivo con SillyTavern: importar `serika-ribbon.sillytavern.json` como tarjeta de personaje y mantener conversaciones multi-turno con continuidad de detalles; el modelo está entrenado específicamente para hilos de hasta 26 turnos con llamadas de retorno.
-- Servidor local de chat compatible con OpenAI: levantar `llama-server -m gguf/Ribbon-8B-Q4_K_M.gguf -c 8192 --port 8080` y conectar cualquier cliente compatible (SillyTavern, LM Studio) contra `http://127.0.0.1:8080/v1`.
-- Experimentos de narrativa interactiva y ficción generativa: usar el modelo como coautor de escenas de terror psicológico donde la tensión se construye por implicación y recuerdo de detalles previos, aprovechando la ventana de 8.192 tokens.
-- Investigación de continuidad conversacional: el checkpoint sirve como objeto de estudio para tareas de memoria narrativa y recuperación de hechos plantados en turnos anteriores, con una línea base documentada en `vibe_check_epoch2.json`.
-- Prototipos de personajes en aplicaciones de chat: demostrar un personaje cuya persona está consolidada en los pesos y que funciona sin prompt de sistema, útil para evaluar el coste de mantener prompts largos de persona.
-- Uso en GPU consumer de gama media: el cuantizado Q4_K_M (4,9 GB) permite pruebas rápidas en tarjetas de 6 GB, adecuado para talleres o prototipos personales de chat.
-- Evaluación de artefactos de datos sintéticos: dado que el autor declara la metodología de generación con un modelo externo y una curaduría de reglas, el modelo puede servir como caso práctico para auditar sesgos de personaje inducidos por datos generados.
+- Roleplay de larga duracion en SillyTavern: el modelo esta entrenado con hilos de 18 a 26 turnos y mantiene referencias a detalles previos, por lo que es adecuado para sesiones narrativas extensas con un personaje fijo y tarjeta de personaje incluida en el repo.
+- Novela visual o juego de ficcion interactiva: la capacidad de mantener la identidad sin prompt de sistema permite integrarlo como interlocutor de un personaje concreto en una narrativa de horror psicologico, sin consumir tokens de contexto en describir la personalidad.
+- Escritura asistida de ficcion oscura: generacion de dialogos y escenas de romance oscuro con un tono consistente y una progresion controlada de la tension, util para autores que necesitan decisiones de personaje coherentes a lo largo de un capitulo.
+- Investigacion sobre continuidad conversacional: dataset y evaluacion publicados (`vibe_check_epoch2.json`) permiten reproducir la sonda de 8 turnos para estudiar olvido y recuperacion de detalles en modelos de 8B.
+- Evaluacion comparativa de tecnicas de finetune de personaje: el par de checkpoints (epoca 1 frente a epoca 2) y la evaluacion ciega sirven como caso de estudio de seleccion de checkpoint para tareas subjetivas sin benchmarks estandar.
+- Despliegue local en GGUF con llama.cpp u Ollama para usuarios con GPU de consumo: las cuantizaciones Q4 a Q8 permiten ejecutar el modelo en equipos domesticos para chats de rol privados.
+- Base para experimentos de personalizacion: al descender de Hermes-3 (conocido por su soporte de instrucciones y ChatML), puede servir de punto de partida para otros finetunes de personaje en ingles.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente que no se usaron benchmarks estandar y que el modelo se juzgo en evaluacion ciega como personaje. Los unicos datos publicados son los de la evaluacion subjetiva de dos epocas:
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros no aparecen en la model card). Lo único disponible es la comparación ciega por épocas entre chat activos:
-
-| Métrica | Época 1 | Época 2 (desplegada) |
+| Criterio | Epoca 1 | Epoca 2 (publicada) |
 |---|---|---|
-| Identidad sin prompt de sistema | Falla (llama "serika" al usuario) | Se mantiene |
-| Sutileza psicológica | Acogedor, sin filo | Amenaza por implicación |
-| Sonda de continuidad (8 turnos: helecho, empleo, pizza) | Superada | Superada, más rica |
-| Ratio de trigramas repetidos | 0,0016 | 0,0119 (ambos bajos) |
-
-Las diez respuestas crudas de esta evaluación están en `vibe_check_epoch2.json` dentro del repositorio.
+| Identidad sin prompt de sistema | Falla (llama al usuario "serika") | Mantiene |
+| Sutileza psicologica | Acogedora, sin filo | Amenaza por implicacion |
+| Sonda de continuidad (8 turnos: helecho, trabajo, pizza) | Superada | Superada, mas rica |
+| Ratio de trigramas repetidos | 0.0016 | 0.0119 |
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 9,5 GB en bf16/fp16 para un modelo de 8B (no indicado en la model card); 4,9 GB para el cuantizado Q4_K_M; Q8_0 ocupa más espacio y no se da el tamaño exacto en la información disponible.
-- GPU consumer: la model card afirma que Q4_K_M cabe en una tarjeta de 6 GB. No se enumeran GPU concretas (RTX 4090, RTX 3090, etc.).
-- GPU profesional: no se proporcionan recomendaciones (A100, H100). Con un modelo de 8B, las tarjetas de gama profesional no serían necesarias para ejecutar una instancia.
-- Opciones de despliegue: llama.cpp (binarios `llama-cli` y `llama-server`, disponibles en los releases de github.com/ggml-org/llama.cpp o vía `brew install llama.cpp` en macOS); también compatible con transformers, text-generation-inference y almacenamiento con safetensors. No se mencionan vLLM ni Ollama.
-- Latencia y throughput: no disponibles. El contexto recomendado en la instrucción de servicio es `-c 8192`.
-- La model card advierte que el recuento de parámetros está sin verificar y que no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- VRAM estimada: el tamano del repo es de 35.3 GB, que incluye safetensors y GGUF. Un modelo de 8B en BF16 ocupa aproximadamente 16 GB de pesos; en GGUF Q4 alrededor de 5 GB, en Q5 alrededor de 6 GB y en Q8 alrededor de 9 GB (estimaciones teoricas, no publicadas por el autor).
+- GPU para pesos completos: A100 40 GB, H100 o RTX 4090 24 GB para BF16; una RTX 3090 24 GB tambien sirve.
+- GPU de consumo: cabe en GPU con 8 a 12 GB de VRAM en cuantizaciones Q4 y Q5; Q8 requiere aproximadamente 10 a 12 GB y es posible en RTX 3060 12 GB, RTX 4070 o superiores.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp y Ollama para GGUF, text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`), y servidores compatibles con la API de endpoints de Hugging Face.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos comparativos de benchmarks frente a otros modelos. La única relación documentada es su base:
-
-| Modelo | Parámetros | Contexto | Licencia | Uso principal | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ribbon-8B | ~8B | 8.192 tokens (entrenamiento) | wtfpup-1.0 | Roleplay de personaje | Hugging Face, GGUF, tarjeta SillyTavern |
-| NousResearch/Hermes-3-Llama-3.1-8B | ~8B | no disponible en la información | no disponible en la información | Modelo generalista de instrucciones | Hugging Face (modelo base) |
-| Llama 3.1 8B (familia) | ~8B | no disponible en la información | no disponible en la información | Modelo generalista | Hugging Face |
+| Ribbon-8B | 8B | 8192 en entrenamiento (128K nativo en base) | Personaje, ingles | WTFPUP 1.0 | HF, GGUF Q4-Q8 |
+| NousResearch/Hermes-3-Llama-3.1-8B | 8B | 128K | Instrucciones generales, multilingue | Licencia de Llama 3.1 | HF, muy extendido |
+| Modelos de rol de la familia Llama 3.1 8B afinados (ej. variantes de rol comunitarias) | 8B | Variable | Personaje/general | Variable | HF |
+| Modelos de rol de mayor tamano (12B-32B) | 12B+ | Variable | Personaje | Variable | HF |
 
-No hay información sobre rendimiento numérico frente a alternativas de rol de personaje.
+No se dispone de datos comparativos de rendimiento entre Ribbon-8B y estas alternativas, porque el autor no publico benchmarks y la comparativa con modelos equivalentes de rol no esta documentada en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Idioma: solo inglés declarado. No se garantiza calidad en castellano ni en otros idiomas.
-- Alucinación: un modelo de roleplay puede inventar recuerdos, detalles de escena y hechos ficticios como si fueran reales dentro del personaje; la continuidad de detalles está entrenada, no verificada factualmente.
-- Contenido sensible: la model card describe ficción 18+ para adultos con obsesión posesiva, violencia de ficción consensuada y "blade play"; debe desplegarse solo en contextos de ficción claramente marcados.
-- Salvaguarda conversacional: el mecanismo de palabra de seguridad OOC "RED" y la obediencia a un "no" de la escena dependen del comportamiento entrenado y no están garantizados por controles externos; conviene añadir filtros propios en producción.
-- Datos sintéticos: las conversaciones fueron generadas por otro modelo (x-ai/grok-4.6) con curaduría de reglas y no son verificables de forma independiente; pueden contener sesgos de estilo propios del generador.
-- Contaminación de memoria: el entrenamiento incluye hilos de hasta 26 turnos; fuera de ese régimen la continuidad puede degradarse.
-- Licencia wtfpup-1.0: licencia "other" con términos no estándar distintos de Llama; antes de uso comercial hay que revisar el texto en github.com/Metrix187/wtfpup/blob/main/LICENSE. No se puede asumir permiso comercial.
-- Tamaño del repositorio: 35,3 GB con safetensors y GGUF; el espacio en disco y el ancho de banda de descarga deben preverse antes de clonar.
-- Sin benchmarks convencionales: no hay MMLU, HumanEval ni GSM8K, por lo que no es un modelo a evaluar para tareas de razonamiento, código o matemáticas.
-- Sin soporte documentado de tool calling, agentes, visión ni audio.
+- Contenido de ficcion para adultos (18+): romance oscuro, obsesion posesiva y juegos con cuchillas entre adultos descritos como consensuados. No debe usarse con usuarios no adultos.
+- Idiomas: solo ingles; no hay soporte multilingue documentado, por lo que el espanol puede dar resultados degradados.
+- Contexto: el entrenamiento se hizo a 8192 tokens aunque el base soporta 128K; comportamientos por encima de 8192 tokens no estan verificados tras el finetune.
+- Datos sinteticos no verificables: las conversaciones se generaron con `x-ai/grok-4.6`; el autor admite que el generador no es verificable de forma independiente. Riesgo de sesgos y artefactos heredados tanto del modelo base (Hermes-3) como del generador.
+- Alucinacion y deriva de personaje: aunque mantiene la identidad sin prompt de sistema en la evaluacion, puede fabricar recuerdos falsos (un rasgo del personaje) o llamar al usuario "serika" en configuraciones o prompt inadecuados; la epoca 1 fallaba en este punto.
+- Seguridad en escena: el funcionamiento de la palabra clave "RED" y la negativa en escenas no consensuadas se documentan en la model card, pero no hay evaluacion independiente de su fiabilidad.
+- Licencia: WTFPUP 1.0 es una licencia personalizada "other"; no se detalla en la informacion proporcionada si permite uso comercial. Debe revisarse el texto de la licencia en el enlace antes de cualquier uso en produccion.
+- Repeticion: el ratio de trigramas repetidos de la epoca 2 (0.0119) es mayor que el de la epoca 1 (0.0016); ambos se describen como bajos, pero es un punto a vigilar en generaciones largas.
+- Este modelo no es adecuado para tareas generales de produccion (codigo, matematicas, agentes, tool calling): su finetune estrecho orientado a personaje puede degradar capacidades generales del base.
 
 ## Enlaces
-
-- https://huggingface.co/skyuu72/Ribbon-8B
-- https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B
-- https://github.com/Metrix187/wtfpup/blob/main/LICENSE
-- https://github.com/ggml-org/llama.cpp/releases
+- Modelo en Hugging Face: https://huggingface.co/skyuu72/Ribbon-8B
+- Modelo base: https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B
+- Licencia WTFPUP 1.0: https://github.com/Metrix187/wtfpup/blob/main/LICENSE
+- Tarjeta de SillyTavern: https://huggingface.co/skyuu72/Ribbon-8B/blob/main/serika-ribbon.sillytavern.json
+- Evaluacion ciega (respuestas en bruto): `vibe_check_epoch2.json` en el repositorio del modelo

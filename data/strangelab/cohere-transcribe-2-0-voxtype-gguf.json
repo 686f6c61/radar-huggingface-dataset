@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "strangelab/Cohere-Transcribe-2.0-Voxtype-GGUF",
+  "slug": "strangelab-cohere-transcribe-2-0-voxtype-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Cohere-Transcribe-2.0-Voxtype-GGUF",
+  "created_at": "2026-12-27T03:03:47.000Z",
+  "updated_at": "2026-12-27T03:05:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es"
+  ],
+  "tags": [
+    "gguf",
+    "voxtype",
+    "voxasr",
+    "dictation",
+    "speech-to-text",
+    "linux",
+    "arm64",
+    "automatic-speech-recognition",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "base_model:CohereLabs/cohere-transcribe-2.0",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2147302279,
+  "parameters_human": "2.15B",
+  "storage_bytes": 1591095680,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "LibriSpeech clean validation and MLS dev (48 clips, four languages)",
+      "metric": "Pooled word error rate (%)",
+      "value": 2.142
+    }
+  ],
+  "sources": []
+}

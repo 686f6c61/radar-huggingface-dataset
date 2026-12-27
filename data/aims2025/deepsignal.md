@@ -2,90 +2,90 @@
 
 ## Resumen
 
-DeepSignal es un modelo de lenguaje publicado por el usuario AIMS2025 en Hugging Face bajo un repositorio de acceso restringido (gated). Los metadatos del repositorio lo etiquetan como `qwen3` y `gguf`, lo que indica que se trata de una adaptación, fine-tuning o cuantización derivada de la familia Qwen3 de Alibaba, distribuida en formato GGUF para inferencia optimizada. El recuento real de parámetros en safetensors es de 4.022.468.096 (aproximadamente 4.000 millones), lo que lo sitúa en la gama de modelos compactos aptos para despliegue en hardware de consumo.
+DeepSignal es un ajuste fino basado en Qwen3 (etiqueta `qwen3`) especializado en control de semáforos y optimización del tráfico urbano, distribuido en formato GGUF para su ejecución en llama.cpp y LM Studio. Lo publica la cuenta AIMS2025 y el repositorio se distribuye como acceso restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. Su uso declarado es la generación de texto conversacional relacionada con la gestión de cruces e intersecciones, orientada a entornos de simulación.
 
-La información pública disponible es muy limitada: no se declaran licencia, idiomas soportados, pipeline ni resultados de benchmarks. El repositorio ocupa 33,4 GB, un tamaño desproporcionado para un modelo de 4B en precisión completa, lo que sugiere la presencia de múltiples ficheros GGUF con distintas cuantizaciones, además de posibles pesos originales. La etiqueta `endpoints_compatible` indica que puede servirse a través de la infraestructura de Inference Endpoints de Hugging Face.
+El modelo parte de una arquitectura transformer de Qwen3 con 4.022.468.096 parámetros totales y viene cuantizado en GGUF dentro de un repositorio de 33,4 GB. El contexto, los parámetros activos y los idiomas no aparecen documentados en los metadatos de Hub disponibles, aunque los tags de la model card delegan la definición idiomática en paquetes de idioma; el comportamiento observado en los tags apunta a inglés y chino. Por su tamaño, no es un modelo MoE.
 
-Su relevancia actual reside en el interés por modelos derivados de Qwen3 de tamaño reducido, que ofrecen un equilibrio entre capacidad de razonamiento y requisitos de hardware modestos. No obstante, la ausencia de documentación técnica, benchmarks y licencia clara limita seriamente su evaluación rigurosa para producción.
+Su interés radica en ser un ejemplo de ajuste vertical: un modelo de 4B orientado a una tarea de ingeniería de tráfico concreta, empaquetado para ejecutarse en local vía llama.cpp. Dado que el repositorio está limitado a uso no comercial (CC BY-NC 4.0), cualquier despliegue en producción pública requeriría negociar una licencia alternativa con el autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3, segun tags del repositorio) |
-| Parametros totales | 4.022.468.096 (~4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas no especificadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors y GGUF |
-| Tamano del repositorio | 33,4 GB |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
-| Pipeline | no disponible |
+| Arquitectura | Transformer (base: Qwen3, según tags) |
+| Parametros totales | 4.022.468.096 (~4,0B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (no se especifican los niveles de cuantización en los metadatos disponibles) |
+| Idiomas soportados | No disponible en los metadatos del Hub; los tags de idioma de la model card son `en`, `zh` |
+| Licencia | CC BY-NC 4.0 (uso no comercial) |
+| Formato de pesos | GGUF (para llama.cpp y LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el proceso de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF, DPO o decodificacion especulativa. El tag `qwen3` sugiere que el modelo parte de una base Qwen3, probablemente Qwen3-4B, y que ha sido sometido a algun proceso de ajuste o especializacion por parte de AIMS2025, pero no hay documentacion que lo confirme ni que detalle la naturaleza de dicho ajuste.
+El modelo se anuncia como un ajuste sobre Qwen3, una familia de transformers dense con atención por softmax y ventana de contexto extensa en sus versiones oficiales. No obstante, la model card publicada en el Hub no incluye detalles sobre el proceso de ajuste: no consta el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas como SFT, RLHF o DPO. Tampoco se documenta ninguna innovación arquitectónica propia de DeepSignal.
 
-El tag `gguf` confirma que se distribuyen pesos cuantizados para llama.cpp y ecosistemas compatibles. El tag `conversational` indica que el modelo esta orientado a dialogos, presumiblemente con una plantilla de chat heredada de Qwen3. No se dispone de informacion sobre el numero de tokens de entrenamiento, la mezcla de datos ni innovaciones tecnicas especificas.
+Dada la orientación declarada (control de semáforos y optimización de tráfico en simulación), es razonable esperar que el ajuste se haya realizado sobre datos específicos de esa dominio, pero no hay información pública verificable que describa el corpus, el formato de las interacciones ni el protocolo de evaluación. Los tags `endpoints_compatible` y `conversational` indican que el modelo está preparado para servir a través de endpoints compatibles con API conversacional, pero se desconoce si el ajuste incluyó entrenamiento en formato chat con plantillas específicas.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el tag `conversational` del repositorio.
-- Razonamiento y codigo: capacidades presumibles por herencia de la base Qwen3, pero no verificadas ni documentadas por el autor.
-- Soporte multilingue: no disponible; no se declaran idiomas.
-- Tool calling y function calling: no disponible; no se documenta.
-- Modo thinking o razonamiento extendido: no disponible.
-- Capacidades multimodales (vision, audio): no disponible; los tags no lo indican.
-- Compatibilidad con Inference Endpoints de Hugging Face: confirmada por el tag `endpoints_compatible`.
+- Generación de texto conversacional: el modelo se encuadra en el pipeline `text-generation` y el tag `conversational`.
+- Razonamiento y resolución de problemas en el dominio de tráfico: es su propósito explícito, según los tags `traffic-signal-control`, `traffic-optimization` y `simulation`.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse detrás de servidores compatibles con la especificación de API de chat/completions.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: los tags apuntan a inglés y chino (`en`, `zh`), aunque la model card no lo confirma de forma explícita.
+- Capacidades de visión o audio: no disponibles (el pipeline declarado es solo texto).
+- Modo de razonamiento extendido: no disponible en los metadatos; el etiquetado como Qwen3 sugiere que podría heredar el comportamiento de la familia base, pero no se documenta.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en local: al ser un modelo de ~4B en GGUF, puede ejecutarse en estaciones de trabajo con GPU de consumo para validar flujos de chat antes de migrar a modelos mayores.
-- Experimentacion academica con modelos derivados de Qwen3: util para investigadores que quieran estudiar el efecto de fine-tunings comunitarios sobre una base conocida, comparando comportamiento frente al Qwen3 original.
-- Despliegue en entornos con recursos limitados: la cuantizacion GGUF permite servir el modelo en CPUs o GPUs modestas, adecuado para demos internas o entornos de desarrollo sin infraestructura dedicada.
-- Generacion de texto en pipelines de procesamiento por lotes: para tareas de resumen, reescritura o clasificacion textual donde no se requiera maxima precision y se priorice coste bajo.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye presumiblemente varios ficheros GGUF, lo que permite medir el impacto de la cuantizacion en calidad y latencia sobre una misma base.
-- Integracion via Inference Endpoints: el tag `endpoints_compatible` facilita desplegar el modelo como servicio gestionado para pruebas de integracion en aplicaciones cliente.
+- Diseño de planes de señalización: el modelo puede generar propuesta de fases y duraciones de semáforo a partir de una descripción textual del cruce y los flujos de tráfico, y devolver un plan estructurado que se exporta a un simulador (SUMO, VISSIM).
+- Evaluación de escenarios contrafactuales: dada una configuración de intersección y un conjunto de volúmenes de tráfico, el modelo puede redactar el escenario, describir el resultado esperado en términos de demora o longitud de cola, y ayudar a iterar sobre candidatos de política.
+- Análisis automático de informes de simulación: cargando en el prompt los resultados de una ejecución (tiempos de verde, demoras medias, throughput), el modelo puede producir un resumen interpretativo y sugerir ajustes de calendario semafórico.
+- Asistente en un centro de control de tráfico: integrado en una aplicación conversacional de back-office, actúa como copiloto para un operador que consulta el efecto de cambios semafóricos sobre la red, con explicaciones en lenguaje natural.
+- Generación de scripts de configuración: el modelo puede traducir una especificación funcional de una intersección a un fragmento de código o fichero de configuración compatible con un simulador de tráfico, reduciendo el trabajo manual de puesta en marcha.
+- Investigación académica en ingeniería de tráfico: dado su carácter no comercial, encaja en proyectos universitarios que necesiten un modelo local desplegable por llama.cpp sin depender de APIs externas, ideal para experimentos repetibles y con restricciones de confidencialidad sobre datos de movilidad.
+- Prototipado rápido en LM Studio: al estar en GGUF, cualquier investigador con una estación de trabajo puede cargarlo y conversar con él para validar cualitativamente el comportamiento antes de integrarlo en un pipeline formal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB en cuantizacion Q4_K_M, 4-5 GB en Q8_0 y 8-9 GB en FP16 (estimaciones basadas en el recuento de 4B parametros; no confirmadas por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores para cuantizaciones altas; A100/H100 no necesarias para este tamano.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs con 8 GB o mas de VRAM usando cuantizaciones de 4-5 bits.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; tambien Inference Endpoints de Hugging Face segun el tag del repositorio. vLLM y TGI requeririan los pesos safetensors, cuya disponibilidad y configuracion no estan documentadas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: para un modelo de ~4,0B en GGUF, una cuantización Q4_K_M ronda los 2,5–3 GB de pesos y unos 3,5–4,5 GB de VRAM incluyendo contexto; en Q8_0 puede acercarse a 5–6 GB; si existe versión en precisión original, requeriría aproximadamente 8 GB.
+- GPU recomendadas: una RTX 3060 12 GB, RTX 4070/4080, RTX 4090 o GPU de datacenter A10/L4/H100 son suficientes; el modelo no necesita hardware profesional.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier tarjeta con 8 GB o más (RTX 3060 12 GB, RTX 4070, RTX 2080 Ti), siempre que se elija una cuantización que quepa.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), LM Studio, y servidores compatibles con endpoints (`endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Acceso |
+| Modelo | Parámetros | Contexto | Orientación | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSignal (AIMS2025) | ~4B | no disponible | no disponible | safetensors, GGUF | Restringido |
-| Qwen3-4B (Alibaba) | ~4B | no disponible en esta ficha | Apache 2.0 (segun publicacion original de Qwen) | safetensors, GGUF | Abierto |
-| Llama 3.2 3B (Meta) | ~3B | 128K | Llama Community License | safetensors, GGUF | Abierto con condiciones |
-| Phi-3.5-mini (Microsoft) | ~3,8B | 128K | MIT | safetensors, GGUF | Abierto |
+| DeepSignal (AIMS2025) | ~4,0B | No disponible | Control de tráfico en simulación | CC BY-NC 4.0 (no comercial) | Gated en HF, GGUF |
+| Qwen3-4B (base) | ~4,0B | No disponible en esta ficha | Propósito general | Apache 2.0 (según licencia habitual de Qwen3) | Público en HF |
+| Qwen3-8B (base) | ~8,0B | No disponible en esta ficha | Propósito general | Apache 2.0 (según licencia habitual de Qwen3) | Público en HF |
+| Llama 3.1 8B | ~8,0B | 128 000 tokens (según ficha oficial de Meta) | Propósito general | Llama Community License | Público en HF |
 
-La comparativa se limita a caracteristicas generales de la categoria, ya que no se dispone de datos de rendimiento de DeepSignal. Frente a las alternativas, la principal desventaja es la falta de licencia declarada y de documentacion, ademas del acceso restringido, que impide su uso directo sin aprobacion del autor.
+Dado que el modelo base más directo es Qwen3-4B, el uso de DeepSignal solo tiene sentido cuando el ajuste específico de tráfico aporte una ventaja medible frente al modelo base; los datos para afirmarlo no están publicados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card sustantiva, benchmarks ni descripcion del proceso de entrenamiento.
-- Licencia no declarada: no es posible determinar si se permite uso comercial; el acceso gated agrava la incertidumbre legal.
-- Riesgo de alucinacion: inherente a modelos de ~4B y agravado por la falta de evaluacion publicada.
-- Idiomas no declarados: se desconoce la cobertura multilingue real y la calidad en castellano.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo sin verificar la ventana real.
-- Procedencia incierta del fine-tuning: al ser un derivado comunitario de Qwen3, puede heredar sesgos y limitaciones de la base, ademas de posibles artefactos del ajuste.
-- Repositorio con 0 descargas en el momento de la consulta: sin validacion por parte de la comunidad.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede retrasar o impedir su adopcion en pipelines automatizados.
+- Licencia restrictiva: CC BY-NC 4.0 prohíbe el uso comercial sin autorización expresa; no es apta para productos de pago ni para servicios de consultoría municipal sin acuerdo previo.
+- Acceso gated: requiere solicitud y aceptación de condiciones en Hugging Face, con aprobación del autor; no es descargable de forma anónima.
+- Ausencia de documentación técnica: no hay detalle público sobre el dataset de ajuste, el número de tokens ni el protocolo de evaluación, lo que impide estimar la fiabilidad del ajuste.
+- Riesgo de alucinación: al ser un modelo de ~4B ajustado, puede inventar cifras de tráfico, nombres de variables o resultados de simulación si no se le dan los datos reales en el prompt.
+- Sesgo idiomático: los tags apuntan a inglés y chino; no hay evidencia de calidad en castellano, por lo que su uso en aplicaciones para España requeriría evaluación previa.
+- Contexto no especificado: se desconoce la ventana máxima efectiva, lo que limita el diseño de prompts largos con tablas de flujos o resultados de simulación de gran volumen.
+- Modelo de nicho con poca tracción: 4 likes y 0 descargas en los metadatos del Hub, creado en diciembre de 2025; no hay comunidad ni mantenimiento demostrado, por lo que el soporte ante errores es mínimo.
+- Ambigüedad del término "simulación": no se especifica a qué simulador se refiere el ajuste (SUMO, VISSIM, CityFlow, etc.), lo que impide confirmar la compatibilidad con el entorno de destino.
+- Modelo no auditado: no se han publicado resultados de benchmarks ni evaluaciones independientes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AIMS2025/DeepSignal
-- Repositorio base presumible (Qwen3): https://huggingface.co/Qwen
-- llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Documentación de llama.cpp (formato GGUF): https://github.com/ggerganov/llama.cpp
+- LM Studio (ejecución local de modelos GGUF): https://lmstudio.ai
+- Familia Qwen3 (modelo base): https://huggingface.co/Qwen

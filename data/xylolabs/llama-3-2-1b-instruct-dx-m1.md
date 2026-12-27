@@ -2,108 +2,109 @@
 
 ## Resumen
 
-Llama-3.2-1B-Instruct-DX-M1 es un empaquetado cuantizado del modelo meta-llama/Llama-3.2-1B-Instruct realizado por Xylolabs para ejecutarse en la NPU de borde DEEPX DX-M1 mediante el runtime dx-open-runtime y el formato DXNN v9. El paquete se publica en dos variantes, W8 (8 bits) y W6 (6 bits), y no contiene pesos en formato estándar de PyTorch o GGUF, sino grafos y packs específicos para el acelerador DX-M1. El modelo base es un transformer de 1.230 millones de parámetros con ventana de contexto de 128.000 tokens.
+Llama-3.2-1B-Instruct-DX-M1 es un empaquetado cuantizado del modelo meta-llama/Llama-3.2-1B-Instruct, preparado por Xylolabs para ejecutarse en la NPU DEEPX DX-M1 mediante el ecosistema dxrt / dx-open-runtime. No es un modelo entrenado desde cero: se trata de un derivado cuantizado que conserva los pesos y la licencia originales de Llama 3.2, pero los reorganiza en formatos propietarios DXNN v9 (packs y grafos) optimizados para el acelerador de borde de DEEPX.
 
-Su relevancia reside en que demuestra la cuantización post-entrenamiento con el método tensix-bfp-gptq sobre un modelo de lenguaje instructivo pequeño y su despliegue en hardware NPU de bajo consumo. Permite ejecutar un chatbot local con contexto de hasta 512 tokens en una NPU M.2 con 0,89-1,18 GiB de memoria reservada, con tasas de decodificación de 28-34 tokens por segundo según la variante de cuantización.
+El paquete ofrece dos variantes, una de 8 bits (W8) y otra de 6 bits (W6), con grafos de prefill (prefill_s16) y de decodificación. El modelo base es un transformer denso de 1.180 millones de parámetros con 128.000 tokens de contexto en su configuración original; en este empaquetado la inferencia se ejecuta con contextos configurados a partir de 512 tokens en el ejemplo de arranque. El repositorio ocupa 4,5 GB.
 
-El repositorio ocupa 7,2 GB, tiene 0 descargas y 0 "likes" en el momento de la ficha, y se publicó el 14 de diciembre de 2026 con una actualización el 23 de diciembre de 2026. La licencia de los pesos sigue siendo la Llama 3.2 Community License.
+Su relevancia radica en que permite ejecutar un LLM instructivo de 1B en una NPU de bajo consumo (DX-M1 en formato M.2), sirviendo como referencia para despliegue en borde con cuantización de 6 y 8 bits. La model card publica métricas de fidelidad frente a FP32 (KL-divergence sobre WikiText-2 y un conjunto de chat) y cifras de rendimiento en tok/s, lo que permite evaluar el compromiso entre precisión y velocidad en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2) |
-| Parametros totales | 1.230 millones (modelo base Llama-3.2-1B-Instruct) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 128.000 tokens en el modelo base; 512 tokens en el ejemplo de ejecución del pack |
-| Tipos de cuantizacion | 8-bit (W8) y 6-bit (W6), cuantizacion GPTQ (tensix-bfp-gptq) |
-| Idiomas soportados | no disponible explicitamente; el modelo base Llama 3.2 soporta oficialmente 8 idiomas (ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
-| Licencia | Llama 3.2 Community License y Llama 3.2 Acceptable Use Policy |
-| Formato de pesos | DXNN v9 (packs `pack/`, `graphs/`, `prefill_s16/` y variante `w6/`); sin safetensors ni GGUF |
-| Libreria de ejecucion | dxrt (dx-open-runtime v0.5.0) |
-| Hardware objetivo | NPU DEEPX DX-M1 (M.2) |
-| Repo | 7,2 GB |
-| Base model commit | 9213176726f5 |
+| Arquitectura | Transformer denso (Llama 3.2) con codificación cuantizada DXNN v9 para NPU DX-M1 |
+| Parametros totales | 1.180 millones (modelo base Llama-3.2-1B-Instruct) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible para el empaquetado; el ejemplo de arranque usa 512 tokens. El modelo base soporta 128.000 tokens |
+| Tipos de cuantizacion | 8 bits (W8) y 6 bits (W6) |
+| Idiomas soportados | No disponible |
+| Licencia | Llama 3.2 Community License (con Llama 3.2 Acceptable Use Policy) |
+| Formato de pesos | Packs y grafos DXNN v9 (formato dxrt); no safetensors ni GGUF |
+| Libreria | dxrt |
+| Tamano del repositorio | 4,5 GB |
+| Modelo base | meta-llama/Llama-3.2-1B-Instruct (revision 9213176726f5) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Llama-3.2-1B-Instruct de Meta, un transformer decoder-only denso de 1.230 millones de parámetros con atención causal, tokenizador BPE y 128.000 tokens de ventana de contexto. Fue entrenado por Meta y posteriormente ajustado con instrucciones y preferencias (RLHF/DPO) dentro del pipeline de Llama 3.2; la model card de Xylolabs no detalla la composicion del dataset de entrenamiento ni el numero exacto de tokens.
+El modelo subyacente es Llama 3.2-1B-Instruct de Meta, un transformer denso de 1.180 millones de parámetros. Xylolabs no ha entrenado ni afinado el modelo: ha realizado un proceso de cuantización (los tags incluyen "int8", "6-bit" y una referencia al proyecto tensix-bfp-gptq del autor) y ha compilado los pesos cuantizados en packs y grafos DXNN v9 para el runtime dx-open-runtime sobre NPU DX-M1.
 
-La innovacion del paquete DX-M1 es la cuantizacion post-entrenamiento usando GPTQ sobre un formato BFP (block floating point) propio de Xylolabs, denominado tensix-bfp-gptq, y la compilacion a grafos DXNN v9 para la NPU DX-M1. El pack incorpora grafos separados para prefill (`prefill_s16`) y decode, y una variante W6 adicional. Los pesos se almacenan solo en el formato del runtime dx-open-runtime, no como pesos genericos.
+No se dispone, en la información proporcionada, de detalles sobre datos de entrenamiento, número de tokens, composición del dataset, uso de RLHF/DPO ni innovaciones de la fase de entrenamiento original. Tampoco se especifican detalles del procedimiento de cuantización más allá de las variantes W8 y W6 y de las métricas de degradación reportadas. La model card documenta un cambio el 2026-12-24 en el que se reemplazaron 83 ficheros de pesos y la KL sobre WikiText-2 pasó de 0,0160 a 0,0021.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones en modo chat con plantilla de chat de Llama 3.2.
-- Razonamiento basico y comprension lectora de contexto medio (hasta 512 tokens en el ejemplo del pack; el modelo base admite 128.000).
-- Generacion de codigo y matematicas simples, heredadas de Llama-3.2-1B-Instruct.
-- Capacidad multilingue limitada al modelo base (oficialmente 8 idiomas en Llama 3.2).
-- Ejecucion local en NPU de borde sin GPU, orientada a despliegues de bajo consumo.
-- No dispone de vision, audio ni modo thinking.
-- Tool calling y razonamiento multi-paso: no disponibles explicitamente en la informacion del pack.
-- Inferencia en NPU con `--fast` y `--fast-math` habilitados en el ejemplo de uso, y opcion de prefill por grafos.
+- Generación de texto y respuesta a instrucciones, heredadas del modelo base Llama 3.2-1B-Instruct.
+- Conversación multi-turno mediante aplicación del chat template del modelo (la model card indica que para una respuesta de chat hay que aplicar el template antes de codificar).
+- Ejecución en NPU DX-M1 con opciones de prefill y decodificación optimizadas (--fast, --fast-math, --threads).
+- Elección entre dos perfiles de cuantización: W8 (mayor fidelidad) y W6 (menor huella de memoria y mayor velocidad).
+- Compatibilidad con el runtime de código abierto dx-open-runtime (v0.5.0) que incluye el binario dx_open_llm.
+- Capacidades avanzadas del modelo base (tool calling, visión, razonamiento específico) no están documentadas en la información proporcionada para este empaquetado.
 
 ## Casos de uso
 
-- Asistente de voz local en dispositivos domesticos: el modelo corre en una NPU M.2 con <1,2 GiB de memoria reservada y 28-34 tok/s de decodificacion, lo que permite respuestas cortas interactivas sin GPU ni nube.
-- Chatbot embebido en terminales industriales o de punto de venta: el paquete es autocontenido y se ejecuta con `dx_open_llm` en cualquier host que tenga un modulo DX-M1, con contexto de 512 tokens suficiente para turnos cortos de atencion al cliente.
-- Clasificacion y extraccion de informacion en edge: tareas de resumen o etiquetado de textos cortos en una NPU con 0,89 GiB de memoria (W6), util en dispositivos donde no cabe un transformer clasico.
-- Demostraciones y validacion de cuantizacion: investigadores pueden comparar KL y top-1 de W8, W6 e INT8 previo usando `BENCHMARKS.md` y `MANIFEST.json`, para medir el coste de cuantizacion a 6 bits sobre un modelo de 1B.
-- Integracion en pipelines de runtime propio: al estar empaquetado como DXNN v9, se puede invocar desde Cargo/Rust con dx-open-runtime v0.5.0 como motor de generacion en aplicaciones Rust.
-- Prototipos de autocompletado o generacion de codigo corto en entornos de desarrollo con hardware DX-M1, aprovechando el perfil de 0,48-0,52 s al primer token.
+- Inferencia en borde en NPU DX-M1: despliegue del modelo en un dispositivo M.2 con 1,18 GiB (W8) o 0,89 GiB (W6) de memoria NPU para generar respuestas de chat con contextos cortos (por ejemplo, 512 tokens), aprovechando el consumo reducido de una NPU dedicada frente a una GPU.
+- Asistentes locales embebidos: integrar dx_open_llm en aplicaciones de escritorio o rover de borde que necesiten un asistente de texto generativo sin conexión a la nube, aplicando el chat template antes de codificar.
+- Prototipado de pipelines de cuantización: usar las métricas W8 frente a W6 (KL, top-1, aciertos sobre el conjunto de 33 preguntas) como referencia para comparar estrategias de cuantización de 8 y 6 bits en otras arquitecturas.
+- Evaluación de fidelidad frente a FP32: reproducir las comparaciones sobre WikiText-2 (4.088 filas) y el conjunto de chat (484 filas) para caracterizar la pérdida de precisión en NPU frente al modelo original en punto flotante.
+- Generación de respuestas de baja latencia en aplicaciones interactivas: con un primer token de 0,48-0,52 s y 28,2-34,1 tok/s de decodificación, es adecuado para interfaces donde la latencia percibida debe ser inferior a un segundo.
+- Integración en flujos automatizados de agentes de código: la model card propone una instrucción para que un agente descargue y ejecute el paquete en dx-open-runtime, por lo que el modelo sirve como objetivo de pruebas de despliegue automatizado en CI sobre DX-M1.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (DX-M1 M.2, firmware 2.8.1, `dxm1-open 3.2.2`, `dx_open_llm` v0.5.0, entrada 128 tokens, salida 128 tokens greedy, mediana de 6 ejecuciones iniciadas a 60-70 °C):
+La model card publica resultados medidos en DX-M1 M.2 con Ryzen 5 9600X. Se comparan las dos variantes del paquete (W8 y W6); no se ofrecen comparativas con otros modelos.
 
-| Metrica | W8 | W6 (`w6/`) | Release previo (INT8) |
-| --- | ---: | ---: | ---: |
-| Decode | 28,2 tok/s (35,47 ms) | 34,1 tok/s (29,37 ms) | 26,5 tok/s (37,69 ms) |
-| Primer token (prompt 128 tokens) | 0,52 s | 0,48 s | 0,39 s |
-| WikiText-2 KL / top-1 (4.088 filas) | 0,0021 / 96,9% | 0,0081 / 94,7% | 0,0160 / 93,2% |
-| Chat KL / top-1 (484 filas) | 0,0149 / 94,0% | 0,0424 / 93,4% | 0,1257 / 81,8% |
-| Respuestas (FP32: 22/33) | 23/33, ninguna perdida | 21/33, una perdida | 23/33, una perdida |
-| Memoria NPU con grafos de prompt | 1,18 GiB | 0,89 GiB | 1,16 GiB |
+| Metrica | W8 | W6 |
+|---|---:|---:|
+| Decodificacion | 28,2 tok/s (35,47 ms) | 34,1 tok/s (29,37 ms) |
+| Primer token, prompt de 128 tokens | 0,52 s | 0,48 s |
+| WikiText-2 KL / top-1 (4.088 filas) | 0,0021 / 96,9% | 0,0081 / 94,7% |
+| Chat KL / top-1 (484 filas) | 0,0149 / 94,0% | 0,0424 / 93,4% |
+| Aciertos (FP32: 22/33) | 23/33, ninguno perdido | 21/33, uno perdido |
+| Memoria NPU con grafos de prompt | 1,18 GiB | 0,89 GiB |
 
-Notas del autor: frente al release previo el decode es mas rapido y el KL es menor, pero el primer token tarda un 23% (W6) y un 32% (W8) mas. W8 esta mas cerca de FP32. El runtime propio de DEEPX decodifica mas rapido que W8 (32,4 ms/token segun sus cifras). "Perdida" significa que FP32 responde correctamente y el pack no. No se han publicado resultados MMLU, HumanEval ni GSM8K.
+La model card señala además que el runtime propio de DEEPX decodifica más rápido que la variante W8, con 32,4 ms por token según sus propias cifras.
 
 ## Requisitos de hardware
 
-- Memoria NPU: 1,18 GiB para W8 y 0,89 GiB para W6 con grafos de prompt incluidos.
-- Hardware objetivo: NPU DEEPX DX-M1 en formato M.2; no se ejecuta en GPU NVIDIA, AMD ni en CPU sin el runtime dx-open-runtime.
-- No cabe en GPU de consumo porque el formato DXNN v9 no es compatible con llama.cpp, vLLM ni Ollama; solo corre en el hardware DX-M1.
-- Despliegue: clonar dx-open-runtime v0.5.0, compilar `dx_open_llm` con Cargo (`cargo build --release --locked`) y ejecutar el binario con `--pack`, `--graphs`, `--prefill`, `--ids`, `--ctx 512`, `--max-new 128`, `--fast`, `--fast-math` y `--threads 6`.
-- Tokenizacion: usar `tokenizers<1` de Python para generar `prompt.ids`; para chat, aplicar la plantilla de chat antes de codificar.
-- Latencia y throughput medidos: primer token 0,48-0,52 s; decode 28,2 tok/s (W8) y 34,1 tok/s (W6) con prompt de 128 tokens y salida de 128 tokens.
-- Repositorio: descarga de 7,2 GB con `hf download`.
+- NPU DEEPX DX-M1 (formato M.2), requisito obligatorio del paquete DXNN v9.
+- Memoria NPU estimada: 1,18 GiB con grafos de prompt en W8 y 0,89 GiB en W6.
+- CPU de host en el ejemplo de referencia: Ryzen 5 9600X, con 6 hilos (--threads 6).
+- El proceso de compilación del runtime se realiza con Cargo/Rust (cargo build --release --locked) y requiere compilar dx_open_llm en runtime/Cargo.toml.
+- No es compatible con GPU ni con ejecución en consumer GPU mediante formatos estándar: los pesos están empaquetados para DXNN, no en safetensors ni GGUF.
+- Opciones de despliegue: dx-open-runtime (v0.5.0) mediante el binario dx_open_llm; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento reportado: 28,2 tok/s (W8) y 34,1 tok/s (W6) de decodificación; 0,52 s y 0,48 s hasta el primer token con un prompt de 128 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Hardware | Licencia | Rendimiento |
-|---|---|---|---|---|---|---|
-| Llama-3.2-1B-Instruct-DX-M1 (este) | 1,23B (cuantizado W8/W6) | 128.000 en el base; 512 en ejemplo | DXNN v9 | NPU DEEPX DX-M1 | Llama 3.2 Community | 28,2-34,1 tok/s; KL WikiText-2 0,0021 (W8) |
-| meta-llama/Llama-3.2-1B-Instruct (FP32/BF16) | 1,23B | 128.000 | safetensors | GPU o CPU | Llama 3.2 Community | Referencia FP32; 22/33 respuestas correctas |
-| Release previo INT8 DX-M1 | 1,23B (INT8) | no disponible | DXNN v8 (inferido) | NPU DX-M1 | Llama 3.2 Community | 26,5 tok/s; KL WikiText-2 0,0160 |
-| Llama 3.2 1B en GGUF (llama.cpp) | 1,23B (Q4-Q8) | 128.000 | GGUF | CPU/GPU | Llama 3.2 Community | no disponible en la informacion proporcionada |
+La información disponible solo permite comparar las dos variantes internas del propio empaquetado; no hay datos de otros modelos con pesos DXNN para DX-M1.
+
+| Modelo / variante | Parametros | Contexto | Rendimiento | Licencia |
+|---|---|---|---|---|
+| Llama-3.2-1B-Instruct-DX-M1 (W8) | 1,18B (denso) | No disponible en el pack (base: 128k) | 28,2 tok/s, KL WikiText-2 0,0021 | Llama 3.2 Community License |
+| Llama-3.2-1B-Instruct-DX-M1 (W6) | 1,18B (denso) | No disponible en el pack (base: 128k) | 34,1 tok/s, KL WikiText-2 0,0081 | Llama 3.2 Community License |
+| Llama-3.2-1B-Instruct (FP32 original) | 1,18B (denso) | 128.000 tokens | No medido en DX-M1 en la model card | Llama 3.2 Community License |
+
+No disponible: comparativas con otras arquitecturas o modelos de 1B autorespondidos en NPU DEEPX.
 
 ## Limitaciones y advertencias
 
-- Solo se ejecuta en hardware DEEPX DX-M1 con dxrt y dx-open-runtime; no es portable a GPU ni CPU generica.
-- El primer token es entre un 23% y un 32% mas lento que el release previo INT8, lo que penaliza prompts largos en aplicaciones interactivas.
-- El ejemplo del pack usa 512 tokens de contexto, muy por debajo de los 128.000 del modelo base, por lo que en la practica el contexto util esta limitado por la configuracion del runtime.
-- La cuantizacion a 6 bits degrada la calidad: 0,0424 de KL en Chat y una respuesta perdida frente a FP32; W6 es mas rapido pero menos fiel.
-- Al heredar de Llama 3.2, el modelo presenta sesgos conocidos de su dataset y riesgo de alucinacion en tareas factuales; a 1B de parametros el margen es limitado.
-- Licencia Llama 3.2 Community: exige cumplir la Acceptable Use Policy, puede tener restricciones para empresas con >700 millones de usuarios mensuales y requiere atribuir "Built with Llama".
-- Proyecto comunitario independiente; no esta afiliado ni respaldado por DEEPX Co., Ltd. DEEPX y DX-M1 son marcas de DEEPX.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria externa en el momento de la ficha.
-- El procedimiento de build requiere compilar Rust desde cero con `--locked` y instalar `tokenizers<1` en Python, lo que anade friccion operativa.
+- Proyecto comunitario independiente: la model card indica explícitamente que no está afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX.
+- Dependencia de hardware cerrado: los pesos solo se ejecutan en NPU DX-M1 con el runtime dx-open-runtime; no hay compatibilidad documentada con GPU ni con otros formatos de inferencia.
+- Fidelidad reducida en W6: la KL sobre WikiText-2 pasa de 0,0021 a 0,0081 y se pierde un acierto sobre 33 en el conjunto de respuestas; los errores son mayores en chat que en texto general (KL 0,0424 frente a 0,0149).
+- Contexto limitado en el ejemplo de arranque: se usa --ctx 512 y --max-new 128; no se documenta el contexto máximo efectivo del empaquetado DXNN.
+- Idiomas soportados no documentados en el paquete, a pesar de que el modelo base es multilingüe.
+- Riesgo de alucinación inherente a un modelo de 1B parámetros; la model card no reporta evaluaciones de seguridad o robustez.
+- Licencia: los pesos siguen bajo la Llama 3.2 Community License y la Llama 3.2 Acceptable Use Policy, con las obligaciones de atribución ("Built with Llama") y las restricciones de uso comercial que impone la licencia.
+- Cambio de pesos el 2026-12-24: la model card pide redescargar si la copia es anterior, porque se reemplazaron 83 ficheros con mejora significativa de KL.
+- Paso obligatorio de chat template: la model card advierte que si no se aplica el chat template antes de codificar, la salida no será una respuesta de conversación válida.
+- Dependencia de la versión del paquete tokenizers (<1) indicada en la model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Llama-3.2-1B-Instruct-DX-M1
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/llama-3.2-1b-instruct-deepx/
-- Runtime abierto: https://github.com/XylolabsInc/dx-open-runtime
-- Suite de herramientas: https://github.com/XylolabsInc/dx-open-suite
-- Repositorio de cuantizacion tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Licencia y politica de uso de Llama 3.2: https://www.llama.com/llama3_2/use-policy
-- Documentos del repositorio: `BENCHMARKS.md`, `MANIFEST.json`, `LICENSE`, `USE_POLICY.md`, `NOTICE`
+- Hugging Face: https://huggingface.co/Xylolabs/Llama-3.2-1B-Instruct-DX-M1
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct/tree/9213176726f574b556790deb65791e0c5aa438b6
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/llama-3.2-1b-instruct-deepx/
+- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Llama 3.2 Acceptable Use Policy: https://www.llama.com/llama3_2/use-policy
+- Ficheros de referencia en el repositorio: BENCHMARKS.md, MANIFEST.json, LICENSE, USE_POLICY.md, NOTICE

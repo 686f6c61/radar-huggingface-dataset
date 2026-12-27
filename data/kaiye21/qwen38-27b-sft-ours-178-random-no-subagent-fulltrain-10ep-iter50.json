@@ -45,5 +45,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Marchés de France : jours, horaires & marché autour de moi",
+      "url": "https://www.marche-de-france.com/",
+      "snippet": "Marchés de producteurs, marchés couverts, marchés bio, nocturnes ou de Noël : retrouvez en un coup d'œil les marchés ouverts …Read more"
+    }
+  ]
 }

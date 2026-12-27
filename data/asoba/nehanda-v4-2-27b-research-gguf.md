@@ -2,83 +2,92 @@
 
 ## Resumen
 
-`asoba/nehanda-v4.2-27B-research-GGUF` es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario asoba en Hugging Face. El nombre del repositorio indica un modelo base de 27 000 millones de parametros, una version 4.2 y una orientacion declarada como "research", aunque el autor no documenta el modelo subyacente ni el proceso de cuantizacion.
+Nehanda v4.2 27B Research GGUF es la distribucion cuantizada en formato GGUF de Nehanda v4.2 27B Research, un modelo de 27.320.697.856 parametros derivado de asoba/nehanda-v4.2-27b (curriculo de cinco etapas de QLoRA sobre Qwen3.8-27B abliterated) tras un ajuste supervisado de continuacion de 32.768 tokens centrado en investigacion web agentica con herramientas de navegador. Lo publica el usuario asoba en Hugging Face con licencia Apache 2.0 y dos cuantizaciones principales, q4_k_m y q3_k_l, mas un proyector de vision BF16 sin cuantizar.
 
-La model card asociada contiene unicamente la declaracion de licencia Apache 2.0, sin parrafos descriptivos, sin especificaciones de arquitectura y sin resultados de evaluacion. A fecha de la creacion del repositorio (23 de diciembre de 2026) no registra descargas ni likes.
+El modelo resuelve el problema de desplegar en hardware local un sistema de investigacion profunda que combina llamadas a herramientas de navegacion (busqueda, apertura de paginas y busqueda de patrones dentro del contenido) con razonamiento de multiples pasos y capacidad multimodal. Su relevancia inmediata es practica: con ventana de contexto de 32.768 tokens, ocupa aproximadamente 17 GB en q4_k_m y 15 GB en q3_k_l, de modo que cabe en una unica GPU de 24 GB o en equipos consumer de gama alta con VRAM suficiente.
 
-Su relevancia es limitada y procede del hecho de disponer de pesos GGUF de un modelo de 27B bajo licencia permisiva, lo que facilita su ejecucion en hardware de consumo mediante llama.cpp u Ollama. No obstante, la ausencia total de documentacion tecnica impide verificar la procedencia del modelo base, sus datos de entrenamiento o sus capacidades reales.
+La ficha se centra en los artefactos GGUF publicados; los detalles de entrenamiento provienen de la model card y de la trazabilidad declarada por el autor (ejecucion de entrenamiento, huella de aceptacion y herramienta de exportacion).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere un transformer de 27B, no confirmado) |
-| Parametros totales | 27B (segun el identificador del repositorio; no verificado) |
-| Parametros activos | No disponible (no se indica si es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (formato GGUF; no se listan los niveles de cuantizacion publicados) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer (base Qwen3.8-27B abliterated, segun la model card); no se especifican mas detalles internos |
+| Parametros totales | 27.320.697.856 (metadatos del Hub) |
+| Parametros activos | No aplica (no se declara que sea MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | q4_k_m (4 bits), q3_k_l (3 bits con Q5_K en attention wv/wo y feed_forward.w2), proyector de vision en BF16 sin cuantizar |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF, en archivos unicos sin fragmentar: `nehanda-v4.2-27b-research.Q4_K_M.gguf` (17.005.351.520 bytes, ~15,8 GiB), `nehanda-v4.2-27b-research.Q3_K_L.gguf` (14.949.077.600 bytes, ~13,9 GiB) y `nehanda-v4.2-27b-research.mmproj.gguf` (931.146.336 bytes) |
+| Tamano del repositorio | 32,9 GB |
+| Modelo base | asoba/nehanda-v4.2-27b |
+| Adaptador padre | asoba/nehanda-v4.2-27B-research (LoRA, `base_model_relation: adapter`) |
+| Herramienta de exportacion | unsloth 2026.8.18, `save_pretrained_gguf` con `quantization_method="q4_k_m"` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo. El identificador "27B" sugiere un modelo de 27 000 millones de parametros y la extension "GGUF" indica que los pesos se han convertido al formato de llama.cpp, pero el repositorio no publica ficha tecnica, configuracion de capas, numero de cabezas de atencion ni tipo de atencion empleada.
+La model card indica que el modelo base es Qwen3.8-27B abliterated, sobre el que se aplico un curriculo de cinco etapas con QLoRA. Sobre ese linaje se construyo el adaptador asoba/nehanda-v4.2-27B-research y, finalmente, los GGUF publicados son el producto exacto de una continuacion de SFT de 32.768 tokens orientada a investigacion web agentica con herramientas de navegador. No se detallan en la informacion disponible el numero total de tokens de preentrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO.
 
-Tampoco se documentan el corpus de entrenamiento, el numero de tokens procesados, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruccion supervisada. El sufijo "research" del nombre apunta a un uso experimental, pero no se acompana de notas sobre que se investiga ni de que modelo base deriva.
+El entrenamiento declarado se ejecuto en la ejecucion `research-ddp-20261220-143926` con 2x A100 de 80 GB en paralelo de datos (DDP), usando QLoRA de 4 bits mediante unsloth. La huella del entrenamiento es `5785929c643d7a41`. El criterio de aceptacion informado indica una perdida de investigacion que pasa de 1,5843428373336792 a 1,2974954843521118, con las cinco porciones de repeticion (replay slices) dentro de 1,10x respecto al paso 0. La cuantizacion q3_k_l aplica precision Q5_K a las matrices de atencion wv y wo y a feed_forward.w2, y Q3_K al resto.
+
+El contrato de herramientas que espera el modelo es especifico: `browser_search(query, topn?, source?)`, `browser_open(cursor?, id?, loc?, num_lines?, source?, view_source?)` y `browser_find(pattern, cursor?)`. El bloque de razonamiento del asistente se preserva mediante `preserve_thinking=True` en la plantilla de chat, disponible en `chat_template.jinja` del repositorio del adaptador.
 
 ## Capacidades
 
-- Generacion de texto: se presume por el tipo de artefacto, no documentada.
-- Razonamiento y matematicas: no documentado.
-- Generacion de codigo: no documentado.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas (el campo de idiomas del repositorio figura como no disponible).
-- Capacidades especiales (vision, audio, modo de razonamiento): no documentadas.
+- Investigacion profunda agentica: encadenamiento de llamadas a busqueda web, apertura de documentos y busqueda de patrones dentro del contenido descargado.
+- Uso de herramientas (tool calling / function calling) segun el contrato `browser_search`, `browser_open` y `browser_find`.
+- Razonamiento de multiples pasos, con bloque de razonamiento preservado entre turnos mediante la opcion `preserve_thinking` de la plantilla de chat.
+- Multimodalidad: el repositorio incluye un proyector de vision BF16 (`mmproj.gguf`) para uso con versiones de llama.cpp con soporte mtmd.
+- Generacion de texto conversacional con pipeline `text-generation`.
+- Capacidad de seguir instrucciones en el dominio de investigacion para el que se ajusto.
+- No se documentan en la informacion disponible capacidades de codigo, matematicas, audio ni cobertura multilingue concreta; el campo de idiomas figura como no disponible.
 
 ## Casos de uso
 
-- Evaluacion experimental en local: el formato GGUF permite cargar los pesos en llama.cpp, Ollama o LM Studio y realizar pruebas comparativas con otros modelos de 27B en un mismo equipo, sin coste de API.
-- Prototipado de aplicaciones con requisitos de privacidad: al ejecutarse en la propia maquina, permite probar flujos de generacion de texto sin enviar datos a servicios externos, siempre que el modelo supere las evaluaciones cualitativas correspondientes.
-- Punto de partida para cuantizaciones propias: los pesos GGUF sirven de referencia para que un equipo genere niveles de cuantizacion adicionales (Q4, Q5, Q8) o convierta a otros formatos de despliegue.
-- Investigacion sobre degradacion por cuantizacion: al disponer de un modelo de 27B bajo licencia Apache 2.0, puede emplearse como objeto de estudio para medir la perdida de calidad entre cuantizaciones.
-- Servicio interno de bajo trafico: en despliegues con pocas peticiones simultaneas y hardware modesto, un modelo de 27B cuantizado a 4 bits puede atender tareas de resumen o extraccion si la validacion previa confirma calidad suficiente.
-- Base para ajuste fino experimental: la licencia Apache 2.0 permite derivar modelos, aunque la falta de informacion de entrenamiento y de benchmarks obliga a validar primero el comportamiento base antes de invertir recursos.
+- Investigacion documental automatizada: el modelo puede buscar en la web, abrir paginas y localizar fragmentos concretos dentro de ellas mediante `browser_find`, lo que permite construir informes con trazabilidad de fuentes en lugar de respuestas cerradas.
+- Agentes de navegador en local: al ejecutarse con llama-mtmd-cli y un presupuesto de contexto de 32.768 tokens, se puede desplegar un agente que acumule varias paginas abiertas y sintetice la informacion sin salir del equipo.
+- Revision de paginas con capturas o imagenes: el proyector de vision permite pasar imagenes junto al texto para tareas de extraccion y verificacion cuando el flujo de investigacion incluye material visual.
+- Asistente de analisis competitivo: flujos de busqueda y apertura de fuentes para recopilar fichas de producto, precios o documentacion tecnica y resumir diferencias entre entidades.
+- Verificacion de afirmaciones (fact-checking): el contrato de herramientas permite abrir la fuente citada, buscar el termino exacto y comprobar si la afirmacion aparece en el documento, reduciendo la dependencia de la memoria parametrica del modelo.
+- Automatizacion de tareas de oficina con contexto largo: combinacion de busqueda web y sintesis en conversaciones multi-turno con hasta 32.768 tokens, util para equipos que necesitan un asistente local sin enviar datos a servicios externos.
+- Entorno de investigacion academica: despliegue en un servidor con una GPU de 24 GB para experimentar con politicas de llamada a herramientas y evaluar la tasa de uso correcto del contrato `browser_*`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta metricas de entrenamiento (perdida de investigacion de 1,584 a 1,297 y cinco porciones de repeticion dentro de 1,10x del paso 0), que no constituyen una evaluacion comparativa en MMLU, HumanEval, GSM8K ni tareas similares.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no confirmada por el autor. Como estimacion orientativa para un modelo denso de 27B, las cuantizaciones GGUF suelen requerir en torno a 15-16 GB para Q4_K_M, 18-20 GB para Q5 y 28-30 GB para Q8, mas la memoria adicional del contexto. Estos valores son estimaciones tecnicas y no figuran en la documentacion del repositorio.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Segun la estimacion anterior, GPUs de 24 GB (RTX 4090, RTX 3090) quedarian ajustadas en cuantizacion Q4; A100 de 40/80 GB o H100 permitirian cuantizaciones mayores y contextos mas largos.
-- Encaje en GPU de consumo: no confirmado. En cuantizacion Q4 baja (Q4_K_S o Q3 con offload) podria caber en GPUs de 24 GB o inferirse parcialmente en CPU con RAM adecuada, pero no hay datos del autor que lo verifiquen.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier motor compatible con GGUF (LM Studio, koboldcpp, text-generation-webui). Para vLLM o TGI seria necesario disponer de pesos en safetensors, no disponibles en este repositorio.
+- VRAM estimada: ~17 GB para q4_k_m y ~15 GB para q3_k_l segun la model card; hay que anadir el proyector de vision BF16 (~0,93 GB) y la memoria del contexto de hasta 32.768 tokens (cache KV), por lo que el total puede acercarse al limite de 24 GB en el caso q4_k_m con contexto completo.
+- GPU recomendadas: el autor declara que ambas cuantizaciones caben en una unica GPU de 24 GB; el entrenamiento se realizo en 2x A100 de 80 GB. No se especifican recomendaciones adicionales (H100, RTX 4090, etc.) en la informacion disponible.
+- Uso en GPU consumer: viable en tarjetas de 24 GB (clase RTX 4090 / RTX 3090) con la cuantizacion q3_k_l o q4_k_m y contexto ajustado; en tarjetas de 16 GB no se garantiza con contexto largo.
+- Opciones de despliegue: llama.cpp con soporte mtmd (`llama-mtmd-cli -m ... --mmproj ... -c 32768`). Para Ollama no se incluye mapeo de plantilla en el modelo base, por lo que hay que escribir un `Modelfile` que referencie el GGUF y aportar la plantilla de chat del repositorio del adaptador. No se documenta soporte para vLLM ni TGI con GGUF en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para una comparativa fiable: no se identifica el modelo base ni se han publicado metricas.
+No se dispone en la informacion proporcionada de datos de rendimiento de este modelo ni de especificaciones de alternativas comparables, por lo que no es posible construir una comparativa cuantitativa fiable.
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| asoba/nehanda-v4.2-27B-research-GGUF | 27B (segun nombre) | No disponible | No disponible | Apache 2.0 | GGUF en HF |
-| Alternativa similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nehanda v4.2 27B Research (GGUF) | 27.320.697.856 | 32.768 tokens | Apache 2.0 | GGUF q4_k_m y q3_k_l en Hugging Face (asoba) |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card solo declara la licencia. No consta quien entrenó el modelo base, con que datos ni con que tecnicas de alineacion.
-- Riesgo de alucinacion: no evaluado; al no haber benchmarks ni pruebas de seguridad, el riesgo en produccion es desconocido.
-- Idiomas y contexto: sin especificar, no se puede asumir soporte para castellano ni para ventanas de contexto largas.
-- Trazabilidad de origen: el autor no indica de que modelo se derivan los pesos, lo que impide verificar la cadena de licencias mas alla del Apache 2.0 declarado.
-- Cuantizacion sin detalle: no se listan los niveles publicados ni se acompana de mediciones de perplejidad, por lo que se desconoce el impacto de la cuantizacion.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero conviene verificar de forma independiente que el modelo original no arrastra restricciones adicionales.
-- Adopcion: cero descargas y cero likes en el momento de la consulta, sin evidencia externa de uso o validacion.
+- Procedencia y trazabilidad: el modelo base se describe como Qwen3.8-27B abliterated; la abliteracion puede degradar la calidad del modelo en tareas generales y no se documentan evaluaciones que lo cuantifiquen.
+- Alucinacion: el cliente debe mostrar la progresion de fases, ya que el modelo puede generar razonamiento plausible sin justificar herramientas; la model card no aporta tasas de alucinacion ni evaluaciones de fiabilidad.
+- Dependencia del contrato de herramientas: el modelo espera nombres y parametros concretos (`browser_search`, `browser_open`, `browser_find`); si el entorno expone otras firmas, el comportamiento no esta garantizado.
+- Contexto limitado a 32.768 tokens: no sirve para flujos de investigacion que acumulen documentos muy extensos sin estrategia de resumen o recuperacion externa.
+- Idiomas no declarados: la model card no especifica cobertura multilingue, por lo que el uso en castellano u otros idiomas no esta validado.
+- Licencia: Apache 2.0; la model card no menciona restricciones adicionales, pero se recomienda revisar los terminos del modelo base y del adaptador padre, que no se detallan en la informacion disponible.
+- Despliegue: la cuantizacion q3_k_l degrada la precision respecto a q4_k_m; no hay comparativa publicada de calidad entre ambas.
+- Estado del repositorio: creado el 2026-12-23 y actualizado el 2026-12-24, con 1.589 descargas y 1 like; el ecosistema de terceros (plantillas, integraciones) es escaso, como indica la ausencia de mapeo para Ollama.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/asoba/nehanda-v4.2-27B-research-GGUF
+- Repositorio GGUF: https://huggingface.co/asoba/nehanda-v4.2-27B-research-GGUF
+- Modelo base: https://huggingface.co/asoba/nehanda-v4.2-27b
+- Adaptador padre (LoRA): https://huggingface.co/asoba/nehanda-v4.2-27B-research
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- No se han encontrado otros enlaces (paper, blog, repositorio de codigo o demo) en la informacion disponible.

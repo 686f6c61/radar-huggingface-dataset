@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "zenlm/zen-image-edit",
+  "slug": "zenlm-zen-image-edit",
+  "author": "zenlm",
+  "url": "https://huggingface.co/zenlm/zen-image-edit",
+  "created_at": "2025-09-25T23:43:09.000Z",
+  "updated_at": "2026-12-27T00:07:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "image-edit",
+    "zen",
+    "zenlm",
+    "hanzo-ai",
+    "zoo-labs",
+    "apache-2.0",
+    "image-to-image",
+    "hanzo",
+    "image-editing",
+    "diffusion",
+    "en",
+    "license:apache-2.0",
+    "diffusers:QwenImageEditPlusPipeline",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 52,
+  "trending_score": 0,
+  "parameters": 20430401088,
+  "parameters_human": "20.43B",
+  "storage_bytes": 57710671694,
+  "storage_human": "57.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "A bad infographic comparing various browsers from Linus Tech Tips",
+      "url": "https://www.reddit.com/r/firefox/comments/1czpzs3/a_bad_infographic_comparing_various_browsers_from/",
+      "snippet": "They credited Floorp, Librewolf, and Mullvad with an anti-fingerprinting feature that has nothing to do with those browsers. They all …Read more"
+    }
+  ]
+}

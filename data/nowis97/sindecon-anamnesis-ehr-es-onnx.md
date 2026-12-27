@@ -1,99 +1,98 @@
 # nowis97/sindecon-anamnesis-ehr-es-onnx
 
 ## Resumen
+`sindecon-anamnesis-ehr-es-onnx` es un clasificador de texto clínico en español desarrollado por el usuario `nowis97` para el proyecto SINDECON. Se obtiene mediante fine-tuning de `PlanTL-GOB-ES/bsc-bio-ehr-es`, un modelo RoBERTa entrenado sobre historiales clínicos en español por el Barcelona Supercomputing Center (PlanTL-GOB-ES), y se distribuye cuantizado a ONNX INT8 (QUInt8) para permitir inferencia totalmente local en navegador mediante `@huggingface/transformers` u `onnxruntime-web`.
 
-SINDECON anamnesis EHR ES ONNX es un clasificador de texto clinico en castellano desarrollado por el usuario nowis97 a partir del modelo base `PlanTL-GOB-ES/bsc-bio-ehr-es` de la Secretaria de Estado de Digitalizacion e Inteligencia Artificial y el Barcelona Supercomputing Center. Su tarea es clasificar segmentos de anamnesis clinica en espanol (con enfasis en el espanol clinico de Chile) para el sistema SINDECON, es decir, ordenar y categorizar automaticamente fragmentos de notas medicas.
+Su tarea es clasificar segmentos de anamnesis en español clínico chileno, es decir, ordenar y etiquetar notas clínicas de forma automática como apoyo a la documentación médica. No es un modelo generativo ni de diagnóstico: funciona como clasificador de etiquetas con umbrales calibrados (`min_score = 0.45`, `min_margin = 0.12`) y un factor de temperatura `T = 1.108` definidos en `sindecon_meta.json`.
 
-Se trata de un RoBERTa biomedical fine-tuneado y posteriormente cuantizado a ONNX INT8 (QUInt8), con el objetivo declarado de permitir inferencia 100 % local en navegador mediante `@huggingface/transformers` u `onnxruntime-web`. Esta orientacion a despliegue en cliente, sin envio de datos a servidores externos, es lo que resulta relevante: encaja en entornos donde los datos clinicos no pueden salir de la organizacion.
-
-El modelo se ha entrenado exclusivamente con datos sinteticos en espanol clinico chileno, sin fichas reales ni PII, y se presenta como herramienta de apoyo al ordenamiento de notas clinicas, no como sistema de diagnostico. El repositorio ocupa 0,3 GB y acumula 55 descargas y 0 likes en el momento de la consulta.
+Es relevante por su enfoque de despliegue: un modelo base de tipo RoBERTa en su versión encuadrada en el ámbito biomédico español, convertido a ONNX INT8 (repo de 0.4 GB), orientado a ejecutarse íntegramente en el cliente sin envío de datos a servidores, algo especialmente relevante en contextos sanitarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (transformer encoder, base de `PlanTL-GOB-ES/bsc-bio-ehr-es`) |
-| Parametros totales | no disponible (modelo base de tipo RoBERTa; el repo pesa 0,3 GB en ONNX) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | RoBERTa (encoder transformer) derivado de `PlanTL-GOB-ES/bsc-bio-ehr-es` |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | ONNX INT8 (QUInt8) |
-| Idiomas soportados | espanol (variante clinica chilena en los datos de entrenamiento) |
+| Idiomas soportados | es (español, con enfasis en español clínico chileno) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (cuantizado INT8) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `PlanTL-GOB-ES/bsc-bio-ehr-es`, un encoder basado en RoBERTa preentrenado por BSC/PlanTL-GOB-ES sobre corpus de historiales clínicos en español. Sobre esa base se aplico fine-tuning para la tarea concreta de clasificacion de segmentos de anamnesis en el dominio SINDECON, con datos sinteticos en espanol clinico chileno complementados con 390 clausulas reales revisadas manualmente procedentes de CodiEsp (CC BY 4.0, BSC TeMU / SciELO, Zenodo 3837305), sin PII.
 
-La arquitectura corresponde a un encoder RoBERTa heredado de `PlanTL-GOB-ES/bsc-bio-ehr-es`, un modelo preentrenado sobre corpus biomedical y de historias clinicas en espanol del proyecto BSC/PlanTL. Sobre esa base se ha realizado un fine-tuning de clasificacion de texto para la tarea de anamnesis de SINDECON, y el resultado se ha exportado y cuantizado a ONNX INT8 (QUInt8) para ejecucion en navegador.
-
-El entrenamiento utilizo exclusivamente datos sinteticos de espanol clinico chileno, sin fichas reales ni informacion personal identificable. El autor publica parametros de calibracion en `sindecon_meta.json`: temperatura T = 0,49605, umbral minimo `min_score` = 0,45 y margen minimo `min_margin` = 0,12. No se indica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (ambas no disponibles).
+Tras el entrenamiento, el modelo se convirtio a ONNX y se cuantizo a INT8 QUInt8 para reducir el tamano y habilitar ejecucion local en navegador. La model card describe un proceso de calibracion de la salida con temperatura `T = 1.108`, umbral minimo `min_score = 0.45`, margen minimo `min_margin = 0.12` y contexto posicional activado (`use_context = true`). No se detalla el numero exacto de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO, algo poco habitual en un clasificador de este tipo.
 
 ## Capacidades
-
-- Clasificacion de segmentos de anamnesis clinica en espanol (pipeline `text-classification`).
-- Apoyo al ordenamiento y categorizacion de notas clinicas, segun el uso declarado por el autor.
-- Inferencia 100 % local en navegador con `@huggingface/transformers` y `onnxruntime-web`.
-- Salida con puntuacion calibrada (post-temperatura) y umbrales configurables, lo que permite descartar predicciones de baja confianza.
-- Procesamiento de espanol clinico con variante chilena procedente de datos sinteticos.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision o audio: no disponibles.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Clasificacion de texto clinico: etiqueta segmentos de anamnesis en espanol clinico chileno.
+- Texto de apoyo para ordenamiento de notas clinicas y categorizacion de dominios de la anamnesis.
+- Estandarizacion y apoyo al ordenamiento de notas clinicas como herramienta de soporte documental.
+- Inferencia local en navegador mediante ONNX Runtime Web y `@huggingface/transformers`.
+- Salidas calibradas con puntuaciones sujetas a umbrales (`min_score`, `min_margin`) para discriminar predicciones fiables.
+- Salidas calibradas con puntuaciones sujetas a umbrales (`min_score`, `min_margin`) para discriminar predicciones fiables.
+- Capacidad mono-idioma: espanol; no se indica soporte multilingue.
+- No es un modelo generativo: no realiza chat, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
-
-- Ordenamiento de notas clinicas en un HIS/EMR: el clasificador puede etiquetar segmentos de anamnesis para reconstruir la estructura de la nota dentro de un sistema tipo SINDECON, reduciendo la revision manual previa a la consulta.
-- Triage documental en atencion primaria: dado un bloque de texto libre generado durante la consulta, el modelo asigna una categoria con umbrales `min_score` y `min_margin` para separar fragmentos con confianza suficiente de los que requieren revision humana.
-- Despliegue en navegador con privacidad de datos: al ejecutarse en ONNX INT8 local, permite procesar anamnesis en el cliente sin enviar texto clinico a servidores externos, lo que facilita el cumplimiento de requisitos de proteccion de datos.
-- Etiquetado previo en proyectos de investigacion: puede usarse para preclasificar corpus sinteticos o anonimizados antes de un etiquetado humano, acelerando la construccion de datasets clinicos.
-- Filtrado previo en pipelines de extraccion de informacion: como etapa anterior a un NER o a un LLM, clasifica y ordena segmentos para que el extractor reciba secciones coherentes.
-- Sistemas de soporte a la documentacion clinica en entornos con recursos limitados: el formato ONNX INT8 permite ejecutar la inferencia en CPU o en dispositivos modestos, sin GPU dedicada ni infraestructura de servidor de modelos.
-- Comparacion de rendimiento contra heuristicas: los resultados frente a `rules_baseline` permiten justificar la sustitucion de reglas por un clasificador aprendido en el mismo corpus.
+- Ordenamiento de notas clinicas en entornos con requisitos de privacidad: al ejecutarse 100% en el navegador del profesional mediante ONNX INT8, no requiere enviar datos de pacientes a un servidor, lo que ayuda a cumplir politicas de minimizacion de datos en contextos sanitarios como el chileno.
+- Clasificacion de segmentos de anamnesis en aplicaciones de documentacion clinica: el modelo asigna etiquetas a fragmentos individuales con umbrales calibrados, y el sistema puede descartar automaticamente predicciones con baja confianza o bajo margen.
+- Prellenado de formularios clinicos estructurados a partir de texto libre: los desarrolladores pueden enrutar segmentos clasificados hacia campos especificos del formulario y reservar solo los casos ambiguos para revision humana.
+- Revision y auditoria de historiales: integrado en un visor de registros clinicos, el modelo puede etiquetar de forma retroactiva fragmentos de anamnesis y ayudar a detectar secciones vacias o mal clasificadas.
+- Prototipado rapido de asistentes de historia clinica en dispositivos de baja capacidad: dado que el repositorio ocupa 0.4 GB en formato ONNX INT8, se puede desplegar en portatiles sin GPU y ofrecer un ordenamiento basico de notas sin infraestructura de inferencia.
+- Soporte a sistemas de triaje documental: combinado con reglas o baselines, puede priorizar notas con mayor valor informativo, con mejora sustancial frente al `rules_baseline` en los splits reportados.
+- Investigacion sobre procesamiento de lenguaje natural clinico en espanol: sirve como referencia reproducible (con datos de CodiEsp y split adversarial) para estudios de robustez de clasificadores clinicos en espanol.
 
 ## Benchmarks y rendimiento
+Los datos publicados en la model card:
 
 | Split | Motor | Macro-F1 | Accuracy | ECE (post-T) |
 |---|---|---:|---:|---:|
-| `test.jsonl` | Modelo ONNX/PyTorch | 0.9031 | 0.9025 | 0.0238 |
+| `test.jsonl` | Modelo ONNX/PyTorch | 0.9187 | 0.9159 | 0.0334 |
 | `test.jsonl` | `rules_baseline` | 0.3575 | 0.3765 | - |
-| `adversarial.jsonl` | Modelo ONNX/PyTorch | 0.8658 | 0.8905 | 0.0294 |
+| `adversarial.jsonl` | Modelo ONNX/PyTorch | 0.8928 | 0.9143 | 0.0289 |
 | `adversarial.jsonl` | `rules_baseline` | 0.1441 | 0.0952 | - |
+| `real_eval.jsonl` | Modelo ONNX/PyTorch | 0.8754 | 0.8699 | 0.0650 |
+| `real_eval.jsonl` | `rules_baseline` | 0.4097 | 0.3659 | - |
 
-No hay comparaciones publicadas frente a otros modelos de la misma tarea; los datos disponibles solo contrastan el modelo frente a una linea base de reglas.
+Las metricas muestran un comportamiento estable entre los tres splits, con un descenso moderado en `real_eval.jsonl`, cuyo ECE (0.0650) es notablemente superior al de los splits sintetico y adversarial. No se han publicado resultados de benchmarks en la informacion disponible sobre `MMLU`, `HumanEval`, `GSM8K` ni datasets similares de clasificacion.
 
 ## Requisitos de hardware
-
-- El modelo esta cuantizado a ONNX INT8 (QUInt8), lo que reduce el peso del repositorio a 0,3 GB; el peso en memoria de los pesos seria en torno a 0,3 GB (estimacion a partir del tamano del repo, no confirmada por el autor).
-- VRAM estimada para inferencia en GPU: no disponible en la informacion proporcionada; en CPU el consumo de RAM se corresponde aproximadamente con el tamano cuantizado.
-- GPU recomendadas: no aplica de forma especifica; el objetivo declarado es la ejecucion local en navegador mediante `onnxruntime-web`.
-- Cabe en GPU de consumo: si, en cualquier GPU con ONNX Runtime disponible, y especialmente en CPU y navegador; no se especifican modelos concretos.
-- Opciones de despliegue: ONNX Runtime Web (`onnxruntime-web`), `@huggingface/transformers` en navegador, y ONNX Runtime en Python para servidor; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un encoder de clasificacion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repo completo ocupa 0.4 GB en ONNX INT8, lo que sugiere un modelo de escala "base" en torno a 100-125M de parametros, pero la cifra exacta no esta indicada. Para inferencia en GPU se requeririan del orden de 0.5-1 GB incluyendo overheads de runtime.
+- GPU recomendadas: no especificadas; por tamano, el modelo cabe en GPU consumer de gama baja-media (RTX 3060, RTX 4060) sin problemas. No equivale a necesidad de A100/H100.
+- Cabe en consumer GPU: si, dada la cuantizacion INT8 y un repo de 0.4 GB.
+- Cabe en CPU: si, disenado para inferencia local en navegador con `onnxruntime-web`; en CPU la latencia por segmento sera del orden de milisegundos a decenas de milisegundos segun el dispositivo, aunque esta cifra no se publica.
+- Opciones de despliegue: `onnxruntime-web` / `@huggingface/transformers` en navegador, ONNX Runtime en local, y Python con `optimum` o `transformers` si se exporta/usa el modelo base.
+- Latencia y throughput estimados: no disponibles en la documentacion. El uso previsto por segmento es por bloque de texto, no por lote alto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Rendimiento reportado |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia |
 |---|---|---|---|---|---|
-| nowis97/sindecon-anamnesis-ehr-es-onnx | RoBERTa cuantizado ONNX INT8 | no disponible | no disponible | Apache 2.0 | Macro-F1 0.9031 en `test.jsonl` |
-| PlanTL-GOB-ES/bsc-bio-ehr-es | RoBERTa biomedical espanol (base) | no disponible | no disponible | no disponible en la informacion | no disponible |
-| Heuristica `rules_baseline` (referencia del autor) | Reglas | no aplica | no aplica | no disponible | Macro-F1 0.3575 en `test.jsonl` |
+| `nowis97/sindecon-anamnesis-ehr-es-onnx` | Clasificador RoBERTa ONNX INT8 | no disponible | no disponible | Macro-F1 0.8754-0.9187 en splits propios | Apache 2.0 |
+| `PlanTL-GOB-ES/bsc-bio-ehr-es` | Encoder RoBERTa biomedico espanol (modelo base) | no disponible en la informacion | no disponible | no disponible | Apache 2.0 |
+| `PlanTL-GOB-ES/bsc-bio-ehr-es` fine-tuned `NER` o `text-classification` equivalentes | Encoder RoBERTa biomedico espanol | no disponible | no disponible | no disponible | Apache 2.0 |
+| `apache-2.0` | Clasificadores clinicos espanol basados en BETO/MARIA | no disponible | no disponible | no disponible | Apache 2.0 |
 
-No hay datos suficientes para comparar frente a otros clasificadores clinicos en espanol.
+La comparativa directa con modelos publicados de clasificacion de anamnesis en espanol no esta disponible en la informacion proporcionada. El `rules_baseline` interno es el unico punto de referencia con cifras: el modelo supera el baseline en Macro-F1 en 0.47-0.75 puntos segun split.
 
 ## Limitaciones y advertencias
-
-- Entrenado exclusivamente con datos sinteticos en espanol clinico chileno: el comportamiento sobre notas clinicas reales, con otras variantes de espanol o con terminologia institucional distinta, no esta validado.
-- El propio autor advierte de que la herramienta es de apoyo al ordenamiento de notas clinicas y no reemplaza el criterio medico ni realiza diagnostico; no debe usarse para decisiones clinicas autonomas.
-- Riesgo de alucinacion: al ser un clasificador, no genera texto, pero puede asignar categorias incorrectas con puntuaciones confiables; los umbrales `min_score` (0,45) y `min_margin` (0,12) y la temperatura (0,49605) son parte del contrato de uso y deben respetarse.
-- La calibracion (ECE 0,0238 en test y 0,0294 en adversarial) se midio sobre los splits sinteticos del autor; no hay garantia de que se mantenga en datos reales.
-- No se documentan sesgos especificos, pero la dependencia de datos sinteticos introduce el sesgo propio del generador de esos datos.
-- Restricciones de licencia: Apache 2.0, heredada del modelo base `PlanTL-GOB-ES/bsc-bio-ehr-es`, permite uso comercial con atribucion y aviso de licencia.
-- Al ser un clasificador de una tarea concreta (anamnesis de SINDECON), no sirve como modelo generativo ni para preguntas y respuestas clinicas.
-- El modelo tiene un uso muy reducido (55 descargas, 0 likes) y una antiguedad de dos dias en el momento de la consulta; no existe validacion independiente.
+- No sustituye el criterio medico ni realiza diagnostico: la propia model card indica que es una herramienta de apoyo al ordenamiento de notas clinicas.
+- Dependencia del espanol clinico chileno: el entrenamiento se realizo en dominios y variedades chilenos, y no se documenta su generalizacion a otras variedades del espanol.
+- Datos de entrenamiento predominantemente sinteticos: con solo 390 clausulas reales revisadas manualmente de CodiEsp, el riesgo de sobreajuste al estilo sintetico no puede descartarse; el split `real_eval.jsonl` muestra el peor comportamiento y peor calibracion.
+- Calibracion imperfecta en datos reales: ECE de 0.0650 en `real_eval.jsonl`, casi el doble que en los splits sintetico y adversarial.
+- La salida debe filtrarse con los umbrales publicados (`min_score = 0.45`, `min_margin = 0.12`); usarla sin ellos puede mostrar falsos positivos.
+- Licencia Apache 2.0 heredada del modelo base: permite uso comercial y modificacion, pero conviene revisar los terminos de CodiEsp (CC BY 4.0) y la documentacion de atribucion que proceda.
+- No se documentan sesgos especificos, longitud maxima real de tokens soportada, ni si el modelo maneja texto con abreviaturas clinicas extremadamente raras.
+- Riesgo de alucinacion: al ser un clasificador, no genera texto, pero si puede asignar etiquetas erroneas con alta confianza en segmentos fuera de distribucion; el modo de fallo no es alucinacion de texto sino clasificacion incorrecta.
+- No soporta tool calling, agentes ni razonamiento multi-paso.
+- No se publican datos sobre robustez ante errores tipograficos, negaciones clinicas o abreviaturas no vistas.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/nowis97/sindecon-anamnesis-ehr-es-onnx
 - Modelo base: https://huggingface.co/PlanTL-GOB-ES/bsc-bio-ehr-es
-- Paper del modelo base: no disponible
-- Blog o demo del autor: no disponible
-- Repositorio de codigo de SINDECON: no disponible
+- Dataset CodiEsp en Zenodo (identificador 3837305, citado en la model card): https://zenodo.org/record/3837305
+- `@huggingface/transformers`: https://www.npmjs.com/package/@huggingface/transformers
+- `onnxruntime-web`: https://www.npmjs.com/package/onnxruntime-web
+- Repositorio SINDECON: no disponible

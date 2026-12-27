@@ -2,92 +2,86 @@
 
 ## Resumen
 
-SOAR (Semi-Supervised Open-Vocabulary Aerial Object Detection via Dual-Aware Enhanced Prior Denoising) es un modelo de detección de objetos en imágenes aéreas de teledetección con vocabulario abierto y capacidad zero-shot, publicado como pesos oficiales asociados a un artículo aceptado en AAAI-26. Lo desarrolla el autor identificado en Hugging Face como `asdfsczxca`, con código en el repositorio `Man-PaperRejected/SOAR`.
+SOAR (Semi-Supervised Open-Vocabulary Aerial Object Detection via Dual-Aware Enhanced Prior Denoising) es un modelo de deteccion de objetos en imagenes aereas de teledeteccion con capacidad open-vocabulary y zero-shot, presentado como trabajo de la conferencia AAAI 2026. Lo publica el usuario asdfsczxca en Hugging Face y el codigo de referencia se aloja en un repositorio de GitHub.
 
-El modelo aborda la detección de categorías no vistas durante el entrenamiento en dominios aéreos (DIOR y DOTA), un escenario donde los detectores cerrados fallan por la escasez de anotaciones y la gran variabilidad de escalas y orientaciones de los objetos. Se distribuye en modo HBB (bounding boxes horizontales) con backbone Swin-T y checkpoints entrenados sobre DIOR (16 clases base + 4 novel) y DOTA (11 base + 4 novel).
+El modelo emplea un backbone Swin-T (Swin Transformer Tiny) y opera en modo HBB (horizontal bounding boxes). Se distribuye en dos checkpoints principales: uno entrenado sobre DIOR (16 clases base y 4 clases novel) y otro sobre DOTA (11 clases base y 4 clases novel), ambos en formato de pesos PyTorch (`.pth`). El repo pesa 1,6 GB e incluye pesos de inicializacion de las distintas etapas (Stage-1) y el backbone Swin-T preentrenado en ImageNet-1K.
 
-Es relevante por su enfoque semisupervisado combinado con denoising de priors y por publicar métricas GZSD (generalized zero-shot detection) y ZSD en dos de los benchmarks aéreos más usados, lo que facilita la comparación con otros detectores de vocabulario abierto en teledetección.
+Su relevancia radica en combinar deteccion open-vocabulary (deteccion de clases no vistas durante el entrenamiento via embeddings) con un esquema semi-supervisado para teledeteccion aerea, un dominio donde las anotaciones son costosas y las clases de interes cambian segun la aplicacion (edificios, aviones, barcos, campos, etc.).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de objetos con backbone Swin-T (Swin Transformer Tiny, patch 4, ventana 7, entrada 224 en el backbone), modo HBB (bounding boxes horizontales) |
+| Arquitectura | Detector basado en Swin-T (Swin Transformer Tiny) con esquema de denoising y embeddings de texto para open-vocabulary; modo HBB |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto; entrada de imagen acotada por Swin-T, sin contexto definido) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pth`) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`.pth`) |
+| Formato de pesos | `.pth` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-SOAR es un detector de objetos de vocabulario abierto orientado a imágenes aéreas que emplea un backbone Swin-T inicializado con pesos de ImageNet-1K (`swin_tiny_patch4_window7_224.pth`). El nombre del método indica un esquema de entrenamiento semisupervisado con "dual-aware enhanced prior denoising", aunque la model card no detalla la arquitectura interna completa (decodificador, módulo de alineación texto-visión ni mecanismo de denoising).
+SOAR es un detector de objetos en imagenes aereas con backbone Swin-T. El nombre y los tags indican un mecanismo dual-aware de "enhanced prior denoising" para deteccion semi-supervisada y open-vocabulary, con predicciones guiadas por embeddings de las clases (BD-base como las novel): 16 clases base y 4 novel en DIOR, y 11 base y 4 novel en DOTA. Existen pesos de inicializacion especificos por etapa (Stage-1) para DIOR y DOTA.
 
-Los checkpoints publicados incluyen dos inicializaciones de etapa 1: `soar_init_from_gdino_swint.pth` para DIOR y `soar_s1_aerial_init.pth` para DOTA, lo que sugiere que el entrenamiento parte de una inicialización derivada de Grounding DINO con backbone Swin-T. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF/DPO (no aplicables a un detector de visión). El dataset y los embeddings asociados se publican en un repositorio separado de Hugging Face.
+El entrenamiento combina una fase semi-supervisada con clasificacion open-vocabulary mediante embeddings (el dataset y embeddings se distribuyen por separado en un repositorio de Hugging Face). El backbone parte de Swin-T preentrenado en ImageNet-1K (`swin_tiny_patch4_window7_224.pth`). No se detalla en la informacion disponible el numero de tokens/instancias de entrenamiento, la composicion exacta del dataset, ni si se aplico RLHF o DPO (poco habitual en un detector de objetos).
 
 ## Capacidades
 
-- Detección de objetos en imágenes aéreas y de teledetección en modo HBB (cajas horizontales).
-- Detección de vocabulario abierto: permite consultar categorías mediante texto, no limitadas a las clases vistas en entrenamiento.
-- Detección zero-shot (ZSD): evalúa clases novel nunca vistas durante el entrenamiento.
-- Detección generalizada zero-shot (GZSD): combina clases base y novel en la misma evaluación.
-- Entrenamiento semisupervisado, orientado a escenarios con anotaciones parciales.
-- Dos dominios cubiertos: DIOR (16 clases base + 4 novel) y DOTA (11 clases base + 4 novel).
-- No se documentan capacidades de generación de texto, código, matemáticas, audio ni vídeo.
+- Deteccion de objetos en imagenes aereas/de satelite en modo HBB (cajas horizontales).
+- Deteccion zero-shot de clases novel (4 clases no vistas en DIOR y DOTA segun los checkpoints).
+- Deteccion open-vocabulary mediante embeddings de texto/clase para extender el conjunto de categorias sin reentrenar.
+- Esquema semi-supervisado orientado a reducir la necesidad de anotaciones densas.
+- Integracion con frameworks PyTorch de deteccion.
+
+No se han documentado en la informacion disponible capacidades de generacion de texto, tool calling, agentes, vision general (VQA) ni multilingues.
 
 ## Casos de uso
 
-- Análisis de imágenes satelitales para inventario de infraestructuras: el modelo permite consultar categorías mediante prompts de texto y detectar objetos en escenas aéreas, útil en planificación urbanística y seguimiento de cambios.
-- Monitorización medioambiental: detección de clases no incluidas en el conjunto de entrenamiento gracias al modo zero-shot, lo que reduce la necesidad de reanotar imágenes para cada nueva categoría de interés.
-- Búsqueda de objetos en grandes archivos de teledetección: el modo de vocabulario abierto permite filtrar imágenes por consultas textuales sin entrenar un detector específico por clase.
-- Escenarios con anotación parcial: el componente semisupervisado de SOAR es adecuado cuando solo una fracción de las imágenes está etiquetada, algo común en proyectos de cartografía aérea.
-- Evaluación comparativa de detectores aéreos: los checkpoints GZSD y ZSD sobre DIOR y DOTA sirven como referencia reproducible para investigaciones en detección zero-shot en teledetección.
-- Prototipado en investigación académica: al estar asociado a un artículo de AAAI-26 y publicar pesos y código, facilita la reproducción de experimentos y la comparación de técnicas de denoising de priors.
+- Monitorizacion de infraestructura en imagenes aereas: detectar edificios, puentes o carreteras sobre imagenes de DIOR/DOTA mediante los checkpoints entrenados; el modo zero-shot permite ampliar a categorias novel sin reetiquetar.
+- Analisis de trafico aereo o marino: deteccion de aviones y barcos en imagenes satelitales con deteccion en cajas horizontales, util para inventarios y conteos automatizados.
+- Inventario agricola y de tierras: deteccion de campos, areas de cultivo o construcciones en zonas rurales usando las clases base de DOTA.
+- Anotacion asistida para nuevos datasets: usar el modelo como pre-anotador para generar cajas iniciales que luego se revisan manualmente, aprovechando el esquema semi-supervisado.
+- Vigilancia de cambios (change detection asistida): comparar detecciones entre dos fechas sobre la misma zona para identificar nuevas construcciones o modificaciones.
+- Busqueda cero-shot de categorias especificas: aplicar el modelo a la deteccion de clases novel definidas por embeddings, reduciendo el coste de reentrenar un detector especializado.
+- Investigacion en deteccion semi-supervisada: reproducir y extender el metodo con los checkpoints de Stage-1 y el dataset distribuido aparte.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para los checkpoints con backbone Swin-T en modo HBB:
-
-| Checkpoint | Dataset | GZSD mAP50 | GZSD Base | GZSD Novel | GZSD HM | ZSD mAP50 |
-|---|---|---|---|---|---|---|
-| `dior_swint_hbb.pth` | DIOR (16 Base + 4 Novel) | 70.55 | 77.26 | 43.68 | 55.81 | 48.64 |
-| `dota_swint_hbb.pth` | DOTA (11 Base + 4 Novel) | 62.58 | 73.65 | 32.14 | 44.75 | 52.83 |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc. no aplican a un detector) ni comparativas numéricas con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe checkpoints y datasets (DIOR: 16 Base + 4 Novel; DOTA: 11 Base + 4 Novel), sin cifras de mAP, precision o recall.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Al tratarse de un detector con backbone Swin-T, el consumo típico de inferencia en FP32/FP16 suele ser moderado, pero no hay datos confirmados.
-- GPU recomendadas: no disponibles. El tamaño Swin-T es compatible en principio con GPU consumer, pero no se especifica.
-- Cabe en consumer GPU: no confirmado en la documentación disponible.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un detector); el repo de código es la vía principal de ejecución.
+- VRAM estimada para inferencia: no disponible en detalle; el repo completo pesa 1,6 GB y un backbone Swin-T es ligero, por lo que la inferencia cabria en GPUs consumer (p. ej. RTX 3060/4060 en adelante) segun resolucion de imagen, pero no hay cifras oficiales.
+- GPU recomendadas: no disponible.
+- Opcion en consumer GPU: previsiblemente si (Swin-T es un backbone pequeno), aunque no confirmado por el autor.
+- Opciones de despliegue: PyTorch (carga directa de `.pth`); no se documentan conversiones a ONNX, TensorRT ni formatos GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Tarea | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Backbone | Tarea | Open-vocabulary | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SOAR (este modelo) | Swin-T | Detección aérea open-vocabulary / zero-shot (HBB) | Entrada 224 en backbone; resolución de detección no disponible | no disponible | Pesos en Hugging Face y código en GitHub |
-| Grounding DINO | Swin-T / otros | Detección open-vocabulary genérica | no disponible | no disponible en esta ficha | Público (referencia de inicialización de SOAR) |
-| Otros detectores aéreos zero-shot | no disponible | Detección en DIOR/DOTA | no disponible | no disponible | no disponible |
+| SOAR | Swin-T | Deteccion aerea HBB semi-supervisada | Si (zero-shot) | no disponible | Hugging Face + GitHub |
+| Grounding DINO | Swin-T / Swin-B | Deteccion open-vocabulary general | Si | no disponible en esta ficha | Disponible publicamente |
+| YOLO-World | CNN/transformer | Deteccion open-vocabulary | Si | segun version | Disponible publicamente |
+| Detector DOTA clasico (p. ej. Faster R-CNN) | ResNet/Swin | Deteccion aerea | No | variable | Multiples repos |
 
-No se dispone de comparativas numéricas con modelos alternativos en la información proporcionada.
+No se dispone de benchmarks de SOAR para comparar rendimiento numerico frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada en la model card ni en los metadatos de Hugging Face: no se puede confirmar el uso comercial.
-- Solo se publican pesos en modo HBB (cajas horizontales); no hay checkpoints para OBB (cajas orientadas) en la información disponible.
-- El modelo está especializado en imágenes aéreas (DIOR, DOTA); su rendimiento fuera de ese dominio no está documentado.
-- Riesgo de alucinación en detección: como detector zero-shot, puede generar cajas para categorías novel con baja precisión (GZSD Novel de 43.68 en DIOR y 32.14 en DOTA).
-- No se detallan sesgos, limitaciones de idioma (no aplica) ni restricciones adicionales de uso.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; el código y los pesos deben validarse antes de uso en producción.
-- No hay información sobre cuantización ni despliegue optimizado para producción.
+- Licencia no especificada: no se puede confirmar el uso comercial; conviene contactar al autor antes de emplearlo en produccion.
+- Modelo con 0 descargas y 0 likes y fecha de creacion muy reciente (24-12-2026): escasa validacion comunitaria y riesgo de que los pesos o la documentacion no esten estables.
+- Solo cajas horizontales (HBB): no soporta deteccion orientada (OBB), limitacion relevante en imagenes aereas con objetos rotados.
+- Entrenamiento limitado a DIOR y DOTA: el rendimiento en otros dominios o resoluciones no esta documentado.
+- Riesgo de falsos positivos en clases novel zero-shot y sensibilidad a la calidad de los embeddings/clases.
+- Los resultados de benchmarks no estan publicados, por lo que no hay garantia cuantitativa de rendimiento frente a alternativas.
+- Dependencia de un repositorio de codigo en GitHub con nombre indicativo de trabajo", sin garantia de mantenimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/asdfsczxca/SOAR
+- Hugging Face del modelo: https://huggingface.co/asdfsczxca/SOAR
 - Dataset y embeddings: https://huggingface.co/datasets/asdfsczxca/SOAR
-- Código: https://github.com/Man-PaperRejected/SOAR
-- Artículo (AAAI-26): no disponible enlace directo en la información proporcionada.
+- Codigo de referencia (GitHub): https://github.com/Man-PaperRejected/SOAR

@@ -1,86 +1,75 @@
 # kaiye21/qwen38-27b-sft-ours-178-random-no-subagent-fulltrain-10ep-iter50
 
 ## Resumen
+Este repositorio contiene un checkpoint intermedio de ajuste fino supervisado (SFT) de parámetros completos sobre el backbone de texto Qwen3.8-27B, publicado por el usuario kaiye21 con licencia Apache 2.0. Se trata del paso de optimizador 50 de una ejecución planificada de 110 pasos (10 épocas, 11 pasos por época), es decir, el checkpoint guardado durante la quinta época de entrenamiento. No es, por tanto, un modelo final, sino una instantánea de investigación para estudiar el efecto de la selección de datos de rollouts.
 
-`kaiye21/qwen38-27b-sft-ours-178-random-no-subagent-fulltrain-10ep-iter50` es un checkpoint intermedio de ajuste fino supervisado (SFT) de parámetros completos sobre el modelo base Qwen3.8-27B, publicado por el usuario kaiye21 en Hugging Face. Se trata de un experimento de entrenamiento controlado: 178 trayectorias seleccionadas aleatoriamente (semilla 42) dentro de 61 peticiones distintas, sin uso de subagentes, empaquetadas en 41 paquetes por época y entrenadas durante 10 épocas con un total de 110 pasos de optimizador.
+El punto diferencial del experimento es el diseño de ablación de datos: se seleccionaron aleatoriamente 178 trayectorias sin subagentes de un pool compartido de 500 trayectorias, estratificando por cada una de las 61 peticiones de usuario distintas con semilla 42, como grupo de control frente a métodos de selección más elaborados. El entrenamiento se realizó en BF16 con contexto de 262 144 tokens y empaquetado offline, sobre 8 GPU con paralelismo de tensor (TP 2), de contexto (CP 4), de pipeline (PP 1) y de datos (DP 1).
 
-El checkpoint guardado corresponde al paso 50/110, es decir, a mitad de la quinta época. El modelo está orientado a generación de texto conversacional y conserva los tensores MTP (multi-token prediction) sin modificar del modelo base. Su relevancia es fundamentalmente experimental: documenta un punto intermedio de un pipeline de SFT reproducible con hiperparámetros explícitos (BF16, AdamW, LR pico 5e-6 con decaimiento coseno, contexto de 262 144 tokens), útil para estudiar dinámicas de entrenamiento y comparar checkpoints dentro de la misma ejecución.
+Es relevante para desarrolladores e investigadores que analizan estrategias de curaduría de datos para SFT, o que necesitan entender cómo se comporta un backbone Qwen3.8-27B a mitad de entrenamiento con datos de trayectorias de agentes. La model card menciona el uso de tensores MTP (multi-token prediction) heredados sin modificar del modelo base.
 
-No se trata de un modelo listo para producción: no hay validación activada, no se publican benchmarks ni evaluación cualitativa, y el autor lo presenta como un artefacto de investigación.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de texto (familia Qwen3.5/Qwen3.8, tag `qwen3_5_text`), con cabezas MTP |
-| Parametros totales | No disponible (el nombre del repo indica 27B, dato no verificado) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 262 144 tokens (contexto de entrenamiento, empaquetado offline) |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16/safetensors) |
-| Idiomas soportados | No disponible |
+| Arquitectura | qwen3_5_text (backbone de texto Qwen3.8-27B, transformer denso según la model card; no se detalla variante MoE) |
+| Parámetros totales | 27B (según el nombre del modelo; recuento sin verificar) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 262 144 tokens (usado en entrenamiento, empaquetado offline) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors, probablemente BF16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (repo de 54,7 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo se construye sobre el backbone de texto Qwen3.8-27B y conserva tensores MTP (multi-token prediction) del modelo base sin modificar (15 tensores). El ajuste es SFT de parámetros completos (full-parameter SFT) en precisión BF16, con AdamW (weight decay 0,01, clipping 3,0) y tasa de aprendizaje con pico de 5e-6, mínimo de 5e-7, decaimiento coseno y 15 pasos de calentamiento. En el paso 50 la pérdida de entrenamiento registrada es de 0,585488 y la tasa de aprendizaje de 3,65381e-06; la validación está desactivada.
 
-El modelo parte del backbone de texto Qwen3.8-27B y se ajusta con SFT de parámetros completos en precisión BF16. El entrenamiento se ejecutó en 8 GPUs con paralelismo de tensor 2, paralelismo de contexto 4, paralelismo de pipeline 1 y paralelismo de datos 1. El dataset consistió en 178 trayectorias sin subagentes, seleccionadas de forma aleatoria estratificada por petición (61 peticiones distintas, semilla 42), empaquetadas offline en 41 paquetes por época.
-
-La configuración de optimización usa AdamW con weight decay 0.01, recorte de gradiente 3.0, tasa de aprendizaje pico de 5e-6 con mínimo de 5e-7, decaimiento coseno y 15 pasos de calentamiento. El batch global es de 4 con micro-batch 1. En el paso 50 la pérdida de entrenamiento registrada es 0.585488 y la tasa de aprendizaje 3.65381e-06. La validación está desactivada. El export incluye los 15 tensores MTP originales del modelo base sin cambios, lo que sugiere que la cabeza de predicción multi-token no fue entrenada en esta ejecución.
+Los datos consisten en 178 trayectorias seleccionadas de forma aleatoria dentro de cada una de las 61 peticiones de usuario distintas (semilla 42), provenientes de un pool compartido de 500 trayectorias sin subagentes, con 41 paquetes por época. El entrenamiento usa batch global de 4 y micro-batch de 1, sobre 8 GPU con TP 2, CP 4, PP 1 y DP 1. La selección aleatoria estratificada funciona como control frente a otros métodos de curaduría descritos en el informe de ablación de rollouts.
 
 ## Capacidades
-
-- Generación de texto conversacional en formato de chat (tag `conversational`).
-- Razonamiento y respuesta multi-turno, sujeto al estado de ajuste del checkpoint intermedio.
-- Capacidad de predicción multi-token (MTP) heredada del modelo base, con tensores sin modificar.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- Soporte de tool calling, agentes y modo de razonamiento extendido: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Capacidades de visión o audio: no disponibles (modelo de texto).
+- Generación de texto conversacional (etiqueta `conversational`, pipeline `text-generation`).
+- Procesamiento de contexto largo: hasta 262 144 tokens soportados en el entrenamiento.
+- Compatible con endpoints de inferencia (etiqueta `endpoints_compatible`).
+- Soporte de tensores MTP heredados del modelo base, lo que abre la puerta a decodificación especulativa o multi-token prediction si se implementa.
+- SFT sobre trayectorias de usuario sin subagentes, orientado a seguir instrucciones y conversaciones de tipo agente.
+- Capacidades específicas como tool calling, visión, audio o razonamiento extendido: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Investigación sobre dinámicas de SFT: comparar este checkpoint (paso 50) con el modelo base y con el checkpoint final (paso 110) para medir cómo evoluciona la pérdida y el comportamiento a lo largo del entrenamiento.
-- Estudio de selección de datos: analizar el efecto de entrenar con 178 trayectorias estratificadas aleatoriamente frente a selecciones curadas, usando este checkpoint como referencia reproducible.
-- Reproducción de experimentos: la configuración completa (semilla, hiperparámetros, paralelismo) permite replicar la ejecución en clústeres de 8 GPUs para validar resultados.
-- Evaluación de la cabeza MTP: al conservar los 15 tensores MTP originales, el checkpoint sirve para estudiar si el ajuste del backbone degrada o preserva la capacidad de predicción multi-token.
-- Análisis de contexto largo: con 262 144 tokens de ventana de entrenamiento, es adecuado para probar técnicas de empaquetado offline y su impacto en tareas de contexto extenso.
-- Base para experimentos posteriores: punto de partida para continuar el entrenamiento, aplicar DPO/RLHF o probar técnicas de decodificación especulativa aprovechando las cabezas MTP.
+- Investigación sobre curaduría de datos de SFT: el checkpoint permite evaluar el impacto de la selección aleatoria estratificada frente a métodos de selección dirigida, comparando curvas de pérdida y rendimiento en tareas de seguimiento de instrucciones.
+- Análisis de dinámica de entrenamiento: al ser un checkpoint intermedio del paso 50, sirve para estudiar cómo evoluciona el modelo entre épocas y detectar sobreajuste temprano o estabilidad del aprendizaje.
+- Generación de texto conversacional de contexto largo: su ventana de 262 144 tokens permite resumir o responder preguntas sobre documentos extensos o historiales largos en entornos de investigación.
+- Replicación de experimentos de ablación: el repositorio documenta semilla, hiperparámetros y estrategia de datos, lo que facilita reproducir el run o extenderlo a partir de este punto de control.
+- Evaluación comparativa de modelos Qwen3.8-27B: útil como punto de referencia intermedio para comparar el efecto del SFT frente al modelo base y frente a checkpoints finales.
+- Punto de partida para ajustes adicionales: al conservar los tensores MTP del base y la licencia Apache 2.0, permite continuar el entrenamiento o aplicar RLHF/DPO sobre este checkpoint en experimentos propios.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la pérdida de entrenamiento en el paso 50 (0.585488), sin validación ni evaluación en tareas estándar (MMLU, HumanEval, GSM8K u otras).
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta la pérdida de entrenamiento en el paso 50 (0,585488) y la tasa de aprendizaje correspondiente (3,65381e-06); no hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma verificada. El tamaño del repositorio es de 54.7 GB, lo que sugiere pesos en BF16 de un modelo de decenas de miles de millones de parámetros; la VRAM de inferencia sería aproximadamente el tamaño de los pesos más la caché KV, pero no se confirma en la información.
-- GPU recomendadas: no disponible. El entrenamiento se realizó en 8 GPUs con TP 2 y CP 4, lo que indica un despliegue multi-GPU para el ajuste.
-- Cabe en GPU de consumo: no disponible; por el tamaño del repositorio, es improbable en GPUs de consumo sin cuantización.
-- Opciones de despliegue: transformers (librería declarada); compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada.
+- El tamaño del repositorio es de 54,7 GB, coherente con pesos en BF16 de un modelo de ~27B parámetros; una cuantización de 8 bits exigiría aproximadamente 27-30 GB de VRAM y una de 4 bits aproximadamente 14-16 GB, estimaciones orientativas no verificadas.
+- GPU de datacenter recomendadas para BF16 completo: A100 80 GB, H100 80 GB o configuraciones multi-GPU (el entrenamiento se realizó con 8 GPU y TP 2 + CP 4).
+- GPU de consumo: en BF16 no cabe en tarjetas de 24 GB (RTX 4090); con cuantización de 4 bits podría caber en GPUs de 24 GB o superiores, aunque no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: el repositorio usa `transformers` y safetensors; no consta conversión a GGUF ni compatibilidad verificado con vLLM, Ollama, llama.cpp o TGI, aunque al ser un backbone Qwen3.8 podría ser convertible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de datos comparativos en la información proporcionada. Las alternativas más cercanas serían el propio modelo base Qwen3.8-27B y otros checkpoints SFT de la misma familia, pero no hay benchmarks ni especificaciones comparadas que permitan una tabla rigurosa.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| kaiye21/qwen38-27b-sft-...-iter50 | No disponible (nombre sugiere 27B) | 262 144 tokens | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Modelo base Qwen3.8-27B | No disponible | No disponible | No disponible | Referenciado como base del SFT |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
+| kaiye21/qwen38-27b-sft-ours-178-... (este modelo) | ~27B (sin verificar) | 262 144 | Apache 2.0 | Checkpoint intermedio paso 50/110 |
+| Qwen3.8-27B (base) | ~27B (según nombre) | no disponible | no disponible | Modelo original del que deriva |
+| Alternativas comparables | no disponible | no disponible | no disponible | Sin información |
 
 ## Limitaciones y advertencias
-
-- Checkpoint intermedio (paso 50/110): no representa el modelo final entrenado y su calidad puede ser inferior a la del checkpoint completo.
-- Validación desactivada: no hay métricas de generalización ni control de sobreajuste.
-- Dataset muy pequeño (178 trayectorias): riesgo elevado de sobreajuste y de sesgo hacia los estilos y dominios de esas trayectorias concretas.
-- Sin benchmarks ni evaluación cualitativa: no se puede garantizar el rendimiento en tareas de producción.
-- Idiomas soportados no documentados: el comportamiento multilingüe es desconocido.
-- Riesgo de alucinación: no evaluado; al ser un SFT parcial, no se ha aplicado RLHF ni DPO que mitiguen este comportamiento.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base puede tener condiciones adicionales no reflejadas en esta ficha; conviene verificar la licencia del modelo base Qwen3.8-27B.
-- Uso en producción desaconsejado sin evaluación previa y sin confirmar el soporte de cuantización y despliegue.
+- Checkpoint intermedio: es el paso 50 de 110, no el modelo final; su rendimiento puede ser inferior al de un modelo completamente entrenado y no se ha validado (validación desactivada).
+- Datos muy limitados: solo 178 trayectorias y 61 peticiones de usuario distintas, lo que puede provocar sesgos hacia esos patrones concretos.
+- Riesgo de alucinación: como todo modelo de generación de texto sin evaluación pública, no hay garantías de veracidad ni de seguimiento fiable de instrucciones complejas.
+- Idiomas no documentados: se desconoce el soporte multilingüe; asumir solo capacidades heredadas del base.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un checkpoint de investigación conviene evaluar el rendimiento y los sesgos antes de usarlo en producción.
+- Tamaño de 54,7 GB y ventana de 262 144 tokens implican requisitos de memoria elevados; no es apto para entornos con recursos limitados sin cuantización.
+- El recuento de parámetros no está verificado y no debe usarse para inferir VRAM con precisión.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/kaiye21/qwen38-27b-sft-ours-178-random-no-subagent-fulltrain-10ep-iter50
-- Modelo base Qwen3.8-27B: no disponible (no se proporciona enlace en la información)
-- Paper, blog o demo: no disponibles
+- Informe de ablación de rollouts citado en la model card: `rollout-ablation.md` (relativo al repositorio, no se proporciona URL directa)
+- Otros enlaces: no disponibles (la búsqueda web solo devolvió resultados no relacionados).

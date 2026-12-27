@@ -2,111 +2,101 @@
 
 ## Resumen
 
-LFM3-VL-2B-DEEPX es una compilación del decodificador de texto del modelo multimodal LiquidAI/LFM3-VL-2B para la NPU DEEPX DX-M1, publicada por Xylolabs. No es un modelo nuevo: es una adaptación de despliegue (quantized) que convierte el decodificador de texto del modelo base en grafos ejecutables sobre la NPU de borde, con grafos de 6 bits para decodificación y grafos INT8 para el prefill del prompt en bloques de 128 tokens. El host (CPU) ejecuta las partes que no se descargan a la NPU: embeddings, normalizaciones, convoluciones cortas, atención y muestreo.
+LFM3-VL-2B-DEEPX es una compilación para NPU del decodificador de texto del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por Xylolabs. El paquete contiene grafos de 6 bits para la fase de decodificación y grafos INT8 que procesan el prompt en bloques de 128 tokens, ejecutados sobre la NPU DEEPX DX-M1; el host se encarga de los embeddings, las normalizaciones, las convoluciones cortas, la atención y el muestreo. El codificador de visión se distribuye por separado en Xylolabs/LFM3-VL-2B-Vision-DEEPX.
 
-El modelo base, LiquidAI/LFM3-VL-2B, es un modelo de visión y lenguaje de 2 mil millones de parámetros de LiquidAI, con arquitectura Liquid Foundation Model (híbrida entre atención y capas de estado/convoluciones). El proyecto es relevante porque permite ejecutar localmente un modelo multimodal de 2B en hardware de borde especializado (NPU DX-M1 en formato M.2 PCIe 3.0 x4) con throughput medido de 23,5 tokens/s y un TTFT de 294,6 ms, algo orientado a dispositivos embebidos sin GPU.
+El objetivo es llevar la inferencia de un modelo de 2.000 millones de parámetros a hardware edge con NPU dedicada, con un footprint de grafos de 2,61 GiB y una velocidad de decodificación de 23,5 tokens por segundo en un DX-M1 M.2 conectado por PCIe 3.0 x4. Es relevante porque demuestra que un LLM de tamaño 2B con capacidades multimodales puede ejecutarse íntegramente en aceleradores de bajo consumo, sin GPU, con pérdida de calidad medida y acotada frente a BF16.
 
-El repositorio ocupa 3,4 GB e incluye los grafos DXNN, el tokenizador y la runtime asociada. La licencia es LFM Open License v1.0, heredada del modelo base. Es un proyecto independiente de la comunidad, no afiliado a DEEPX Co., Ltd.
+El repositorio tiene 3,4 GB, se publicó el 14 de diciembre de 2026 y utiliza la librería `dxrt` junto con el runtime `dx-open-runtime` y el driver `dxm1-open`. Es un proyecto comunitario independiente, sin afiliación con DEEPX Co., Ltd.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Liquid Foundation Model (LFM) del base; compilado a grafos DXNN para NPU DX-M1 (6-bit decode, INT8 prompt) |
-| Parámetros totales | 2B (modelo base LFM3-VL-2B) |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 1024 tokens en el ejemplo de uso (`--ctx 1024`); máximo del base no disponible |
-| Tipos de cuantización | Grafos 6-bit (decode) e INT8 (prompt/prefill) para NPU DX-M1 |
+| Arquitectura | Decodificador de texto del modelo base LiquidAI/LFM3-VL-2B compilado a grafos NPU (6 bits para decode, INT8 para prefill en bloques de 128 tokens); convoluciones cortas y atención ejecutadas en host |
+| Parametros totales | 2B (heredados del modelo base; el repo empaqueta grafos cuantizados, no pesos completos) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no especificada en la model card; el ejemplo de ejecución usa `--ctx 1024` |
+| Tipos de cuantizacion | Grafos de 6 bits (decodificación) e INT8 (prompt, bloques de 128 tokens) |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (license_name: lfm1.0) |
-| Formato de pesos | Grafos DXNN (NPU) + `pack/tokenizer.json`; no safetensors/GGUF |
-| Tamaño del repositorio | 3,4 GB |
-| Librería | dxrt (runtime dx-open-runtime v0.5.0) |
-| Hardware objetivo | DEEPX DX-M1 (NPU, formato M.2 PCIe 3.0 x4) |
+| Licencia | LFM Open License v1.0 (`lfm1.0`, etiqueta `license: other`) |
+| Formato de pesos | Grafos DXNN / DXRT (`graphs/`), tokenizer en `pack/tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LiquidAI/LFM3-VL-2B es un modelo de visión-lenguaje de 2 mil millones de parámetros con arquitectura Liquid Foundation Model, que combina mecanismos de atención con capas de estado y convoluciones cortas. Esta compilación no incluye entrenamiento nuevo: es una adaptación de despliegue que divide la ejecución entre la NPU DX-M1 y el host. Los grafos de la NPU cubren el decodificador de texto con grafos de 6 bits para la fase de decodificación (90 grafos) y grafos INT8 que procesan el prompt en bloques de 128 tokens (120 grafos). El total de grafos ocupa 2,61 GiB.
+Se trata de una compilación, no de un entrenamiento nuevo. El decodificador de texto de LiquidAI/LFM3-VL-2B se divide entre la NPU DX-M1 y el host: la NPU ejecuta los grafos cuantizados (6 bits para decodificación y INT8 para el prompt en filas de 128 tokens), mientras que el host calcula embeddings, normalizaciones, convoluciones cortas, atención y muestreo. El paquete incluye 90 grafos de decodificación y 120 grafos de prompt, que ocupan 2,61 GiB en total.
 
-El host (CPU) se encarga de los embeddings, las normalizaciones, las convoluciones cortas, la atención y el muestreo, con soporte de multi-hilo (`--threads 4`) para acelerar el prefill. El codificador de visión se publica por separado en Xylolabs/LFM3-VL-2B-Vision-DEEPX, por lo que esta ficha corresponde únicamente al decodificador de texto. No hay datos disponibles sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO en la información proporcionada.
+El codificador de visión no está en este repositorio, sino en LFM3-VL-2B-Vision-DEEPX. La ejecución se realiza con `dx_open_llm` del proyecto dx-open-runtime (versión v0.5.0, compilada en Rust) sobre el driver `dxm1-open` 3.2.2 y el firmware 2.8.1. El ejemplo de la model card usa `--prefill` con `--threads 4`, `--fast` y `--spin-us 2000`. No se detallan datos de entrenamiento, composición del dataset ni técnicas de alineación, porque el modelo base no se ha reentrenado en este proceso.
 
 ## Capacidades
 
-- Generación de texto del decodificador LFM3-VL-2B (el modelo base es multimodal; la parte de visión está en el repositorio hermano Vision-DEEPX).
-- Razonamiento y chat en español/inglés según el modelo base, aunque los idiomas soportados no están detallados en la información.
-- Decodificación autoregresiva greedy en el ejemplo documentado (128 tokens nuevos).
-- Prefill por bloques de 128 tokens con grafos INT8 y paralelización en 4 hilos del lado host.
-- Capacidades multilingües: no disponibles en la información.
-- Tool calling / function calling: no disponible en la información.
-- Modo thinking o etiquetas think: no disponible en la información.
-- Capacidad de visión: disponible únicamente si se combina con LFM3-VL-2B-Vision-DEEPX (repositorio separado).
+- Generación de texto autoregresiva en la NPU con muestreo greedy en el ejemplo publicado.
+- Procesamiento de prompts largos en bloques de 128 tokens mediante grafos INT8.
+- Capacidades multimodales heredadas del modelo base, siempre que se combine con el repositorio de visión LFM3-VL-2B-Vision-DEEPX.
+- Ejecución en hardware edge con NPU DEEPX DX-M1, sin dependencia de GPU.
+- Integración con el runtime `dx-open-runtime` y el driver `dxm1-open`.
+- No se documentan tool calling, function calling, modo thinking ni capacidades de agente en la model card.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo de borde: el modelo puede atender diálogos multi-turno con hasta 1024 tokens de contexto en una NPU DX-M1, sin GPU ni conexión a la nube, adecuado para electrodomésticos, kioscos o terminales industriales.
-- Análisis de documentos cortos en local: con 1024 tokens de contexto y 128 tokens de salida por ejecución, es viable para resúmenes breves y preguntas sobre fragmentos de texto en entornos con requisitos de privacidad.
-- Automatización de formularios y clasificación de texto en el dispositivo: la ejecución local con baja latencia (TTFT 294,6 ms) permite integrarlo en flujos de preprocesamiento de datos en cajas de borde.
-- Pruebas de calidad de cuantización en pipelines de borde: el repositorio incluye métricas de KL y top-1 frente a BF16 (KL 0,0090 en chat, top-1 98,1%), útil para validar si la cuantización 6-bit es aceptable antes de desplegar en producción.
-- Prototipos de robótica o interfaz de voz (con ASR/TTS externos): 23,5 tok/s y baja latencia de primer token encajan en asistente de voz embebido de baja potencia.
-- Investigación en despliegue de LLM en NPU: sirve como referencia reproducible para comparar DX-M1 frente a llama.cpp Q4_K_M y a las cifras publicadas por DEEPX (BENCHMARKS.md).
+- Inferencia local en dispositivos edge con NPU DX-M1: el paquete permite desplegar un modelo de 2B en un M.2 de bajo consumo, sin GPU, con 23,5 tokens por segundo de decodificación y TTFT de 294,6 ms.
+- Asistentes embebidos en kioscos o equipos industriales: los grafos de 2,61 GiB y la ejecución en NPU permiten generar respuestas en local con un footprint de memoria acotado y sin conexión a la nube.
+- Validación de pipelines de cuantización: el repositorio sirve como referencia reproducible para medir la pérdida de calidad frente a BF16 (KL 0,0323 en WikiText-2 y 0,0090 en chat, con 91,9% y 98,1% de top-1 respectivamente).
+- Prototipado de visión en edge: combinado con LFM3-VL-2B-Vision-DEEPX, permite montar un pipeline multimodal completo en hardware DX-M1.
+- Pruebas de integración con el stack DEEPX: los scripts de la model card y el proyecto dx-open-suite facilitan validar el driver `dxm1-open` y el firmware en un entorno de desarrollo.
+- Evaluación de despliegue en producción con requisitos de temperatura: los benchmarks se han medido con arranques a 70 °C o menos, lo que aporta una referencia para entornos con restricciones térmicas.
 
 ## Benchmarks y rendimiento
 
-Hardware de referencia: DX-M1 M.2 (PCIe 3.0 x4), Ryzen 5 9600X, `dxm1-open 3.2.2`, firmware 2.8.1, `dx-open-runtime` v0.5.0. Prompt de WikiText-2 de 128 tokens, luego 128 tokens greedy, media de 4 ejecuciones, cada una iniciada a 70 °C o menos.
+Mediciones publicadas por el autor en DX-M1 M.2 (PCIe 3.0 x4), Ryzen 5 9600X, `dxm1-open 3.2.2`, firmware 2.8.1 y `dx-open-runtime` v0.5.0, con un prompt de 128 tokens de WikiText-2 y 128 tokens greedy de salida, media de 4 ejecuciones:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---:|
 | Decode | 23,5 tok/s (42,46 ms/tok) |
 | TTFT | 294,6 ms |
 | Grafos NPU | 2,61 GiB (90 decode, 120 prompt) |
 | WikiText-2 KL / top-1 | 0,0323 / 91,9% |
 | Chat KL / top-1 | 0,0090 / 98,1% |
-| Answer check | 27/33 (BF16: 26/33, ninguno perdido) |
+| Answer check | 27/33 (BF16: 26/33, sin pérdidas) |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K; solo existen comparaciones con llama.cpp `Q4_K_M` y cifras publicadas de DEEPX, enlazadas en BENCHMARKS.md del repositorio.
+El autor remite a `BENCHMARKS.md` para la comparación con `Q4_K_M` de llama.cpp y con las cifras publicadas por DEEPX. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU requerida: DEEPX DX-M1 en formato M.2 PCIe 3.0 x4 (los grafos DXNN no se ejecutan en GPU convencional).
-- Memoria de grafos: 2,61 GiB en la NPU (90 grafos decode de 6 bits y 120 grafos prompt INT8).
-- Host CPU: se recomienda multi-hilo (el ejemplo usa `--threads 4`); el host ejecuta embeddings, norms, convoluciones cortas, atención y muestreo.
-- GPU: no aplica; no hay soporte documentado en la información.
-- Consumo/despliegue: no cabe en GPU consumer como modelo original; se despliega exclusivamente sobre la NPU DX-M1 mediante `dx_open_llm` de dx-open-runtime.
-- Runtime: dx-open-runtime v0.5.0 (Rust, compilación con `cargo build --release`) y `dxm1-open` como driver.
-- Tokenizador: `pack/tokenizer.json` con `pip install 'tokenizers<1'`.
-- Latencia y throughput: 23,5 tok/s y TTFT de 294,6 ms en el banco de referencia; no disponibles para otras configuraciones.
+- NPU DEEPX DX-M1 (formato M.2, PCIe 3.0 x4 en la medición publicada).
+- Driver `dxm1-open` 3.2.2 y firmware 2.8.1 (las métricas de KL y answer check se midieron con firmware 2.7.6 y el commit `e58ceda` de `dx-open-runtime`).
+- Memoria para los grafos NPU: 2,61 GiB.
+- Host Linux con Rust para compilar `dx_open_llm` desde `dx-open-runtime` v0.5.0.
+- Python con `tokenizers<1` para preparar los IDs del prompt.
+- No requiere GPU; no se documenta compatibilidad con CUDA, llama.cpp, vLLM ni Ollama, ya que el formato es específico de DXRT/DXNN.
+- Throughput estimado: 23,5 tok/s de decodificación y TTFT de 294,6 ms en la configuración medida; latencia por token de 42,46 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Hardware | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Xylolabs/LFM3-VL-2B-DEEPX (este) | 2B | 1024 (ejemplo) | NPU DX-M1 | 23,5 tok/s, TTFT 294,6 ms; Chat KL 0,0090 | LFM 1.0 | Hugging Face, 0 descargas |
-| LiquidAI/LFM3-VL-2B (base) | 2B | no disponible | GPU/CPU convencional | no disponible (BF16 de referencia para answer check) | LFM 1.0 | Hugging Face, repo público |
-| LFM3-VL-2B-Vision-DEEPX (hermano) | codificador de visión | no disponible | NPU DX-M1 | no disponible | LFM 1.0 | Hugging Face, repo público |
-| llama.cpp `Q4_K_M` sobre el base | 2B | no disponible | CPU/GPU estándar | comparado en BENCHMARKS.md | LFM 1.0 | comparativa citada en el repo |
-
-No se dispone de cifras de otros modelos 2B multimodales comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Despliegue | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM3-VL-2B-DEEPX | 2B (cuantizado a 6 bits / INT8 en grafos) | no especificada (ejemplo con 1024) | NPU DEEPX DX-M1 + host Linux | LFM Open License v1.0 | Hugging Face, repo de 3,4 GB |
+| LiquidAI/LFM3-VL-2B (base) | 2B | no disponible en la información | GPU/CPU convencional | LFM Open License v1.0 | Hugging Face |
+| LFM3-VL-2B-Vision-DEEPX | Codificador de visión | no disponible | NPU DEEPX DX-M1 | LFM Open License v1.0 | Hugging Face |
+| llama.cpp `Q4_K_M` del mismo modelo base | 2B cuantizado a 4 bits | no disponible | CPU/GPU con llama.cpp | depende del modelo base | citado en BENCHMARKS.md, sin cifras en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Es una compilación dependiente de hardware: los grafos DXNN solo se ejecutan en la NPU DEEPX DX-M1; no son portables a GPU ni CPU sin reconvertir.
-- El proyecto es comunitario e independiente: no está afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas registradas de esa empresa.
-- La licencia LFM Open License v1.0 impone condiciones de uso comercial que deben revisarse antes de producción; hereda también la cláusula de NOTICE y LICENSE del base.
-- El contexto del ejemplo es de 1024 tokens; contextos mayores no están documentados y dependen de la memoria de la NPU y del host.
-- Riesgo de alucinación típico de modelos de 2B: la evaluación de answer check obtuvo 27/33 (76,5% efectivo), lo que indica que aproximadamente una de cada cuatro respuestas puede fallar en tareas de respuesta corta.
-- La cuantización a 6 bits introduce pérdida medible (KL 0,0323 en WikiText-2 y 0,0090 en chat); no es equivalente a BF16 en todas las tareas.
-- El repo está orientado únicamente al decodificador de texto; para visión hay que integrar además el repositorio hermano LFM3-VL-2B-Vision-DEEPX.
-- Los benchmarks se realizaron con firmware 2.8.1 y runtime v0.5.0 en un Ryzen 5 9600X; el rendimiento puede variar en otras configuraciones.
-- Idiomas soportados, tool calling y agentes no están documentados en la información disponible; no asumir su disponibilidad.
+- La licencia es la LFM Open License v1.0, con etiqueta `license: other`; conviene revisar el archivo LICENSE y NOTICE antes de cualquier uso comercial.
+- El paquete solo incluye el decodificador de texto; las capacidades de visión requieren descargar LFM3-VL-2B-Vision-DEEPX por separado.
+- No se especifica la longitud máxima de contexto soportada; el ejemplo usa 1024 tokens y no hay datos sobre ventanas mayores.
+- No se documentan idiomas soportados; se desconoce el comportamiento multilingüe.
+- Los grafos están compilados específicamente para DX-M1, por lo que no son portables a otras NPU ni a GPU sin reconversión.
+- El proyecto es comunitario e independiente de DEEPX; DEEPX y DX-M1 son marcas de DEEPX Co., Ltd.
+- Riesgo de alucinación inherente al modelo base: no se han publicado evaluaciones específicas de fidelidad factual más allá del answer check (27/33 frente a 26/33 del BF16).
+- El repositorio tiene 0 descargas y 0 likes, por lo que no existe validación de la comunidad más allá de las cifras aportadas por el autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/LFM3-VL-2B-DEEPX
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/LFM3-VL-2B-DEEPX
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B/tree/2c4698d322e04fd09df81e41d9a21dbe88b438ea
 - Codificador de visión: https://huggingface.co/Xylolabs/LFM3-VL-2B-Vision-DEEPX
-- Runtime: https://github.com/XylolabsInc/dx-open-runtime (tag v0.5.0)
-- Driver: https://github.com/XylolabsInc/dx-open-driver
-- Comparativa de benchmarks: BENCHMARKS.md en el repositorio
-- Licencia: LICENSE y NOTICE en el repositorio
-- Logotipos/activos del proyecto: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
-- Commit del base referenciado en la model card: https://huggingface.co/LiquidAI/LFM3-VL-2B/tree/2c4698d322e04fd09df81e41d9a21dbe88b438ea
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/lfm3-vl-2b-deepx/
+- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
+- Repositorio dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Driver dxm1-open: https://github.com/XylolabsInc/dx-open-driver
+- Repositorio de referencia tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

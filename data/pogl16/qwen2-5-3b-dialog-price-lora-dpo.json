@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "pogl16/qwen2.5-3b-dialog-price-lora-dpo",
+  "slug": "pogl16-qwen2-5-3b-dialog-price-lora-dpo",
+  "author": "pogl16",
+  "url": "https://huggingface.co/pogl16/qwen2.5-3b-dialog-price-lora-dpo",
+  "created_at": "2026-12-26T20:23:49.000Z",
+  "updated_at": "2026-12-26T20:24:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "sft",
+    "dpo",
+    "russian",
+    "information-extraction",
+    "data-centric-ai",
+    "ru",
+    "base_model:Qwen/Qwen2.5-3B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-3B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 131223685,
+  "storage_human": "131 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Introducing ChatGPT - OpenAI",
+      "url": "https://openai.com/index/chatgpt/",
+      "snippet": "Nov 30, 2022 · We’ve trained a model called ChatGPT which interacts in a conversational way. The dialogue format makes it …Read more"
+    }
+  ]
+}

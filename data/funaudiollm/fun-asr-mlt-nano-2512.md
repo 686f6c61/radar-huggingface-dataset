@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Fun-ASR-MLT-Nano-2512 es un modelo de reconocimiento automático del habla (ASR) multilingüe de tipo end-to-end desarrollado por FunAudioLLM, el equipo detrás del ecosistema FunASR. Con aproximadamente 800 millones de parámetros, cubre 31 idiomas con especial énfasis en lenguas de Asia Oriental y Sudoriental (chino, inglés, cantonés, japonés, coreano, vietnamita, indonesio, tailandés, malayo, filipino) además de árabe, hindi y un amplio conjunto de lenguas europeas.
+Fun-ASR-MLT-Nano-2512 es un modelo de reconocimiento automático del habla (ASR) de tipo extremo a extremo, desarrollado por FunAudioLLM dentro del ecosistema FunASR, que cubre 31 idiomas en un único checkpoint de 800 millones de parametros. Esta orientado a transcripcion multilingue en produccion, con soporte de streaming y ejecucion en tiempo real, y se posiciona como alternativa abierta a Whisper.
 
-El modelo se publica bajo licencia Apache 2.0 y está entrenado con cientos de miles de horas de audio, frente a las decenas de millones de horas del checkpoint base Fun-ASR-Nano-2512 (centrado en chino, inglés y japonés). Su relevancia actual radica en que ofrece una alternativa compacta y de código abierto a Whisper para transcripción multilingüe, con soporte de streaming, inferencia en tiempo real e integración con vLLM y la librería funasr.
+El modelo se entrenó con cientos de miles de horas de audio y hereda la arquitectura y las utilidades del toolkit FunASR (deteccion de actividad de voz, puntuacion, diarizacion de hablantes). Su relevancia actual radica en que combina cobertura lingüistica amplia (incluidos coreano, griego, portugues, arabe, hindi y varias lenguas europeas de menor recursos) con un tamano de 800M parametros y licencia Apache 2.0, lo que facilita su despliegue en infraestructura modesta.
 
-La ficha se basa en la información publicada en la model card y en los metadatos del repositorio de Hugging Face. Los datos no documentados se indican explícitamente como no disponibles.
+La version "Nano" del checkpoint base Fun-ASR-Nano-2512 se centra en chino, ingles y japones; esta variante MLT amplia la cobertura a 31 idiomas y esta disponible tanto en Hugging Face como en ModelScope, con soporte de integracion en vLLM y en la libreria funasr.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | end-to-end ASR (detalles internos no disponibles) |
-| Parametros totales | 800M (aproximadamente) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | No disponible (modelo ASR extremo a extremo del ecosistema FunASR) |
+| Parametros totales | 800M |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | 31: zh, en, yue, ja, ko, vi, id, th, ms, tl, ar, hi, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, pl, pt, ro, sk, sl, sv |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 4,0 GB, librería funasr) |
+| Formato de pesos | No disponible (repo Hugging Face de 4.0 GB, libreria funasr) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un sistema ASR end-to-end de aproximadamente 800M de parámetros, sin detallar la arquitectura interna (tipo de encoder/decoder, mecanismo de atención o si emplea componentes híbridos). El checkpoint está entrenado con cientos de miles de horas de audio multilingüe, una cifra inferior a las decenas de millones de horas del checkpoint Fun-ASR-Nano-2512, que se centra en chino, inglés y japonés.
+El modelo es un sistema ASR extremo a extremo de 800M de parametros integrado en la libreria funasr. La model card no detalla la arquitectura interna (transformer, conformer u otra), ni el tipo de decodificacion ni innovaciones tecnicas especificas; tampoco indica si se aplicaron tecnicas de RLHF o DPO, algo poco habitual en modelos ASR. Si se menciona que el sistema soporta streaming y ejecucion en tiempo real, y que es compatible con vLLM para el despliegue.
 
-Entre las características técnicas declaradas destacan el soporte de streaming, la capacidad de funcionamiento en tiempo real y la integración con vLLM. El modelo se distribuye a través de la librería funasr y forma parte del ecosistema FunASR, que incluye VAD, restauración de puntuación, diarización de hablantes y ASR multi-hablante. No se documentan en la información disponible detalles sobre el dataset de entrenamiento (composición, proporción por idioma), ni sobre si se aplicaron técnicas de RLHF, DPO u otras optimizaciones posteriores.
+El entrenamiento empleo cientos de miles de horas de audio en los 31 idiomas cubiertos. El checkpoint base Fun-ASR-Nano-2512, con el mismo tamano de 800M, se entrenó con decenas de millones de horas centradas en chino (con 7 dialectos y 26 acentos regionales), ingles y japones, e incluye funciones de reconocimiento de letras de canciones y de rap. El argumento de idioma en la API guia la transcripcion con los pesos cargados, pero no cambia de checkpoint; el ruso queda fuera de las listas de idiomas publicadas para ambos modelos.
 
 ## Capacidades
 
-- Reconocimiento automático del habla multilingüe en 31 idiomas, con optimización específica para lenguas de Asia Oriental y Sudoriental.
-- Control del idioma mediante el argumento `language`, que guía la transcripción con los pesos cargados; cambiarlo no cambia de checkpoint.
-- Transcripción end-to-end sin necesidad de modelos auxiliares externos para la tarea principal.
-- Soporte de streaming y funcionamiento en tiempo real.
-- Integración con vLLM para despliegue de alto rendimiento.
-- Compatibilidad con el ecosistema FunASR (VAD, puntuación, diarización).
-- No se documentan capacidades de visión, audio más allá de ASR, tool calling ni agentes.
+- Transcripcion automatica del habla extremo a extremo en 31 idiomas, con deteccion de idioma mediante el argumento `language`.
+- Soporte de streaming y transcripcion en tiempo real (tag `real-time`, `streaming`).
+- Compatible con vLLM para servir el modelo en produccion.
+- Integracion con el resto del ecosistema FunASR: VAD, restauracion de puntuacion, diarizacion de hablantes, emocion/eventos y LLM-ASR.
+- Cobertura de idiomas asiaticos (zh, yue, ja, ko, vi, id, th, ms, tl, hi), arabe y un bloque amplio de lenguas europeas (incluidos griego, portugues, polaco, checo, sueco, irlandes, maltes, etc.).
+- La variante base Fun-ASR-Nano-2512 anade reconocimiento de letras de canciones, rap y dialectos chinos; esta variante MLT no documenta esas capacidades adicionales.
+- No se documentan capacidades de vision, audio generativo ni tool calling.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas multilingües: el modelo puede procesar audio en cualquiera de los 31 idiomas soportados, lo que permite transcribir conversaciones mixtas en entornos corporativos internacionales sin cambiar de modelo.
-- Subtitulado automático de vídeo: con soporte de streaming y tiempo real, es adecuado para generar subtítulos en directo o diferidos en plataformas de contenido con audiencia multilingüe.
-- Atención al cliente por voz: integrado en pipelines de telefonía o VoIP, permite transcribir llamadas en tiempo real para alimentar sistemas de análisis, búsqueda o agentes conversacionales.
-- Investigación en lingüística computacional: al cubrir 31 idiomas con un único checkpoint de 800M, facilita estudios comparativos de ASR y la creación de corpus transcritos en lenguas menos representadas.
-- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en contenidos en árabe, hindi, tailandés, vietnamita o lenguas europeas menos habituales.
-- Análisis de medios y monitorización: transcripción masiva de audio de radio, podcasts o redes sociales para sistemas de búsqueda, moderación o inteligencia de mercado.
-- Integración en pipelines de datos: combinado con el resto del ecosistema FunASR (VAD, diarización, puntuación), permite construir flujos completos de transcripción con separación de hablantes.
+- Transcripcion de reuniones multilingues: el modelo puede procesar audio de participantes que hablan distintos idiomas europeos o asiaticos en un mismo flujo, seleccionando el idioma activo con el argumento `language` y aprovechando el soporte de streaming para subtitulado en vivo.
+- Subtitulado en tiempo real para plataformas de video: gracias a su modo streaming y a los 800M de parametros, puede ejecutarse en servidores modestos y generar subtitulos en 31 idiomas sin depender de servicios en la nube.
+- Atencion al cliente por voz: integrado con VAD y diarizacion del toolkit FunASR, permite segmentar llamadas, identificar hablantes y transcribir conversaciones en arabe, hindi, coreano o portugues, idiomas poco cubiertos por alternativas abiertas.
+- Generacion de actas y busqueda sobre archivos de audio: transcripcion por lotes de grabaciones historicas en multiples idiomas para indexacion y busqueda semantica posterior, con la ventaja de una licencia Apache 2.0 que no restringe el uso comercial.
+- Accesibilidad para contenido educativo: transcripcion de clases y conferencias en lenguas europeas de menor recursos (irlandes, maltes, estonio, lituano, etc.), donde Whisper u otros modelos abiertos tienen coberturas mas limitadas.
+- Pipelines de analisis de medios: combinacion con FunClip y otras herramientas de FunASR para localizar fragmentos, cortar clips y generar transcripciones alineadas en produccion de video.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +52,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 800M de parámetros, la inferencia en precisión completa requeriría del orden de 3-4 GB de VRAM, aunque este dato no está confirmado por la documentación del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: librería funasr y vLLM, según los tags y la model card.
-- Latencia y throughput estimados: no disponible.
+- El checkpoint completo ocupa aproximadamente 4.0 GB en el repositorio de Hugging Face; con pesos de 800M de parametros, la inferencia en fp16 requiere del orden de 1.6-2 GB de memoria para los pesos, mas overhead de activaciones y del runtime.
+- Cabe en GPUs de consumo como la RTX 4090, la RTX 3090 o incluso tarjetas con 8-12 GB de VRAM; la model card menciona una guia especifica para ejecucion en CPU con audio en arabe, lo que indica viabilidad en CPU.
+- Para servir en produccion se recomienda vLLM (soportado segun los tags) o el propio runtime de funasr; tambien puede usarse a traves del toolkit FunASR y del espacio de demo en Hugging Face.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el modelo esta etiquetado como apto para tiempo real y streaming.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Notas |
-|---|---|---|---|---|
-| Fun-ASR-MLT-Nano-2512 | 800M | 31 | Apache 2.0 | Checkpoint multilingüe, cientos de miles de horas de entrenamiento |
-| Fun-ASR-Nano-2512 | 800M | zh, en, ja (con dialectos y acentos) | Apache 2.0 | Checkpoint base, decenas de millones de horas de entrenamiento |
-| Whisper (OpenAI) | no disponible en esta ficha | multilingüe | no disponible en esta ficha | Referenciado en los tags como alternativa |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fun-ASR-MLT-Nano-2512 | 800M | 31 | No disponible | Apache 2.0 | Hugging Face, ModelScope |
+| Fun-ASR-Nano-2512 | 800M | zh, en, ja (mas dialectos chinos) | No disponible | Apache 2.0 (misma familia) | Hugging Face, ModelScope |
+| Whisper (OpenAI) | No disponible en la informacion | Multilingue | No disponible | No disponible en la informacion | No disponible en la informacion |
 
-La model card menciona Whisper como alternativa en los tags, pero no proporciona datos comparativos de rendimiento ni de especificaciones detalladas de los modelos de referencia.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ruso queda fuera de las listas de idiomas publicadas para ambos modelos (Fun-ASR-MLT-Nano y Fun-ASR-Nano).
-- El argumento `language` solo guía la transcripción con los pesos cargados; no permite cambiar de checkpoint.
-- El alcance de idiomas difiere del checkpoint estándar Fun-ASR-Nano-2512, por lo que no son intercambiables.
-- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible.
-- No se documentan limitaciones de longitud de contexto de audio.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del ecosistema FunASR y de los modelos auxiliares que se integren.
-- No se dispone de datos de benchmarks que permitan evaluar el rendimiento frente a alternativas en producción.
+- El ruso queda explicitamente fuera de los idiomas soportados por ambos checkpoints de la familia Nano.
+- El argumento `language` solo guia la transcripcion con los pesos cargados; no permite cambiar de checkpoint en tiempo de ejecucion.
+- No se documentan sesgos conocidos en la model card; al ser un modelo entrenado con cientos de miles de horas de audio, es esperable un rendimiento desigual entre idiomas mayoritarios y lenguas de menor recursos, aunque no se aportan cifras.
+- Riesgo de alucinacion en audio con ruido, musica o habla superpuesta: no se documentan mecanismos de mitigacion ni tasas de error por idioma.
+- No se especifica la longitud maxima de audio procesable ni el contexto del modelo.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar los terminos de las dependencias del toolkit FunASR.
+- La model card no detalla la arquitectura interna ni los formatos de cuantizacion, lo que limita la planificacion de despliegues con precision reducida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512
 - ModelScope: https://modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512
+- Checkpoint base Fun-ASR-Nano-2512: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
 - Repositorio Fun-ASR: https://github.com/QwenAudio/Fun-ASR
-- Documentación FunASR: https://www.funasr.com/en/docs/
-- Página principal FunASR: https://www.funasr.com/en/
-- Repositorio FunASR: https://github.com/modelscope/FunASR
+- Toolkit FunASR: https://github.com/modelscope/FunASR
 - SenseVoice: https://github.com/QwenAudio/SenseVoice
 - FunClip: https://github.com/modelscope/FunClip
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano
-- Checkpoint base Fun-ASR-Nano-2512: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
-- Paper (arXiv): https://arxiv.org/abs/2509.12508
+- Documentacion FunASR: https://www.funasr.com/en/docs/
+- Coleccion Fun-ASR en Hugging Face: https://huggingface.co/collections/FunAudioLLM/fun-asr-6b300d7f4f5cdcc24f0ede59
+- Demo en Hugging Face Spaces: https://funaudiollm-fun-asr-nano.hf.space/
+- Guia de audio en arabe con CPU: https://github.com/QwenAudio/Fun-ASR/blob/main/docs/arabic.md
+- Paper asociado: https://arxiv.org/abs/2509.12508

@@ -5,11 +5,11 @@
   "author": "HadrianLabs",
   "url": "https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Hadrian-Blackwell-V2-Aether",
   "created_at": "2026-12-17T01:18:30.000Z",
-  "updated_at": "2026-12-25T22:26:30.000Z",
+  "updated_at": "2026-12-26T09:11:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": "aether",
+  "library": "aether-lib",
   "languages": [
     "en",
     "zh",
@@ -18,7 +18,7 @@
     "ja"
   ],
   "tags": [
-    "aether",
+    "aether-lib",
     "qwen4",
     "qwen4_moe",
     "moe",
@@ -27,6 +27,7 @@
     "vision",
     "blackwell",
     "quantized",
+    "aether",
     "hadrian-labs",
     "image-text-to-text",
     "en",
@@ -93,7 +94,7 @@
       "task": "Mathematical Reasoning",
       "dataset": "MATH-500",
       "metric": "Accuracy (SymPy equivalence, thinking=off)",
-      "value": 84.2
+      "value": 90.4
     },
     {
       "task": "Instruction Following",

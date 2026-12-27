@@ -2,127 +2,118 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-Tenstorrent-Tensix es una compilacion cuantizada del modelo de superresolucion de imagenes Kandinsky ImageSR 2.0 de KandinskyLab, adaptada por Xylolabs para la ejecucion en aceleradores Tenstorrent (Blackhole y Wormhole) mediante la pila TT-NN. El paquete incluye dos variantes de cuantizacion: bfloat8_b (`bfp8/`) y bfloat4_b (`bfp4/`), junto con el VAE AutoencoderKL de FLUX.1 empaquetado. El modelo resuelve tareas de mejora a resolucion nativa (x1) y de reescalado x2 y x4, y es relevante ahora porque permite desplegar un modelo de difusion de superresolucion en hardware Tenstorrent sin depender de GPU, con cifras de calidad y de consumo energetico medidas sobre un chip Blackhole p300c.
+Kandinsky-ImageSR-2.0-Tenstorrent-Tensix es una build cuantizada del modelo de superresolucion de imagenes Kandinsky-ImageSR-2.0, distribuida por el colectivo Xylolabs (proyecto comunitario, no afiliado a Tenstorrent Inc.) y lista para ejecutarse sobre aceleradores Tenstorrent TT-NN (Blackhole y Wormhole). El modelo resuelve tareas de mejora de resolucion nativa (x1) y escalado x2 y x4 mediante un transformer de difusion (DiT) con condicionamiento visual y de texto precalculado para 26 pasos de tiempo, que en su version BF16 ocupa 7,39 GiB en disco.
 
-El modelo base emplea una arquitectura transformer (DiT) con acondicionamiento de texto vacio precalculado y modulacion visual para 26 pasos de tiempo. El transformer en BF16 ocupa 7,39 GiB en disco y el repositorio completo de la variante Tenstorrent ocupa 16,0 GB. La adaptacion prioriza la inferencia en tiles BFP8 y BFP4, y mantiene las tres escalas x1, x2 y x4 en ambas cuantizaciones.
+El repositorio incluye dos conjuntos de pesos ya convertidos a tipos de dato de bajo bit-depth de Tenstorrent: `bfloat8_b` (carpeta `bfp8/`, 4,260 GB) y `bfloat4_b` (carpeta `bfp4/`, 2,293 GB), ambos acompanados de un VAE `AutoencoderKL` de FLUX.1. Su relevancia actual es que permite inferencia de superresolucion de alta calidad fuera del ecosistema GPU convencional: en un solo chip Blackhole p300c el paso forward de DiT tarda 0,103 s a 512x512 y 0,590 s a 1024x1024 con bfp8.
 
-El proyecto es comunitario e independiente: no esta afiliado ni respaldado por Tenstorrent Inc. Se publica bajo licencia MIT y se distribuye como libreria de Diffusers con pesos en safetensors.
+Se publica bajo licencia MIT y se integra en Diffusers con la pipeline `KandinskyImageSRPipeline`, lo que facilita su evaluacion y despliegue en arquitecturas de inferencia acelerada de Tenstorrent y no solo en CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (DiT) con modulacion visual y acondicionamiento de texto vacio precalculado para 26 pasos |
+| Arquitectura | Transformer de difusion (DiT) con condicionamiento visual y de texto; pipeline de imagen a imagen |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de imagen; no aplica ventana de tokens de texto) |
-| Tipos de cuantizacion | bfloat8_b (bfp8) y bfloat4_b (bfp4) para Tenstorrent TT-NN; el modelo base ofrece BF16, GGUF Q8_0, INT8 ConvRot y W4A8 ConvRot |
-| Idiomas soportados | no disponible (el modelo base usa acondicionamiento de texto vacio precalculado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | `bfloat8_b` (bfp8) y `bfloat4_b` (bfp4) para TT-NN; el modelo base ofrece ademas GGUF, INT8 ConvRot, W4A8 ConvRot, NVFP4 y MLX 8/6/4 bits |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tile layout de TT-NN); pesos en carpetas `bfp8/` y `bfp4/` |
-| Tamano | 4,260 GB (bfp8) y 2,293 GB (bfp4); repositorio completo de 16,0 GB |
-| Escalas de superresolucion | x1, x2 y x4 |
-| Hardware objetivo | Tenstorrent Blackhole y Wormhole (TT-NN 0.83.0) |
-| Repositorio original | kandinskylab/Kandinsky-ImageSR-2.0 (transformer BF16 de 7,39 GiB) |
+| Formato de pesos | safetensors (`bfp8/diffusion_pytorch_model.safetensors`, `bfp4/diffusion_pytorch_model.safetensors`), layout `TILE_LAYOUT` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Kandinsky ImageSR 2.0 es un transformer de difusion (DiT) disenado para superresolucion de imagenes que soporta mejora a resolucion nativa (x1) y reescalado x2 y x4 en un mismo paquete. En lugar de condicionar con prompts textuales, el transformer utiliza una condicion de texto vacia precalculada y modulacion visual para 26 pasos de tiempo, lo que simplifica la inferencia y elimina la necesidad de un codificador de texto en produccion. El paquete incluye el codificador/decodificador autoenconder VAE AutoencoderKL de FLUX.1.
+El modelo base Kandinsky-ImageSR-2.0 es un transformer de difusion orientado a superresolucion que combina condicionamiento visual y de texto precalculado con 26 pasos de tiempo, lo que simplifica el bucle de muestreo. Esta build de Xylolabs toma los pesos BF16 del transformer y los cuantiza a los formatos nativos de Tenstorrent (`bfloat8_b` y `bfloat4_b`) para su ejecucion en TT-NN sobre Blackhole y Wormhole, y empareja el modelo con un VAE `AutoencoderKL` de FLUX.1 ya incluido en el repositorio.
 
-La variante Tenstorrent-Tensix, elaborada por Xylolabs, recompila los pesos del transformer a los formatos nativos de TT-NN: bfloat8_b y bfloat4_b con layout de tiles. El VAE de FLUX.1 se empaqueta con el modelo. La model card no proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se usaron tecnicas de RLHF o DPO. Los datos de precision disponibles se refieren exclusivamente a la cuantizacion: bfp8 alcanza un cosine de 0,999790 y PSNR de 45,19 dB sobre la salida del modelo, mientras que bfp4 baja a cosine de 0,992907 y PSNR de 30,94 dB.
+No se han detallado en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni la etapa de alineacion (RLHF o DPO). Tampoco se describe una innovacion de atencion lineal; el avance principal del repositorio es la cuantizacion funcional a block floating point para silicio no-GPU, con tablas de exactitud por tamano (`BENCHMARKS.md`, `accuracy-by-size.csv`) que permiten elegir entre calidad (bfp8) y huella reducida (bfp4).
 
 ## Capacidades
 
-- Superresolucion de imagenes con factores x1 (mejora a resolucion nativa), x2 y x4.
-- Salida en resoluciones que llegan a 1024 x 1024 en los benchmarks publicados (y 512 x 512 como tamano de referencia).
-- Flujo de imagen a imagen (image-to-image) mediante `KandinskyImageSRPipeline` de Diffusers.
-- Ejecucion en hardware Tenstorrent Blackhole y Wormhole mediante TT-NN, sin GPU.
-- Compatibilidad con ComfyUI mediante el nodo `kandinsky-imagesr` (referido al modelo base).
-- No dispone de capacidades de generacion de texto, codigo, vision por understanding ni tool calling: es un modelo especializado exclusivamente en restauracion y reescalado de imagen.
+- Superresolucion de imagenes x1 (mejora a resolucion nativa), x2 y x4.
+- Mejora de detalle y reduccion de artefactos en imágenes de entrada mediante difusion condicionada.
+- Soporte de los modos x1, x2 y x4 en ambos formatos de cuantizacion (bfp8 y bfp4).
+- Integracion con Diffusers mediante `KandinskyImageSRPipeline`.
+- Ejecucion en hardware Tenstorrent TT-NN (Blackhole y Wormhole) usando `ttnn.bfloat8_b` y `ttnn.bfloat4_b`.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, por tratarse de un modelo generativo de imagen.
 
 ## Casos de uso
 
-- Restauracion de archivo fotografico: aplicar x2 o x4 sobre digitalizaciones de baja resolucion en un servidor con un chip Blackhole p300c, aprovechando el PSNR de 45,19 dB en bfp8 y el bajo consumo medido (5,5 J por imagen a 512 x 512).
-- Pipeline de e-commerce: reescalar imagenes de producto a 1024 x 1024 de forma uniforme y determinista, con 0,59 s por imagen en Blackhole bfp8, antes de subirlas al catalogo.
-- Previsualizacion de alta resolucion en edicion grafica: integrar el modelo como nodo de ComfyUI para reescalar bocetos o tenderos intermedios dentro de flujos de trabajo de diseno.
-- Aumento de calidad en supervisoria y videovigilancia: mejorar fotogramas clave de baja resolucion en local, sin GPU, con una latencia de 103 ms en 512 x 512 (bfp8, paso unico de DiT) y medicion de energia de 5,5 a 7,3 J.
-- Investigacion en cuantizacion y hardware specjalizado: comparar bfp8 frente a bfp4 en condiciones reales (PSNR 45,19 vs. 30,94 dB) para calibrar el compromiso entre calidad, tamano (4,260 vs. 2,293 GB) y potencia en un chip Tenstorrent.
-- Despliegue en entornos de bajo presupuesto energetico: un nodo de superresolucion en el borde con un Blackhole p300c operando a 53,5 W (512 x 512, bfp8) o 121,9 W (1024 x 1024, bfp8), frente a una GPU convencional.
-- Prototipado en entornos limitados de memoria: la variante bfp4 (2,293 GB) permite cargar el modelo en un chip Tenstorrent con menos 3 GB de memoria dedicados, a costa de perder 14,25 dB de PSNR respecto a bfp8.
+- Restauracion y ampliacion de fotografias de archivo: usar la escala x2 o x4 sobre escaneos de baja resolucion para recuperar detalle perdido sin pasos de posprocesado manual, aprovechando el condicionamiento visual del DiT.
+- Postproduccion fotografica en flujos con ComfyUI: el modelo esta disponible como nodo (`kandinsky-imagesr`) en el registro de ComfyUI, de modo que puede insertarse en grafos de upscaling antes o despues de otros pasos de difusion.
+- Generacion de assets para comercio electronico y publicaciones impresas: escalado x4 de imagenes de producto de 512x512 a 2048x2048 con un coste de 5,5-7,3 J por imagen a 512x512 en un chip Blackhole p300c.
+- Inferencia en entornos sin GPU CUDA: despliegue sobre Tenstorrent Blackhole o Wormhole con `tensix-runner` (v0.2.0 o superior) y el formato bfp4 (2,293 GB) para reducir la huella de memoria del chip.
+- Prototipado rapido de pipelines de imagen: la version bfp8 (4,260 GB) carga en 13,5 s en Blackhole p300c y ofrece PSNR de 45,19 dB y SSIM de 0,99772, suficiente para evaluar si un flujo de SR encaja en un producto antes de comprar hardware o migrar a bfp4.
+- Integracion en plataformas de medios que sirven imagenes a varias resoluciones: aplicar x1 o x2 de forma selectiva en el pipeline de entrega sin reentrenar un modelo nuevo, dado que el mismo transformer cubre las tres escalas.
 
 ## Benchmarks y rendimiento
 
-Precision de las cuantizaciones frente al modelo base:
+Calidad de reconstruccion por formato (escalas x1, x2 y x4):
 
-| Carpeta | Tamano (GB) | x1/x2/x4 | DiT MSE | Cosine | PSNR (dB) | SSIM | LPIPS |
+| Carpeta | Tamano (GB) | Escalas | DiT MSE | Coseno | PSNR (dB) | SSIM | LPIPS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `bfp8/` | 4,260 | si | 0,001086 | 0,999790 | 45,19 | 0,99772 | 0,00077 |
-| `bfp4/` | 2,293 | si | 0,040476 | 0,992907 | 30,94 | 0,95289 | 0,01575 |
+| `bfp8/` | 4,260 | x1/x2/x4 | 0,001086 | 0,999790 | 45,19 | 0,99772 | 0,00077 |
+| `bfp4/` | 2,293 | x1/x2/x4 | 0,040476 | 0,992907 | 30,94 | 0,95289 | 0,01575 |
 
-Rendimiento en un chip Tenstorrent Blackhole p300c (TT-QuietBox 2, paso unico de DiT, `tensix-runner` del 2026-12-19, `ttnn 0.83.0`):
+Rendimiento en un chip Tenstorrent Blackhole p300c (TT-QuietBox 2, single-step DiT forward, `tensix-runner` de 2026-12-19, `ttnn 0.83.0`):
 
-| Carpeta | Carga (s) | Resolucion | Mediana en caliente (s) | Potencia (W) | Energia (J/img) | Comprobacion de salida |
+| Carpeta | Carga (s) | Resolucion | Mediana en caliente (s) | Potencia (W) | Energia (J/imagen) | Comprobacion de salida |
 |---|---:|---|---:|---:|---:|---|
-| `bfp8/` | 13,5 | 512 x 512 | 0,103 | 53,5 | 5,5 | finita |
-| `bfp8/` | 13,5 | 1024 x 1024 | 0,590 | 121,9 | 71,9 | finita |
-| `bfp4/` | 15,3 | 512 x 512 | 0,103 | 70,5 | 7,3 | finita |
-| `bfp4/` | 15,3 | 1024 x 1024 | 0,573 | 105,0 | 60,2 | finita |
+| `bfp8/` | 13,5 | 512 x 512 | 0,103 | 53,5 | 5,5 | finito |
+| `bfp8/` | 13,5 | 1024 x 1024 | 0,590 | 121,9 | 71,9 | finito |
+| `bfp4/` | 15,3 | 512 x 512 | 0,103 | 70,5 | 7,3 | finito |
+| `bfp4/` | 15,3 | 1024 x 1024 | 0,573 | 105,0 | 60,2 | finito |
 
-No se han publicado otros resultados de benchmarks (como MMLU, HumanEval o GSM8K) en la informacion disponible, ya que el modelo no es de texto.
+No se han publicado resultados de benchmarks comparativos con MMLU, HumanEval o GSM8K porque el modelo no es de texto; las metricas anteriores son las unicas disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: chip Tenstorrent Blackhole p300c o Wormhole; las mediciones publicadas corresponden a un Blackhole p300c (TT-QuietBox 2).
-- VRAM: no hablemos de VRAM, pero el modelo requiere memoria del chip Tenstorrent en la que cargar 4,260 GB (bfp8) o 2,293 GB (bfp4) de pesos; el paquete completo del repositorio ocupa 16,0 GB en disco.
-- Tiempo de carga medido: 13,5 s en bfp8 y 15,3 s en bfp4 (ambas resoluciones).
-- No cabe en GPU de consumo (no es un modelo CUDA): no hay soporte publicado para RTX, A100, H100, etc. en esta variante.
-- Opciones de despliegue: `tensix-runner` v0.2.0 o superior que llame a TT-NN 0.83.0; para GPU, las variantes del modelo base (GGUF Q8_0, INT8 ConvRot, W4A8 ConvRot) o las conversiones MLX y NVFP4 de Xylolabs.
-- Latencia: 0,103 s (512 x 512) y 0,590 s (1024 x 1024) en bfp8; 0,103 s y 0,573 s en bfp4 (mediana en caliente, paso unico de DiT).
-- Consumo: 53,5 W y 121,9 W en bfp8; 70,5 W y 105,0 W en bfp4, respectivamente a 512 y 1024.
-- Encargia por imagen: 5,5 J (bfp8, 512), 71,9 J (bfp8, 1024), 7,3 J (bfp4, 512) y 60,2 J (bfp4, 1024).
+- VRAM no aplicable: el destino principal es un chip Tenstorrent con memoria propia; el repositorio no detalla requisitos de VRAM para ejecucion en GPU.
+- Aceleradores recomendados: Tenstorrent Blackhole (los benchmark usan un p300c en TT-QuietBox 2) y Wormhole, segun la model card ("`Blackhole` and `Wormhole`").
+- Tamano de pesos empaquetados: 4,260 GB en `bfp8/` y 2,293 GB en `bfp4/`, ademas del VAE incluido y del resto de artefactos del bundle.
+- Herramienta de ejecucion: `tensix-runner` v0.2.0 o superior, con `ttnn 0.83.0` en los benchmarks publicados.
+- Latencia medida: 0,103 s (512x512) y 0,573-0,590 s (1024x1024) en caliente por forward de DiT; la carga inicial es de 13,5 s (bfp8) y 15,3 s (bfp4).
+- Opciones de despliegue: paquete Tenstorrent TT-NN (`bfp8/`, `bfp4/`); para GPU o Apple Silicon existen builds alternativas GGUF, NVFP4 y MLX 8/6/4 bits, y nodo propio para ComfyUI.
+- Consumo: 53,5-70,5 W a 512x512 y 105,0-121,9 W a 1024x1024, con 5,5-7,3 J por imagen a 512x512 y 60,2-71,9 J por imagen a 1024x1024.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Escalas | PSNR | Licencia | Sustrato | Disponibilidad |
-|---|---|---|---:|---:|---|---|---|
-| Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix | DiT cuantizado BFP8/BFP4 | 4,260 GB / 2,293 GB | x1, x2, x4 | 45,19 / 30,94 dB | MIT | Tenstorrent Blackhole/Wormhole | Publico en HF |
-| kandinskylab/Kandinsky-ImageSR-2.0 | DiT BF16 | 7,39 GiB | x1, x2, x4 | referencia | MIT | GPU / Diffusers / ComfyUI | Publico en HF |
-| Xylolabs/Kandinsky-ImageSR-2.0-GGUF | GGUF (Q8_0 y otras) | no disponible | x1, x2, x4 | no disponible | MIT | CPU, GPU | Publico en HF |
-| Xylolabs/Kandinsky-ImageSR-2.0-NVFP4 | NVFP4 | no disponible | x1, x2, x4 | no disponible | MIT | NVIDIA (NVFP4) | Publico en HF |
-| Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit / 6bit / 4bit | MLX 8/6/4 bits | no disponible | x1, x2, x4 | no disponible | MIT | Apple Silicon | Publico en HF |
-| kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot / W4A8-ConvRot | INT8 / W4A8 | no disponible | x1, x2, x4 | no disponible | MIT | GPU | Publico en HF |
+| Modelo | Parametros | Contexto | Calidad/rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kandinsky-ImageSR-2.0-Tenstorrent-Tensix (bfp8) | no disponible | no disponible | PSNR 45,19 dB, SSIM 0,99772, LPIPS 0,00077; 0,103 s a 512x512 en Blackhole p300c | MIT | Tenstorrent TT-NN (Blackhole y Wormhole) |
+| Kandinsky ImageSR 2.0 (BF16, base) | no disponible (transformer de 7,39 GiB en disco) | no disponible | no disponible (referencia en BF16 del modelo cuantizado) | MIT | Diffusers, ComfyUI, Hugging Face |
+| Kandinsky-ImageSR-2.0-GGUF | no disponible | no disponible | no disponible | MIT | GGUF (ejecucion en CPU/GPU por llama.cpp y derivados) |
+| Kandinsky 6.0 Video Super-Resolution (VSR) | no disponible | no disponible | no disponible | no disponible | Diffusers, demo y GitHub |
 
-No se dispone en la informacion proporcionada de cifras comparativas de modelos de superresolucion que no pertenezcan a la familia Kandinsky, como modelos de Real-ESRGAN, SwinIR o similares, por lo que no se incluyen.
+No hay disponibles resultados de modelos competidores fuera del ecosistema Kandinsky en la informacion proporcionada, por lo que la comparativa se limita a las variantes de este mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Exactitud: bfp4 reduce la fidelidad drastica respecto a bfp8 (PSNR 30,94 vs. 45,19 dB, SSIM 0,95289 vs. 0,99772, LPIPS 0,01575 vs. 0,00077); para produccion de imagen suele ser preferible bfp8 pese a duplicar el tamano (4,260 vs. 2,293 GB).
-- Sesgos: la model card no documenta sesgos del modelo base ni de la cuantizacion; el modelo se entrenó sobre datos de imagen no descritos.
-- Alucinacion de detalle: al ser un modelo de difusion para superresolucion, puede inventar texturas o detalles no presentes en la imagen original, especialmente en bfp4 y en ampliaciones x4.
-- Contexto: no aplica a tokens de texto; el acondicionamiento es visual y de texto vacio precalculado. No se documenta limite maximo de resolucion de entrada, aunque los benchmarks datos solo cubren 512 x 512 y 1024 x 1024.
-- Consumo alto en 1024 x 1024: 71,9 J por imagen en bfp8 (121,9 W en pico medido), relevanto si se despliega en flotas grandes.
-- Licencia MIT: permitida la reutilizacion comercial segun la etiqueta del repositorio, pero la model card no reproduce el texto completo de la licencia ni detalles de atribucion del VAE FLUX.1 AutoencoderKL empaquetado; conviene revisar las condiciones del VAE en el repositorio original antes de un uso comercial.
-- Proyecto comunitario: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; la calidad de ejecucion depende de `tensix-runner` v0.2.0 o superior y TT-NN 0.83.0.
-- Sin soporte de idiomas ni de texto: no es un modelo de lenguaje y no puede usarse para tareas de texto, codigo o agentes.
-- No hay informacion publicada sobre la precision de entrada/salida mas alla de las metricas tabuladas; la comprobacion de salida se limita a que los valores sean finitos.
+- El aviso del autor indica que es un proyecto comunitario independiente, no afiliado, avalado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- La cuantizacion a bfp4 degrada notablemente la calidad frente a bfp8: PSNR de 30,94 dB frente a 45,19 dB y LPIPS de 0,01575 frente a 0,00077; para uso final de imagen conviene reservar bfp4 a contextos de bajo consumo o previsualizacion.
+- Los benchmarks son de un solo paso forward del DiT (single-step), lo que no refleja el coste total de una generacion completa con el bucle de muestreo y el VAE; no estan publicados esos tiempos extremo a extremo.
+- No hay datos sobre sesgos, riesgo de alucinacion visual, comportamiento con rostros o texto en imagenes, ni sobre dominios fuera de la distribucion de entrenamiento.
+- El numero de parametros, la ventana de contexto y los datos de entrenamiento no estan disponibles, lo que impide hacer estimaciones fiables de coste energetico por muestra en configuraciones distintas de las publicadas.
+- La licencia MIT es permisiva para uso comercial, pero al tratarse de una cuantizacion derivada conviene verificar la licencia del modelo base `kandinskylab/Kandinsky-ImageSR-2.0` y del VAE de FLUX.1 incluido, cuyas condiciones pueden diferir.
+- La compatibilidad se declara para Blackhole y Wormhole; no se indica soporte en otros aceleradores de Tenstorrent ni se garantiza funcionamiento fuera de las versiones de `tensix-runner` y `ttnn` validadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix
+- Guia de ejecucion en el Model Zoo: https://modelzoo.xylolabs.com/m/kandinsky-imagesr-2.0-tenstorrent-tensix/
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Variante GGUF: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF
+- Variante NVFP4: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-NVFP4
+- Variante MLX 8 bits: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit
+- Variante MLX 6 bits: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-6bit
+- Variante MLX 4 bits: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-4bit
 - Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
-- Variante GGUF de Xylolabs: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF
-- Variante NVFP4 de Xylolabs: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-NVFP4
-- Variante MLX 8-bit de Xylolabs: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit
-- Variante MLX 6-bit de Xylolabs: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-6bit
-- Variante MLX 4-bit de Xylolabs: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-4bit
-- Tabla de benchmarks: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
-- Datos de precision por tamano: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix/blob/main/accuracy-by-size.csv
-- Runner Tenstorrent de Xylolabs: https://github.com/XylolabsInc/tensix-runner
-- Repositorio de cuantizacion BFP GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Demo del modelo base: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
+- Repositorio GitHub del modelo base: https://github.com/kandinskylab/kandinsky-image-sr
 - Sitio de KandinskyLab: https://kandinskylab.ai/
-- Repositorio GitHub de Kandinsky ImageSR: https://github.com/kandinskylab/kandinsky-image-sr
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
-- GGUF Q8_0 del modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
-- INT8 ConvRot del modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
-- W4A8 ConvRot del modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
+- Kandinsky-ImageSR-2.0 GGUF (KandinskyLab): https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+- Kandinsky-ImageSR-2.0 INT8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
+- Kandinsky-ImageSR-2.0 W4A8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
 - Nodo de ComfyUI: https://registry.comfy.org/nodes/kandinsky-imagesr
+- Demo de Kandinsky 6.0 Video Super-Resolution: https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo
+- Modelo de Kandinsky 6.0 Video Super-Resolution: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+- GitHub de Kandinsky 6.0 Video Super-Resolution: https://github.com/kandinskylab/kandinsky-video-sr

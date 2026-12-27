@@ -2,111 +2,99 @@
 
 ## Resumen
 
-LFM2.5-1.2B-Instruct-DX-M1 es un empaquetado en INT8 para la NPU DEEPX DX-M1 del modelo instructivo LFM2.5-1.2B-Instruct de LiquidAI, publicado por Xylolabs. No es un modelo entrenado desde cero, sino una cuantizacion y compilacion del modelo original en formato DXNN v9, orientada a ejecucion en aceleradores de borde con el runtime dx-open-runtime.
+LFM2.5-1.2B-Instruct-DX-M1 es un empaquetado en INT8 (formato DXNN v9) del modelo LiquidAI/LFM2.5-1.2B-Instruct, preparado por Xylolabs para ejecutarse en la NPU de borde DEEPX DX-M1 mediante el runtime dx-open-runtime. No es un modelo entrenado desde cero, sino una cuantizacion y compilacion de grafos del modelo base de Liquid AI, orientada a despliegue en hardware de bajo consumo.
 
-El paquete incluye los grafos de inferencia, los grafos de prefill S=16 que comparten los pesos de decodificacion y el tokenizer, con un peso de repositorio de 3,0 GB. Segun los datos publicados por el autor, la compilacion ocupa 1,10 GiB de memoria en la NPU, con un TTFT de 418,7 ms y una velocidad de decodificacion de 27,91 tokens por segundo en una DX-M1 en formato M.2 con 128 entradas y 128 salidas en modo greedy.
+El pack incluye grafos de prefill (`S = 16`), grafos de decode y el tokenizador, con un total de 3,0 GB en el repositorio. El modelo base es un transformer de 1.200 millones de parametros y ventana de contexto corta; la ficha se centra en lo que aporta el empaquetado: ejecucion en NPU con cuantizacion INT8, medidas de rendimiento reales sobre DX-M1 y una ruta de despliegue reproducible con Rust y Python.
 
-Su relevancia radica en que permite desplegar un modelo de 1,2B parametros de la familia LFM2 de LiquidAI en hardware de borde con NPU dedicada, manteniendo una fidelidad medida frente al modelo original (KL de 0,01501 en WikiText-2 y 0,05048 en chat, equivalentes a un 93,2 % y un 95,4 % respectivamente) y sin necesidad de GPU.
+Su relevancia es practica: demuestra inferencia de un LLM de 1,2B en una NPU M.2 con 1,10 GiB de memoria ocupada, 27,91 tok/s en decode y una fidelidad de distribucion de 0,01501 de KL en WikiText-2. Es un caso de referencia para quienes evaluan LLM en dispositivos de borde fuera del ecosistema CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal cuantizada en formato DXNN v9 para NPU DEEPX DX-M1; arquitectura base LFM2.5 de LiquidAI (no disponible en detalle en la informacion proporcionada) |
-| Parametros totales | 1,2B (segun el nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (ejemplo de uso con contexto de 512 tokens y max_new de 128) |
-| Tipos de cuantizacion | INT8 |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (other), con modificaciones de empaquetado en NOTICE |
-| Formato de pesos | DXNN v9 (grafos de NPU) y tokenizer.json; no disponible el detalle de formatos adicionales |
-| Tamano del repositorio | 3,0 GB |
-| Modelo base | LiquidAI/LFM2.5-1.2B-Instruct (commit b9d816ab510f) |
-| Memoria en NPU | 1,10 GiB con grafos de prompt S=16 (archivos de grafo: 2,06 GiB) |
-| Libreria / runtime | dxrt; dx-open-runtime v0.5.0 |
-| Fecha de creacion | 2026-12-14 |
-| Fecha de actualizacion | 2026-12-23 |
+| Arquitectura | Transformer (modelo base LiquidAI/LFM2.5-1.2B-Instruct); empaquetado como grafos DXNN v9 para NPU DEEPX DX-M1 |
+| Parametros totales | 1.200 millones (1.2B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (los ejemplos de ejecucion usan `--ctx 512`) |
+| Tipos de cuantizacion | INT8 (DXNN v9) |
+| Idiomas soportados | No disponibles |
+| Licencia | lfm1.0 (heredada del modelo base; el empaquetado anade NOTICE propio) |
+| Formato de pesos | Grafos DXNN v9 (`pack/` y `graphs/`), tokenizador `tokenizer.json`; no usa safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion a INT8 en formato DXNN v9 del modelo LiquidAI/LFM2.5-1.2B-Instruct, publicada por Xylolabs. El empaquetado genera grafos de inferencia para la NPU DEEPX DX-M1: grafos de decodificacion que comparten pesos y grafos de prefill correspondientes a S=16 (archivos de grafo de 2,06 GiB). La ejecucion se realiza mediante dx-open-runtime, compilado en Rust con el binario dx_open_llm.
+El modelo base es un transformer de 1.200 millones de parametros desarrollado por Liquid AI. Esta publicacion no contiene entrenamiento nuevo: es una cuantizacion a INT8 y una compilacion de grafos para la NPU DEEPX DX-M1, realizada por Xylolabs con su herramienta tensix-bfp-gptq y ejecutada con dx-open-runtime v0.5.0. El pack separa grafos de prefill (con `S = 16` y pesos compartidos con el decode) y grafos de decode, mas el tokenizador.
 
-No se dispone en la informacion proporcionada de detalles sobre los datos de entrenamiento originales, la composicion del dataset ni si hubo fases de RLHF o DPO. El proceso de esta ficha es esencialmente de cuantizacion post-entrenamiento y compilacion para NPU, sin entrenamiento adicional documentado. Las metricas de fidelidad publicadas (KL en WikiText-2 de 0,01501 y en formato chat de 0,05048) cuantifican la perdida introducida por la cuantizacion respecto al modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base dentro de la informacion proporcionada. La innovacion tecnica destacable de esta publicacion es la propia cadena de despliegue: un binario Rust (`dx_open_llm`) que carga el pack, aplica la plantilla de chat y ejecuta prefill y decode en la NPU, con opciones de precision (`--fast-math`) e hilos de CPU configurables.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones en formato conversacional, con plantilla de chat (chat template) aplicable antes de codificar la entrada.
-- Razonamiento y respuesta a preguntas evaluada con una prueba de respuesta de 23/33 aciertos segun el autor.
-- Inferencia en hardware de borde con NPU dedicada, sin GPU.
-- Ejecucion con prefill y decodificacion separados mediante grafos especificos (prefill S=16).
-- Soporte de generacion greedy con 128 tokens de entrada y 128 de salida en la configuracion publicada.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto autoregresiva en modo greedy (el benchmark usa 128 tokens de entrada y 128 de salida).
+- Conversacion con plantilla de chat del modelo base (es necesario aplicar la plantilla antes de tokenizar).
+- Ejecucion de prefill y decode sobre NPU DX-M1 con cuantizacion INT8.
+- Ruta de despliegue programatica mediante dx-open-runtime y un prompt de arranque pensado para agentes de codigo.
+- No se documentan en esta publicacion capacidades de vision, audio, tool calling, agentes o modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivos de borde: el modelo puede ejecutarse en una NPU DX-M1 M.2 con 1,10 GiB de memoria, lo que permite integrar un asistente local en equipos sin GPU dedicada.
-- Automatizacion en kioscos y terminales industriales: la inferencia a 27,91 tokens por segundo permite respuestas en tiempo real en flujos de atencion al usuario con poca latencia (TTFT de 418,7 ms en 128 tokens de prompt).
-- Clasificacion y resumen de texto en dispositivos embebidos: el modelo recibe texto tokenizado y devuelve respuestas cortas, adecuado para paneles de control locales donde no hay conectividad a la nube.
-- Prototipado de aplicaciones LLM en hardware DEEPX: el repositorio incluye grafos, tokenizer y runtime, lo que permite validar el rendimiento real en DX-M1 antes de migrar a modelos mayores.
-- Procesamiento de entrada con contexto medio: con un ejemplo documentado de contexto de 512 tokens, es util para resumen de formularios, correos o tickets de soporte en local.
-- Evaluacion y benchmark de cadenas de cuantizacion INT8: las metricas de fidelidad (WikiText-2 y chat KL) sirven para validar la perdida de calidad antes de desplegar en produccion.
-- Ejecucion de inferencia con runtime propio: al usar dx-open-runtime en Rust, puede integrarse como dependencia en aplicaciones de sistema operativo de bajo nivel.
+- Inferencia en dispositivos de borde: ejecutar un LLM de 1,2B en una NPU DX-M1 M.2 con 1,10 GiB de memoria ocupada y 27,91 tok/s, adecuado para equipos sin GPU dedicada.
+- Asistentes locales de bajo consumo: respuesta a consultas cortas y resumen de texto en un dispositivo empotrado, aprovechando el TTFT de 418,7 ms con 128 tokens de entrada.
+- Evaluacion de fidelidad tras cuantizacion: usar las metricas de KL (WikiText-2 0,01501; chat 0,05048) y la comprobacion de respuestas (23/33) como criterio de aceptacion antes de desplegar el pack en produccion.
+- Integracion en pipelines de CI para hardware de borde: compilar el runtime Rust y ejecutar la verificacion de prompt fija para detectar regresiones en cada actualizacion del pack.
+- Prototipado de agentes locales con contexto corto: aplicar la plantilla de chat y encadenar llamadas al binario `dx_open_llm` para tareas de clasificacion, extraccion o generacion de plantillas en local.
+- Comparacion de backends de inferencia: servir el mismo modelo base en NPU (este pack) frente a GPU para decidir la plataforma segun latencia, memoria y consumo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en DEEPX DX-M1 M.2 con dxm1-open 3.2.2, firmware 2.8.1, dx-open-runtime v0.5.0, 128 de entrada y 128 de salida en modo greedy, media de 4 ejecuciones:
+Mediciones publicadas por el autor sobre DEEPX DX-M1 M.2 (`dxm1-open 3.2.2`, firmware 2.8.1, dx-open-runtime v0.5.0, 128 de entrada / 128 de salida, greedy, media de 4 ejecuciones). KL y respuestas corresponden a firmware 2.7.6.
 
 | Metrica | Valor |
 |---|---|
-| Memoria en NPU | 1,10 GiB con grafos de prompt S=16 |
-| Tamano de archivos de grafo | 2,06 GiB |
+| Memoria NPU | 1,10 GiB (con grafos de prompt `S = 16`, compartidos con decode) |
+| Tamano de grafos | 2,06 GiB |
 | TTFT | 418,7 ms |
-| Velocidad de decodificacion | 27,91 tok/s (35,83 ms/tok) |
-| KL en WikiText-2 | 0,01501 (93,2 %) |
-| KL en chat | 0,05048 (95,4 %) |
-| Prueba de respuesta (answer check) | 23/33 |
+| Velocidad de decode | 27,91 tok/s (35,83 ms/tok) |
+| KL en WikiText-2 | 0,01501 (93,2%) |
+| KL en chat | 0,05048 (95,4%) |
+| Comprobacion de respuestas | 23/33 |
 
-No se han publicado resultados de benchmarks comparativos tipo MMLU, HumanEval o GSM8K en la informacion proporcionada.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- NPU DEEPX DX-M1 en formato M.2, con 1,10 GiB de memoria en NPU para los grafos de prompt S=16.
-- Repositorio de 3,0 GB, que debe descargarse a almacenamiento local.
-- Runtime dx-open-runtime (compilacion en Rust con cargo build --release) y el binario dx_open_llm.
-- Dependencia de Python para tokenizacion con la libreria tokenizers (version inferior a 1).
-- Configuracion de ejemplo con 6 hilos (--threads 6) y opciones --fast y --fast-math.
-- No se proporcionan requisitos de VRAM de GPU, ya que el despliegue es sobre NPU. No hay datos de compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput conocidos: TTFT 418,7 ms y 27,91 tok/s de decodificacion.
+- Hardware objetivo: NPU DEEPX DX-M1, en formato M.2; el pack esta compilado para DXNN v9 y no es portable a otras arquitecturas sin recompilacion.
+- Memoria: 1,10 GiB de memoria NPU durante la inferencia; los grafos ocupan 2,06 GiB en disco. El repositorio completo pesa 3,0 GB.
+- No es un modelo para GPU consumer: no se distribuyen pesos en safetensors ni GGUF, por lo que no se puede ejecutar con llama.cpp, Ollama, vLLM ni TGI tal cual.
+- Runtime: dx-open-runtime v0.5.0 (binario `dx_open_llm`), compilado con Cargo en Rust; se recomienda `--threads 6`; el tokenizador requiere `pip install 'tokenizers<1'`.
+- Latencia y throughput documentados: TTFT 418,7 ms con 128 tokens de entrada y 27,91 tok/s en decode para 128 tokens de salida.
+- Compilacion del runtime: requiere Rust/Cargo y un directorio de build temporal (`/tmp/dx-build` en el ejemplo).
 
 ## Comparativa con modelos similares
 
-No se ha encontrado informacion sobre modelos comparables en la informacion proporcionada. Como referencia, el modelo base LiquidAI/LFM2.5-1.2B-Instruct es la version sin cuantizar del mismo modelo, pero no se dispone de sus especificaciones detalladas ni de otros modelos comparables en la informacion disponible.
+| Modelo | Parametros | Contexto | Formato | Cuantizacion | Hardware objetivo | Licencia | Rendimiento |
+|---|---|---|---|---|---|---|---|
+| Xylolabs/LFM2.5-1.2B-Instruct-DX-M1 | 1,2B | No disponible | DXNN v9 | INT8 | NPU DEEPX DX-M1 | lfm1.0 | 27,91 tok/s decode, TTFT 418,7 ms |
+| LiquidAI/LFM2.5-1.2B-Instruct (modelo base) | 1,2B | No disponible en la informacion | No disponible | No aplica (pesos sin cuantizar) | GPU/CPU generica | lfm1.0 | No disponible |
+| Modelos de borde ~1B en formato GGUF | ~1B | No disponible | GGUF | Q4/Q8 | CPU y GPU consumer | Variable | No disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM2.5-1.2B-Instruct-DX-M1 | 1,2B | no disponible | TTFT 418,7 ms; 27,91 tok/s en DX-M1 | lfm1.0 | Hugging Face (este repositorio) |
-| LiquidAI/LFM2.5-1.2B-Instruct | 1,2B | no disponible | no disponible | lfm1.0 | Hugging Face (modelo base) |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+La comparativa detallada con alternativas no esta disponible en la informacion proporcionada; las filas marcadas como no disponibles corresponden a datos no publicados en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Restriccion de hardware: solo esta empaquetado para la NPU DEEPX DX-M1 en formato DXNN v9 y el runtime dx-open-runtime; no es ejecutable directamente en GPU o CPU convencionales segun la informacion disponible.
-- Licencia lfm1.0 (other): se debe revisar el archivo LICENSE del repositorio para conocer las condiciones de uso comercial, ya que el modelo base mantiene su licencia original y el empaquetado anade cambios en NOTICE.
-- La cuantizacion INT8 introduce una perdida medible frente al modelo original (KL de 0,01501 en WikiText-2 y 0,05048 en chat), lo que puede afectar a tareas sensibles a la precision.
-- Prueba de respuesta con 23/33 aciertos: el modelo puede cometer errores en preguntas factuales o de razonamiento.
-- Riesgo de alucinacion inherente a un modelo de 1,2B parametros; no se ha evaluado en la informacion proporcionada.
-- No se documentan idiomas soportados; las capacidades multilingues no estan verificadas.
-- El ejemplo de uso indica contexto de 512 tokens y un maximo de 128 tokens nuevos; no se especifica la longitud maxima real de contexto del modelo.
-- El repositorio figura como proyecto comunitario independiente y no esta afiliado, avalado ni patrocinado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas registradas de dicha empresa.
-- En el momento de la ficha el repositorio tiene 0 descargas y 0 likes, lo que indica que aun no hay validacion por parte de la comunidad.
+- Sesgos: no se documentan analisis de sesgo en la informacion disponible; al ser una cuantizacion del modelo base, los sesgos de este se heredan.
+- Alucinacion: el pack no anade mitigaciones; la comprobacion de respuestas fue 23/33, lo que indica errores en una parte de las consultas evaluadas.
+- Contexto: en los ejemplos se ejecuta con `--ctx 512`; no se documenta la longitud maxima del modelo base.
+- Idiomas: no se especifica que idiomas soporta el modelo.
+- Licencia: lfm1.0 (etiquetada como `other`), con restricciones que deben revisarse antes de uso comercial; el empaquetado incluye un NOTICE propio de Xylolabs.
+- Portabilidad: los grafos DXNN v9 solo funcionan en NPU DEEPX DX-M1; no hay ruta documentada a CPU, GPU ni a otras NPU.
+- Reputacion del repositorio: 0 descargas y 0 likes en el momento de la consulta, con fecha de actualizacion 2026-12-24; es un proyecto comunitario no afiliado a DEEPX Co., Ltd.
+- La ruta de ejecucion es manual (descarga, clonado, compilacion Rust y formateo de IDs de tokens), sin integracion documentada en servidores de inferencia estandar.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/LFM2.5-1.2B-Instruct-DX-M1](https://huggingface.co/Xylolabs/LFM2.5-1.2B-Instruct-DX-M1)
-- [Modelo base: LiquidAI/LFM2.5-1.2B-Instruct](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/tree/b9d816ab510f9a28dca37cb182e9da8b0226e13c)
-- [Model Zoo run guide](https://modelzoo.xylolabs.com/m/lfm2.5-1.2b-instruct-deepx/)
-- [Repositorio XylolabsInc/dx-open-suite](https://github.com/XylolabsInc/dx-open-suite)
-- [Repositorio XylolabsInc/dx-open-runtime](https://github.com/XylolabsInc/dx-open-runtime)
-- [Repositorio XylolabsInc/tensix-bfp-gptq](https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg)
-- BENCHMARKS.md y MANIFEST.json dentro del repositorio del modelo
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/LFM2.5-1.2B-Instruct-DX-M1
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/tree/b9d816ab510f9a28dca37cb182e9da8b0226e13c
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/lfm2.5-1.2b-instruct-deepx/
+- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
+- Repositorio dx-open-runtime (tag v0.5.0): https://github.com/XylolabsInc/dx-open-runtime
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

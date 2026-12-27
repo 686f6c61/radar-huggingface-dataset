@@ -2,97 +2,97 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Strata es un checkpoint empaquetado (pre-packed) para hardware Tenstorrent Blackhole P300x2 que redistribuye los pesos del modelo MoE deepseek-ai/DeepSeek-V4.1-Flash-1214 (763B parametros, arquitectura `deepseek_v41`, 40 capas, 384 expertos enrutados con top-6 mas 1 compartido) en un formato optimizado para inferencia sobre 4 chips Blackhole con 128 GB de GDDR6 agregada. Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent, con licencia MIT heredada del modelo base.
+DeepSeek-V4.1-Flash-1214-Strata es un checkpoint de pesos empaquetados ("Strata") del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por Xylolabs para su ejecucion en cuatro chips Tenstorrent Blackhole mediante el runtime `tt-model` y el runner `tt-strata`. El paquete ocupa 131,81 GB en el repositorio (131,8 GB reportados por Hugging Face) y requiere ademas 203 GB de tablas Engram mapeadas en memoria host, descargadas por separado del repositorio upstream.
 
-El checkpoint aplica un empaquetado especifico denominado Strata: los 15.360 expertos enrutados se reparten de forma equilibrada por chip mediante MCKP entre tres formatos de cuantizacion (S3_K a 3 bits, S2_K a 2 bits y S15_5TRIT a 1,75 bits por peso con 5 trits por byte), con rotacion FWHT de grupo G=128 y escalas y anchos de bit elegidos sobre 262.144 tokens. Los embeddings se fragmentan en TP4 por filas, las capas densas usan Q8_G32 y las tablas Engram de 203 GB permanecen mapeadas desde el host con fusion `wkv` en la NPU. Todo el store de pesos ocupa 131,81 GB con 28,62 GiB por chip.
+El modelo base es una arquitectura MoE (mixture of experts) identificada en los tags como `deepseek_v41` y `moe`, con decodificacion especulativa MTP (multi-token prediction) disponible en el runtime, aunque desactivada en las mediciones publicadas. El interes actual radica en que demuestra una via de despliegue de un modelo MoE de gran tamano sobre hardware no-NVIDIA (Tenstorrent Blackhole, configuracion tp4-ep4), con metricas de eficiencia energetica publicadas: 149,1 W y 20,50 J/token.
 
-Es relevante ahora porque demuestra que un modelo MoE de 763B puede servirse en un equipo de escritorio de 4 chips Blackhole (TT-QuietBox 2, 256 GB de DDR5) con 147,7 W y un throughput medido de 60,2 tok/s en prefill y 2,52 tok/s en decodificacion a batch 1, una combinacion que normalmente exigiria multiples aceleradores de centro de datos. El repositorio tiene 150,4 GB, 109 descargas y 1 like en el momento de la consulta; conviene advertir que el autor indica que los enlaces de descarga anteriores al 23 de diciembre de 2026 contienen un fallo de maquetado de tiles en las capas 2 a 7 y deben repetirse.
+La relevancia practica es acotada pero clara: no es un modelo nuevo entrenado, sino un formato de pesos y un runner optimizados para un acelerador especifico. Quien no disponga de hardware Tenstorrent no puede aprovechar este checkpoint directamente y deberia recurrir al modelo base en su formato original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE `deepseek_v41` (transformer con 40 capas, 384 expertos enrutados top-6 mas 1 compartido por capa) |
-| Parametros totales | 763B (modelo base) |
-| Parametros activos | no disponible (la model card solo especifica top-6 de 384 expertos enrutados mas 1 compartido) |
+| Arquitectura | MoE (transformer con mezcla de expertos), tipo `deepseek_v41`; tablas Engram externas |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (el checkpoint indica arquitectura MoE, pero no se detalla el ratio) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | S3_K (3 bits), S2_K (2 bits), S15_5TRIT (1,75 bpw, 5 trits/byte), Q8_G32 para capas densas, embeddings en FP8/TP4 |
+| Tipos de cuantizacion | fp8 (tag `fp8`); empaquetado propietario Strata para Tenstorrent |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos upstream); empaquetado Strata y runner bajo Apache-2.0 |
-| Formato de pesos | safetensors (checkpoint pre-packed para Tenstorrent Blackhole) |
+| Licencia | MIT (pesos upstream); Apache-2.0 para el empaquetado Strata y el codigo del runner |
+| Formato de pesos | safetensors (48 shards en el repo upstream; el paquete Strata incluye capas 2 a 7 propias) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un MoE de 763B parametros con 40 capas y 15.360 expertos enrutados en total, del que se seleccionan 6 expertos enrutados mas 1 compartido por token y por capa. El checkpoint Strata no reentrena los pesos: se limita a redistribuirlos para ejecucion en 4 chips Blackhole `p300c` interconectados mediante un enlace `1x4 FABRIC_1D`. Los expertos se asignan por chip con un problema de mochila multi-restriccion (MCKP) balanceado que combina tres formatos: S3_K a 3 bits, S2_K a 2 bits y S15_5TRIT a 1,75 bits por peso codificando 5 trits por byte. Los anchos de bit y las escalas se eligieron sobre una muestra de 262.144 tokens, de modo que el 53,5% del trafico de `down_proj` y el 33,3% del trafico de `gate/up` quedan a 2 y 3 bits respectivamente, con un total de 28,62 GiB de expertos por chip y un store global de 131,81 GB.
+El checkpoint deriva del modelo upstream DeepSeek-V4.1-Flash-1214, de arquitectura MoE con atencion tipo transformer. Xylolabs no entrena el modelo: reempaqueta los pesos en formato Strata y los adapta a una configuracion paralela tp4-ep4 (tensor parallel 4, expert parallel 4) sobre cuatro chips Tenstorrent Blackhole, tipicamente en una TT-QuietBox 2 con dos P300x2.
 
-Otras decisiones tecnicas destacadas son la rotacion FWHT con grupo G=128 aplicada antes de la cuantizacion, el uso de Q8_G32 en las capas densas, el sharding TP4 por filas de los embeddings y la gestion de las tablas Engram de 203 GB mediante mmap en el host con fusion condicionada por `wkv` ejecutada en la NPU. El README no documenta el numero de tokens de preentrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO; esos datos pertenecen a la model card de deepseek-ai/DeepSeek-V4.1-Flash-1214, no a este repositorio.
+Un elemento distintivo es la separacion de las tablas Engram (203 GB), que no se incluyen en el repositorio Strata y se mapean en memoria host desde el repositorio upstream, descargando los shards `model-00047-of-00048.safetensors` y `model-00048-of-00048.safetensors`. El runtime soporta MTP (multi-token prediction) para decodificacion especulativa, si bien las cifras publicadas se obtuvieron con MTP desactivado. No se han publicado datos sobre volumen de tokens de entrenamiento, composicion del dataset ni si el modelo base utilizo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multirreferencia, con pipeline `text-generation` y marca `conversational`.
-- Razonamiento y resolucion de tareas de dominio general mediante una arquitectura MoE de gran escala (763B parametros).
-- Ejecucion en hardware Tenstorrent Blackhole mediante el runtime `tt-strata` o el gestor `tt-model-manager`.
-- Servido HTTP local con `tt-model serve` y comprobacion rapida con `tt-model check`.
-- Soporte de despliegue en topologia TP4/EP4 sobre 4 chips Blackhole.
-- Tool calling, function calling, capacidades de agente, modo de pensamiento explicito, vision o audio: no disponibles en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y generacion de codigo, heredados del modelo base DeepSeek-V4.1-Flash-1214.
+- Soporte de agentes: la model card incluye un prompt de arranque para asistentes de programacion que ejecutan el modelo en `tt-model`.
+- Ejecucion en hardware Tenstorrent Blackhole con paralelismo tp4-ep4.
+- Decodificacion especulativa mediante MTP en el runtime (desactivada en los benchmarks publicados).
+- Capacidades multilingues: no disponibles (el campo de idiomas del repositorio esta vacio).
 
 ## Casos de uso
 
-- Inferencia local soberana en laboratorio: el checkpoint permite ejecutar un MoE de 763B completamente on-premise sobre un TT-QuietBox 2 (4 chips Blackhole, 256 GB de DDR5 de host) sin GPU de centro de datos, util para entornos con requisitos de confidencialidad o de ahorro energetico.
-- Prototipado de modelos frontera en equipos de investigacion: con 131,81 GB de store y 28,62 GiB de expertos por chip, se puede validar el comportamiento de un MoE de gran tamano en un nodo de escritorio antes de escalar a clusters mayores.
-- Evaluacion de tecnicas de cuantizacion mixta: los formatos S3_K, S2_K y S15_5TRIT con rotacion FWHT y seleccion MCKP sobre 262.144 tokens sirven como banco de pruebas para estudiar el impacto del bit-width en la calidad de modelos MoE.
-- Benchmarking de hardware Tenstorrent: el runner y el gestor permiten reproducir perfiles medidos (TTFT 8,50 s, prefill 60,2 tok/s, decodificacion 2,52 tok/s, 147,7 W, 68,04 J/token a batch 1 con ISL 512/OSL 128) para caracterizar la plataforma Blackhole.
-- Investigacion en offloading de memoria: las tablas Engram de 203 GB se mantienen mapeadas desde el host con fusion `wkv` en la NPU, lo que permite estudiar arquitecturas de memoria heterogenea host/dispositivo en inferencia de gran escala.
-- Aplicaciones de baja concurrencia y alto valor por token: con 2,52 tok/s en decodificacion a batch 1, el modelo encaja en tareas asincronas como generacion de informes, analisis de documentos o asistencia interna, donde la latencia por token no es critica.
-- Entorno de desarrollo para integradores de Tenstorrent: el proyecto `tt-strata` (Apache-2.0) permite extender el runner y adaptar el empaquetado Strata a otras topologias o modelos MoE.
+- Despliegue on-premise de un MoE grande sobre infraestructura Tenstorrent: el paquete Strata permite servir el modelo en cuatro chips Blackhole con `tt-model serve`, sin GPU NVIDIA, en entornos donde la eficiencia energetica o la soberania de hardware son requisito.
+- Evaluacion de coste energetico por token en centros de datos: las metricas publicadas (149,1 W, 20,50 J/token, 7,27 tok/s de generacion) permiten calcular el coste operativo frente a alternativas GPU para cargas de generacion de texto.
+- Investigacion en quantizacion y empaquetado para aceleradores no-NVIDIA: el formato Strata y el codigo `tt-strata` (Apache-2.0) sirven como base para reproducir y extender el flujo de conversion de checkpoints safetensors fp8.
+- Asistencia a programacion mediada por agentes: la model card proporciona un prompt listo para que un agente de codigo arranque el servidor en el puerto 20000 y ejecute comprobaciones con `tt-model check`.
+- Banco de pruebas de decodificacion especulativa: el runtime permite activar MTP, por lo que es util para medir el impacto de la decodificacion especulativa en latencia y throughput sobre Blackhole.
+- Validacion de integridad de checkpoints en pipelines MLOps: las 10 comprobaciones de respuesta (`Answer checks 10/10`) y la instruccion de redescargar las capas 2 a 7 si se descargo antes del 23 de diciembre de 2026 muestran un flujo de verificacion reproducible.
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla de rendimiento medida en TT-QuietBox 2 (4x Blackhole `p300c`, `1x4 FABRIC_1D`, 180 W por chip, host con 256 GB de DDR5, batch 1, decodificacion sin MTP, `ttnn==0.83.0`, suma hwmon a 4 Hz):
+Los unicos datos publicados son las comprobaciones de respuesta y las mediciones de velocidad del propio autor, sobre TT-QuietBox 2, CPU host Ryzen 9 9950X a 4,3 GHz (boost desactivado), con MTP desactivado, 512 tokens de entrada en prosa inglesa y 128 tokens de salida.
 
-| Perfil | ISL | OSL | Usuarios | TTFT | pp | tg | W | J/tok | DRAM/chip | Checks |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| p300x2 | 512 | 128 | 1 | 8,50 s | 60,2 tok/s | 2,52 tok/s | 147,7 W | 68,04 | 31,55 GiB | 7/7 |
+| Checkpoint | Tamano | Answer checks | Time to first token | Velocidad de prompt | Velocidad de generacion | Potencia | J/token | Memoria por chip |
+|---|---|---|---|---|---|---|---|---|
+| Strata P300x2 | 131,81 GB | 10/10 | 12,5 s | 41,0 tok/s | 7,27 tok/s | 149,1 W | 20,50 | 31,41 GiB |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible, ni comparativas con otros checkpoints.
 
 ## Requisitos de hardware
 
-- VRAM/GDDR6: 28,62 GiB de expertos por chip y 31,55 GiB de pico por chip medidos en el perfil p300x2; el store distribuido total ocupa 131,81 GB.
-- Memoria de host: las tablas Engram de 203 GB se mapean desde el host, por lo que el sistema necesita al menos 256 GB de DDR5 en el host, segun la configuracion de referencia.
-- GPU/Hardware recomendado: Tenstorrent Blackhole `p300c` x4 en configuracion P300x2 con enlace `1x4 FABRIC_1D`, por ejemplo un TT-QuietBox 2 con 180 W por chip. No se documenta soporte en A100, H100 ni RTX 4090.
-- GPU de consumo: no cabe en GPUs de consumo; no hay soporte documentado para CUDA, ROCm ni Metal en esta informacion.
-- Opciones de despliegue: `tt-model-manager` (`tt-model pull`, `tt-model serve`, `tt-model check`), el repositorio `Xylolabs/DeepSeek-V4.1-Flash-1214-Strata-tt-model`, y ejecucion directa con `python -m tt_strata.runners.deepseek_v41_runner --store ... --engram-dir ... --chips 4 --serve --port 20000`.
-- Latencia y throughput: TTFT de 8,50 s, prefill de 60,2 tok/s y decodificacion de 2,52 tok/s a batch 1 con ISL 512 y OSL 128, con 147,7 W de consumo y 68,04 J/token.
+- Hardware objetivo: cuatro chips Tenstorrent Blackhole, en configuracion tp4-ep4 (el autor cita una TT-QuietBox 2 con dos P300x2).
+- Memoria por chip: 31,41 GiB en la configuracion medida.
+- Memoria host adicional: 203 GB para mapear las tablas Engram del modelo upstream.
+- CPU host de referencia: Ryzen 9 9950X con boost desactivado (4,3 GHz).
+- No cabe en GPU de consumo: el checkpoint requiere el runtime `tt-model` o `tt-strata` sobre Blackhole; no se documenta soporte para CUDA, llama.cpp, Ollama, vLLM ni TGI.
+- Despliegue: `tt-model-manager` con el paquete `Xylolabs/DeepSeek-V4.1-Flash-1214-Strata-tt-model`, o el runner `python -m tt_strata.runners.deepseek_v41_runner` con `--chips 4 --serve --port 20000`.
+- Latencia y throughput medidos: 12,5 s hasta el primer token, 41,0 tok/s en procesamiento de prompt y 7,27 tok/s en generacion, con un consumo de 149,1 W.
 
 ## Comparativa con modelos similares
 
-No hay datos comparativos publicados para otros checkpoints empaquetados de esta categoria en la informacion disponible. La siguiente tabla recoge la unica referencia con cifras documentadas (el propio checkpoint) y los datos del modelo base:
-
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Strata (este) | 763B MoE (top-6 + 1 compartido) | no disponible | 2,52 tok/s decodificacion, 60,2 tok/s prefill, 147,7 W en P300x2 | MIT (pesos) / Apache-2.0 (packing) | Hugging Face, 4 chips Blackhole |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | 763B MoE | no disponible | no disponible | MIT | Hugging Face |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-1214-Strata (Xylolabs) | no disponible (MoE) | no disponible | 10/10 answer checks; 7,27 tok/s en 4x Blackhole | MIT (pesos) / Apache-2.0 (codigo) | Hugging Face, solo para Tenstorrent Blackhole |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (upstream) | no disponible | no disponible | no disponible en esta informacion | MIT | Hugging Face, formato safetensors generico |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214-Strata-tt-model | no disponible | no disponible | no disponible | no disponible | Hugging Face, paquete de despliegue |
+
+La comparativa con modelos de terceros del mismo tamano no esta disponible en la informacion proporcionada. La unica diferencia documentada entre el checkpoint Strata y el upstream es el empaquetado para Blackhole y el requisito de descargar por separado las tablas Engram y determinadas capas.
 
 ## Limitaciones y advertencias
 
-- Modelo empaquetado para un hardware muy especifico: el checkpoint solo es utilizable en Tenstorrent Blackhole P300x2 (4 chips, 128 GB de GDDR6) con el runtime `tt-strata`; no se documenta soporte para GPU convencionales.
-- Requisitos de memoria del host elevados: las tablas Engram de 203 GB se manejan mediante mmap desde el host, por lo que el host necesita al menos 256 GB de DDR5.
-- Incidencia conocida en los pesos: el autor advierte de que las descargas realizadas antes del 23 de diciembre de 2026 contienen un maquetado de tiles incorrecto en las capas 2 a 7, lo que provoca que los chips lean pesos erroneos; hay que repetir `hf download`.
-- Throughput bajo a batch 1: 2,52 tok/s en decodificacion limita el uso a cargas asincronas o de baja interaccion; la model card no reporta resultados a batch mayor ni con MTP activado.
-- Riesgo de alucinacion, sesgos y comportamiento multilingue: no se documentan en la model card; hay que remitirse a la evaluacion del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214.
-- Licencias: los pesos upstream son MIT, pero el packing y el runner Strata son Apache-2.0 con copyright de Jiyong Youn (hletrd) y Xylolabs Inc.; hay que conservar los avisos de ambas.
-- Marcas: proyecto comunitario independiente, no afiliado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Idiomas y contexto: no disponibles; cualquier requisito concreto de longitud de contexto o de cobertura linguistica debe validarse contra la model card del modelo base.
-- Proyecto en fase temprana: 109 descargas, 1 like y un empaquetado con revisiones recientes; no hay garantia de estabilidad del formato ni de los numeros publicados.
+- Dependencia total de hardware Tenstorrent Blackhole: el checkpoint no es utilizable en GPU NVIDIA, AMD ni en CPU con llama.cpp u Ollama.
+- Requiere 203 GB adicionales de memoria host para las tablas Engram, ademas de los 131,81 GB del repositorio.
+- Si se descargo el repositorio antes del 23 de diciembre de 2026, las capas 2 a 7 deben descargarse de nuevo; de lo contrario el checkpoint es incorrecto.
+- No se publican datos de sesgo, tasas de alucinacion ni evaluaciones de seguridad; al ser un reempaquetado del modelo base, hereda los sesgos de este.
+- No hay informacion sobre idiomas soportados ni longitud de contexto; no debe asumirse cobertura multilingue.
+- Las mediciones publicadas (7,27 tok/s) corresponden a MTP desactivado y a un host concreto; el rendimiento real puede variar.
+- Las tablas Engram se mapean en memoria host, lo que implica un cuello de botella de ancho de banda que condiciona la latencia.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Blackhole, Tensix y Wormhole son marcas de Tenstorrent Inc.
+- La licencia MIT aplica a los pesos upstream; el codigo de empaquetado y el runner Strata usan Apache-2.0 con atribucion a Jiyong Youn (hletrd) y Xylolabs Inc.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Strata
-- Repositorio de runtime tt-model: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Strata-tt-model
+- Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Strata
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Runner tt-strata: https://github.com/XylolabsInc/tt-strata/tree/c1c0f961ad5f9cc266cb9430ef7bdef561a1e443
-- Utilidades tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Gestor tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Tabla de benchmarks (BENCHMARKS.md): https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Strata/blob/main/BENCHMARKS.md
+- Paquete de despliegue tt-model: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Strata-tt-model
+- Repositorio tt-strata (v0.1.4): https://github.com/XylolabsInc/tt-strata/tree/v0.1.4
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Repositorio tensix-bfp-gptq (activos e imagenes de marca): https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
+- BENCHMARKS.md: ./BENCHMARKS.md (referenciado en la model card, no accesible desde la informacion proporcionada)

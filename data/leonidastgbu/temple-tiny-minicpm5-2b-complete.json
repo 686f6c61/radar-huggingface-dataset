@@ -5,7 +5,7 @@
   "author": "LeonidasTGBU",
   "url": "https://huggingface.co/LeonidasTGBU/Temple-Tiny-MiniCPM5-2B-Complete",
   "created_at": "2026-12-25T15:47:43.000Z",
-  "updated_at": "2026-12-25T15:48:20.000Z",
+  "updated_at": "2026-12-26T05:56:39.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 54,
   "trending_score": 0,
   "parameters": 2516756480,
   "parameters_human": "2.52B",

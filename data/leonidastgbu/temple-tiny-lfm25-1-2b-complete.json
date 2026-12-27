@@ -5,7 +5,7 @@
   "author": "LeonidasTGBU",
   "url": "https://huggingface.co/LeonidasTGBU/Temple-Tiny-LFM25-1.2B-Complete",
   "created_at": "2026-12-25T22:30:44.000Z",
-  "updated_at": "2026-12-25T22:31:07.000Z",
+  "updated_at": "2026-12-26T05:56:45.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 1170340608,
   "parameters_human": "1.17B",

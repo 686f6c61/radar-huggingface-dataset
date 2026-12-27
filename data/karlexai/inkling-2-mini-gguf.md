@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Inkling-2-Mini es un modelo de lenguaje multimodal desarrollado por Thinking Machines, con arquitectura Mixture of Experts (MoE) de 26.400 millones de parametros totales y 3.400 millones de parametros activos por token. Su rasgo arquitectonico distintivo es el uso de capas "looped": las capas 6 a 17 se ejecutan tres veces en cada pasada, una tecnica que incrementa la profundidad efectiva sin multiplicar el numero de pesos. El modelo acepta entradas de texto e imagen (pipeline image-text-to-text) y esta orientado a razonamiento con modo "thinking" explicito.
+Inkling-2-Mini-GGUF es la colección de cuantizaciones de baja precisión (1 y 2 bits) publicada por KarLexAI sobre el modelo base thinkingmachines/Inkling-2-Mini, un modelo multimodal de tipo Mixture of Experts (MoE) con arquitectura de capas en bucle (looped). El modelo original tiene 26.070 millones de parámetros totales y aproximadamente 3.400 millones activos por token: las capas 6 a 17 se ejecutan tres veces, lo que reduce el cómputo efectivo manteniendo la profundidad funcional.
 
-La ficha que nos ocupa, KarLexAI/Inkling-2-Mini-GGUF, es una cuantizacion de baja precision del modelo base, publicada por KarLex AI bajo licencia Apache-2.0. Ofrece tres variantes en formato GGUF estandar (IQ1_S, IQ2_XXS y Q2_K) con tamanos de 7,76 GB, 8,49 GB y 9,14 GB respectivamente, lo que permite ejecutar un modelo de 26B parametros en hardware de consumo. El autor reporta una divergencia KL entre un 9 % y un 12 % inferior a las cuantizaciones equivalentes de Unsloth, medidas contra la referencia UD-Q8_K_XL de esta ultima.
+El interés principal de esta ficha es que permite ejecutar un modelo MoE de 26B en GPU de consumo: los ficheros IQ1_S, IQ2_XXS y Q2_K ocupan entre 7,76 GB y 9,14 GB, y funcionan con llama.cpp estándar sin parches ni forks. Además, soporta entrada de imágenes mediante projector multimodal separado (`mmproj`), lo que combina razonamiento, texto y visión en un mismo binario. Todo bajo licencia Apache 2.0.
 
-La relevancia actual de esta ficha radica en que demuestra que las tecnicas de calibracion por destilacion tras la cuantizacion permiten conservar buena parte de la calidad del modelo original en regimenes de 1-2 bits, con compatibilidad total con llama.cpp de serie (sin forks ni parches) y soporte de vision mediante un proyector multimodal separado.
+La relevancia radica en la relación calidad-tamaño: según el autor, los ficheros KLX presentan una divergencia KL entre un 9 % y un 12 % inferior a los ficheros de Unsloth del mismo tamaño contra la referencia UD-Q8_K_XL, con resultados en AIME 2025+2026 estadísticamente equivalentes (diferencias dentro de un error estándar). El perfil de uso es el de un razonador multimodal que cabe en una GPU de 12-16 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas repetidas (looped: capas 6-17 ejecutadas 3 veces) |
+| Arquitectura | Transformer MoE con capas en bucle (layers 6-17 ejecutadas tres veces) |
 | Parametros totales | 26.070.390.272 (26,07B) |
-| Parametros activos | 3,4B |
-| Longitud de contexto | 65.536 tokens (configuracion recomendada en llama-server); el modelo base no especifica contexto maximo en la informacion disponible |
-| Tipos de cuantizacion | IQ1_S (1 bit), IQ2_XXS (2 bits), Q2_K (2 bits); mezcla de tipos de tensor por archivo segun asignacion dinamica de Unsloth |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector de vision separado en F16 y BF16 |
+| Parametros activos | 3,4B (según model card del autor de la cuantización) |
+| Longitud de contexto | Hasta 65.536 tokens configurados en los comandos de ejemplo (`-c 65536`); el máximo nativo del base no se detalla en la información disponible |
+| Tipos de cuantizacion | IQ1_S (1 bit), IQ2_XXS (2 bits), Q2_K (2 bits); allocación por tensor tipo Dynamic GGUF según Unsloth |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp estándar); vision encoder en `mmproj-F16.gguf` / `mmproj-BF16.gguf` (≈0,64 GB) |
+| Tamaños de fichero | 7,76 GB (IQ1_S), 8,49 GB (IQ2_XXS), 9,14 GB (Q2_K) |
+| Tamaño del repo | 26,7 GB |
+| Requisito de runtime | llama.cpp build b12611 o superior (builds anteriores gestionan mal las capas en bucle) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 26,4B parametros totales y 3,4B activos. La innovacion estructural principal son las capas 6 a 17, que se ejecutan tres veces por pasada (looping), lo que aumenta la profundidad computacional efectiva sin incrementar el numero de pesos almacenados. El modelo incorpora una cabeza de prediccion multi-token (MTP), que no se incluye en esta cuantizacion GGUF. El pipeline es image-text-to-text, con un codificador de vision alojado en archivos mmproj separados (0,64 GB) para no contaminar la cuantizacion del tronco linguistico.
+El modelo base es una arquitectura MoE con "looping layers": las capas 6 a 17 se ejecutan tres veces en lugar de tener 18 capas independientes, una técnica que aumenta la profundidad efectiva sin proporcionalmente aumentar el número de parámetros almacenados. Los 26,07B de parámetros totales activan solo 3,4B por token, característica típica de MoE. El modelo base incluía una cabeza de multi-token prediction (MTP), que esta cuantización no conserva, y un encoder de visión separado que aquí se distribuye sin cuantizar en F16/BF16 dentro de los ficheros mmproj.
 
-En cuanto al entrenamiento, la informacion disponible no detalla el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos corresponden a la model card del modelo base, que no se ha proporcionado. Lo que si se documenta es el proceso de cuantizacion: tras aplicar los tipos de tensor de baja precision, los pesos se calibraron mediante destilacion desde el Inkling-2-Mini original, manteniendo intactos arquitectura, tokenizer y plantilla de chat. El sampler recomendado (temperatura 1,0, sin top-k, top-p ni min-p) viene almacenado en el propio archivo GGUF. Se requiere llama.cpp b12611 o superior, ya que las versiones anteriores gestionan incorrectamente las capas repetidas.
+Sobre el entrenamiento del modelo base (volumen de tokens, composición del dataset, RLHF/DPO) no hay información disponible en la documentación proporcionada. La cuantización, por su parte, se ha realizado de forma independiente desde el release original, reutilizando el reparto de tipos por tensor de los Dynamic GGUF de Unsloth como plantilla de asignación, pero con cuantización propia de los pesos. Los números de calidad se obtuvieron con un harness único sobre llama.cpp estándar. El sampler (temperatura 1,0, sin top-k, top-p ni min-p) está embebido en el propio fichero GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con modo de razonamiento explicito ("thinking").
-- Razonamiento matematico y resolucion de problemas de competicion (evaluado en AIME 2025 y 2026).
-- Comprension de imagenes: el modelo acepta entradas image-text-to-text mediante el proyector multimodal mmproj (F16 o BF16).
-- Razonamiento multi-paso con cadenas de pensamiento largas; las respuestas de AIME consumieron hasta unos 80.000 tokens.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades de agente: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponible (los idiomas no estan documentados).
+- Generación de texto conversacional multi-turno.
+- Modo de razonamiento explícito con etiquetas think, con cadenas de razonamiento largas (en pruebas AIME se emplearon hasta ~80.000 tokens).
+- Razonamiento matemático y resolución de problemas competitivos (evaluado en AIME 2025+2026).
+- Comprensión de imágenes (pipeline `image-text-to-text`) mediante el projector `mmproj` opcional: entrada combinada texto+imagen.
+- Soporte de plantilla de chat Jinja (`--jinja`), necesaria para el formato conversacional.
+- Compatible con endpoints (`endpoints_compatible` en tags del Hub) para despliegue vía API.
+- Capacidades multilingües: no disponible en la documentación.
+- Tool calling / function calling: no documentado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico y cientifico en local: el modelo resuelve problemas de nivel AIME con puntuaciones superiores al 92 % en las variantes de 7,76 y 8,49 GB, lo que lo hace util para tutoria automatica o verificacion de soluciones en entornos sin conexion.
-- Asistente conversacional con contexto largo: con 65.536 tokens de ventana configurados, puede mantener conversaciones multi-turno extensas o procesar documentos largos completos en una sola pasada.
-- Analisis de documentos con imagenes: gracias al proyector multimodal, puede extraer informacion de capturas, diagramas o paginas escaneadas combinadas con instrucciones textuales, por ejemplo en digitalizacion de formularios o revision de figuras tecnicas.
-- Despliegue en estaciones de trabajo con GPU de consumo: al ocupar entre 7,76 y 9,14 GB en pesos, cabe en GPUs de 12-16 GB de VRAM junto con el proyector de vision, permitiendo inferencia privada sin dependencia de la nube.
-- Prototipado rapido de agentes de razonamiento: el modo thinking con cadenas largas sirve para experimentar con tecnicas de auto-verificacion y descomposicion de problemas antes de escalar a modelos mayores.
-- Educacion y evaluacion automatica: la calibracion por destilacion preserva el comportamiento del modelo original, lo que permite usarlo como evaluador de respuestas matematicas o como generador de problemas con solucion verificable.
-- Investigacion en cuantizacion: los archivos sirven como referencia para estudiar el impacto de la precision 1-2 bits en modelos MoE con capas repetidas, con metricas KLD y de acuerdo en el token superior publicadas.
+- Razonamiento matemático en local: el modelo logra ~93-94 % en AIME 2025+2026 con cuantizaciones de 2 bits, por lo que puede usarse para resolver y verificar problemas matemáticos competitivos sin depender de APIs, con cadenas de razonamiento largas (hasta ~80k tokens requiere `-c 65536` o superior). Adecuado para entornos con privacidad estricta o sin conectividad.
+- Asistente multimodal de bajo presupuesto: cargando `mmproj-F16.gguf` junto al GGUF principal se obtiene un modelo que lee imágenes y responde sobre ellas; encaja en una única GPU consumer para prototipado de análisis de capturas, diagramas o documentos escaneados.
+- Servidor de chat local en estación de trabajo: con `llama-server -ngl 99 -c 65536 --jinja` se despliega una API HTTP compatible con plantillas conversacionales; útil para desarrolladores que quieren un asistente repositorio-local sin enviar datos a terceros.
+- Evaluación de cuantizaciones en investigación: los tres ficheros con distinto presupuesto (7,76 / 8,49 / 9,14 GB) y sus métricas de KLD publicadas permiten estudiar el impacto de la precisión 1-bit frente a 2-bit en dominios de razonamiento, sirviendo de caso de estudio reproducible.
+- Prototipos de agentes conversacionales en portátiles con GPU: un MoE de 26B con 3,4B activos y 7,76 GB de peso puede caber en GPUs de 12 GB (con contexto reducido) y ofrece velocidad de generación propia de un modelo de 3,4B activos, útil para asistentes iterativos en local.
+- Comparación y benchmarking de stacks GGUF: como los ficheros usan solo tipos de tensor estándar de llama.cpp, son adecuados para pipelines de benchmarking de vLLM, llama.cpp y otros motores sobre una arquitectura MoE-looped sin parches, y para validar que el runtime (build ≥ b12611) maneja correctamente capas en bucle.
+- Generación de código y texto largo en local: aunque no hay benchmark de generación de código publicado en la información disponible, el perfil de razonador MoE de bajo coste lo hace apto para generación de código asistida con contexto extendido (hasta 64k tokens), si el equipo dispone de la VRAM correspondiente.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del autor y se midieron con un unico harness sobre llama.cpp estandar. La referencia de divergencia es UD-Q8_K_XL de Unsloth.
+Resultados publicados por el autor sobre llama.cpp estándar. Los valores de AIME corresponden a 2025+2026, 4 muestras nuevas por problema (240 respuestas) a 7,76 y 8,49 GB; el dato de 9,14 GB procede de una ejecución de 8 muestras que también se usó para elegir el fichero (marcado con asterisco como empate con Unsloth).
 
-| Archivo | Tamano | KLD media vs UD-Q8_K_XL | Mismo token superior | AIME 2025+2026 (%) |
+| Tamaño | Fichero KLX | Fichero comparado | Mean KLD | AIME 2025+2026 (puntos) |
 |---|---|---|---|---|
-| IQ1_S | 7,76 GB | 0,0499 | 92,1 % | 93,8 |
-| IQ2_XXS | 8,49 GB | 0,0391 | 93,0 % | 92,5 |
-| Q2_K | 9,14 GB | 0,0305 | 93,8 % | 94,4 (*) |
+| 7,76 GB | IQ1_S | Unsloth UD-IQ1_S | 0,0499 vs 0,0567 (−11,9 %) | +1,25 ± 1,72 |
+| 8,49 GB | IQ2_XXS | Unsloth UD-IQ2_XXS | 0,0391 vs 0,0444 (−11,8 %) | −1,25 ± 1,51 |
+| 9,14 GB | Q2_K | Unsloth UD-Q2_K_XL | 0,0305 vs 0,0336 (−9,2 %) | ±0,00 ± 0,84* |
 
-(*) El resultado de 9,14 GB procede de la ejecucion de 8 muestras que tambien sirvio para elegir el archivo; el autor lo califica de empate con Unsloth. Las cifras de AIME de 7,76 y 8,49 GB usan 4 muestras nuevas por problema (240 respuestas en total).
-
-Comparativa directa frente a Unsloth:
-
-| Tamano | Archivo KLX | Contra | KLD media | Diferencia AIME (puntos) |
+| Fichero | Tamaño | KLD medio vs UD-Q8_K_XL | Mismo top token | AIME 2025+2026 (%) |
 |---|---|---|---|---|
-| 7,76 GB | IQ1_S | UD-IQ1_S | 0,0499 vs 0,0567 (-11,9 %) | +1,25 ± 1,72 |
-| 8,49 GB | IQ2_XXS | UD-IQ2_XXS | 0,0391 vs 0,0444 (-11,8 %) | -1,25 ± 1,51 |
-| 9,14 GB | Q2_K | UD-Q2_K_XL | 0,0305 vs 0,0336 (-9,2 %) | +0,00 ± 0,84 |
+| KLX-IQ1_S | 7,76 GB | 0,0499 | 92,1 % | 93,8 |
+| KLX-IQ2_XXS | 8,49 GB | 0,0391 | 93,0 % | 92,5 |
+| KLX-Q2_K | 9,14 GB | 0,0305 | 93,8 % | 94,4* |
 
-No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Los números de KLD del autor proceden de texto de retención propio, por lo que son más bajos que los publicados por Unsloth para los mismos ficheros; la comparación válida es entre ficheros del mismo harness. No hay datos de MMLU, HumanEval, GSM8K ni otros benchmarks fuera de AIME y la métrica KLD.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,76 GB (IQ1_S), 8,49 GB (IQ2_XXS) o 9,14 GB (Q2_K) solo para los pesos; anadir aproximadamente 0,64 GB si se usa el proyector de vision y el espacio de cache KV correspondiente al contexto configurado (65.536 tokens recomendados).
-- GPU recomendadas: cualquier GPU con 12 GB o mas de VRAM permite cargar el modelo completo con `-ngl 99`. Una RTX 4090 (24 GB) deja margen amplio para contexto largo y vision. Para despliegue multiusuario se recomienda A100 o H100.
-- GPU de consumo: si, cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090 y equivalentes. En GPUs de 8 GB no cabe el modelo completo; seria necesario descargar capas a CPU.
-- Opciones de despliegue: llama.cpp (llama-server) con version b12611 o superior; el formato GGUF es compatible con Ollama y otros runners basados en llama.cpp. vLLM y TGI no se mencionan en la informacion disponible para este formato.
-- Latencia y throughput: no disponibles. El autor advierte que el razonamiento largo consume mucho contexto (hasta unos 80.000 tokens en AIME), lo que incrementa la latencia en respuestas complejas.
+- VRAM mínima estimada: ~8 GB para IQ1_S sin contexto largo; ~9 GB para IQ2_XXS; ~10 GB para Q2_K (peso del GGUF más overhead de KV cache).
+- Contexto largo: con `-c 65536` la KV cache añade varios GB adicionales; para esta configuración realista se recomienda al menos 16 GB de VRAM, o 24 GB si también se carga el `mmproj`.
+- GPU recomendadas: RTX 3060 12 GB (IQ1_S/IQ2_XXS con contexto moderado), RTX 4070/4070 Ti Super 16 GB, RTX 4080/4090 24 GB, RTX 3090 24 GB, L4/RTX 6000 Ada 24 GB. No apto para GPUs de 8 GB en configuraciones con contexto extendido.
+- Cabe en GPU consumer: sí, en gamas de 12 GB o superiores con contexto moderado; en 16-24 GB con contexto largo y visión.
+- Opciones de despliegue: llama.cpp (llama-server, `--jinja`, `-ngl 99`), compatible con `llama-cli`, y con endpoints compatibles vía servidor HTTP. Requiere llama.cpp build b12611 o superior.
+- Extensiones: `mmproj-F16.gguf` o `mmproj-BF16.gguf` (~0,64 GB) para entrada de imagen.
+- Latencia y throughput: no disponible en la información proporcionada; al tener 3,4B activos por token, el throughput esperado es propio de un modelo MoE de ese tamaño activo, mayor que el de un denso de 26B a igual VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Inkling-2-Mini KLX (esta ficha) | 26,07B | 3,4B | 65.536 config. | GGUF (1-2 bits) | Apache-2.0 | KLD 9-12 % menor que Unsloth al mismo tamano |
-| Inkling-2-Mini Unsloth GGUF | 26,4B | 3,4B | no disponible | GGUF dinamico | Apache-2.0 | Referencia de comparacion del autor; AIME 92,50-93,75 % |
-| Inkling-2-Mini original | 26,4B | 3,4B | no disponible | safetensors | Apache-2.0 | Modelo base sin cuantizar; incluye cabeza MTP |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento (según la info disponible) |
+|---|---|---|---|---|---|
+| KarLexAI Inkling-2-Mini-GGUF (esta ficha) | 26,07B totales / 3,4B activos (cuantizado 1-2 bits) | Hasta 65.536 en ejemplo | Apache 2.0 | Hugging Face, GGUF | KLD 0,0305-0,0499 vs UD-Q8_K_XL; AIME ~92,5-94,4 % |
+| Thinking Machines Inkling-2-Mini (base, BF16) | 26,07B totales / 3,4B activos | No disponible en esta ficha | Apache 2.0 (según cuantización) | Hugging Face | Referencia de calidad; AIME no publicado en la info disponible |
+| Unsloth Inkling-2-Mini-GGUF (UD-IQ1_S, UD-IQ2_XXS, UD-Q2_K_XL) | Mismo base (26B MoE) | No disponible | Apache 2.0 | Hugging Face, GGUF | KLD un 9-12 % superior al KLX; AIME ~92,50 % y 93,75 % en las mismas muestras |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+Alternativas de otros modelos de tamaño y categoría no se comparan en la información proporcionada; el único comparativo publicado es frente a los ficheros Dynamic GGUF de Unsloth del mismo tamaño y frente al modelo base.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 1-2 bits introduce divergencia respecto al modelo original: la KLD media frente a UD-Q8_K_XL oscila entre 0,0305 y 0,0499 segun el archivo, con un 6-8 % de tokens superiores discrepantes.
-- La cabeza de prediccion multi-token (MTP) no esta incluida en estos archivos, por lo que no se puede aprovechar la decodificacion especulativa nativa del modelo base.
-- Requiere llama.cpp b12611 o superior; versiones anteriores gestionan mal las capas repetidas y producen resultados incorrectos.
-- El sampler debe respetarse tal como viene almacenado (temperatura 1,0, sin truncamiento); alterarlo puede degradar la calidad del razonamiento.
-- El razonamiento largo puede consumir decenas de miles de tokens de contexto, lo que eleva la latencia y el uso de memoria KV en produccion.
-- Idiomas soportados no documentados; no se puede garantizar un rendimiento multilingue homogeneo.
-- Soporte de tool calling y de agentes no confirmado en la informacion disponible.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; deben asumirse los habituales en modelos de lenguaje y validarse en el dominio de despliegue.
-- Licencia Apache-2.0 permite uso comercial, pero el autor incluye un archivo NOTICE que conviene revisar; el repositorio no esta afiliado a Thinking Machines ni a Unsloth.
-- El modelo tiene 0 descargas y 3 likes en el momento de la consulta; es una publicacion reciente (26 de noviembre de 2026) sin validacion independiente de terceros.
+- Las cuantizaciones a 1-2 bits introducen degradación notable: la KLD de 0,0499 (IQ1_S) implica distribución de salida mediblemente distinta de la referencia; no es un modelo para tareas sensitivas a la precisión si se compara con el BF16.
+- Riesgo de alucinación: inherente al modelo base; no hay evaluación publicada de fidelidad factual en la información disponible.
+- La cabeza MTP (multi-token prediction) del base no está incluida: no podrá configurarse decodificación especulativa con este fichero.
+- Requiere llama.cpp b12611 o superior; versiones anteriores gestionan incorrectamente las capas en bucle y pueden producir salidas erróneas.
+- El modo de razonamiento puede consumir hasta ~80.000 tokens en problemas AIME: hace falta ventana amplia y presupuesto de KV cache consecuente; con `-c 65536` puede quedar corto en algunos casos.
+- Idiomas soportados no documentados: no hay garantía de calidad multilingüe más allá de lo que se deduzca del modelo base.
+- Licencia Apache 2.0 permite uso comercial y derivados con atribución (ver NOTICE), pero el proyecto no está afiliado a Thinking Machines ni a Unsloth; conviene verificar el alcance legal de esta cuantización derivada.
+- La evaluación de AIME publicada por el autor tiene muestra reducida (240 respuestas): las diferencias frente a Unsloth están dentro de un error estándar y no deben leerse como superioridad estadísticamente significativa.
+- Al ser repositorio de cuantizaciones dinámicas con reparto por tensor tomado de Unsloth, no debe asumirse equivalencia exacta de calidad entre esta versión y los ficheros originales de Unsloth.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF
+- Hugging Face del modelo: https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizaciones de referencia de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Benchmarks detallados y hashes: https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF/blob/main/BENCHMARKS.md
-- Aviso legal (NOTICE): https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF/blob/main/NOTICE
+- Cuantizaciones de referencia (Unsloth): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Benchmarks detallados: https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF/blob/main/BENCHMARKS.md
+- NOTICE de licencia y atribución: https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF/blob/main/NOTICE
 - Sitio del autor: https://karlex.ai
+- Ficheros: https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF/blob/main/Inkling-2-Mini-KLX-IQ1_S.gguf, https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF/blob/main/Inkling-2-Mini-KLX-IQ2_XXS.gguf, https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF/blob/main/Inkling-2-Mini-KLX-Q2_K.gguf
+- Vision projector: https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF/blob/main/mmproj-F16.gguf, https://huggingface.co/KarLexAI/Inkling-2-Mini-GGUF/blob/main/mmproj-BF16.gguf

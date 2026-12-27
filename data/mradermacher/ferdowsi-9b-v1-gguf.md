@@ -2,50 +2,50 @@
 
 ## Resumen
 
-`mradermacher/ferdowsi-9b-v1-GGUF` es una conversion a formato GGUF del modelo base `ClueyLabs/ferdowsi-9b-v1`, publicada por el usuario mradermacher. Se trata de un repositorio de cuantizaciones estaticas generadas con la herramienta de cuantizacion de llama.cpp (quantize_version 2), pensadas para ejecutar el modelo en entornos con recursos limitados mediante llama.cpp, Ollama o cualquier runtime compatible con GGUF.
+ferdowsi-9b-v1-GGUF es la distribucion en formato GGUF del modelo base ClueyLabs/ferdowsi-9b-v1, un modelo conversacional bilingue persa (farsi)-ingles de 9.197.093.888 parametros (aproximadamente 9,2 mil millones) publicado como research preview y construido sobre la familia Qwen 3.5. La cuantizacion la firma mradermacher, que ofrece un catalogo completo de variantes estáticas desde Q2_K hasta f16, ademas de dos suplementos multimodales mmproj.
 
-El modelo original tiene 9.197.093.888 parametros (aproximadamente 9,2 mil millones), lo que lo situa en la categoria de modelos de tamano medio (rango 7B-9B). El repositorio ocupa 4,0 GB e incluye una bateria de cuantizaciones que van desde Q2_K hasta F16, cubriendo tanto opciones agresivas (Q2_K, Q3_K_S) como de alta fidelidad (Q6_K, Q8_0, F16). La model card no aporta informacion sobre arquitectura, datos de entrenamiento, idiomas ni licencia, por lo que muchos campos de esta ficha deben marcarse como no disponibles.
+El modelo resuelve un nicho poco cubierto: inferencia local y despliegue en servidores propios con buen soporte del persa, una lengua con escasa representacion en modelos abiertos de 9B. Incluye capacidades de tool calling y de razonamiento con etiquetas think, lo que lo hace apto para agentes y automatizaciones que deban operar en persa e ingles indistintamente.
 
-La relevancia de esta publicacion radica en que facilita el despliegue local del modelo original: al ofrecer cuantizaciones GGUF listas para usar, permite evaluar el modelo en GPUs de consumo (por ejemplo, RTX 4090) o incluso en CPU sin necesidad de convertir manualmente los pesos safetensors.
+Su relevancia inmediata radica en que el formato GGUF permite ejecutarlo con llama.cpp, Ollama y motores compatibles en GPU de consumo, y los metadatos del modelo base indican compatibilidad con vLLM y endpoints compatibles, ademas de pesos safetensors originales. La licencia Apache 2.0 facilita el uso comercial, y el repo GGUF completo ocupa 85,6 GB por acumular todas las cuantizaciones en un unico espacio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio solo contiene pesos GGUF derivados) |
-| Parametros totales | 9.197.093.888 (~9,2B) |
+| Arquitectura | no disponible (la informacion del repo indica familia Qwen 3.5; no se detalla si es transformer denso, MoE o hibrida) |
+| Parametros totales | 9.197.093.888 (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; ademas mmproj-f16 y mmproj-Q8_0 para multimodal |
+| Idiomas soportados | persa (fa) e ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones publicadas); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base `ClueyLabs/ferdowsi-9b-v1` en la informacion disponible. El numero de parametros (9.197.093.888) sugiere un transformer denso de ~9B, pero no se dispone de confirmacion, ni de datos sobre ventana de contexto, atencion (GQA/MQA/MLA), uso de MoE, datos de entrenamiento, tokens vistos, composicion del dataset, ni si se aplico RLHF, DPO o post-entrenamiento alguno.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de la etiqueta "qwen3.5" que aparece en los tags. Dado que es un checkpoint de 9,2 mil millones de parametros, se trata de un modelo denso de gran tamano dentro de la familia indicada, pero el repo no confirma si emplea atencion lineal, atencion completa o alguna forma hibrida. Tampoco se especifica si incorpora mezcla de expertos.
 
-Lo unico documentado en este repositorio es el proceso de cuantizacion: la model card indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que los pesos provienen de una conversion desde el checkpoint en formato Hugging Face del modelo original mediante la herramienta de cuantizacion de llama.cpp. No hay innovaciones tecnicas descritas (decodificacion especulativa, atencion lineal, etc.).
+Tampoco se documenta el proceso de entrenamiento: no hay datos sobre el numero de tokens, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion. La model card solo indica que es un research preview y que soporta razonamiento con etiquetas think y tool calling. El modelo fue cuantizado por mradermacher con un flujo estatico (quantize_version 2, convert_type hf), y existe una version aparte con cuantizaciones ponderadas/imatrix en mradermacher/ferdowsi-9b-v1-i1-GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el tag `conversational` figura en metadatos del Hub; no obstante, no se detalla el formato de prompt ni el chat template).
-- No se especifican capacidades de razonamiento, codigo, matematicas, vision o audio en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` figura en el Hub, lo que indica que el formato GGUF es compatible con los endpoints de inferencia de Hugging Face.
+- Generacion de texto conversacional multilingue en persa (farsi) e ingles, con soporte nativo de cambio de idioma dentro de una misma conversacion.
+- Razonamiento con etiquetas think, lo que permite modos de pensamiento extendido.
+- Tool calling / function calling, util para agentes que invocan APIs o herramientas externas.
+- Soporte de conversaciones multi-turno, segun el tag conversational del repo.
+- Capacidades multimodales: el repo incluye suplementos mmproj, lo que indica que el modelo base puede procesar entradas visuales junto con texto.
+- Compatibilidad con vLLM y endpoints compatibles, lo que facilita su despliegue como servicio OpenAI-like.
+- Adecuado para investigacion y prototipado, dado el caracter de research preview.
 
 ## Casos de uso
 
-- Inferencia local en equipos de desarrollo: cargar los GGUF con llama.cpp u Ollama permite ejecutar el modelo en un portatil con GPU de 8-12 GB o incluso en CPU, sin depender de servicios en la nube.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye desde Q2_K hasta F16, ideal para medir el impacto de cada nivel de cuantizacion en calidad de salida sobre una misma tarea.
-- Prototipado de aplicaciones conversacionales: al ser un modelo de ~9B con tag conversacional, sirve para montar demos de chat con llama.cpp server o Obsidian/Continue integrados.
-- Integracion en pipelines offline o air-gapped: los GGUF permiten desplegar en entornos sin conexion, con la ventaja de que el tamano (4 GB el repo completo, y cada quant individual es menor) cabe en medios extraibles.
-- Investigacion sobre cuantizacion: al disponer de una matriz de quants, se puede estudiar el trade-off entre perplejidad/tamano para el modelo base `ClueyLabs/ferdowsi-9b-v1`.
-- Uso como base para fine-tuning posterior: los GGUF no son adecuados para fine-tuning directo, pero el modelo original en safetensors si puede servir como base para LoRA/QLoRA; este repo ayuda a validar el modelo antes de invertir en entrenamiento.
-- Despliegue en servidores modestos con vLLM (previa conversion) o llama.cpp server: con cuantizaciones Q4_K_M o Q5_K_M se puede servir en una unica GPU de 24 GB con margen para contexto.
+- Atencion al cliente en persa: un asistente que gestione conversaciones multi-turno con hablantes de farsi y cambie a ingles cuando el usuario lo pida. El modelo esta disenado explicitamente como bilingue persa-ingles y su tamano de 9B permite desplegarlo en infraestructura propia sin depender de APIs de terceros.
+- Agentes internos con tool calling: dado que soporta function calling y razonamiento con etiquetas think, puede integrarse en pipelines de automatizacion (consulta de bases de datos, llamadas a APIs REST, generacion de tickets) en entornos donde la presencia del persa es habitual.
+- Extraccion de informacion o resumen de documentos en farsi: el modelo puede procesar contratos, informes o correos en persa y devolver resumenes estructurados o en ingles, aprovechando su capacidad bilingue.
+- Soporte a investigacion academica persa: investigadores que necesiten un modelo abierto, con licencia Apache 2.0, para estudiar tradicion, NLP persa o evaluar modelos bilingues en dominio lingüistico persa.
+- Chatbot on-premise en GPU de consumo: gracias a las cuantizaciones Q4_K_S/Q4_K_M (5,6-5,9 GB), puede ejecutarse en una RTX 4060 Ti 16 GB, una RTX 4070 o una RTX 4090 con llama.cpp u Ollama, cubriendo casos de privacidad en los que no se puede enviar datos a nube.
+- Servicio conversacional multimodal: el suplemento mmproj permite alimentar imagenes al modelo, util para identificacion de documentos escaneados, lectura de recibos o asistencia visual en persa e ingles.
+- Generacion de codigo auxiliar en proyectos con documentacion persa: aunque el foco es conversacional, un modelo Qwen 3.5 de 9B suele ser competente en codigo; se emplearia como copiloto de bajo coste cuando el contexto de trabajo mezcla codigo y anotaciones en farsi.
 
 ## Benchmarks y rendimiento
 
@@ -53,47 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun tamano y cuantizacion, para ~9,2B parametros):
-  - F16: ~18,4 GB de pesos (mas overhead de contexto y KV cache).
-  - Q8_0: ~9,8 GB.
-  - Q6_K: ~7,6 GB.
-  - Q5_K_M: ~6,6 GB.
-  - Q4_K_M: ~5,6 GB.
-  - Q3_K_M: ~4,4 GB.
-  - Q2_K: ~3,5 GB.
-  - IQ4_XS: ~5,0 GB.
-  - Estimaciones calculadas a partir del numero de parametros y bits por peso; el repo completo pesa 4,0 GB segun metadatos del Hub (algunos ficheros pueden no estar incluidos en el calculo de tamano mostrado, por lo que las cifras de cada quant son orientativas).
-- GPU recomendadas: para Q8_0/F16, A100 40GB, H100 80GB o dos RTX 3090/4090; para Q4_K_M/Q5_K_M, una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente.
-- Cabe en GPU de consumo: si, una RTX 4070 (12 GB) o RTX 4080 (16 GB) pueden ejecutar Q4_K_M/Q5_K_M con contexto moderado; una RTX 3060 (12 GB) ejecuta Q4_K_M con contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, KoboldCpp; vLLM y TGI requieren pesos en safetensors (no soportan GGUF directamente, aunque llama.cpp server y otros exponen API compatible con OpenAI).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia, segun cuantizacion: Q2_K ≈ 4,1 GB; Q3_K_M ≈ 4,9 GB; Q4_K_S ≈ 5,6 GB; Q4_K_M ≈ 5,9 GB; Q5_K_M ≈ 6,8 GB; Q6_K ≈ 7,7 GB; Q8_0 ≈ 9,9 GB; f16 ≈ 18,5 GB. A estas cifras conviene sumar el overhead de contexto KV cache, que depende de la longitud de contexto (no disponible).
+- GPU de consumo: cabe holgadamente en RTX 4060 Ti 16 GB, RTX 4070 Ti, RTX 4080 y RTX 4090 con Q4_K_M o Q5_K_M; en RTX 3090/4090 se puede usar Q6_K o Q8_0 para mejor calidad. En tarjetas de 8 GB solo entran cuantizaciones Q2_K o Q3_K, con perdida de calidad notable.
+- GPU de datacenter: A100, H100, L40S y GPUs con 24 GB o mas pueden ejecutar Q8_0 o f16 y servir peticiones en paralelo con vLLM o TGI.
+- Opciones de despliegue: llama.cpp (directo con GGUF), Ollama (requiere importar el GGUF o usar el repo mradermacher), vLLM (con soporte GGUF o con pesos safetensors del modelo base), TGI (via safetensors), y cualquier servidor compatible OpenAI que acepte GGUF.
+- Latencia y throughput: no disponibles; el repo no publica mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base `ClueyLabs/ferdowsi-9b-v1` ni de modelos comparables evaluados en la misma informacion. La tabla siguiente recoge solo datos estructurales conocidos, marcando como no disponible todo lo que no consta.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ferdowsi-9b-v1-GGUF (este) | ~9,2B | no disponible | apache-2.0 | GGUF (mradermacher), safetensors (ClueyLabs) | Bilingue persa-ingles, tool calling, think, multimodal via mmproj |
+| Qwen 3.5 9B (familia base) | ~9B | no disponible | segun checkpoints oficiales (no disponible) | safetensors, GGUF de terceros | La etiqueta "qwen3.5" sugiere herencia parcial de arquitectura, pero no se detalla |
+| Modelos persa abiertos comparables de ~7-9B | no disponible | no disponible | varian | varian | No hay cifras concretas en la informacion disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF disponible |
-|---|---|---|---|---|
-| mradermacher/ferdowsi-9b-v1-GGUF (este) | ~9,2B | no disponible | no disponible | si (multiples quants) |
-| ClueyLabs/ferdowsi-9b-v1 (base) | ~9,2B | no disponible | no disponible | no disponible |
-| Alternativas de ~9B (p. ej. Llama 3.1 8B, Gemma 2 9B, Qwen2.5 7B) | 7B-9B | 8K-128K | licencias variadas | si |
-
-La comparativa con modelos concretos no puede completarse sin datos de arquitectura y benchmarks del modelo base; se recomienda consultar la model card del repositorio original `ClueyLabs/ferdowsi-9b-v1` para obtener esa informacion.
+No hay en la informacion disponible datos suficientes para comparar benchmarks ni contexto con alternativas concretas. La comparativa de arriba queda limitada a los parametros y la licencia del modelo propio.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio GGUF no documenta sesgos, alucinaciones, idiomas ni datos de entrenamiento, por lo que estas dimensiones no pueden evaluarse a partir de la informacion disponible.
-- La licencia no esta indicada en este repo; antes de usar el modelo en produccion o de forma comercial es imprescindible consultar la licencia del modelo base `ClueyLabs/ferdowsi-9b-v1`, ya que la redistribucion de cuantizaciones puede estar condicionada por ella.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad de generacion; para produccion se recomienda Q4_K_M o superior.
-- La ausencia de informacion sobre ventana de contexto impide garantizar el comportamiento en conversaciones largas o tareas de retrieval.
-- El modelo base podria no estar alineado con instrucciones (no se documenta RLHF/DPO); no hay garantia de seguir correctamente el chat template.
-- No se especifica el formato de prompt esperado (ChatML, Llama, etc.), lo que puede provocar resultados suboptimos si se usa con un template inadecuado.
-- Las cuantizaciones GGUF no son aptas para fine-tuning directo; requieren conversión previa a safetensors o reentrenamiento del modelo base.
-- El numero de descargas y likes es 0 en el momento de redactar esta ficha; el modelo es muy reciente y no hay evidencia de comunidad que lo haya validado.
+- Modelo marcado como research preview: puede presentar regresiones en tareas no vistas y no hay garantia de estabilidad para produccion critica.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; en farsi la alucinacion es especialmente relevante por la menor representacion de la lengua en datasets.
+- Cobertura idiomatica limitada: solo persa e ingles estan declarados; el rendimiento en arabe u otros idiomas relacionados no esta verificado.
+- Longitud de contexto no publicada: no se puede planificar con seguridad el numero de turnos o el tamano de documentos en produccion, y el coste de KV cache puede crecer mas de lo previsto.
+- Cuantizaciones muy agresivas (Q2_K, Q3_K_S) degradan la calidad mas de lo que sugiere el tamano; el propio repo recomienda Q4_K_S/Q4_K_M para un equilibrio calidad/velocidad.
+- El repo ocupa 85,6 GB al acumular todas las variantes; al descargar, seleccionar solo el fichero GGUF necesario para evitar consumo de disco y ancho de banda innecesario.
+- Licencia Apache 2.0: permisiva y comercialmente usable, pero conviene revisar la licencia del modelo base ClueyLabs/ferdowsi-9b-v1 por si incluye terminos adicionales (no verificados aqui).
+- Soporte multimodal depende de cargar los ficheros mmproj por separado; no todos los motores (vLLM, Ollama, llama.cpp) los soportan de la misma forma ni con el mismo rendimiento.
+- Sesgos: el repo no documenta evaluaciones de sesgo; al ser bilingue persa-ingles, puede heredar sesgos del pretraining en farsi/ingles, incluidos sesgos culturales y estereotipos.
+- Tool calling y modo think pueden incrementar notablemente el consumo de tokens; conviene fijar limites de generacion en produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/ferdowsi-9b-v1-GGUF
-- Modelo base: https://huggingface.co/ClueyLabs/ferdowsi-9b-v1
-- Herramienta de cuantizacion (llama.cpp): https://github.com/ggerganov/llama.cpp
-- vLLM: https://github.com/vllm-project/vllm
+- Repositorio GGUF (este modelo): https://huggingface.co/mradermacher/ferdowsi-9b-v1-GGUF
+- Modelo base (safetensors): https://huggingface.co/ClueyLabs/ferdowsi-9b-v1
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/ferdowsi-9b-v1-i1-GGUF
+- Pagina de vista general con lista de descargas: https://hf.tst.eu/model#ferdowsi-9b-v1-GGUF
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Lectura de referencia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre calidad de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Empresa patrocinadora del cuantizador: https://www.nethype.de/

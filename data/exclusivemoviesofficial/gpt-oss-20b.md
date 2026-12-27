@@ -2,93 +2,93 @@
 
 ## Resumen
 
-gpt-oss-20b es un modelo de lenguaje de pesos abiertos desarrollado por OpenAI, disenado para razonamiento, tareas agenticas y casos de uso locales o especializados. Emplea una arquitectura Mixture of Experts (MoE) con 21.000 millones de parametros totales y 3.600 millones de parametros activos por token, lo que permite una inferencia de baja latencia en hardware de consumo. Fue entrenado con cuantizacion MXFP4 de los pesos del MoE, de modo que el modelo cabe en 16 GB de memoria, y sigue el formato de respuesta "harmony" de OpenAI.
+`ExclusiveMoviesOfficial/gpt-oss-20b` es una réplica no oficial del modelo abierto `openai/gpt-oss-20b` de OpenAI, republicada por la organización EXCLUSIVE MOVIES LTD. Según la propia model card del repositorio, se trata de una copia byte a byte de los pesos de la revisión `6cee5e81ee83917806bbde320786a8fb61efebee` del repositorio original, sin entrenamiento, ajuste fino, evaluación ni modificación alguna por parte de la organización que la publica.
 
-La relevancia de este modelo radica en su licencia Apache 2.0 permisiva, que facilita la experimentacion, el ajuste fino y el despliegue comercial sin restricciones de tipo copyleft. Incluye capacidad de razonamiento configurable (bajo, medio, alto), acceso completo a la cadena de pensamiento y soporte nativo para llamada a funciones, navegacion web, ejecucion de codigo Python y salidas estructuradas.
+El modelo original es un transformer MoE de 21.000 millones de parámetros totales con 3,6 millones activos por token, diseñado para razonamiento, tareas agénticas y uso local con baja latencia. Su contexto, según la documentación de la serie gpt-oss, es de 131.072 tokens, y se distribuye cuantizado en MXFP4 para poder ejecutarse en menos de 16 GB de memoria.
 
-Esta ficha corresponde a la republicacion realizada por ExclusiveMoviesOfficial (EXCLUSIVE MOVIES LTD), que copia los pesos de `openai/gpt-oss-20b` en la revision `6cee5e81ee83917806bbde320786a8fb61efebee` sin modificaciones: los 16 archivos comparados por sha256 son identicos byte a byte al repositorio original. No se ha entrenado, ajustado ni evaluado nada por parte de este republicador. El repositorio ocupa 41,3 GB y tiene 161 descargas.
+Su relevancia radica en que, pese a ser una réplica, el repositorio incluye los pesos completos del modelo original bajo la licencia Apache 2.0 del upstream, lo que permite experimentación y despliegue comercial. No obstante, el campo `license` declarado en los metadatos de este repositorio figura como `other` con nombre `proprietary-exclusive-movies-ltd`, lo que genera una contradicción que conviene resolver antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer |
-| Parametros totales | 21.000 millones (21B) |
-| Parametros activos | 3.600 millones (3,6B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (post-entrenamiento, pesos del MoE); 8-bit |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer con mezcla de expertos (MoE), según el modelo original |
+| Parametros totales | 21B (aproximadamente, según la model card del upstream) |
+| Parametros activos | 3,6B (aproximadamente) |
+| Longitud de contexto | No disponible en la información proporcionada para este repositorio (la documentación de la serie cita 131.072 tokens en el modelo original) |
+| Tipos de cuantizacion | MXFP4 (8-bit, según los tags: `8-bit`, `mxfp4`) |
+| Idiomas soportados | No disponible |
+| Licencia | Metadatos del repositorio: `other` / `proprietary-exclusive-movies-ltd`; la model card cita Apache 2.0 como licencia del origen |
+| Formato de pesos | Safetensors (con soporte vLLM y Transformers) |
 
 ## Arquitectura y entrenamiento
 
-gpt-oss-20b es un transformer de tipo Mixture of Experts con 21B parametros totales y 3,6B activos. Los pesos del MoE fueron cuantizados en MXFP4 durante el post-entrenamiento, lo que reduce el requisito de memoria hasta 16 GB y permite ejecutar el modelo en una unica GPU de consumo. Todos los benchmarks publicados por el autor original se realizaron con esta misma cuantizacion MXFP4, lo que garantiza que las cifras reflejan el estado real de los pesos distribuidos.
+Arquitectura transformer con mezcla de expertos (MoE) según la documentación del modelo original. Los pesos se cuantizaron en MXFP4 tras el entrenamiento (post-training quantization de los pesos MoE), lo que reduce la huella de memoria a menos de 16 GB para este tamaño.
 
-El modelo fue entrenado siguiendo el formato de respuesta "harmony" de OpenAI, que debe aplicarse siempre: el modelo no funciona correctamente sin el. Incluye un modo de razonamiento con esfuerzo configurable (bajo, medio, alto) y expone la cadena de pensamiento completa para depuracion y confianza en las salidas. El repositorio original es ajustable mediante fine-tuning de parametros. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas como RLHF o DPO.
+No se dispone de información específica sobre datos de entrenamiento, composición del dataset, número de tokens ni uso de RLHF/DPO en la información proporcionada para este repositorio. El repositorio es una copia sin modificación alguna: todos los pesos son idénticos byte a byte a los del upstream, verificado por sha256 en 16 archivos (comprobación del 9 de diciembre de 2026). Los pesos del modelo original se entrenaron con el formato de respuesta `harmony` de OpenAI, que debe respetarse para un funcionamiento correcto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento configurable (esfuerzo bajo, medio, alto).
-- Exposicion completa de la cadena de pensamiento (etiquetas think) para depuracion.
-- Llamada a funciones y soporte de tool calling nativo.
-- Capacidades agenticas: navegacion web, ejecucion de codigo Python y salidas estructuradas.
-- Fine-tuning de parametros para personalizacion.
-- Compatible con el formato harmony de OpenAI (obligatorio para su uso correcto).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Soporte de vision y audio: no disponible.
+- Generación de texto conversacional en modo multirrol (`chat_template` compatible con el formato harmony).
+- Razonamiento con esfuerzo configurable (bajo, medio, alto), según la model card del upstream.
+- Cadena de pensamiento completa (no destinada a mostrarse al usuario final).
+- Capacidades agénticas: función de llamada a herramientas (function calling), ejecución de código Python y salidas estructuradas.
+- Navegación web mediante las integraciones descritas por el upstream.
+- Fine-tuning de parámetros para personalización.
+- Capacidades multilingües: no disponibles en los metadatos del repositorio.
 
 ## Casos de uso
 
-- Atendimiento al cliente automatizado: el modelo gestiona conversaciones multi-turno y puede integrarse en servidores compatibles con OpenAI (vLLM o Transformers Serve) para desplegar un backend conversacional con licencia Apache 2.0 sin riesgo de copyleft.
-- Generacion de codigo en produccion: el soporte nativo de ejecucion de codigo Python y salidas estructuradas permite construir asistentes que validan codigo generado en pipelines de CI/CD antes de fusionarlo.
-- Agentes autonomas de navegacion web: la capacidad nativa de navegacion web y tool calling lo hace adecuado para agentes que consultan documentacion, extraen datos de paginas o automatizan flujos de busqueda.
-- Razonamiento asistido en local: con 3,6B parametros activos y cuantizacion MXFP4, corre en una GPU de consumo dentro de 16 GB, por lo que sirve para prototipado y pruebas offline en portatiles o estaciones de trabajo.
-- Extraccion de datos estructurados: las salidas estructuradas permiten convertir texto libre en JSON o esquemas predefinidos para alimentar bases de datos o APIs internas.
-- Debugging de cadenas de razonamiento: al exponer la cadena de pensamiento completa, investigadores pueden auditar por que el modelo llega a una conclusion y ajustar el esfuerzo de razonamiento segun la latencia objetivo.
-- Clasificacion con razonamiento en lote: el modo de esfuerzo bajo reduce la latencia para tareas de clasificacion, enrutamiento o filtrado a gran escala donde no se necesita cadena de pensamiento larga.
+- Inferencia local en equipos consumer: al estar cuantizado en MXFP4 y ocupar menos de 16 GB, el modelo puede ejecutarse en una GPU con 16 GB de VRAM o en un equipo con suficiente RAM unificada, lo que permite despliegue sin cloud.
+- Atención al cliente con conversaciones multi-turno: el formato harmony y el soporte de tool calling permiten construir agentes con acceso a APIs internas y estado mantenido entre turnos.
+- Razonamiento configurable en pipelines de clasificación o extracción: ajustando el esfuerzo de razonamiento a bajo, se reduce la latencia en tareas de alta frecuencia.
+- Agentes con acceso a herramientas y Python: la capacidad agéntica nativa del modelo original permite generar código y ejecutarlo como parte de un bucle de resolución de tareas.
+- Despliegue con vLLM o Transformers Serve: el repositorio incluye compatibilidad con vLLM (índices de wheels `gpt-oss`) y con el servidor OpenAI-compatible de Transformers.
+- Investigación y reproducibilidad: al ser una copia verificada de los pesos originales, permite estudio de la familia gpt-oss con una licencia permisiva declarada en la model card (Apache 2.0).
+- Ajuste fino sobre domino específico: la model card indica que el modelo es fine-tuneable; puede adaptarse a tareas sectoriales con datasets pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card original remite a la revision fuente (`openai/gpt-oss-20b`) para las reclamaciones de evaluacion del autor original, pero no incluye cifras en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible para este repositorio. La model card remite a la documentación del modelo original (paper arXiv:2508.10925) para las cifras de evaluación, pero no las reproduce en este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 16 GB en cuantizacion MXFP4 (dato de la model card del autor original).
-- GPU recomendadas: una unica GPU de 16-24 GB; para la variante gpt-oss-120b se indica H100 o MI300X de 80 GB. No se especifican modelos concretos para la variante de 20B en la informacion disponible.
-- Cabe en GPU de consumo: si, segun el requisito de 16 GB en MXFP4 (por ejemplo, tarjetas con al menos 16 GB de memoria). No se enumeran modelos concretos en la informacion disponible.
-- Opciones de despliegue: Transformers (pipeline), Transformers Serve (servidor compatible con OpenAI), vLLM (version 0.10.1+gptoss con wheel CUDA 128) y el paquete `openai-harmony` para aplicar el formato manualmente. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: menos de 16 GB con la cuantización MXFP4 (según la model card del upstream).
+- GPU recomendadas: GPUs con 16 GB o más de VRAM, como RTX 4080/4090 en consumer, o A100/H100 para mayor throughput.
+- Cabe en GPU consumer: sí, en GPUs con 16 GB o más (por ejemplo, RTX 4080 16 GB, RTX 4090 24 GB).
+- Opciones de despliegue: Transformers (`pipeline`), vLLM (wheels específicos `gpt-oss`), Transformers Serve (servidor OpenAI-compatible).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gpt-oss-20b (esta ficha) | 21B | 3,6B | no disponible | Apache 2.0 | Hugging Face, Transformers, vLLM |
-| gpt-oss-120b | 117B | 5,1B | no disponible | Apache 2.0 | Hugging Face, single 80GB GPU (H100, MI300X) |
-| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros totales/activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `ExclusiveMoviesOfficial/gpt-oss-20b` (este) | ~21B / ~3,6B | No disponible en este repo (docs upstream: 131.072) | Metadatos: proprietary-exclusive-movies-ltd / Model card: Apache 2.0 | Hugging Face |
+| `openai/gpt-oss-20b` | ~21B / ~3,6B | 131.072 según documentación de la serie | Apache 2.0 | Hugging Face |
+| `openai/gpt-oss-120b` | 117B / 5,1B | 131.072 según documentación de la serie | Apache 2.0 | Hugging Face |
 
-La unica comparativa disponible en la informacion proporcionada es con gpt-oss-120b, la variante mayor de la misma serie, pensada para produccion y uso general con alto razonamiento, que cabe en una unica GPU de 80 GB. No se dispone de datos de modelos comparables de otros autores.
+El repositorio analizado es funcionalmente idéntico al upstream `openai/gpt-oss-20b`; la diferencia relevante está en la licencia declarada en los metadatos del repositorio (`proprietary-exclusive-movies-ltd`) frente a la model card que cita Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- El modelo debe usarse obligatoriamente con el formato "harmony"; sin el no funciona correctamente.
-- La cadena de pensamiento completa no esta pensada para mostrarse a usuarios finales.
-- Este repositorio es una republicacion de terceros (ExclusiveMoviesOfficial / EXCLUSIVE MOVIES LTD): los archivos son identicos al original `openai/gpt-oss-20b`, pero las afirmaciones de entrenamiento y evaluacion corresponden al autor original y no han sido verificadas por el republicador.
-- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma.
-- Longitud de contexto y composicion del dataset: no disponibles.
-- Licencia Apache 2.0 permisiva, sin restricciones de tipo copyleft ni riesgo de patentes segun la model card; conviene verificar el archivo LICENSE (11.357 bytes, texto Apache 2.0) antes de uso comercial.
-- Requisito de 16 GB de memoria en MXFP4; el throughput y la latencia reales no estan documentados en la informacion disponible.
+- Contradicción de licencia: los metadatos del repositorio declaran `proprietary-exclusive-movies-ltd` mientras que la model card afirma Apache 2.0. Conviene resolver esta ambigüedad antes de uso comercial.
+- Repositorio no oficial: no es mantenido por OpenAI; no garantiza actualizaciones ni soporte.
+- Riesgo de alucinación: inherente a cualquier modelo de lenguaje; no hay evaluaciones publicadas en este repositorio.
+- Formato de respuesta obligatorio: el modelo requiere el formato `harmony`; usar otro formato produce resultados incorrectos según la model card.
+- Cadenas de pensamiento: no deben exponerse al usuario final según la model card del upstream.
+- Idiomas soportados: no disponibles en el repositorio; no se puede confirmar cobertura multilingüe.
+- Tamaño del repositorio: 41,3 GB, lo que implica costes significativos de almacenamiento y ancho de banda.
 
 ## Enlaces
 
-- Hugging Face (esta republicacion): https://huggingface.co/ExclusiveMoviesOfficial/gpt-oss-20b
-- Provenance, archivo por archivo: https://huggingface.co/ExclusiveMoviesOfficial/gpt-oss-20b/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
-- Repositorio original: https://huggingface.co/openai/gpt-oss-20b
-- Paper (arXiv 2508.10925): https://arxiv.org/abs/2508.10925
+- Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/gpt-oss-20b
+- Modelo original: https://huggingface.co/openai/gpt-oss-20b
+- Paper (arXiv:2508.10925): https://arxiv.org/abs/2508.10925
 - Blog de OpenAI: https://openai.com/index/introducing-gpt-oss/
-- Sitio del modelo: https://gpt-oss.com
-- Guias (cookbook): https://cookbook.openai.com/topic/gpt-oss
-- Repositorio GitHub: https://github.com/openai/gpt-oss
-- Paquete harmony: https://github.com/openai/harmony
-- Variante mayor: https://huggingface.co/openai/gpt-oss-120b
+- Repositorio harmony: https://github.com/openai/harmony
+- Guía gpt-oss: https://gpt-oss.com
+- Cookbook de OpenAI: https://cookbook.openai.com/topic/gpt-oss
+- Guía de Transformers: https://cookbook.openai.com/articles/gpt-oss/run-transformers
+- Guía de vLLM: https://cookbook.openai.com/articles/gpt-oss/run-vllm
+- Repositorio gpt-oss: https://github.com/openai/gpt-oss
+- Repositorio de pesos originales (para comparación de hashes): https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee

@@ -5,7 +5,7 @@
   "author": "JMNI-Labs",
   "url": "https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-Cobalt-DUO-FLARE",
   "created_at": "2026-12-20T10:25:50.000Z",
-  "updated_at": "2026-12-21T22:54:25.000Z",
+  "updated_at": "2026-12-26T17:15:59.000Z",
   "license": "muse-glimmer-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -16,7 +16,7 @@
     "hyperflare",
     "nvfp4",
     "fp8-kv",
-    "cobalt-duo",
+    "cobalt",
     "abliterated",
     "runtime-steering",
     "dflash2",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "JMNI-Labs/Muse-Glimmer-1.5-30B-Cobalt-FLARE",
+  "renamed_at": "2026-12-27T03:55:17.192Z",
   "benchmarks": [],
   "sources": []
 }

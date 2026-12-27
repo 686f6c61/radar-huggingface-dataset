@@ -59,5 +59,21 @@
   "renamed_to": "hstolte/DeepSeek-V4.1-Flash-1214-HTR-1.55BPW",
   "renamed_at": "2026-12-22T08:48:07.080Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "FlashBack - Flashstake",
+      "url": "https://docs.flashstake.io/flashback",
+      "snippet": "Mar 18, 2023 · FlashBack allows users to choose some number of ERC-20 tokens and the duration they wish to stake for. These …Read more"
+    },
+    {
+      "title": "Flashstake price today, FLASH to USD live price, marketcap and chart ...",
+      "url": "https://www.coindesk.com/price/flash",
+      "snippet": "Live Flashstake price movements from all markets and FLASH market cap, use our charts and see when there is an opportunity to …Read more"
+    },
+    {
+      "title": "Traditional vs. Flash Unstaking: Understanding the Difference",
+      "url": "https://www.ankr.com/blog/Tradicional-vs-Flash-Unstaking/",
+      "snippet": "Flash Pools are the next step in Ankr’s vision for supporting liquidity for our Liquid Staking tokens in a sustainable way. The first pool …Read more"
+    }
+  ]
 }

@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización en formato GGUF (Q4_0) del denoiser de MiniMax H3, destilado a cuatro pasos de muestreo por el equipo de FastVideo (FastH3 Preview v1, variante Dense, destilación data-free). El autor, AbrahamPJ, lo ha preparado específicamente para ejecutar generación de imagen y vídeo en dispositivos Android mediante el NPU Hexagon, como parte del proyecto Nightmare Mobile, una aplicación de generación on-device.
+AbrahamPJ/fasth3-dense-v1-q4_0-gguf es una cuantizacion Q4_0 en formato GGUF del denoiser de MiniMax H3, destilado a cuatro pasos por FastVideo (FastH3 Preview v1, variante Dense, Data-Free). El modelo resuelve la generacion de video y audio a partir de texto (text-to-video) en cuatro pasos de Euler, y esta empaquetado para ejecutarse en la ruta NPU Hexagon de Nightmare Mobile, una aplicacion Android de generacion de imagen y video en dispositivo desarrollada por el propio autor.
 
-La relevancia de esta ficha radica en que se trata de una versión modificada y requantizada, no de un lanzamiento oficial: el archivo parte del GGUF Q4_K_M de Gestura y se requantiza a Q4_0 porque los kernels del NPU Hexagon solo admiten esa variante. Con unos 20.100 millones de parámetros en el modelo base y un tamaño de archivo de 11,6 GB, permite llevar un modelo de difusión de vídeo de gama alta a hardware móvil, sustituyendo el codificador de texto original de 32B por Qwen3-VL-4B con una proyección alternativa.
+El repositorio deriva de una cuantizacion intermedia de Gestura (Q4_K_M) que se ha recuantizado a Q4_0 porque los kernels de la NPU solo ejecutan Q4_0. Los tensores F32 y la tabla de curva AdaLN se mantienen sin cambios. Segun el autor, evaluado en la CPU del telefono con la misma semilla y prompt, la salida Q4_0 no es mas blanda que la Q4_K_M. El repo ocupa 11,6 GB y los metadatos del Hub indican 20.116.279.777 parametros.
+
+Su relevancia radica en que permite ejecutar un modelo de generacion de video de ~20B en un telefono Android mediante cuantizacion agresiva, destilacion a pocos pasos y aceleracion NPU. La licencia MiniMax H3 Community restringe explicitamente el uso en la Union Europea, el Reino Unido, Corea del Sur y Estados Unidos, lo que limita su adopcion en esos territorios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Denoiser de difusión basado en MiniMax H3 (text-to-video, con VAE de vídeo y de audio) |
-| Parametros totales | 20.116.279.777 (dato del modelo base en safetensors) |
-| Parametros activos | no disponible (no consta si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0 (requantizado desde Q4_K_M; tensores F32 y tabla de curva AdaLN sin modificar) |
-| Idiomas soportados | no disponible (los prompts estructurados de H3 usan inglés en las etiquetas `<d>[English] ...</d>`) |
-| Licencia | MiniMax H3 Community License (other), Copyright © 2026 MiniMax |
-| Formato de pesos | GGUF (archivo único `fasth3_dense_v1_euler4_q4_0.gguf`, 11.583.540.608 bytes) |
+| Arquitectura | Denoiser de difusion (MiniMax H3) destilado a 4 pasos; el type exacto de la red no esta detallado en la informacion disponible |
+| Parametros totales | 20.116.279.777 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de generacion de video, no de texto) |
+| Tipos de cuantizacion | Q4_0 (GGUF); los tensores F32 y la tabla AdaLN se conservan sin cuantizar |
+| Idiomas soportados | no disponible; el prompt estructurado de H3 admite segmentos de habla etiquetados (por ejemplo, `[English]`) |
+| Licencia | MiniMax H3 Community License (license: other) |
+| Formato de pesos | GGUF (unico archivo `fasth3_dense_v1_euler4_q4_0.gguf`, 11.583.540.608 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es MiniMax H3, un sistema generativo de vídeo de MiniMaxAI cuyo denoiser ha sido destilado por FastVideo a cuatro pasos de muestreo (FastH3 4-step Preview v1, variante Dense, con destilación data-free, es decir, sin necesidad de datos adicionales de entrenamiento para la destilación). El muestreo recomendado emplea cuatro pasos de Euler con la tabla `gestura.adaln.timesteps`, shift 12 para vídeo y 3 para audio, y CFG 1, lo que indica que la destilación elimina la necesidad de guidance clásico.
+Se trata de un denoiser de difusion de MiniMax H3 destilado a cuatro pasos mediante el proceso de FastVideo (FastH3 Preview v1, Dense, Data-Free). La inferencia se realiza con cuatro pasos Euler sobre la tabla `gestura.adaln.timesteps`, con shift 12 para video y 3 para audio, y CFG 1. El modelo utiliza los VAE de video y audio de H3.
 
-Esta versión concreta no añade entrenamiento nuevo: es una requantización del GGUF Q4_K_M de Gestura a Q4_0, conservando intactos los tensores F32 y la tabla de curva AdaLN. Según el autor, medido en la CPU del teléfono con la misma semilla y prompt, la salida Q4_0 no es más blanda (no pierde calidad apreciable) que la Q4_K_M. En la aplicación Nightmare Mobile, el codificador de texto de 32B de H3 se sustituye por Qwen3-VL-4B junto con la proyección ClipProj de NicoLab28, y el modelo espera el formato de prompt estructurado propio de H3 (definiciones de sujeto, resumen, descripción detallada con habla, paisaje sonoro y música).
+El archivo es una modificacion, no una release upstream: parte del GGUF Q4_K_M de Gestura y se recuantiza a Q4_0 para que los kernels de la NPU Hexagon puedan ejecutarlo. Los tensores F32 y la tabla de curva AdaLN permanecen intactos. En la aplicacion Nightmare Mobile, el codificador de texto es Qwen3-VL-4B con la proyeccion ClipProj de NicoLab28 en lugar del codificador de 32B de H3. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video) mediante el denoiser destilado de MiniMax H3 en cuatro pasos.
-- Generación de audio asociado al vídeo, gracias al uso conjunto del VAE de vídeo y del VAE de audio de H3 (paisaje sonoro y música mediante el prompt estructurado).
-- Generación de imágenes además de vídeo, según el alcance declarado de la aplicación Nightmare Mobile.
-- Comprensión visual del prompt mediante Qwen3-VL-4B como codificador de texto (con proyección ClipProj), en lugar del codificador de 32B original.
-- Ejecución on-device en Android vía NPU Hexagon, con kernels Q4_0.
-- Soporte de prompts estructurados de H3: definiciones de sujetos, resumen, descripción detallada con habla `<d>[English] ...</d>`, soundscape y música.
-
-No hay indicios de capacidades de tool calling, agentes o razonamiento multi-paso: se trata de un modelo generativo de difusión, no de un LLM.
+- Generacion de video a partir de texto (text-to-video) con destilacion a cuatro pasos de Euler.
+- Generacion de audio asociada, con VAE de audio propio y shift especifico.
+- Acepta el prompt estructurado de H3: definiciones de sujeto, resumen, descripcion detallada con segmentos de habla etiquetados, paisaje sonoro y musica.
+- Inferencia en dispositivo Android mediante la ruta NPU Hexagon de Nightmare Mobile.
+- Integracion con codificador de texto externo (Qwen3-VL-4B con ClipProj) como alternativa al codificador de 32B de H3.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues mas alla del etiquetado de idioma en los segmentos de habla.
 
 ## Casos de uso
 
-- Generación de vídeo on-device en Android: el caso de uso principal; el formato Q4_0 permite ejecutar el denoiser en el NPU Hexagon de teléfonos Qualcomm sin depender de la nube, útil para privacidad y funcionamiento sin conexión.
-- Prototipado de apps de generación multimedia móvil: los desarrolladores pueden integrar este GGUF en aplicaciones Android propias siguiendo el enfoque de Nightmare Mobile, con inferencia en cuatro pasos que reduce drásticamente el tiempo de generación frente a los decenas de pasos habituales.
-- Creación de clips de vídeo con audio sincronizado: al usar los VAE de vídeo y audio de H3, se pueden generar escenas con paisaje sonoro y música descritos en el prompt estructurado.
-- Pruebas de degradación por cuantización: al existir la versión Q4_K_M de Gestura y esta Q4_0 con la misma semilla, es un banco de pruebas útil para evaluar el impacto real de cuantizaciones agresivas en difusión.
-- Generación de contenido con habla sintetizada en vídeo: el prompt estructurado admite descripciones de diálogo (`<d>[English] ...</d>`), lo que permite clips con personajes que hablan.
-- Experimentación con codificadores de texto ligeros: la sustitución del codificador de 32B por Qwen3-VL-4B con ClipProj sirve como referencia para reducir requisitos de memoria en pipelines de difusión de vídeo.
+- Generacion de video en dispositivo Android: el modelo se ejecuta en la NPU Hexagon de Nightmare Mobile con cuatro pasos de Euler, lo que permite crear clips de video sin conexion a un servidor y con latencia reducida gracias a la destilacion.
+- Creacion de contenido social en movil: con prompts estructurados de H3, un usuario puede generar clips cortos con narracion y paisaje sonoro directamente en el telefono.
+- Prototipado de pipelines de video generativo en entornos con recursos limitados: la cuantizacion Q4_0 reduce el peso a ~11,6 GB y conserva los tensores F32 criticos, lo que sirve para validar prompts y configuraciones antes de pasar a modelos de mayor precision.
+- Integracion en aplicaciones de edicion de video para movil que requieran generacion de B-roll o fondos animados a partir de descripciones textuales, aprovechando el soporte de audio y habla etiquetada.
+- Investigacion sobre cuantizacion NPU: el repositorio documenta la comparativa Q4_0 frente a Q4_K_M en CPU con la misma semilla y prompt, lo que lo convierte en referencia para estudios de degradacion por cuantizacion en modelos de difusion de video.
+- Generacion de clips con dialogo y musica: el prompt estructurado permite especificar segmentos de habla (`<d>[English] ...</d>`), paisaje sonoro y musica, adecuado para prototipos de narrativa audiovisual generada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento cualitativo es la comparación del autor entre Q4_0 y Q4_K_M a igualdad de semilla y prompt en la CPU del teléfono, sin métricas numéricas publicadas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta una observacion cualitativa: en la CPU del telefono, con la misma semilla y prompt, la salida Q4_0 no es mas blanda que la Q4_K_M.
 
 ## Requisitos de hardware
 
-- El archivo GGUF pesa 11,6 GB (11.583.540.608 bytes); se necesita al menos esa memoria disponible para alojar el denoiser, además del VAE de vídeo, el VAE de audio y el codificador de texto Qwen3-VL-4B con su proyección.
-- Destino principal: móviles Android con NPU Hexagon (Qualcomm), que ejecuta kernels Q4_0; el autor reporta mediciones también en la CPU del teléfono.
-- En escritorio, un GGUF de ~11,6 GB cabe en GPUs de consumo con 12-16 GB de VRAM (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090), aunque el formato y el pipeline están orientados al despliegue móvil y no se documenta compatibilidad con stacks de escritorio concretos.
-- Despliegue: mediante la aplicación Nightmare Mobile (https://github.com/AbrahamPaulJ/nightmare-mobile). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; la librería asociada en Hugging Face es `minimax-h3`.
-- Latencia y throughput: no disponible; solo se indica que la inferencia requiere cuatro pasos de Euler, lo que implica un número de evaluaciones del denoiser muy reducido frente a muestreos convencionales.
+- Tamano del archivo GGUF: 11.583.540.608 bytes (~11,6 GB), lo que implica al menos esa cantidad de almacenamiento y memoria/VRAM para cargar los pesos cuantizados (mas el estado de inferencia y los VAE).
+- Dispositivo de referencia: ruta NPU Hexagon en Android (aplicacion Nightmare Mobile); no se especifica el chip concreto.
+- No cabe en GPUs de consumo de 8 GB o 12 GB sin tecnicas adicionales de offloading; para 16-24 GB (por ejemplo RTX 4090) no hay datos de compatibilidad publicados.
+- Opciones de despliegue: la ruta documentada es Nightmare Mobile con NPU Hexagon; el formato GGUF es compatible en teoria con runtimes GGUF, pero no se documenta soporte de vLLM, llama.cpp, Ollama o TGI para este modelo.
+- Latencia y throughput: no disponibles. No se ofrecen tiempos medidos en la NPU, solo la comparacion cualitativa en CPU descrita arriba.
+- Codificador de texto: Qwen3-VL-4B con ClipProj de NicoLab28 en la app, en lugar del codificador de 32B de H3, lo que reduce el requisito adicional de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / cuantizacion | Pasos de muestreo | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AbrahamPJ/fasth3-dense-v1-q4_0-gguf (esta ficha) | ~20,1B (base) | GGUF Q4_0 | 4 (Euler, CFG 1) | MiniMax H3 Community | Público en Hugging Face |
-| ZawShiShawn/Gestura-FastH3-GGUF | ~20,1B (base) | GGUF Q4_K_M | 4 | MiniMax H3 Community | Público en Hugging Face |
-| FastVideo/FastVideo-FastH3-4-step-Preview-v1-Dense-DataFree | ~20,1B | safetensors (sin cuantizar) | 4 | MiniMax H3 Community | Público en Hugging Face |
+| AbrahamPJ/fasth3-dense-v1-q4_0-gguf | 20.116.279.777 | GGUF | Q4_0 | MiniMax H3 Community | Hugging Face (9121 descargas) |
+| ZawShiShawn/Gestura-FastH3-GGUF | no disponible | GGUF | Q4_K_M (base de este repo) | no disponible en la informacion | Hugging Face |
+| MiniMaxAI/MiniMax-H3 | no disponible | no disponible | no disponible | MiniMax H3 Community | Hugging Face |
+| FastVideo/FastVideo-FastH3-4-step-Preview-v1-Dense-DataFree | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-Las tres variantes comparten el mismo denoiser destilado de MiniMax H3; la diferencia está en el formato (safetensors frente a GGUF), el nivel de cuantización y la orientación al despliegue (NPU móvil en el caso de esta ficha).
+No se dispone de modelos comparables alternativos con datos suficientes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un archivo modificado por un tercero, no un lanzamiento oficial de MiniMax, FastVideo o Gestura; los tres desautorizan cualquier respaldo según la model card.
-- La licencia MiniMax H3 Community está limitada a su "Applicable Territory" (territorio aplicable): es obligatorio leer el acuerdo LICENSE y NOTICE antes de cualquier uso, especialmente comercial. No se detallan en la ficha las condiciones concretas de uso comercial.
-- La cuantización Q4_0 es agresiva; aunque el autor no observa pérdida de calidad frente a Q4_K_M en sus pruebas, la evaluación es anecdótica (una semilla, un prompt, CPU del teléfono) y no sustituye una validación propia.
-- El modelo depende del prompt estructurado de H3 (sujeto, resumen, descripción con habla, soundscape, música); prompts en formato libre pueden degradar los resultados.
-- El codificador de texto original de 32B se sustituye por Qwen3-VL-4B con proyección ClipProj, lo que puede alterar la fidelidad de seguimiento del prompt respecto al pipeline completo de MiniMax.
-- Los idiomas soportados no están documentados; las etiquetas de habla del prompt estructurado usan inglés.
-- No hay benchmarks publicados ni métricas de latencia, por lo que el rendimiento en dispositivos concretos debe medirse caso por caso.
-- Riesgo de alucinación y sesgos: no disponible; al tratarse de un modelo generativo de vídeo, aplican los riesgos habituales de contenido sintético (deepfakes, desinformación), sin que la ficha detalle mitigaciones.
+- Restriccion geografica de licencia: la MiniMax H3 Community License no cubre la Union Europea, el Reino Unido, Corea del Sur ni Estados Unidos; no debe descargarse ni usarse en esos territorios.
+- Las restricciones de uso de la seccion V y el Exhibit A de la licencia aplican a cualquier usuario que descargue el archivo.
+- El archivo es una modificacion (recuantizacion Q4_0 de un GGUF Q4_K_M de terceros) y no una release oficial; no hay respaldo implicito de MiniMax, FastVideo ni Gestura.
+- La cuantizacion Q4_0 puede introducir degradacion frente a modelos completos; la unica evidencia aportada es una comparacion cualitativa en CPU, sin metricas objetivas.
+- El codificador de texto recomendado en la app es Qwen3-VL-4B con proyeccion ClipProj en lugar del codificador de 32B de H3, lo que implica un cambio de comportamiento respecto al modelo original.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni idiomas soportados mas alla del etiquetado de habla.
+- No se documentan requisitos de hardware fuera del entorno Android con NPU Hexagon ni rendimiento medido en GPU de escritorio.
+- Repositorio con 0 likes y creado en octubre de 2026; el soporte y mantenimiento no estan garantizados.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/AbrahamPJ/fasth3-dense-v1-q4_0-gguf
-- Modelo base (destilación de FastVideo): https://huggingface.co/FastVideo/FastVideo-FastH3-4-step-Preview-v1-Dense-DataFree
-- Modelo original de MiniMax: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- GGUF Q4_K_M de origen (Gestura): https://huggingface.co/ZawShiShawn/Gestura-FastH3-GGUF
-- Proyección ClipProj para el codificador de texto: https://huggingface.co/NicoLab28/ClipProj-MiniMax-H3
-- Aplicación Nightmare Mobile (despliegue en Android): https://github.com/AbrahamPaulJ/nightmare-mobile
+- Repositorio Hugging Face: https://huggingface.co/AbrahamPJ/fasth3-dense-v1-q4_0-gguf
+- Modelo base: https://huggingface.co/FastVideo/FastVideo-FastH3-4-step-Preview-v1-Dense-DataFree
+- Modelo origen: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- GGUF intermedio de Gestura: https://huggingface.co/ZawShiShawn/Gestura-FastH3-GGUF
+- Proyeccion ClipProj: https://huggingface.co/NicoLab28/ClipProj-MiniMax-H3
+- Aplicacion Nightmare Mobile: https://github.com/AbrahamPaulJ/nightmare-mobile

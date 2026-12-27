@@ -2,108 +2,125 @@
 
 ## Resumen
 
-SenseNova-Decision-4B es un modelo multimodal de 4.547 millones de parámetros (4,55 B) desarrollado por SenseNova/OpenSenseNova, especializado en tareas de decisión: en lugar de generar texto libre, responde a cada pregunta en una sola pasada devolviendo probabilidades de opción, una probabilidad sí/no, una valoración, una caja delimitadora (bounding box) o un intervalo temporal. Acepta entradas de texto, imagen y vídeo, lo que lo hace adecuado para grounding visual y temporal.
+SenseNova-Decision-4B-3.4GB-GGUF es una cuantización comunitaria en formato GGUF del modelo multimodal SenseNova-Decision-4B de SenseNova, publicada por el usuario Me-Daniel. El modelo original es un "modelo de decisión": recibe texto, imágenes o vídeo junto con una pregunta y responde en una sola pasada sin generar texto libre, devolviendo probabilidades sobre opciones, una probabilidad sí/no, una puntuación, una caja delimitadora sobre la imagen o un intervalo temporal sobre el vídeo.
 
-Esta ficha corresponde a una cuantización comunitaria en GGUF de 3,4 GB (frente a los 9,1 GB del BF16 original), publicada por el usuario Me-Daniel y no por SenseNova. La cuantización utiliza una importance matrix (imatrix) y una asignación de bits por grupo de tensores optimizada para minimizar la divergencia KL respecto al modelo original: el embedding se almacena a 3 bits, las matrices de atención a 5-8 bits y las capas feed-forward a 4-5 bits. Según la model card, sobre 820 preguntas de opción múltiple retenidas (inglés y chino, con y sin imagen) coincide con el original en 811 de 820 casos y mantiene la precisión en 85,6 %.
+La cuantización reduce el tamaño del original BF16 de 9,1 GB a 3,4 GB, manteniendo intactas la parte de visión y las cabezas de salida (opción, caja y tiempo). Según la model card, con 820 preguntas de opción múltiple en inglés y chino, el archivo replica la respuesta del original en 811 de 820 casos, con una accuracy de 85,6 % frente al 85,6 % del BF16 y una KL media de 0,0043 frente a 0,0110 de la cuantización Q4_K_M oficial de SenseNova.
 
-Es relevante porque demuestra que una cuantización bien diseñada puede reducir el peso a casi un tercio sin pérdida medible de precisión en este tipo de tareas, y porque el modelo cubre una categoría poco habitual: modelos que emiten decisiones estructuradas (clasificación, grounding, localización temporal) en lugar de texto generativo.
+Es relevante porque demuestra una cuantización selectiva por capas (embedding a 3 bits, matrices de atención a 5-8 bits, capas feed-forward a 4-5 bits) que mejora la fidelidad frente a un Q4_K_M estándar al mismo tamaño. Conviene advertir que **no funciona en llama.cpp, LM Studio ni Ollama estándar**: requiere el runtime específico de SenseNova-Decision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de 32 capas: una capa de atención completa cada cuatro capas, el resto con atención lineal |
-| Parametros totales | 4.547.151.364 (4,55 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF DMix Q4_K_M (3,4 GB); el modelo base dispone de BF16 (9,1 GB) |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Arquitectura | Híbrida: 32 capas, una de cada cuatro con atención completa y el resto con atención lineal |
+| Parametros totales | 4.547.151.364 (~4,55 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF DMix Q4_K_M (layout mixto: embedding 3 bits, atención 5-8 bits, feed-forward 4-5 bits); generada con importance matrix |
+| Idiomas soportados | zh, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (SenseNova-Decision-4B-3.4G-DMix-Q4_K_M.gguf, 3,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido de 32 capas en el que cada cuarta capa usa atención completa y las tres restantes usan atención lineal, lo que reduce el coste computacional en secuencias largas. La pipeline declarada en el Hub es `text-classification`, aunque el modelo es multimodal: procesa texto, imágenes y vídeo junto con una pregunta y produce salidas estructuradas mediante cabezales específicos de opción, caja delimitadora e intervalo temporal.
+El modelo base es una arquitectura híbrida de 32 capas en la que una de cada cuatro capas usa atención completa y las tres restantes atención lineal. Recibe entradas de texto, imagen y vídeo y produce salidas estructuradas mediante cabezas dedicadas: probabilidades de opción, probabilidad sí/no, rating, caja delimitadora y intervalo temporal. La cuantización conserva sin cambios la parte de visión y las cabezas de salida del original.
 
-Los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. Respecto a la cuantización, la model card documenta el proceso: se recogió una importance matrix en el runtime SenseNova-Decision a partir de 690 peticiones de decisión (texto en inglés y chino, imágenes, cajas y fotogramas de vídeo) no usadas para evaluación; después se bajó cada grupo de tensores por separado y se puntuó el desplazamiento de las respuestas. El resultado asigna 3 bits al embedding, 5-8 bits a las matrices de atención y 4-5 bits a las capas feed-forward. Las partes de visión y los cabezales de opción, caja y tiempo se copian sin cambios del original.
+El proceso de cuantización de esta versión comunitaria consta de tres pasos descritos en la model card: (1) recogida de una importance matrix en el runtime de SenseNova-Decision a partir de 690 peticiones de decisión (texto en inglés y chino, imágenes, cajas y fotogramas de vídeo) no usadas para evaluación; (2) ajuste del layout por capas evaluando la degradación por GB ahorrado, lo que llevó a almacenar el embedding a 3 bits, las matrices de atención a 5-8 bits y las capas feed-forward a 4-5 bits; (3) reutilización intacta de visión y cabezas. No se dispone en la información proporcionada de datos sobre tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Clasificación de opción múltiple: devuelve probabilidades sobre las opciones de una pregunta.
-- Preguntas sí/no con probabilidad asociada.
-- Valoraciones (ratings) sobre escalas.
-- Grounding de imagen: devuelve una caja delimitadora sobre la imagen.
-- Grounding temporal en vídeo: devuelve un intervalo temporal sobre una línea de tiempo.
-- Entrada multimodal: texto, imagen y vídeo en una misma petición.
-- Respuesta en una sola pasada sin generación de texto libre.
-- Multilingüe: chino e inglés.
-- Extracción de características (`feature-extraction` en los tags del Hub).
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
-- No dispone de tool calling, modo de razonamiento con etiquetas think ni generación de texto conversacional, según la información disponible.
+- Clasificación de opciones múltiples: devuelve probabilidades por opción a partir de texto o texto más imagen.
+- Preguntas binarias: probabilidad sí/no.
+- Ratings y puntuaciones numéricas.
+- Image grounding: devuelve una caja delimitadora sobre la imagen.
+- Video temporal grounding: devuelve un intervalo temporal sobre una línea de tiempo.
+- Entrada multimodal combinada: texto, imagen y vídeo (fotogramas) en la misma petición.
+- Clasificación de texto (pipeline tag `text-classification`).
+- Extracción de características (tag `feature-extraction`).
+- Multilingüe limitado a chino e inglés.
+- No genera texto libre: la salida es siempre estructurada.
+- Sin soporte documentado de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Moderación y clasificación de contenido: el modelo evalúa un texto o una imagen con una pregunta cerrada y devuelve la probabilidad de cada opción, lo que permite fijar umbrales de decisión sin postprocesar texto generado.
-- Detección de phishing en correos: la model card incluye un ejemplo (`examples/en/email.json`) cuya respuesta esperada es `"phishing"`; el modelo clasifica el correo en una sola pasada con probabilidad asociada.
-- Grounding de objetos en imágenes: dada una imagen y una descripción, devuelve la caja delimitadora del objeto; útil en pipelines de anotación automática o verificación de detecciones.
-- Localización temporal en vídeo: dada una pregunta sobre un vídeo, devuelve el intervalo de tiempo relevante; aplicable a búsqueda de momentos concretos en archivos de vídeo.
-- Enrutamiento de peticiones (When2Call): el benchmark When2Call presente en la evaluación sugiere uso para decidir cuándo invocar una herramienta o acción; el modelo devuelve la probabilidad de la opción elegida.
-- Análisis de reseñas: el benchmark de reseñas de Amazon indica uso para clasificar sentimiento o valorar reseñas con una salida probabilística.
-- Evaluación educativa multimodal: los benchmarks AI2D y ScienceQA apuntan a preguntas sobre diagramas y ciencia; el modelo responde directamente con la opción y su probabilidad.
-- Clasificación de intenciones: el benchmark CLINC150 indica uso en clasificación de intenciones de usuario en asistentes o chatbots.
+- Enrutado de peticiones en atención al cliente: dado un mensaje del usuario, obtener la probabilidad de cada categoría o intención con una sola pasada, lo que evita la latencia de decodificación autoregresiva.
+- Moderación de contenido binaria: cálculo rápido de probabilidad sí/no sobre texto o imagen para filtrar contenido antes de un pipeline más costoso.
+- Detección localizada en imagen: devolver la caja delimitadora de un objeto o región descrita en texto, útil en pipelines de inspección visual o anotación asistida.
+- Búsqueda por intervalos en vídeo: localizar el tramo temporal donde ocurre un evento descrito en texto, aplicable a indexación y resumen de archivos de vídeo.
+- Evaluación de reseñas y encuestas: asignar ratings numéricos o categorías a reseñas en inglés y chino sin generar texto intermedio.
+- Control visual en robótica o automatización: clasificar entre opciones discretas y localizar la región relevante de un fotograma para decisiones de bajo nivel.
+- Despliegue en equipos con poca memoria: al ocupar 3,4 GB, puede ejecutarse en Mac con Apple silicon o GPUs de consumo con capacidad suficiente, siempre que se use el runtime específico.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados absolutos de benchmarks del modelo original, pero sí compara la cuantización con el original BF16 y con un Q4_K_M estándar sobre 820 preguntas de opción múltiple retenidas.
+Datos publicados en la model card, evaluados en el runtime de SenseNova-Decision sobre 820 preguntas de opción múltiple (inglés y chino, con y sin imagen) y sobre 80 cajas y 40 intervalos temporales.
 
-| Metrica | Este archivo (3,4 GB) | Q4_K_M estandar (3,4 GB) | Original BF16 (9,1 GB) |
+| Métrica | Este archivo (3,4 GB) | SenseNova Q4_K_M (3,4 GB) | Original BF16 (9,1 GB) |
 |---|---|---|---|
-| KL medio respecto al original (menor es mejor) | 0,0043 | 0,0095 | – |
-| Misma respuesta que el original | 811 / 820 | 797 / 820 | – |
-| Inglés (texto) | 474 / 480 | 465 / 480 | – |
-| Chino (texto) | 179 / 180 | 174 / 180 | – |
-| Preguntas sobre imagen | 158 / 160 | 158 / 160 | – |
-| Precision | 85,6 % | 85,2 % | 85,6 % |
-| Cajas (80): solapamiento con el original | 0,979 | 0,971 | – |
-| Cajas: solapamiento con la caja correcta | 0,849 | 0,845 | 0,846 |
-| Tiempo (40): solapamiento con el original | 0,950 | 0,904 | – |
-| Tiempo: solapamiento con el intervalo correcto | 0,724 | 0,704 | 0,732 |
+| KL media al original (menor es mejor) | 0,0043 | 0,0110 | – |
+| Misma respuesta que el original | 811 / 820 | 800 / 820 | – |
+| — Texto en inglés | 474 / 480 | 466 / 480 | – |
+| — Texto en chino | 179 / 180 | 176 / 180 | – |
+| — Preguntas con imagen | 158 / 160 | 158 / 160 | – |
+| Accuracy | 85,6 % | 85,3 % | 85,6 % |
+| Cajas (80): IoU con el original | 0,979 | 0,973 | – |
+| Cajas: IoU con la caja correcta | 0,849 | 0,845 | 0,846 |
+| Tiempo (40): IoU con el original | 0,950 | 0,905 | – |
+| Tiempo: IoU con el intervalo correcto | 0,724 | 0,703 | 0,732 |
 
-Desglose de KL medio por benchmark (este archivo frente a Q4_K_M estándar): ARC 0,00041 frente a 0,00081; ANLI 0,00461 frente a 0,01301; CLINC150 0,01701 frente a 0,01572; When2Call 0,00649 frente a 0,02775; reseñas de Amazon 0,00169 frente a 0,00652; SST-2 0,00186 frente a 0,00185; CMMLU 0,00681 frente a 0,01121; OCNLI 0,00104 frente a 0,00646; C3 0,00118 frente a 0,00319; AI2D 0,00616 frente a 0,01713; ScienceQA 0,00058 frente a 0,00082. El KL medio de esta cuantización es 0,46 veces el del Q4_K_M estándar (intervalo del 95 %: 0,27-0,76); es más cercano en nueve de once benchmarks, igual en SST-2 y ligeramente peor en CLINC150. El solapamiento se mide como intersección sobre unión (1 = idéntico). La confianza de la respuesta elegida varía menos de 0,1 puntos porcentuales de media, pero hasta 33 puntos en una pregunta individual muy ajustada.
+Distancia (KL media) al original por benchmark, este archivo frente a SenseNova Q4_K_M:
+
+| Benchmark | Este archivo | SenseNova Q4_K_M |
+|---|---|---|
+| ARC | 0,00041 | 0,00138 |
+| ANLI | 0,00461 | 0,01443 |
+| CLINC150 | 0,01701 | 0,01801 |
+| When2Call | 0,00649 | 0,04151 |
+| Amazon reviews | 0,00169 | 0,00622 |
+| SST-2 | 0,00186 | 0,00187 |
+| CMMLU | 0,00681 | 0,01080 |
+| OCNLI | 0,00104 | 0,00546 |
+| C3 | 0,00118 | 0,00239 |
+| AI2D | 0,00616 | 0,01709 |
+| ScienceQA | 0,00058 | 0,00131 |
+| Global | 0,0043 | 0,0110 |
+
+La KL media de este archivo es 0,40 veces la del Q4_K_M oficial (intervalo del 95 %: 0,23-0,67). Es más cercano al original en diez de once benchmarks y está a la par en SST-2. La confianza de la respuesta elegida varía menos de 0,1 puntos porcentuales de media, aunque puede moverse hasta 33 puntos en una pregunta individual reñida.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo pesa 3,4 GB; con overhead de runtime y contexto cabe en GPUs de 4-6 GB en la práctica, aunque no se publican cifras exactas de VRAM de inferencia.
-- GPUs recomendadas: no se especifican modelos concretos. La model card indica que se probó en un Apple M5 Pro con 24 GB de memoria unificada; en Linux con GPU NVIDIA se siguen las instrucciones de SenseNova con CUDA Toolkit instalado, pero el autor solo probó Mac.
-- Cabe en GPU de consumo: sí, por tamaño de pesos (3,4 GB), aunque no hay confirmación de pruebas en GPUs de consumo concretas.
-- Opciones de despliegue: requiere el runtime SenseNova-Decision (repositorio OpenSenseNova/SenseNova-Decision). No funciona en llama.cpp estándar, LM Studio ni Ollama. El runtime incluye un servidor HTTP local (`./run.sh --api`).
-- Latencia y throughput: no disponibles. La model card solo señala que la primera ejecución compila el programa.
+- VRAM estimada: entorno a 3,4 GB solo para los pesos; hay que sumar la memoria del runtime (parte de visión y cabezas) y el contexto, no cuantificados de forma explícita en la información disponible.
+- GPU recomendadas: no se listan modelos concretos en la información disponible; por tamaño debería caber en GPUs de consumo con 6-8 GB o más (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4090), además de GPUs de datacenter (A100, H100) sin ser necesarias.
+- Compatibilidad en consumo: el tamaño de 3,4 GB permite ejecución en sistemas con memoria moderada; la model card muestra instrucciones explícitas para Mac con Apple silicon (Xcode Command Line Tools, `uv` y `ffmpeg` para vídeo).
+- Opciones de despliegue: runtime específico SenseNova-Decision (repositorio en GitHub, también distribuido como `runtime.tar.gz` en el repo oficial GGUF). **No funciona en llama.cpp estándar, LM Studio ni Ollama.**
+- Latencia y throughput: no disponible; el modelo responde en una sola pasada sin generación de texto, lo que reduce la latencia frente a modelos generativos del mismo tamaño.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de salida | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SenseNova-Decision-4B (BF16) | 4,55 B | No disponible | Decisiones estructuradas (opciones, cajas, intervalos) | Apache 2.0 | Hugging Face (sensenova/SenseNova-Decision-4B) |
-| SenseNova-Decision-4B GGUF DMix Q4_K_M (este archivo) | 4,55 B | No disponible | Igual que el original | Apache 2.0 | Hugging Face (Me-Daniel/SenseNova-Decision-4B-3.4GB-GGUF) |
-| Q4_K_M estándar del mismo original | 4,55 B | No disponible | Igual que el original | Apache 2.0 | No disponible como archivo público identificado |
+| Me-Daniel SenseNova-Decision-4B 3.4GB GGUF | ~4,55 B | no disponible | Accuracy 85,6 % en 820 preguntas; KL 0,0043 al BF16 | Apache-2.0 | Hugging Face, runtime SenseNova-Decision |
+| SenseNova-Decision-4B-GGUF-Q4 (oficial) | ~4,55 B | no disponible | Accuracy 85,3 %; KL 0,0110 al BF16 | Apache-2.0 | Hugging Face, runtime SenseNova-Decision |
+| SenseNova-Decision-4B (original BF16) | ~4,55 B | no disponible | Accuracy 85,6 %; referencia | Apache-2.0 | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (modelos de decisión multimodal con salida estructurada) en la documentación proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría (decisión multimodal con salidas estructuradas) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización comunitaria, no una publicación oficial de SenseNova; el mantenimiento y las actualizaciones dependen del autor del repositorio.
-- No funciona en llama.cpp estándar, LM Studio ni Ollama: requiere el runtime SenseNova-Decision, lo que limita su integración en ecosistemas habituales.
-- Solo se ha probado en macOS con Apple silicon; el soporte en Linux con GPU NVIDIA no está verificado por el autor.
-- Idiomas limitados a chino e inglés; no hay datos sobre otros idiomas.
-- No genera texto libre ni soporta tool calling o agentes; su uso está restringido a tareas de decisión con salidas estructuradas.
-- La confianza de la respuesta puede desviarse hasta 33 puntos porcentuales en preguntas individuales muy ajustadas, aunque la media sea inferior a 0,1 puntos.
-- El modelo puede alucinar en el sentido de asignar alta probabilidad a una opción incorrecta; la precisión medida es del 85,6 % en el conjunto de evaluación, no del 100 %.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base y del runtime.
-- No se han publicado datos sobre sesgos, longitud de contexto ni comportamiento fuera de los benchmarks evaluados.
+- No es ejecutable en llama.cpp, LM Studio ni Ollama; depende del runtime SenseNova-Decision y su API de configuración.
+- Es una cuantización comunitaria, no oficial de SenseNova.
+- Cualquier pregunta individual puede ver alterada su probabilidad hasta 33 puntos porcentuales frente al original, aunque la media cambie menos de 0,1.
+- El modelo no genera texto libre; no sirve para tareas generativas.
+- Idiomas limitados a zh y en; no se declara soporte de castellano.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación en el sentido habitual reducido al no generar texto, pero las salidas estructuradas (cajas, intervalos, probabilidades) pueden ser incorrectas y deben validarse en producción.
+- Licencia Apache-2.0: uso comercial permitido con atribución y avisos; sin embargo, el modelo base puede estar sujeto a términos adicionales que conviene revisar.
+- Los benchmarks publicados se limitan a 820 preguntas, 80 cajas y 40 intervalos; las cifras deben tratarse como indicativas.
 
 ## Enlaces
 
-- Hugging Face (esta cuantización): https://huggingface.co/Me-Daniel/SenseNova-Decision-4B-3.4GB-GGUF
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/Me-Daniel/SenseNova-Decision-4B-3.4GB-GGUF
 - Modelo base: https://huggingface.co/sensenova/SenseNova-Decision-4B
+- GGUF Q4 oficial de SenseNova: https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF-Q4
 - Runtime SenseNova-Decision: https://github.com/OpenSenseNova/SenseNova-Decision
-- GGUF oficial de referencia (runtime): https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF
+- Runtime descargable: https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF (archivo `runtime.tar.gz`)

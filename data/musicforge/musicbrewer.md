@@ -2,96 +2,96 @@
 
 ## Resumen
 
-MusicBrewer es un repositorio espejo publicado por la organizacion MusicForge que agrupa los ficheros de modelo empleados por sus aplicaciones moviles de generacion musical (Android e iOS). No se trata de un modelo unico entrenado por el autor, sino de un paquete de artefactos heterogeneos: modelos de difusion para texto a audio (ACE-Step 1.5 en formato GGUF), modelos de lenguaje para letras (Qwen3.5-4B y Gemma 4 E2B en formato Geode), un modelo de generacion musical YuE2 empaquetado para NPU de movil y para MLX en iOS, un modelo de Stable Diffusion 1.5 precompilado para la NPU Snapdragon y el runtime nativo correspondiente.
+MusicBrewer es un repositorio espejo de pesos de modelos publicado por MusicForge para dar servicio a las aplicaciones Android e iOS de generacion musical de la marca. No se trata de un modelo unico entrenado por MusicForge, sino de un paquete heterogeneo de artefactos que la app descarga en tiempo de ejecucion, con un total de 662.884.352 parametros declarados en los metadatos del Hub y un repo de 64,3 GB.
 
-El repositorio tiene 53,7 GB y 662.884.352 parametros totales segun los metadatos del Hub, aunque esa cifra no representa un unico modelo sino la agregacion de pesos del conjunto. Su relevancia practica esta en que documenta como se distribuyen y verifican (mediante `SHA256SUMS` con 48 entradas) los pesos que la app descarga en tiempo de ejecucion, con rutas de respaldo hacia repositorios upstream cuando la descarga falla.
+El repositorio concentra varias familias: los checkpoints ACE-Step 1.5 en formato GGUF para generacion de audio (un DiT en tres variantes y un LM auxiliar), los paquetes Geode de YuE2 para NPU de telefono, los modelos de letras basados en Qwen3.5-4B y Gemma 4 E2B, un modelo Stable Diffusion 1.5 precompilado en QNN para portadas, el runtime NPU de Qualcomm y los activos MLX de YuE2 para iOS. Todo ello orquestado por logica de fallback hacia repositorios upstream como Serveurperso/ACE-Step-1.5-GGUF, Maximilian228/Geode-YuE2 y Qualcomm AI Hub.
 
-La licencia no esta declarada en el Hub y el propio README indica que cada peso conserva la licencia y terminos de su repositorio de origen, por lo que el uso comercial debe evaluarse fichero a fichero.
+Su relevancia es practica: es la fuente que garantiza la disponibilidad de artefactos para aplicaciones moviles en produccion, incluido un pack de letras Gemma 4 E2B servido exclusivamente desde este espejo y un zip SD 1.5 QNN `w8a16` para Snapdragon 8 Elite Gen 5 en Galaxy. El pipeline, los idiomas y la licencia no estan declarados en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multiple: DiT (ACE-Step 1.5), LM transformer (Qwen3.5-4B, Gemma 4 E2B, ACE-Step 5Hz LM), VAE de audio, U-Net (SD 1.5) |
-| Parametros totales | 662.884.352 (metadatos del Hub; agregado del conjunto) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q8_K_P, Q4I (Geode), int4-mixed-head, int4-head, qint8-all-head, FP16/BF16, w8a16 (QNN) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (cada peso conserva la de su repositorio de origen) |
-| Formato de pesos | GGUF, safetensors, ONNX (QNN), binarios propios Geode (`ar_q8.bin`, `nar_f16.bin`, `embed.bin`, `vae.bin`) y MLX |
+| Arquitectura | Multiple: DiT de audio (ACE-Step 1.5), LM de texto (0.6B y 1.7B), text encoder Qwen3-Embedding-0.6B, VAE de audio, YuE2 AR/NAR en packs Geode, Stable Diffusion 1.5 QNN ONNX |
+| Parametros totales | 662.884.352 segun metadatos del Hub; componentes individuales de hasta 1.7B (LM ACE-Step) y 4B (Qwen3.5-4B, pack de letras) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q8_0 (DiT, LM y text encoder), BF16 (VAE), Geode Q4I, Q4 y Q8 binarios (YuE2/letras), F16 (YuE2), MLX int4-mixed-head, int4-head y qint8-all-head (iOS), QNN ONNX w8a16 (SD 1.5) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible a nivel de repo; el autor indica que los pesos mantienen las licencias de sus repositorios fuente |
+| Formato de pesos | GGUF, safetensors, ONNX, binarios Geode, MLX, ZIP con runtime QNN |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado de forma unificada, sino una coleccion de artefactos de inferencia. Para Android, el paquete ACE-Step 1.5 incluye dos variantes del DiT (diffusion transformer) cuantizadas a Q8_0, una turbo de 8 pasos (2.549.528.000 bytes) y una SFT de 50 pasos (2.549.527.936 bytes), junto con dos modelos de lenguaje de 5 Hz (1,7B y 0,6B, ambos Q8_0), un codificador de texto Qwen3-Embedding-0.6B en Q8_0 y un VAE de audio en BF16. El paquete YuE2 para NPU de telefono se compone de siete ficheros binarios, con variantes autorregresivas (`ar_q8.bin`, `ar_f16.bin`) y no autorregresivas (`nar_f16.bin`), mas embeddings y VAE.
+El repositorio no documenta entrenamiento propio. Se compone de checkpoints de terceros empaquetados para inferencia en movil. Por un lado, ACE-Step 1.5 en GGUF Q8_0 con tres variantes del DiT: turbo en 8 pasos (2.549.528.000 bytes), XL turbo en 8 pasos (5.305.828.736 bytes) y SFT en 50 pasos (2.549.527.936 bytes), acompanados de un LM de 1.7B y otro de 0.6B; el text encoder es Qwen3-Embedding-0.6B y el VAE de audio se distribuye en BF16.
 
-Para letras se distribuyen dos packs Geode: Qwen3.5-4B (cinco ficheros base, 3.123.705.923 bytes) y Gemma 4 E2B (cinco ficheros base, 2.663.807.027 bytes) repackado desde un GGUF Q8_K_P de la comunidad al layout Geode Q4I. Ambos incluyen un complemento opcional de "Fewer refusals" (`refusal.gguf`, `refusal.json`, 121.338 bytes). En iOS se usan tres cuantizaciones MLX de YuE2 (`int4-mixed-head`, `int4-head`, `qint8-all-head`), el VAE y SheetSage2 en MLX FP16. El modelo de portada es Stable Diffusion 1.5 precompilado para QNN ONNX en w8a16 para Snapdragon 8 Elite Gen 5.
-
-No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO en la informacion disponible. Tampoco se describe ninguna innovacion de decodificacion especulativa ni atencion lineal propia.
+Por otro, el pack Geode-YuE2 para NPU de telefono consta de siete ficheros (configuracion `geode.json` de 165.421 bytes, tokenizador de 3.099.653 bytes, embeddings de 756.547.584 bytes, AR q8 de 1.899.778.048 bytes, AR f16 de 2.819.145.728 bytes, NAR f16 de 2.929.803.520 bytes y VAE de 265.424.384 bytes). Los modelos de letras se reparten en packs Geode Q4I: Qwen3.5-4B (5 ficheros base, 3.123.705.923 bytes) y Gemma 4 E2B (2.663.807.027 bytes, repackeado del GGUF Q8_K_P de la comunidad), ambos con add-on opcional de rechazos (`refusal.gguf`/`refusal.json`). No se detallan datos de entrenamiento, composicion del dataset ni metodos de alineacion.
 
 ## Capacidades
 
-- Generacion de audio musical a partir de texto mediante ACE-Step 1.5, con modo turbo de 8 pasos y modo SFT de 50 pasos.
-- Generacion de letras y texto asociado mediante los modelos de lenguaje Qwen3.5-4B y Gemma 4 E2B empaquetados en Geode.
-- Generacion musical en dispositivo mediante YuE2, con ejecucion en NPU Hexagon en Android y en MLX en iOS.
-- Generacion de imagenes de portada mediante Stable Diffusion 1.5 precompilado para QNN.
-- Extraccion de caracteristicas de texto con Qwen3-Embedding-0.6B.
-- Analisis musical auxiliar con SheetSage2 en iOS.
-- Ejecucion local en movil con runtime nativo (`libgeode_npu.so`, skeletons Hexagon v79 y v81 mediante FastRPC/CDSP).
-- Descarga con rutas de respaldo hacia repositorios upstream y verificacion de integridad mediante `SHA256SUMS`.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- Generacion de audio musical mediante ACE-Step 1.5, con modos de 8 pasos (turbo) y 50 pasos (SFT).
+- Soporte de generacion de letras asociado a los packs Qwen3.5-4B y Gemma 4 E2B.
+- Inferencia en NPU de telefono via runtime Geode (libgeode_npu.so y skeletons Hexagon v79/v81).
+- Generacion de portadas con Stable Diffusion 1.5 compilado en QNN ONNX (`w8a16`) para Snapdragon 8 Elite Gen 5.
+- Inferencia en iOS con activos MLX de YuE2 en tres cuantizaciones y VAE propio; incluye SheetSage2 en MLX FP16.
+- Restriccion opcional de rechazos en los modelos de letras mediante ficheros `refusal`.
+- Integracion mediante endpoints compatibles (tag `endpoints_compatible`).
+- Soporte de audio y texto como modalidades; vision y tool calling no estan documentados.
 
 ## Casos de uso
 
-- Generacion de canciones en aplicaciones moviles: la app Android descarga los GGUF de ACE-Step 1.5 al directorio raiz del repositorio y ejecuta el DiT turbo de 8 pasos para producir audio en el dispositivo, con el LM de 5 Hz encargado de la planificacion de la estructura.
-- Generacion musical acelerada por NPU en Android: el pack `android/geode-yue2/` se descarga mediante `Yue2Pack.kt` y se ejecuta sobre la NPU Hexagon usando `libgeode_npu.so` y los skeletons v79/v81, reduciendo el consumo energetico frente a inferencia en CPU.
-- Generacion musical en iOS: los assets MLX de YuE2 (`int4-mixed-head`, `int4-head`, `qint8-all-head`) permiten ejecutar el modelo en el framework MLX de Apple con distintas relaciones de compresion y calidad.
-- Creacion de letras asistida: los packs Geode de Qwen3.5-4B y Gemma 4 E2B se cargan desde `files/lyrics-models/<key>/` para generar o completar letras de canciones dentro de la app.
-- Generacion de portadas: el zip precompilado de Stable Diffusion 1.5 para QNN se ejecuta en la NPU Snapdragon 8 Elite Gen 5 para crear imagenes de portada a partir de un prompt.
-- Distribucion y verificacion de artefactos: el fichero `SHA256SUMS` con 48 entradas permite a los clientes validar la integridad de cada peso descargado antes de cargarlo en memoria.
-- Replicacion de un entorno de inferencia movil: los ficheros de runtime NPU y los packs permiten reconstruir el pipeline completo de la app (descarga, verificacion, carga y ejecucion) en un dispositivo Android compatible.
+- Generacion de canciones en la aplicacion movil: la app descarga los GGUF de ACE-Step 1.5 y ejecuta el DiT de 8 pasos para producir audio sin servidor, con fallback a repositorios upstream si la descarga falla.
+- Sintetizacion musical de calidad en dispositivos de gama alta: la variante XL Turbo (5,3 GB en Q8_0) permite priorizar calidad cuando el almacenamiento lo permite.
+- Canciones en 50 pasos para mayor fidelidad: el checkpoint SFT esta pensado para escenarios donde prima la calidad sobre la latencia.
+- Inferencia acelerada en moviles Android: los packs Geode-YuE2 se ejecutan sobre la NPU via Hexagon (v79/v81) con skeletons FastRPC/CDSP.
+- Generacion de letras en local: los packs Qwen3.5-4B y Gemma 4 E2B permiten redactar letras en el dispositivo, con add-on opcional para reducir rechazos.
+- Portadas generadas en telefono: el zip SD 1.5 QNN `w8a16` precompilado para Snapdragon 8 Elite Gen 5 se usa para ilustrar canciones.
+- Aplicaciones iOS con MLX: los packs YuE2 `int4-mixed-head`, `int4-head` y `qint8-all-head` permiten elegir el equilibrio memoria/calidad en iPhone.
+- Verificacion de integridad en produccion: el fichero `SHA256SUMS` (49 entradas) permite validar cada artefacto antes de cargarlo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de calidad de audio; solo se documentan tamanos de ficheros y checksums.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma agregada. Por componente, ACE-Step 1.5 turbo Q8_0 ocupa unos 2,55 GB de pesos, el LM de 1,7B Q8_0 unos 1,98 GB, el LM de 0,6B Q8_0 unos 0,71 GB, el codificador Qwen3-Embedding-0.6B unos 0,78 GB y el VAE BF16 unos 0,34 GB.
-- El pack YuE2 para Android suma aproximadamente 8,66 GB de ficheros, con `ar_f16.bin` (2,82 GB) y `nar_f16.bin` (2,93 GB) como mayores consumidores.
-- Los packs de letras Geode ocupan unos 3,12 GB (Qwen3.5-4B) y 2,66 GB (Gemma 4 E2B).
-- GPU recomendadas: no disponible. El diseno apunta a ejecucion en NPU Hexagon (Snapdragon 8 Elite Gen 5 para el modelo QNN de SD 1.5) y en Apple Silicon mediante MLX, no a GPU de servidor.
-- Cabe en GPU consumer: no disponible como dato explicito; por tamano de pesos, los componentes individuales de ACE-Step 1.5 en Q8_0 caben en GPUs con 8-12 GB de VRAM.
-- Opciones de despliegue: llama.cpp/GGUF para los ficheros del directorio raiz, runtime Geode para los packs Android, MLX para iOS, QNN/ONNX Runtime para el modelo de portada y el runtime FastRPC/CDSP para la NPU Hexagon.
-- Latencia y throughput estimados: no disponible. El README indica que el DiT turbo de ACE-Step 1.5 usa 8 pasos por defecto frente a 50 pasos en la variante SFT, lo que reduce el coste de inferencia.
+- ACE-Step DiT turbo Q8_0: unos 2,55 GB de pesos; XL Turbo unos 5,31 GB; SFT unos 2,55 GB.
+- LM auxiliar ACE-Step: 1,98 GB (1.7B Q8_0) o 0,71 GB (0.6B Q8_0).
+- Text encoder Qwen3-Embedding-0.6B Q8_0: 0,78 GB; VAE BF16: 0,34 GB.
+- Pack Geode-YuE2 Android: alrededor de 8,77 GB de ficheros, pensado para NPU Hexagon de Qualcomm en lugar de GPU.
+- Packs de letras: Qwen3.5-4B en Geode Q4I ~3,12 GB; Gemma 4 E2B ~2,66 GB; ambos aptos para movil.
+- SD 1.5 QNN: 712.450.980 bytes (ZIP), precompilado para Snapdragon 8 Elite Gen 5 en Galaxy.
+- Distribucion iOS: packs MLX YuE2 en int4 e int8, orientados a Apple Silicon.
+- Despliegues: es inferencia ONNX/GGUF/MLX/QNN de terceros; el repo no documenta soporte de vLLM, llama.cpp, Ollama ni TGI aunque los GGUF son compatibles con runtimes GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MusicBrewer (este repo) | 662.884.352 (agregado) | no disponible | GGUF, safetensors, ONNX, Geode, MLX | no disponible | Hugging Face, 1854 descargas |
-| Serveurperso/ACE-Step-1.5-GGUF | no disponible | no disponible | GGUF | no disponible | Upstream citado como respaldo |
-| Maximilian228/Geode-YuE2 | no disponible | no disponible | binarios Geode | no disponible | Upstream citado como respaldo |
-| Maximilian228/Geode-Qwen3.5-4B-Agentic-Coder | no disponible | no disponible | Geode Q4 | no disponible | Upstream citado como respaldo |
-
-No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MusicForge/MusicBrewer | 662.884.352 (metadatos Hub; componentes de hasta 4B) | No disponible | No disponible | Publico en Hugging Face, 2243 descargas |
+| Serveurperso/ACE-Step-1.5-GGUF | No disponible | No disponible | Mantiene licencia upstream | Upstream de ACE-Step; el repo solo lo espeja |
+| Maximilian228/Geode-YuE2 | No disponible | No disponible | Mantiene licencia upstream | Upstream de los packs YuE2 Android |
+| Maximilian228/Geode-Qwen3.5-4B-Agentic-Coder | No disponible | No disponible | Mantiene licencia upstream | Upstream de los packs de letras Qwen3.5-4B |
+| Qualcomm AI Hub Stable Diffusion 1.5 (v0.69.0) | No disponible | No disponible | Requiere revisar Qualcomm AI Hub | Publico en S3 de Qualcomm |
 
 ## Limitaciones y advertencias
 
-- El repositorio es un espejo de distribucion, no un modelo entrenado: no debe evaluarse como una unica arquitectura ni citarse como tal.
-- La licencia no esta declarada en el Hub; cada peso mantiene la licencia de su repositorio de origen, por lo que el uso comercial requiere revisar fichero a fichero (ACE-Step, YuE2, Qwen3.5, Gemma 4, Stable Diffusion 1.5 y Qualcomm AI Hub).
-- El README senala que el pack de letras Gemma 4 E2B se sirve unicamente desde este espejo, lo que implica una dependencia de disponibilidad de un unico punto.
-- Los ficheros opcionales `ar_q4.bin`, `geode.ar_q4.json`, `nar_q8.bin` y `geode.nar_q8.json` no estan espejados y la app no los referencia; no deben asumirse disponibles.
-- Los dos ficheros de "Fewer refusals" de Gemma 4 E2B no son cargados por la aplicacion segun el README.
-- El modelo de portada SD 1.5 esta precompilado para Snapdragon 8 Elite Gen 5 en w8a16; no es portable a otras NPU sin recompilacion.
-- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni limites de contexto.
-- El repositorio ocupa 53,7 GB; la descarga completa en movil requiere gestion de almacenamiento y verificacion de checksums.
+- Es un espejo, no un modelo original: las licencias de uso comercial dependen de cada upstream (ACE-Step, YuE2, Qwen3.5, Gemma, SD 1.5, Qualcomm) y no estan resumidas en el Hub.
+- La licencia, los idiomas, el pipeline y la longitud de contexto no estan declarados en el Hub; no se puede asumir uso comercial libre.
+- Los 662.884.352 parametros de metadatos no representan el total del repo: los ficheros suman decenas de GB y algunos componentes superan los 4B.
+- El numero de descargas (2243) y los likes (0) indican un uso inicial; no hay evaluaciones de calidad ni comparaciones publicadas.
+- Algunos artefactos solo se sirven desde este espejo (Gemma 4 E2B de letras), por lo que la dependencia de este repositorio es critica si no hay fallback equivalente.
+- El SD 1.5 QNN esta precompilado para Snapdragon 8 Elite Gen 5; otros chipsets pueden no ejecutarlo correctamente.
+- Los ficheros opcionales `refusal.gguf`/`refusal.json` no se cargan para Gemma 4 E2B, segun la model card, lo que reduce la restriccion de rechazos en ese pack.
+- Los packs Geode-YuE2 requieren el runtime NPU de Qualcomm (`libgeode_npu.so` y skeletons) para funcionar; sin NPU no hay inferencia movil equivalente.
+- Las capacidades de agentes, tool calling, vision y multi-turno no estan documentadas y no deben asumirse.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MusicForge/MusicBrewer
+- Hugging Face: https://huggingface.co/MusicForge/MusicBrewer
 - Upstream ACE-Step 1.5 GGUF: https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF
-- Respaldo ACE-Step 1.5 GGUF: https://huggingface.co/IVAdev/ace-step-1.5-gguf
-- Upstream Geode YuE2: https://huggingface.co/Maximilian228/Geode-YuE2
-- Respaldo Geode Qwen3.5-4B: https://huggingface.co/Maximilian228/Geode-Qwen3.5-4B-Agentic-Coder
-- Qualcomm AI Hub (origen del modelo SD 1.5 QNN, version v0.69.0): no disponible como URL en la informacion proporcionada
+- Failsafe alternativo ACE-Step: https://huggingface.co/IVAdev/ace-step-1.5-gguf
+- Failsafe packs YuE2: https://huggingface.co/Maximilian228/Geode-YuE2
+- Failsafe packs de letras Qwen3.5-4B: https://huggingface.co/Maximilian228/Geode-Qwen3.5-4B-Agentic-Coder
+- Qualcomm AI Hub (SD 1.5 PRECOMPILED_QNN_ONNX): no disponible (URL no incluida en la model card)

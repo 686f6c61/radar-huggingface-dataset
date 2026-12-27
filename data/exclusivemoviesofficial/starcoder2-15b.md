@@ -2,60 +2,57 @@
 
 ## Resumen
 
-StarCoder2-15B es un modelo de generacion de codigo de 15.957.889.024 parametros (~15,9 B) desarrollado por el proyecto BigCode, entrenado sobre mas de 600 lenguajes de programacion procedentes de The Stack v2 (con solicitudes de opt-out excluidas). Emplea una arquitectura transformer con Grouped Query Attention, una ventana de contexto de 16.384 tokens y atencion de ventana deslizante de 4.096 tokens, y fue entrenado con el objetivo Fill-in-the-Middle sobre mas de 4 billones de tokens.
+StarCoder2-15B es un modelo de generacion de codigo de 15.957.889.024 parametros, desarrollado originalmente por BigCode (colaboracion entre Hugging Face y ServiceNow) y distribuido en este repositorio por ExclusiveMoviesOfficial. El autor de este repositorio indica que se trata de una copia byte a byte de los pesos de `bigcode/starcoder2-15b` en la revision `46d44742909c03ac8cee08eb03fdebce02e193ec`, sin entrenamiento, ajuste ni evaluacion adicional por su parte.
 
-El modelo esta pensado como base code-completion: completa codigo, rellena huecos entre prefijo y sufijo y sirve como punto de partida para fine-tuning especializado. No es un modelo de instrucciones, por lo que las peticiones en lenguaje natural del tipo "escribe una funcion que..." no funcionan bien sin ajuste previo. Se distribuye bajo licencia `bigcode-openrail-m`, que permite uso comercial con condiciones de atribucion y restricciones de uso aceptable.
+El modelo esta entrenado sobre mas de 600 lenguajes de programacion procedentes de The Stack v2, con un objetivo de entrenamiento Fill-in-the-Middle y mas de 4 billones de tokens. Su interes radica en que combina una ventana de contexto de 16.384 tokens con atencion de ventana deslizante de 4.096 tokens y Grouped Query Attention, lo que lo hace adecuado para tareas de autocompletado y edicion de codigo en repositorios reales.
 
-La ficha corresponde al repositorio `ExclusiveMoviesOfficial/starcoder2-15b`, una republicacion por EXCLUSIVE MOVIES LTD de los pesos de `bigcode/starcoder2-15b` en la revision `46d44742909c03ac8cee08eb03fdebce02e193ec`. Los 22 archivos compartidos con el origen son identicos byte a byte (verificado por sha256 el 2026-12-09); no se ha entrenado, ajustado, evaluado ni modificado nada en esta copia, y las cifras de evaluacion son las declaradas por los autores originales.
+Es importante senalar que no es un modelo de instrucciones: las peticiones conversacionales del tipo "escribe una funcion que..." no funcionan bien sin ajuste previo. Asimismo, la licencia declarada en el repositorio es "other" con nombre `proprietary-exclusive-movies-ltd`, aunque la model card copiada del autor original declara `bigcode-openrail-m`; esta discrepancia debe resolverse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con Grouped Query Attention (GQA) y atencion de ventana deslizante de 4.096 tokens |
-| Parametros totales | 15.957.889.024 (~15,9 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 16.384 tokens (ventana deslizante de 4.096 tokens) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; la model card documenta carga en `bfloat16`/`float16`, 8 bits y 4 bits mediante bitsandbytes |
-| Idiomas soportados | 600+ lenguajes de programacion; idiomas naturales no disponibles |
-| Licencia | bigcode-openrail-m |
-| Formato de pesos | safetensors (libreria transformers; tamano del repo 63,8 GB) |
-
-Otros metadatos del Hub: pipeline `text-generation`, 587 descargas, 0 likes, creado el 2026-12-06 y actualizado el 2026-12-24. La model card recomienda temperatura 0,2 y top_p 0,95 para generacion.
+| Arquitectura | Transformer decoder-only con Grouped Query Attention y sliding window attention (4.096 tokens) |
+| Parametros totales | 15.957.889.024 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens |
+| Tipos de cuantizacion | int8 y 4-bit mediante `bitsandbytes`; pesos en bfloat16/float16 en el repositorio |
+| Idiomas soportados | 600+ lenguajes de programacion (no se declaran idiomas naturales en los metadatos del Hub) |
+| Licencia | `other` con nombre `proprietary-exclusive-movies-ltd` en metadatos; la model card heredada declara `bigcode-openrail-m` |
+| Formato de pesos | safetensors (repositorio de 63,8 GB; huella en memoria de 32.251,33 MB en bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura transformer decoder-only de tipo causal LM con Grouped Query Attention (Reduce KV cache y coste de atencion), contexto de 16.384 tokens y sliding window attention de 4.096 tokens. El objetivo de entrenamiento es Fill-in-the-Middle (FIM), lo que habilita tareas de infill de codigo ademas de la completacion clasica. Segun la model card, el entrenamiento se realizo con el framework NVIDIA NeMo sobre el supercomputador NVIDIA Eos (DGX H100).
+El modelo sigue una arquitectura transformer decoder-only con Grouped Query Attention (referencia arXiv 2305.13245), ventana de contexto de 16.384 tokens (arXiv 2205.14135) y atencion de ventana deslizante de 4.096 tokens (arXiv 2004.05150). El entrenamiento utiliza el objetivo Fill-in-the-Middle (arXiv 2207.14255), lo que habilita relleno de huecos en mitad de un fichero, y se realizo sobre mas de 4 billones de tokens.
 
-Datos de entrenamiento: The Stack v2 con mas de 600 lenguajes de programacion, con exclusion de solicitudes de opt-out; se mencionan ademas fuentes seleccionadas como Arxiv y Wikipedia. El volumen declarado es de mas de 4 billones de tokens. No se indica en la informacion disponible si hubo fases de RLHF, DPO o SFT, ni el desglose exacto del dataset; la model card lo describe explicitamente como modelo base no instruction-tuned.
+Los datos provienen de The Stack v2 (`bigcode/the-stack-v2-train`), con solicitudes de exclusion (opt-out) respetadas, complementados con fuentes seleccionadas como Arxiv y Wikipedia. El entrenamiento se llevo a cabo con el framework NVIDIA NeMo sobre el supercomputador NVIDIA Eos, construido con sistemas NVIDIA DGX H100. No se documenta en la informacion disponible el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion y completacion de codigo en mas de 600 lenguajes de programacion.
-- Relleno de codigo (Fill-in-the-Middle) a partir de contexto y sufijo.
-- Contexto largo de 16.384 tokens, util para archivos completos y contexto de repositorio moderado; la ventana efectiva de atencion es de 4.096 tokens.
-- Razonamiento sobre expresiones y salidas de codigo (CruxEval-I, 48,1 pass@1).
-- Ciencia de datos y uso de APIs de Python (DS-1000, 33,8 pass@1).
-- Razonamiento matematico mediado por programa (GSM8K con PAL, 65,1 de exactitud).
-- Generacion de ediciones a nivel de repositorio (RepoBench-v1.1, 74,08 de similitud de edicion).
-- Base para fine-tuning instructivo o de tareas especificas (scripts de fine-tuning en el repositorio de GitHub del proyecto).
-- Tool calling / function calling: no disponible (no es un modelo de instrucciones).
-- Modo "thinking" ni etiquetas think: no disponible.
-- Vision, audio o multimodalidad: no disponible.
+- Generacion y autocompletado de codigo en mas de 600 lenguajes de programacion.
+- Relleno de huecos (Fill-in-the-Middle) en el interior de funciones y ficheros existentes.
+- Razonamiento sobre codigo a nivel de repositorio gracias a la ventana de 16.384 tokens.
+- Resolucion de tareas de evaluacion de expresiones y prediccion de salidas (CruxEval-I).
+- Generacion de codigo para librerias cientificas de Python (DS-1000) y problemas aritmeticos expresados como programas (GSM8K en modo PAL).
+- Edicion y completado a nivel de repositorio (RepoBench-v1.1).
+- Capacidades multilingues a nivel de lenguaje de programacion; el soporte de idiomas naturales no esta declarado.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo no es de instrucciones.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Autocompletado en IDE: integrado como backend de un plugin de editor para completar lineas y bloques; la ventana de 16.384 tokens permite incluir el archivo actual y fragmentos de archivos relacionados.
-- Rellenado de codigo (infill): con el objetivo FIM, el modelo inserta el cuerpo que falta entre un prefijo y un sufijo, util en herramientas de refactorizado interactivo.
-- Revision y edicion de codigo a nivel de repositorio: el resultado de 74,08 en Similitud de edicion de RepoBench-v1.1 lo hace apto para sugerir parches y ediciones coherentes con el contexto de un repositorio.
-- Generacion de notebooks y scripts de datos: con 33,8 pass@1 en DS-1000, puede asistir en la generacion de codigo de bibliotecas de Python de analisis de datos, siempre con validacion posterior.
-- Resolucion asistida de problemas matematicos con PAL: 65,1 de exactitud en GSM8K (PAL) indica que el modelo puede generar programas cortos que resuelven problemas aritmeticos; util en pipelines de razonamiento programatico.
-- Base para fine-tuning vertical: punto de partida para modelos especializados en un lenguaje o framework concreto, gracias a su licencia OpenRAIL-M y a los scripts de entrenamiento publicados.
-- Traduccion entre lenguajes de programacion y explicacion de codigo: al estar entrenado en mas de 600 lenguajes, sirve para tareas de transposicion asistida y documentacion de codigo, con revision humana obligatoria.
+- Autocompletado en IDE: integrar el modelo como backend de un plugin de editor para sugerir continuaciones de codigo; la ventana de 16.384 tokens permite incluir el fichero actual y contexto de ficheros vecinos, y el objetivo Fill-in-the-Middle permite insertar codigo en el interior de una funcion.
+- Relleno de huecos en refactorizaciones: dado un fragmento con un marcador en medio, el modelo genera la implementacion que encaja con el prefijo y el sufijo, util para completar ramas de codigo o inicializadores.
+- Generacion de codigo para notebooks de analisis de datos: su resultado de 33,8 pass@1 en DS-1000 indica que puede producir llamadas correctas a pandas, numpy, scikit-learn y similares, adecuado como asistente en cuadernos cientificos.
+- Edicion asistida a nivel de repositorio: con 16.384 tokens de contexto se pueden pasar fragmentos de varios ficheros y pedir cambios localizados; el resultado de 74,08 de similitud de edicion en RepoBench-v1.1 respalda este uso, siempre que se formule la tarea como continuacion o relleno y no como instruccion.
+- Generacion de tests y ejemplos de codigo: dado un modulo, generar funciones de prueba o ejemplos de uso mediante prompts de continuacion; requiere plantillas de prompt cuidadas porque el modelo no sigue instrucciones.
+- Traduccion entre lenguajes de programacion por continuacion: colocar el codigo fuente en un comentario o cadena y dejar que el modelo continúe con la version en otro lenguaje; funciona mejor con lenguajes bien representados en The Stack v2.
+- Base para fine-tuning especializado: al ser un modelo base de 15.000 millones de parametros con licencia openrail en su origen, sirve como punto de partida para ajuste supervisado en dominios concretos (por ejemplo, codigo interno de una empresa), aunque la licencia declarada en este repositorio debe aclararse antes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por los autores en la model-index de la model card (`verified: false` en todas las metricas):
+Resultados declarados por el autor del modelo en el model-index (no verificados):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -66,54 +63,48 @@ Resultados declarados por los autores en la model-index de la model card (`verif
 | HumanEval | pass@1 | 46,3 |
 | RepoBench-v1.1 | edit-similarity | 74,08 |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos concretos; los autores tampoco aportan en esta ficha la tabla de comparacion de la publicacion.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM de referencia en `bfloat16`/`float16`: 32.251,33 MB (~32,3 GB) segun el calculo de `get_memory_footprint()` documentado en la model card.
-- Cuantizacion: la model card documenta carga en 8 bits y 4 bits con bitsandbytes en transformers; los pesos en safetensors permiten conversiones posteriores a GGUF o GPTQ/AWQ mediante herramientas externas. El repositorio pesa 63,8 GB porque incluye varias copias de los shards en precisión completa.
-- GPU no consumer: la inferencia en `bfloat16` encaja en A100 40 GB, H100 80 GB o A6000 48 GB; en 8 bits el requisito baja a ~16-18 GB, apto para RTX 4090 (24 GB) y RTX 3090 (24 GB); en 4 bits, ~9-10 GB, viable en GPUs de 12-16 GB con margen reducido.
-- Multi-GPU: `device_map="auto"` con accelerate para repartir pesos entre varias tarjetas.
-- Opciones de despliegue: transformers con PyTorch y accelerate, bitsandbytes para cuantizacion de carga, y text-generation-inference (TGI) segun las etiquetas del Hub; la model card solo documenta transformers y bitsandbytes.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Repositorio con 63,8 GB: es necesario espacio en disco equivalente si se descargan todos los formatos; para solo inferencia en bfloat16 basta con los shards de un único formato.
+- Huella en memoria en bfloat16: 32.251,33 MB (aproximadamente 32 GB) segun la model card.
+- VRAM estimada: unos 32 GB en bfloat16/float16; en int8 aproximadamente la mitad; en 4-bit alrededor de 8-9 GB para los pesos, mas el coste del contexto.
+- GPU recomendadas: NVIDIA A100 40 GB u 80 GB, H100, o configuraciones multi-GPU con `device_map="auto"` y la libreria `accelerate`.
+- GPU de consumo: una RTX 4090 (24 GB) no admite el modelo en bfloat16 completo; es viable con cuantizacion 4-bit, con la penalizacion de calidad correspondiente.
+- Opciones de despliegue: `transformers` (referenciado en el repositorio), text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles; no se mencionan GGUF, llama.cpp ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| starcoder2-15b (este repositorio) | ~15,9 B | 16.384 tokens (SWA 4.096) | HumanEval 46,3 pass@1; CruxEval-I 48,1; DS-1000 33,8; GSM8K-PAL 65,1; RepoBench-v1.1 74,08 | bigcode-openrail-m | Hub, copia de bigcode/starcoder2-15b |
-| bigcode/starcoder2-15b (origen) | ~15,9 B | 16.384 tokens | Identico (mismos pesos, revision 46d4474) | bigcode-openrail-m | Hub oficial |
-| StarCoder2-7B | no disponible en esta informacion | no disponible | no disponible | bigcode-openrail-m | Hub oficial |
-| StarCoder2-3B | no disponible en esta informacion | no disponible | no disponible | bigcode-openrail-m | Hub oficial |
-| Otros modelos de codigo de clase 15 B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa se limita a los datos citados; no se dispone en la informacion proporcionada de resultados de otros modelos para contrastar cifras.
+| starcoder2-15b (repositorio BigCode original) | 15,96 B | 16.384 | HumanEval 46,3 pass@1; DS-1000 33,8 (datos del model-index de este repositorio) | `bigcode-openrail-m` segun la model card original | Hugging Face, revision `46d44742909c03ac8cee08eb03fdebce02e193ec` |
+| ExclusiveMoviesOfficial/starcoder2-15b (este repositorio) | 15,96 B | 16.384 | Mismos datos declarados, copiados del original | `proprietary-exclusive-movies-ltd` en metadatos | Hugging Face, 843 descargas, 0 likes |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de instrucciones: las peticiones en lenguaje natural no se siguen de forma fiable; requiere plantillas de prompt de completacion o fine-tuning instructivo.
-- Sesgos y calidad heredados del corpus de GitHub: puede reproducir codigo con errores, practicas obsoletas o patrones inseguros; los ejemplos del benchmark se han generado sin ||| verificacion independiente por parte del republicador.
-- Riesgo de alucinacion: al ser un modelo base de autocompletado, puede generar APIs y funciones inexistentes; validacion y ejecucion de tests son obligatorias en produccion.
-- Idiomas naturales: no se documentan capacidades multilingues fuera de su uso con codigo y fuentes como Arxiv o Wikipedia; los idiomas soportados figuran como no disponibles a nivel de idioma natural.
-- Ventana de atencion deslizante de 4.096 tokens: aunque el contexto de entrenamiento es de 16.384, la atencion efectiva se limita localmente, lo que condiciona la calidad en tareas que requieren dependencias muy lejanas.
-- Licencia bigcode-openrail-m: permite uso comercial pero impone condiciones de uso aceptable y atribucion; debe revisarse el texto completo de la licencia antes de distribuir derivados o integrarlo en productos.
-- Origen de los pesos: este repositorio es una copia republicada por EXCLUSIVE MOVIES LTD en la revision 46d44742909c03ac8cee08eb03fdebce02e193ec; no aporta entrenamiento ni evaluacion propios, por lo que las garantias y el soporte dependen del repositorio original de BigCode.
-- Aspectos de seguridad: al generar codigo ejecutable, se recomienda sandboxing en pipelines automaticos y revision humana en entornos de produccion.
-- Tamano del repositorio (63,8 GB): pueden existir duplicados de shards; conviene descargar solo los archivos necesarios para el formato de inferencia elegido.
+- No es un modelo de instrucciones: las peticiones en lenguaje natural del tipo "escribe una funcion que..." no funcionan bien; hay que usar prompts de continuacion o relleno.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar APIs inexistentes o codigo sintacticamente correcto pero incorrecto semanticamente; los resultados de HumanEval (46,3 pass@1) y HumanEval+ (37,8 pass@1) indican que mas de la mitad de las soluciones no pasan las pruebas en el primer intento.
+- Sesgos y contenido: el entrenamiento sobre codigo de GitHub hereda los sesgos y practicas del corpus; no se documentan filtros especificos en la informacion disponible.
+- Limitaciones de idioma: no se declaran idiomas naturales soportados; el modelo esta orientado a lenguajes de programacion.
+- Restricciones de licencia: existe una discrepancia critica. Los metadatos del Hub declaran `license: other` con nombre `proprietary-exclusive-movies-ltd`, mientras que la model card copiada declara `bigcode-openrail-m`. La propia model card del repositorio indica que los pesos son byte a byte identicos al original, pero la licencia aplicable a esta publicacion no queda clara; debe aclararse antes de cualquier uso comercial o en produccion.
+- Este repositorio no ha sido entrenado, ajustado ni evaluado por su publicador; los resultados de benchmarks son de los autores originales.
+- Tamanos: el repositorio ocupa 63,8 GB, frente a la huella de 32 GB en bfloat16; hay que prever espacio en disco ademas de VRAM.
 
 ## Enlaces
 
-- Repositorio de esta ficha: https://huggingface.co/ExclusiveMoviesOfficial/starcoder2-15b
-- Repositorio original: https://huggingface.co/bigcode/starcoder2-15b
-- Revisions de origen citada: https://huggingface.co/bigcode/starcoder2-15b/tree/46d44742909c03ac8cee08eb03fdebce02e193ec
-- Paper StarCoder2: https://huggingface.co/papers/2402.19173
-- Paper Grouped Query Attention: https://arxiv.org/abs/2305.13245
-- Paper contexto largo / posiciones: https://arxiv.org/abs/2205.14135
-- Paper sliding window attention: https://arxiv.org/abs/2004.05150v2
-- Paper Fill-in-the-Middle: https://arxiv.org/abs/2207.14255
-- Dataset The Stack v2: https://huggingface.co/datasets/bigcode/the-stack-v2-train
-- Repositorio de entrenamiento y fine-tuning: https://github.com/bigcode-project/starcoder2
+- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/starcoder2-15b
+- Modelo original: https://huggingface.co/bigcode/starcoder2-15b
+- Dataset de entrenamiento: https://huggingface.co/datasets/bigcode/the-stack-v2-train
+- Paper (arXiv 2402.19173): https://huggingface.co/papers/2402.19173
+- Paper de Grouped Query Attention (arXiv 2305.13245): https://arxiv.org/abs/2305.13245
+- Paper sobre ventanas de contexto extensas (arXiv 2205.14135): https://arxiv.org/abs/2205.14135
+- Paper de atencion de ventana deslizante (arXiv 2004.05150): https://arxiv.org/abs/2004.05150
+- Paper de Fill-in-the-Middle (arXiv 2207.14255): https://arxiv.org/abs/2207.14255
 - Proyecto BigCode: https://www.bigcode-project.org
-- Framework de entrenamiento NVIDIA NeMo: https://www.nvidia.com/en-us/ai-data-science/generative-ai/nemo-framework/
-- Contacto del proyecto: mailto:contact@bigcode-project.org
+- Repositorio GitHub de StarCoder2: https://github.com/bigcode-project/starcoder2
+- Framework NVIDIA NeMo: https://www.nvidia.com/en-us/ai-data-science/generative-ai/nemo-framework/
+- Supercomputador NVIDIA Eos: https://blogs.nvidia.com/blog/eos/
+- Sistemas NVIDIA DGX H100: https://www.nvidia.com/en-us/data-center/dgx-h100/
+- Contacto del proyecto original: contact@bigcode-project.org

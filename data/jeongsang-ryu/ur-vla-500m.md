@@ -2,110 +2,101 @@
 
 ## Resumen
 
-UR-VLA 500M es un modelo vision-language-action (VLA) de 508 millones de parametros desarrollado por UNICORN Racing, disenado para conducir un coche de carreras a escala 1/10 en simulacion (plataforma RoboRacer / F1TENTH) y explicar en texto las decisiones que toma. Se obtiene por ajuste fino de SmolVLM2-500M-Video-Instruct: recibe una imagen de camara frontal, una instruccion en ingles y la velocidad propia, y devuelve texto de razonamiento, 8 waypoints y una velocidad objetivo.
+UR-VLA 500M es un modelo vision-language-action (VLA) de pequeno tamano desarrollado por UNICORN Racing, pensado para conducir un coche de carreras a escala 1/10 (plataforma RoboRacer / F1Tenth) en simulacion. Recibe una imagen de camara frontal de 512 x 320 pixeles, una instruccion en ingles y la velocidad propia, y devuelve un texto de razonamiento, 8 waypoints cada 0,3 m y una velocidad objetivo.
 
-El modelo resuelve la combinacion de percepcion visual, razonamiento en lenguaje natural y accion motora en un unico modelo compacto de 508M parametros, reduciendo el coste computacional frente a VLA de mayor tamano (por ejemplo, familias de miles de millones de parametros). Su interes ahora radica en que demuestra que un modelo pequeno puede ejecutar tareas de conduccion autonoma en bucle cerrado con planificacion explicita y sin contacto en las pruebas publicadas, aunque exclusivamente en simulacion.
+El modelo parte de SmolVLM2-500M-Video-Instruct de HuggingFaceTB y se ha ajustado de forma completa (salvo embeddings y capa de salida) sobre 57.600 imagenes simuladas con acciones generadas por un programa que conoce el estado exacto y etiquetas de razonamiento construidas con plantillas en ingles. Con 507.985.922 parametros (unos 508M, 1,0 GB en float16), demuestra que un VLA de menos de 1 GB puede ejecutar tareas de conduccion autonoma cooperativa (seguir, overtaking) en inferencia en torno a 3 GB de VRAM.
 
-No esta pensado para produccion ni vehiculos reales: la model card indica explicitamente que nunca se ha conducido en un coche fisico y que la razon textual sigue plantillas de entrenamiento. La licencia es Apache 2.0, lo que facilita su reutilizacion en investigacion y desarrollo.
+Es relevante porque empaqueta el razonamiento textual como capa intermedia real: al desactivar el texto, la tasa de exito cae de 96/96 a 48/48, 23/48, 29/48 y 43/48 segun el escenario, lo que convierte al modelo en una referencia publica y ligera para estudiar VLA y planificacion con trazas linguisticas. La integracion requiere la libreria `ur-vla` (no funciona solo con `transformers`), ya que las consultas de accion y la cabeza de accion estan fuera del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en SmolVLM2-500M-Video-Instruct (transformer multimodal con vision encoder y cabeza de accion especifica) |
-| Parametros totales | 507.985.922 (aproximadamente 508M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la entrada es una imagen 512 x 320, una instruccion en ingles y la velocidad; no se especifica ventana de tokens) |
-| Tipos de cuantizacion | no disponible en la model card (repo en float16, aproximadamente 1,0 GB) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,0 GB en float16) |
-| Entrada | Imagen RGB uint8 320 x 512 (camara frontal, FOV vertical de 62 grados, altura 0,365 m, inclinacion 15 grados hacia abajo), instruccion en ingles, velocidad propia |
-| Salida | Texto de razonamiento, 8 waypoints cada 0,3 m (x hacia delante, y a la izquierda) y velocidad objetivo |
-| Libreria de carga | ur-vla (no carga solo con transformers) |
-| Pipeline | robotics |
+| Arquitectura | VLA basada en SmolVLM2-500M-Video-Instruct (vision-language transformer + cabeza de accion para waypoints y velocidad) |
+| Parametros totales | 507.985.922 (~508M) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el modelo se distribuye en float16; 1,0 GB) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-UR-VLA 500M reutiliza el backbone de SmolVLM2-500M-Video-Instruct como vision-language model y le anade la parte de accion (queries de accion y cabeza de accion) dentro del paquete `ur-vla`. El ajuste fino cubre todas las partes del modelo base excepto los embeddings de palabras y la capa de salida.
+El modelo es un ajuste fino completo de SmolVLM2-500M-Video-Instruct, manteniendo intactos los embeddings de palabras y la capa de salida. Sobre esa base se anaden la formulacion de consultas de accion y una cabeza de accion dentro del paquete `ur-vla`, que traduce la salida del VLM en 8 waypoints (x adelante, y izquierda) separados 0,3 m y una velocidad objetivo. La entrada visual es una unica imagen RGB uint8 de 512 x 320 con 62 grados de campo de vision vertical, camara situada a 0,365 m de altura e inclinada 15 grados hacia abajo.
 
-El entrenamiento se realizo sobre 57.600 imagenes simuladas. Las acciones provienen de un programa que conoce el estado exacto del simulador (etiquetas privilegiadas), mientras que las etiquetas de razonamiento se generaron a partir de plantillas en ingles. No se menciona en la model card el uso de RLHF, DPO ni otra fase de alineamiento adicional.
-
-La evaluacion se realiza en tres circuitos no vistos durante el entrenamiento, con arranques aleatorios y un retardo simulado de decision de 0,25 s. Los resultados publicados en la model card se presentan en la seccion de benchmarks y rendimiento.
+El entrenamiento usa 57.600 imagenes simuladas generadas en circuito, etiquetadas con acciones de un controlador privilegiado que ve el estado exacto (teacher) y con etiquetas de razonamiento producidas a partir de plantillas en ingles. El conjunto se centra en escenarios de conduccion individual, seguimiento de un coche mas lento y adelantamiento; el modelo no ha visto ninguna pista real. No se documentan en la model card el numero de tokens, la composicion exacta del dataset ni si se aplico RLHF o DPO. La innovacion destacada es el uso de texto de razonamiento como canal intermedio obligatorio: las etiquetas textuales se generan con plantillas, y desactivarlas degrada significativamente la politica.
 
 ## Capacidades
 
-- Generacion de texto de razonamiento breve junto con la accion de conduccion, explicando por que el coche actua de una determinada forma.
-- Planificacion de trayectoria: produce 8 waypoints cada 0,3 m (coordenadas x hacia delante, y a la izquierda).
-- Control de velocidad: devuelve una velocidad objetivo ademas de los waypoints.
-- Comprension de instrucciones en ingles, por ejemplo "Drive normally. Stay behind the car ahead." o "Go fast. Overtake slower cars.".
-- Percepcion visual a partir de una unica imagen de camara frontal 512 x 320.
-- Ejecucion de maniobras de seguimiento y adelantamiento de coches mas lentos dentro del simulador.
-- Entrada multimodal combinada: imagen, texto e informacion numerica auxiliar (velocidad propia).
-- Multilingue: no, solo ingles segun los metadatos.
-- Tool calling: no disponible.
-- Vision, audio: vision si; audio no disponible.
+- Generacion de trayectorias de conduccion: 8 waypoints cada 0,3 m y velocidad objetivo.
+- Razonamiento textual explicito en ingles sobre la decision de conduccion.
+- Conduccion cooperativa en simulacion: seguir, mantener carril, adelantar a un coche mas lento.
+- Control multi-agente: los resultados incluyen escenarios con dos coches conducidos por el propio modelo.
+- Seguimiento de instrucciones en lenguaje natural ("Go fast. Overtake slower cars.", "Drive normally. Stay behind the car ahead.").
+- Condicionamiento por velocidad propia como entrada auxiliar.
+- No dispone de tool calling, function calling ni soporte de agentes multi-paso segun la informacion disponible.
+- No se reporta soporte multilingue: solo ingles.
+- No se reporta vision de video ni audio; la entrada visual es una unica imagen frontal.
 
 ## Casos de uso
 
-- Investigacion en conduccion autonoma simulada: permite entrenar y evaluar politicas VLA pequenas en RoboRacer / F1TENTH con coste bajo, integrate en pipelines de experimentacion del paquete `ur-vla`.
-- Benchmark para modelos compactos: sirve como linea base reproducible de un VLA de 500M parametros frente al CNN de comparacion incluido en `baseline_cnn/`.
-- Estudio de razonamiento explicito en robtica: el modelo genera texto de razonamiento junto con la accion, lo que facilita analizar el comportamiento cualitativo de la politica en simulacion.
-- Pruebas de seguimiento y adelantamiento en circuitos desconocidos: la model card reporta 48/48 ejecuciones sin contacto al seguir a un coche mas lento y 48/48 adelantamientos, util para validar estrategias de conduccion.
-- Educacion y prototipado en IA robtica: demuestra el ajuste fino de un LMM a una tarea de accion con datos privilegiados de simulador y etiquetas textuales por plantillas.
-- Evaluacion de interaccion entre dos agentes: la model card prueba dos coches controlados por el mismo modelo ("Two cars, both driven by the model"), escenario util para estudiar comportamientos emergentes en conduccion multiagente.
-- Comparacion con modelos tradicionales de vision y control: el CNN incluido permite contrastar el enfoque VLA frente a un enfoque clasico en el mismo entorno.
+- Investigacion en VLA de bajo coste: punto de partida reproducible para estudios comparativos entre politicas con y sin razonamiento textual; su tamano de 508M permite experimentar en una sola GPU consumer.
+- Ensenanza y laboratorio de conduccion autonoma: los escenarios de seguimiento y adelantamiento en pista simulada sirven para cursos de robotica y aprendizaje por imitacion.
+- Desarrollo de controladores de RoboRacer / F1Tenth en simulacion: el modelo puede sustituir a un controlador basado en reglas en entrenamientos previos al despliegue real.
+- Evaluacion de tecnicas de razonamiento supervisado: al haber sido entrenado con etiquetas de razonamiento plantilladas, permite analizar como el canal linguistico afecta el rendimiento de una politica de control.
+- Comparacion frente a lineas base ligeras: el repositorio incluye `baseline_cnn/` como contraste, util para articulos que comparen VLA frente a CNN end-to-end.
+- Prototipado rapido de entornos de simulacion: como el modelo responde a instrucciones en ingles, se puede usar para validar nuevos generadores de escenarios y metricas de exito sin contacto.
+- Validacion de pipelines multimodales de robotica en entornos con poca VRAM: su uso de unos 3 GB permite ejecutarlo en portatiles con GPU moderada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card: tres circuitos no usados en entrenamiento, arranques aleatorios, retardo simulado de decision de 0,25 s.
+Resultados en tres pistas no vistas durante el entrenamiento, con arranques aleatorios y un retardo de decision simulado de 0,25 s. La metrica principal es el numero de ejecuciones sin contacto con el muro o con otro coche.
 
-| Situacion | Instruccion | Ejecuciones sin contacto | Adelanto | Velocidad media |
-|---|---|---:|---:|---:|
-| Solo | Drive normally. Stay behind the car ahead. | 48/48 | - | 1,39 m/s |
-| Seguir a un coche mas lento | Drive normally. Stay behind the car ahead. | 48/48 | - | 0,66 m/s |
-| Adelantar a un coche mas lento | Go fast. Overtake slower cars. | 48/48 | 48/48 | 1,87 m/s |
-| Dos coches, ambos controlados por el modelo | Go fast. Overtake slower cars. | 48/48 | 48/48 | 1,98 m/s |
+| Escenario | Contexto | UR-VLA | CNN pequena | UR-VLA sin texto | Teacher (estado exacto) | Adelantamientos UR-VLA | Velocidad media UR-VLA |
+|---|---|---|---|---|---|---|---|
+| En solitario | "Drive normally. Stay behind the car ahead." | 96/96 | 96/96 | 48/48 | 96/96 | – | 1,39 m/s |
+| Seguir a un coche mas lento | "Drive normally. Stay behind the car ahead." | 96/96 | 95/96 | 23/48 | 96/96 | – | 0,64 m/s |
+| Adelantar a un coche mas lento | "Go fast. Overtake slower cars." | 95/96 | 88/96 | 29/48 | 96/96 | 95/96 | 1,84 m/s |
+| Dos coches conducidos por el modelo | "Go fast. Overtake slower cars." | 96/96 | 96/96 | 43/48 | 96/96 | 96/96 | 1,98 m/s |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ni comparativas cuantitativas con otros VLA.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u equivalentes) en la informacion disponible. El modelo solo se ha evaluado con metricas de conduccion en simulador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3 GB de GPU en uso segun la model card (pesos en float16 de 1,0 GB, mas activaciones y vision encoder).
-- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM deberia ser suficiente; no se especifican modelos concretos en la documentacion.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3050/3060/4060 o superiores por VRAM, dado el bajo consumo de memoria indicado.
-- Opciones de despliegue: el modelo no carga solo con `transformers`; requiere el paquete `ur-vla` (`pip install "ur-vla[model] @ git+https://github.com/unicorn-racing/ur-vla"`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles (solo se menciona un retardo simulado de 0,25 s en los experimentos, no una medida de rendimiento real del modelo).
+- VRAM estimada: en torno a 3 GB de memoria GPU en uso segun la model card, con pesos en float16 y un total de 1,0 GB en el repositorio.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM disponible; RTX 4090, A100 y H100 sobran con holgura, pero no son necesarias para un modelo de 508M parametros.
+- Cabe en GPU consumer: si, en tarjetas con 4 GB o mas; no hay datos publicados para inferencia solo en CPU.
+- Opciones de despliegue: el modelo se carga mediante la libreria `ur-vla` (`Policy("jeongsang-ryu/ur-vla-500m")`), que incluye las consultas de accion y la cabeza de accion; no funciona con `transformers` por si solo, y no se detalla compatibilidad con vLLM, llama.cpp, Ollama, TGI ni cuantizacion GGUF.
+- Latencia y throughput: no disponible en la informacion proporcionada; el entorno de evaluacion impone un retardo de decision simulado de 0,25 s.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de comparativas con otros VLA en formatos de parametros, contexto y licencia. Los unicos elementos comparables documentados son:
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UR-VLA 500M | 508M | no disponible | 48/48 sin contacto en simulacion (ver tabla) | Apache 2.0 | Hugging Face + GitHub |
-| Baseline CNN (`baseline_cnn/`) | no disponible | no disponible | proporciona la linea base de comparacion usada por el autor | no disponible | Repositorio GitHub del proyecto |
-| SmolVLM2-500M-Video-Instruct | aproximadamente 500M | no disponible en esta ficha | no disponible | no disponible en esta ficha | Hugging Face (modelo base) |
+| UR-VLA 500M | ~508M | no disponible | VLA para conduccion en simulacion (F1Tenth/RoboRacer) | apache-2.0 | Hugging Face + codigo en GitHub |
+| SmolVLM2-500M-Video-Instruct (modelo base) | no disponible en la ficha | no disponible | VLM generico de imagen y video | no disponible en la informacion proporcionada | Hugging Face |
+| CNN pequena de referencia (`baseline_cnn/`) | no disponible | no disponible | Politica de conduccion end-to-end sin texto | incluida en el repositorio `ur-vla` | GitHub |
+| Otros VLA de robotica (por ejemplo, familias de modelos de conduccion y manipulacion de 3B a 7B) | no disponible | no disponible | VLA generales | variables | no disponible |
 
-Otros VLA de la literatura (OpenVLA, RT-2, etc.) se consideran comparables por tarea pero no se aportan datos especificos en la informacion proporcionada; por tanto, se indica "no disponible" para cualquier metrica comparativa adicional.
+No hay datos suficientes en la informacion proporcionada para comparar parametros, contexto ni rendimiento frente a modelos VLA externos. La comparacion disponible se limita a la linea base CNN del propio repositorio y al teacher con estado exacto, cuyos resultados figuran en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado exclusivamente en simulacion, en pistas planas delimitadas por conductos, con un unico tipo de coche rival y velocidades de hasta 2 m/s.
-- Nunca se ha probado en un coche real; la model card desaconseja explicitamente su uso en vehiculos que puedan causar dano a personas.
-- El razonamiento textual sigue las plantillas del conjunto de entrenamiento, por lo que puede no reflejar analisis causal real de la imagen.
-- Solo soporta instrucciones en ingles segun los metadatos; el rendimiento con otros idiomas no esta documentado.
-- Riesgo de alucinacion en el texto de razonamiento no cuantificado.
-- Requiere el paquete `ur-vla`; no es compatible con una carga directa en `transformers`, lo que limita su integracion en infraestructuras estandar.
-- Sesgos: no se documentan sesgos especificos, aunque el entrenamiento con acciones de un programa privilegiado puede limitar la generalizacion fuera del dominio simulado.
-- Licencia Apache 2.0: permite uso comercial en terminos generales del estandar, pero el autor limita implicitamente su uso a contextos no peligrosos en las notas de la model card.
-- Escala de velocidades baja (hasta 2 m/s) y alcance limitado, no apto para despliegues a mayor escala sin reentrenamiento.
-- Repositorio recien creado (descargas 0, likes 0), sin comunidad validada ni versionado adicional documentado.
+- Entrenado y evaluado exclusivamente en simulacion, en pistas planas entre ductos, con un solo tipo de coche rival y velocidades de hasta 2 m/s. Nunca se ha conducido en un coche real.
+- El modelo no debe usarse en vehiculos que puedan causar dano a personas.
+- El razonamiento sigue las plantillas del conjunto de entrenamiento y no es razonamiento libre: no se debe interpretar el texto como justificacion causal fiable.
+- Riesgo de alucinacion no cuantificado: no hay evaluacion publicada de consistencia entre el texto generado y la trayectoria resultante.
+- Sesgos y fallos fuera de distribucion (cambios de iluminacion, texturas, obstaculos o tipos de coche no vistos) no han sido medidos.
+- Idiomas: solo ingles en la instruccion natural.
+- Contexto y capacidad de memoria: no disponible; el modelo esta disenado para una unica imagen por decision, no para historial multi-turno.
+- Carga: no es compatible con `transformers` de forma directa; requiere instalar `ur-vla` y conviene revisar que la version del paquete coincida con el checkpoint.
+- Licencia apache-2.0 en el repo del modelo; el uso comercial estaria permitido por esa licencia, pero los datos de entrenamiento, el simulador y las plantillas de razonamiento pueden tener sus propios terminos no detallados en la ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jeongsang-ryu/ur-vla-500m
-- Repositorio GitHub (codigo, simulador, instrucciones y resultados): https://github.com/unicorn-racing/ur-vla
-- Seccion de resultados en GitHub: https://github.com/unicorn-racing/ur-vla#results
-- GIF de ejemplo de adelantamiento: https://raw.githubusercontent.com/unicorn-racing/ur-vla/main/media/overtake.gif
+- Modelo en Hugging Face: https://huggingface.co/jeongsang-ryu/ur-vla-500m
+- Codigo, simulador y resultados completos: https://github.com/unicorn-racing/ur-vla
+- Resultados detallados: https://github.com/unicorn-racing/ur-vla#results
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
+- Media (adelantamiento): https://raw.githubusercontent.com/unicorn-racing/ur-vla/main/media/overtake.gif

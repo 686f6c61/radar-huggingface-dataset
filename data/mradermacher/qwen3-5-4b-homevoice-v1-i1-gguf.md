@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Qwen3.5-4B-HomeVoice-v1-i1-GGUF es una cuantizacion en formato GGUF (generada con imatrix) del modelo Qwen3.5-4B-HomeVoice-v1, un fine-tuning con LoRA de la familia Qwen3.5 orientado a asistentes de voz para el hogar, function calling y tool calling, compatible con Home Assistant y con sintesis de voz mediante Kokoro TTS. El modelo base (dinadur/Qwen3.5-4B-HomeVoice-v1) tiene 4.000 millones de parametros nominales y esta etiquetado como modelo multimodal con vision, con licencia Apache 2.0 y entrenado principalmente en ingles.
+Qwen3.5-4B-HomeVoice-v1-i1-GGUF es una recopilacion de cuantizaciones GGUF generadas por mradermacher a partir del modelo ajustado dinadur/Qwen3.5-4B-HomeVoice-v1, un fine-tuning con LoRA orientado a asistentes de voz para el hogar. El modelo base es Qwen3.5 en su variante de 4B de parametros, adaptado especificamente para function calling y tool calling en el contexto de Home Assistant y con soporte para sintesis de voz Kokoro TTS.
 
-La relevancia de esta publicacion reside en que mradermacher ofrece un conjunto amplio de cuantizaciones (desde IQ1_S hasta Q6_K, incluyendo tipos IQ con calibracion imatrix) que permiten ejecutar el modelo en GPU de consumo y en CPU, algo critico para asistentes de voz locales con requisitos de baja latencia. Al ser una cuantizacion, la arquitectura, el entrenamiento y las capacidades son heredadas del modelo base; este repositorio solo aporta los artefactos de inferencia optimizados.
+El interes de esta publicacion es practico: ofrece una bateria de cuantizaciones con imatrix (desde IQ1_S de 1,6 GB hasta Q6_K de 3,7 GB) que permiten ejecutar un asistente de voz con capacidad de invocar herramientas en hardware modesto, incluidos portatiles y mini-PC, manteniendo los pesos en formato GGUF compatible con llama.cpp, Ollama y LM Studio. El repositorio se publico el 24 de diciembre de 2026 y acumula 1695 descargas.
 
-El repositorio tiene un tamano de 0.0 GB y cero descargas en el momento de la consulta, por lo que se trata de una publicacion muy reciente y sin datos de uso publicos. No se han publicado tablas de benchmarks propias en la informacion disponible.
+La relevancia inmediata radica en que el modelo esta etiquetado como vision model (existen archivos mmproj en el repositorio estatico hermano), aunque las capacidades multimodales dependen de dichos archivos auxiliares y no de los GGUF de texto aqui listados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer, familia Qwen3.5 (detalles finos no disponibles); multimodal con vision segun la model card |
-| Parametros totales | no disponible (el identificador indica 4B, pero el recuento de parametros no esta verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3.5), con adaptador LoRA sobre el modelo base |
+| Parametros totales | 4B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q2_K, Q2_K_S (22 tipos) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1 / imatrix); el modelo base en transformers |
+| Tipos de cuantizacion | GGUF imatrix (i1) en rangos IQ1_S, IQ1_M, IQ2_XXS/XS/S/M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, Q4_0, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; versiones estaticas en repositorio hermano |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (imatrix), con archivo .imatrix.gguf para crear cuantizaciones propias |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene cuantizaciones GGUF del modelo base dinadur/Qwen3.5-4B-HomeVoice-v1, un fine-tuning con LoRA de la familia Qwen3.5. Segun los metadatos de la model card, el modelo es multimodal con vision (se indica que los ficheros mmproj, si existen, estan en el repositorio de cuantizaciones estaticas). No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
+El modelo base es Qwen3.5-4B de la familia Qwen, sobre el que se aplico un ajuste fino mediante LoRA (etiqueta lora y fine-tuned en el repositorio original dinadur/Qwen3.5-4B-HomeVoice-v1). La especializacion se orienta a asistentes de voz domesticos: la model card etiqueta el modelo con voice-assistant, home-assistant, function-calling, tool-calling y kokoro-tts, lo que sugiere un entrenamiento sobre conversaciones multiturno con llamadas a funciones y salidas compatibles con el motor de sintesis Kokoro TTS.
 
-Las cuantizaciones de este repositorio son del tipo "i1", es decir, generadas con calibracion imatrix (weighted/imatrix quants) mediante las herramientas de llama.cpp/mradermacher. Se incluye un fichero imatrix (Qwen3.5-4B-HomeVoice-v1.imatrix.gguf, 0.1 GB) para que otros usuarios puedan generar cuantizaciones propias. Las cuantizaciones staticas equivalentes (sin imatrix) estan publicadas en un repositorio separado.
+Las cuantizaciones aqui publicadas se generaron con la metodologia imatrix de mradermacher, que emplea una matriz de importancia (archivo imatrix.gguf de 0,1 GB) para ponderar los tensores durante la cuantizacion. Esto permite obtener cuantizaciones de baja precision (IQ1/IQ2/IQ3) con menor degradacion de perplejidad que las cuantizaciones estaticas equivalentes. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el fine-tuning.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional en ingles.
-- Function calling y tool calling: el modelo esta etiquetado especificamente para estas tareas, orientadas a la integracion con asistentes de voz.
-- Integracion con Home Assistant: los tags voice-assistant y home-assistant indican entrenamiento para control de dispositivos del hogar.
-- Compatibilidad con Kokoro TTS para piper/voice pipelines (tag kokoro-tts).
-- Soporte multimodal con vision (segun la model card, los mmproj estan en el repositorio de cuantizaciones estaticas).
-- Formato compatible con backends de inferencia GGUF (llama.cpp, Ollama, etc.), aunque no se detalla en la model card.
-- Capacidades multilingues: solo ingles (language: en).
+- Generacion de texto conversacional en ingles, orientada a dialogos de asistente de voz.
+- Soporte de function calling y tool calling, lo que permite invocar herramientas externas desde el modelo.
+- Integracion esperada con Home Assistant y motores de sintesis Kokoro TTS (segun etiquetas de la model card).
+- Compatibilidad con inferencia local en formato GGUF via llama.cpp, Ollama y ecosistemas similares.
+- Se anuncia como vision model: el repositorio estatico hermano contiene archivos mmproj para modalidad visual.
+- Capacidades de modelo multimodal y de agente multiturno (etiquetas conversational y home-assistant), aunque sin detalles tecnicos en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de voz domestico local: el modelo actua como nucleo de razonamiento de un pipeline tipo wake-word -> ASR -> LLM (GGUF) -> Kokoro TTS, con function calling para encender luces, ajustar termostatos o lanzar rutinas.
-- Integracion con Home Assistant: uso de tool calling para invocar servicios y entidades de Home Assistant a partir de lenguaje natural ("sube la persiana del salon", "pon el termostato a 21 grados").
-- Despliegue en dispositivos de borde: las cuantizaciones IQ4_XS o Q4_K_M permiten ejecutar el modelo en mini-PC, Raspberry Pi 5 (con paciencia) o GPU integrada, manteniendo latencia aceptable para respuestas de voz.
-- Automatizacion de tareas con herramientas: el modelo puede encadenar llamadas a APIs (calendario, climatizacion, musica) mediante function calling multi-paso.
-- Prototipado rapido con Ollama o llama.cpp: al ser GGUF, se integra en flujos locales sin necesidad de infraestructura GPU de datacenter, ideal para validar productos de voz antes de pasar a servidor.
-- Atencion al cliente en ingles con ambito domestico/hogar: el modelo puede gestionar conversaciones multi-turno sobre incidencias domesticas y derivar a tools cuando necesite ejecutar acciones.
+- Asistente de voz para el hogar con Home Assistant: el modelo recibe transcripciones de voz, decide llama a herramientas (encender luces, ajustar termostatos, consultar estados) mediante tool calling y devuelve texto que se sintetiza con Kokoro TTS. Encaja por su entrenamiento especifico en home-assistant y voice-assistant.
+- Control domotico por voz en mini-PC o Raspberry Pi con aceleracion escasa: las cuantizaciones IQ3_S (2,3 GB) o Q4_K_S (2,7 GB) permiten mantener carpeta de modelos pequena y latencia baja en CPU con llama.cpp.
+- Automatizacion de rutinas del hogar con agentes: el modelo puede encadenar varias llamadas a funciones en una sola conversacion (encender luz, ajustar persiana, programar riego) gracias al soporte de multi-step tool calling.
+- Prototipado de interfaces conversacionales: investigadores y desarrolladores pueden probar rapidamente la variante GGUF con Ollama o LM Studio antes de pasar a una cuantizacion de mayor calidad en produccion.
+- Integracion en pipelines de voz a texto a accion: recepcion de audio transcrito por un ASR, inferencia sobre el modelo GGUF y envio de la accion por MQTT o REST a Home Assistant, con la cuantizacion Q5_K_M (3,3 GB) como compromiso de calidad.
+- Aplicaciones de accesibilidad: control por voz de dispositivos en entornos donde no se puede usar teclado, con el modelo ejecutandose en local y sin depender de servicios en la nube, siempre que la licencia Apache 2.0 sea compatible con el despliegue.
 
 ## Benchmarks y rendimiento
 
@@ -52,42 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card; para un modelo nominal de 4B en GGUF, las cuantizaciones Q4_K_M suelen ocupar en torno a 2.5-3 GB y las Q6_K en torno a 3.5 GB, pero esto es una estimacion y no un dato del autor.
-- GPU recomendadas: no disponible; por tamano, cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y A100/H100 sin problema (la VRAM sobrante permite contexto largo).
-- Consumer GPU: si, el modelo cuantizado cabe en practicamente cualquier GPU consumer con 4 GB o mas; las variantes IQ2/IQ3 pueden caber en GPUs de 2-3 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime GGUF compatible; la model card menciona tambien soporte MLX en el modelo base, aunque no se distribuyen pesos MLX en este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 1,6 GB (IQ1_S) y 3,7 GB (Q6_K) solo por pesos; sumar overhead de contexto KV y buffers (del orden de 0,5-1,5 GB segun longitud de contexto y backend).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060, RTX 4070, RTX 4090 y A100/H100 como opciones sobradas; tambien funciona en CPU con llama.cpp para cuantizaciones IQ2/IQ3.
+- Cabe en GPU consumer: si, en cuantizaciones Q4_K_M (2,9 GB) y menores cabe incluso en GPUs de 6-8 GB (GTX 1660, RTX 3060 mobile); las cuantizaciones IQ2 permiten ejecucion en GPUs integradas o Apple Silicon con plenty de memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (koboldcpp, text-generation-webui); el repo original dinadur admite transformers con la variante no cuantizada.
+- Latencia y throughput estimados: no disponibles en la informacion facilitada; dependen fuertemente de la cuantizacion y del backend.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-HomeVoice-v1-i1-GGUF (este) | 4B nominal | no disponible | apache-2.0 | GGUF (22 cuantizaciones) | Fine-tune HomeVoice con LoRA |
-| dinadur/Qwen3.5-4B-HomeVoice-v1 | 4B nominal | no disponible | apache-2.0 | transformers | Modelo base antes de cuantizar |
-| mradermacher/Qwen3.5-4B-HomeVoice-v1-GGUF | 4B nominal | no disponible | apache-2.0 | GGUF (static) | Cuantizaciones sin imatrix |
-| Qwen3.5-4B (familia base) | 4B nominal | no disponible | apache-2.0 | safetensors / GGUF | Modelo generalista de Qwen, sin fine-tune HomeVoice |
+| Qwen3.5-4B-HomeVoice-v1-i1-GGUF | 4B (no verificado) | no disponible | Apache 2.0 | Hugging Face (mradermacher) | Especializado en voice assistant / Home Assistant, cuantizaciones imatrix abundantes |
+| Qwen3.5-4B (base) | 4B | no disponible | Apache 2.0 | Hugging Face | Modelo generalista sin fine-tuning de voz/domotica |
+| Qwen2.5-3B-Instruct GGUF | 3B | 32k (segun documentacion de Qwen2.5) | Apache 2.0 | Hugging Face | Alternativa generalista en espanol/ingles con tool calling, sin especializacion en domotica |
+| Llama-3.2-3B-Instruct GGUF | 3B | 128k (segun model card) | Llama 3.2 Community License | Hugging Face | Buen tool calling, licencia mas restrictiva que Apache 2.0 |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparativa con Qwen3.5-4B y otros modelos de 3-4B es orientativa: no hay benchmarks publicados para el modelo HomeVoice que permitan afirmar ventaja cuantitativa sobre las alternativas.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo en ingles (language: en); su uso en castellano no esta documentado y probablemente degrade el rendimiento.
-- El modelo es un fine-tune especializado en asistentes de voz; su rendimiento en tareas generales (codigo, matematicas, razonamiento complejo) puede verse reducido frente al Qwen3.5-4B base.
-- Riesgo de alucinacion en function calling: en entornos domoticos, una llamada a function malformada o inventada puede activar servicios no deseados; conviene validar argumentos antes de ejecutar.
-- Las cuantizaciones IQ1/IQ2 de muy baja precision pueden degradar notablemente la calidad; se recomienda IQ4_XS o Q4_K_M para uso en produccion.
-- El repositorio no contiene aun ficheros de pesos visibles (tamano de repo 0.0 GB), por lo que la disponibilidad efectiva de las cuantizaciones debe verificarse antes de integrar.
-- No se especifica la longitud de contexto; no es recomendable asumir ventanas largas sin comprobar el modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero al estar basada en Qwen3.5 conviene revisar la licencia del modelo base de Qwen por si impone condiciones adicionales.
-- El recuento de parametros del identificador (4B) no ha sido verificado por el autor; no debe usarse para calcular VRAM sin comprobacion.
+- Solo soporta ingles en las etiquetas del repositorio: no esta validado para espanol ni otros idiomas.
+- Riesgo de alucinacion en la generacion de llamadas a funciones: el modelo puede proponer herramientas inexistentes o parametros fuera de rango, especialmente en cuantizaciones IQ1/IQ2.
+- Las cuantizaciones IQ1_S (1,6 GB), IQ1_M (1,6 GB) e IQ2_XXS/XS/S (1,8-1,9 GB) tienen nota explicita de baja calidad ("for the desperate", "mostly desperate", "very low quality") en la model card; no son aptas para produccion.
+- El recuento de parametros (4B) proviene del nombre del modelo y no esta verificado oficialmente; no se deben inferir tamanos de pesos ni VRAM desde el nombre sin precaucion.
+- La naturaleza multimodal (vision) depende de archivos mmproj ubicados en el repositorio estatico hermano; las cuantizaciones listadas aqui corresponden al componente de texto.
+- Licencia Apache 2.0: uso comercial permitido con atribucion y sin restricciones copyleft, pero conviene revisar la licencia del modelo base Qwen3.5 por si aplica alguna clausula adicional.
+- El modelo fue publicado hace pocos dias (24 de diciembre de 2026) y no cuenta con evaluacion comunitaria ni likes; conviene validar en el caso de uso concreto antes de adoptarlo.
+- No hay informacion sobre longitud de contexto, dataset de entrenamiento ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mradermacher/Qwen3.5-4B-HomeVoice-v1-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.5-4B-HomeVoice-v1-i1-GGUF
 - Modelo base: https://huggingface.co/dinadur/Qwen3.5-4B-HomeVoice-v1
-- Cuantizaciones staticas: https://huggingface.co/mradermacher/Qwen3.5-4B-HomeVoice-v1-GGUF
-- Pagina auxiliar de mradermacher: https://hf.tst.eu/model#Qwen3.5-4B-HomeVoice-v1-i1-GGUF
-- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Proveedor de infraestructura: https://www.nethype.de/
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen3.5-4B-HomeVoice-v1-GGUF
+- Vista general de cuantizaciones: https://hf.tst.eu/model#Qwen3.5-4B-HomeVoice-v1-i1-GGUF
+- README de referencia sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de perplejidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442

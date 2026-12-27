@@ -2,87 +2,85 @@
 
 ## Resumen
 
-Devstral-Small-2-24B-Instruct-2512-nbx es una conversion del modelo Mistral AI Devstral-Small-2-24B-Instruct-2512 al formato nbx de Neurobrix, orientado a inferencia local con kernels Triton. Se trata de un modelo de lenguaje de 24.000 millones de parametros derivado de la familia Devstral de Mistral AI, especializada en tareas de ingenieria de software y uso de herramientas (agentic coding). El repositorio publica unicamente los pesos convertidos al formato nbx, con licencia Apache 2.0 y acceso restringido mediante gating en Hugging Face.
+Devstral-Small-2-24B-Instruct-2512-nbx es una conversión y redistribución del modelo mistralai/Devstral-Small-2-24B-Instruct-2512 publicada por Neurobrix, orientada a inferencia local sobre GPUs mediante el runtime Triton de la propia librería neurobrix (formato de pesos «nbx»). El modelo base es un LLM de 24 000 millones de parámetros desarrollado por Mistral AI y especializado en tareas de agentes de código: ejecución de comandos, edición de repositorios y razonamiento multi-paso dentro de entornos de desarrollo.
 
-La relevancia del modelo radica en su orientacion a agentes de codigo: el modelo base Devstral esta disenado para integrarse en flujos de trabajo con function calling y ejecucion de herramientas, y esta version nbx anade un backend de inferencia alternativo basado en Triton que busca reducir dependencias del stack CUDA propietario. El tamano del repositorio (96,1 GB) corresponde a los pesos en precision completa o casi completa del modelo de 24B, lo que implica requisitos de hardware de gama alta para su despliegue.
+La relevancia de esta variante no está en el modelo en sí (que ya existe en Hugging Face en formato estándar), sino en el empaquetado: Neurobrix distribuye los pesos en su formato propietario nbx con kernels Triton para ejecución local, lo que afecta a las opciones de despliegue y a las herramientas compatibles. El repositorio ocupa 144,2 GB, coherente con pesos en precisión alta (BF16/FP16) más artefactos de cuantización.
 
-No se dispone de informacion detallada en la ficha de Hugging Face sobre arquitectura interna, datos de entrenamiento ni resultados de benchmarks; los datos tecnicos de esta ficha se apoyan en lo que se conoce del modelo base de Mistral AI y en los metadatos del repositorio.
+Se trata de un repositorio con acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es Apache 2.0, heredada del modelo base, aunque el uso está condicionado a las cláusulas del acceso gated.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada del modelo base Mistral AI Devstral-Small-2-24B-Instruct-2512; detalles internos no disponibles en la ficha) |
-| Parametros totales | 24B (segun nombre del modelo y modelo base) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible en la ficha (el modelo base Devstral-Small-2 soporta contexto extendido; valor exacto no disponible) |
-| Tipos de cuantizacion | No disponible en la ficha; el formato nbx puede requerir cuantizacion propia del runtime Neurobrix |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | nbx (formato propietario de Neurobrix); tamano del repo 96,1 GB |
+| Arquitectura | Transformer decoder-only (arquitectura Mistral); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 24 000 millones (24B, segun el nombre del modelo y el modelo base) |
+| Parametros activos | No aplica: no es un modelo MoE segun la informacion disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (el repo de 144,2 GB sugiere pesos en precision alta; no se detallan variantes cuantizadas) |
+| Idiomas soportados | No disponible (no se listan idiomas en la model card) |
+| Licencia | Apache 2.0 (acceso gated) |
+| Formato de pesos | nbx (formato Neurobrix con kernels Triton); no se indica disponibilidad de safetensors o GGUF en este repo |
 
 ## Arquitectura y entrenamiento
 
-La ficha del repositorio no documenta la arquitectura interna ni el proceso de entrenamiento. El modelo es una conversion (finetune/convert) del base `mistralai/Devstral-Small-2-24B-Instruct-2512`, un modelo de Mistral AI de 24B parametros orientado a tareas de codigo y agentes. Segun la informacion disponible, la arquitectura subyacente es un transformer decoder-only de la familia Mistral, aunque no se detallan numero de capas, dimensiones ocultas, mecanismo de atencion ni si emplea atencion deslizante o GQA.
+El modelo base, Devstral-Small-2-24B-Instruct-2512, es un transformer decoder-only de Mistral AI de 24 000 millones de parámetros, afinado para tareas de agentes de software («instruct», con fecha de corte 2512 en el nombre). La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni si hubo etapas de RLHF, DPO o instruction tuning adicionales en esta conversion. La innovacion tecnica destacable de esta version es el uso del runtime Neurobrix con kernels Triton para inferencia local, que sustituye el stack de ejecucion habitual por una implementacion propia orientada a portabilidad y rendimiento en GPU. No se documentan tecnicas como decodificacion especulativa ni atencion lineal en la informacion proporcionada.
+La variante nbx es una conversión de pesos y runtime: Neurobrix vuelca los pesos del modelo base a su formato nbx y los ejecuta con kernels Triton para inferencia local. No se documentan cambios en la arquitectura, el tokenizador ni los pesos respecto al modelo base; la model card no describe innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). Al ser un «finetune» declarado del base_model, las diferencias de rendimiento frente al original deberían ser nulas, pero no se aportan benchmarks que lo verifiquen.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Devstral-Small-2.
-- Generacion y edicion de codigo, con orientacion a tareas de ingenieria de software.
-- Soporte de tool calling / function calling, caracteristica central de la familia Devstral para agentes.
-- Razonamiento multi-paso y uso de agentes, segun el diseno del modelo base.
-- Capacidades multilingues: no disponibles en la ficha (el modelo base Mistral suele soportar varios idiomas, pero no se confirma aqui).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento en el contexto de tareas de programación y agentes.
+- Generación y edición de código en repositorios, orientada a flujos tipo agente (Devstral): el modelo base está diseñado para iterar sobre bases de código reales.
+- Ejecución de instrucciones multi-paso, coherente con el uso en agentes de desarrollo de software.
+- Modo instruct: sigue instrucciones del usuario en formato conversacional.
+- Soporte de tool calling / function calling: no confirmado en la información proporcionada.
+- Capacidades multilingües: no disponibles.
+- Capacidades de visión o audio: no disponibles; el pipeline declarado es text-generation.
+- Etiquetas think: la información disponible no menciona modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Agentes de codigo autonomos: el modelo puede integrarse en bucles de agente que planifican, editan archivos y ejecutan comandos mediante tool calling, aprovechando su entrenamiento orientado a tareas de software.
-- Asistente de programacion en IDE: generacion y refactorizacion de codigo en lenguajes como Python, JavaScript o Rust, con contexto de repositorio si la ventana de contexto del modelo base lo permite.
-- Automatizacion de revisiones de codigo: el modelo puede analizar diffs y sugerir correcciones dentro de pipelines de CI/CD, usando function calling para consultar tests o linters.
-- Generacion de tests unitarios: a partir de funciones existentes, el modelo produce casos de prueba y los ejecuta mediante herramientas externas.
-- Migracion de codigo entre lenguajes o frameworks: tareas de traduccion de fragmentos de codigo con validacion posterior mediante ejecucion.
-- Documentacion tecnica automatizada: generacion de docstrings, README y comentarios a partir del codigo fuente, con soporte multi-turno para refinar el resultado.
-- Prototipado de scripts de automatizacion: creacion de scripts de shell o Python para tareas de DevOps, con ejecucion controlada en sandbox.
+- Agente de codigo en IDE: integración en asistentes tipo Continue, Cline o similares para leer el repositorio, proponer parches y ejecutar comandos, aprovechando el ajuste del modelo base para tareas agenticas de programación.
+- Automatizacion de tareas de mantenimiento de software: refactorizaciones, actualizaciones de dependencias y corrección de tests ejecutadas por el modelo paso a paso dentro de un sandbox.
+- Inferencia local en estaciones de trabajo con GPU: el paquete nbx con kernels Triton está pensado para ejecutar el modelo fuera de la nube, útil en entornos con requisitos de confidencialidad del código.
+- Pipelines de revisión de codigo: generación de comentarios de revisión y detección de errores en pull requests, con el modelo como componente textual en un servicio interno.
+- Prototipado de herramientas de desarrollo: por su licencia Apache 2.0 (sujeta al gating), puede integrarse como componente de producto interno sin obligación de abrir el código, previa revisión legal.
+- Investigacion sobre runtimes de inferencia: comparar el rendimiento del runtime Triton de Neurobrix con vLLM o llama.cpp usando los mismos pesos base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, SWE-bench ni comparativas frente a otros modelos, ni datos de latencia o throughput del runtime nbx.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 24B parametros, en FP16 se requieren aproximadamente 48 GB de VRAM solo para pesos; en cuantizacion de 8 bits, unos 24-26 GB; en 4 bits, unos 13-15 GB (estimaciones teoricas, no confirmadas para el formato nbx).
-- GPU recomendadas: A100 80GB, H100 80GB o multiples GPU para precision completa; una RTX 4090 (24 GB) solo es viable con cuantizacion de 8 bits o inferior.
-- Cabe en GPU consumer: si, en RTX 4090 o RTX 3090 con cuantizacion de 4-8 bits, siempre que el runtime Neurobrix soporte dichas cuantizaciones (no confirmado).
-- Opciones de despliegue: runtime Neurobrix con kernels Triton (libreria `neurobrix`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la información proporcionada. Como referencia general para 24B en BF16, el peso bruto ronda los 48 GB, por lo que no cabe en GPUs consumer de 24 GB sin cuantización; esta cifra es una estimación estándar y no un dato de la model card.
+- GPU recomendadas: no disponible. El uso de Triton implica GPUs NVIDIA, pero no se especifican modelos concretos (A100, H100, RTX 4090).
+- Cabe en GPU consumer: no disponible; con 144,2 GB de repo no se distribuye ninguna variante cuantizada en este repositorio.
+- Opciones de despliegue: librería neurobrix (runtime con kernels Triton). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI, ya que el formato nbx no es estándar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|
-| Devstral-Small-2-24B-Instruct-2512-nbx (este) | 24B | No disponible | Apache 2.0 | Gated en HF, formato nbx |
-| mistralai/Devstral-Small-2-24B-Instruct-2512 | 24B | No disponible en esta ficha | Apache 2.0 (segun modelo base) | HF, formato safetensors |
-| Qwen2.5-Coder-32B-Instruct | 32B | 128K (segun documentacion publica del modelo) | Apache 2.0 | HF, safetensors y GGUF |
-| DeepSeek-Coder-V2-Lite-Instruct | 16B (MoE, 2.4B activos) | 128K (segun documentacion publica) | Licencia propia de DeepSeek | HF, safetensors |
+| Devstral-Small-2-24B-Instruct-2512-nbx (este) | 24B | No disponible | Apache 2.0 (gated) | nbx (Neurobrix/Triton); acceso restringido |
+| mistralai/Devstral-Small-2-24B-Instruct-2512 | 24B | No disponible | Apache 2.0 | Pesos estándar de Hugging Face; disponible públicamente |
+| Otros modelos agenticos de codigo de tamano 20-30B | No disponible | No disponible | No disponible | No disponible: no se proporciona información de terceros |
 
-La comparativa se basa en datos publicos de los modelos alternativos; para este modelo nbx no se dispone de contexto ni benchmarks verificados en la ficha.
+El único comparable claro es el propio modelo base, que ofrece los mismos pesos en formato estándar sin gating, lo que reduce la dependencia del runtime propietario. Comparativas de rendimiento con otros modelos no están disponibles.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que puede complicar la automatizacion de despliegues.
-- Formato propietario nbx: la inferencia depende del runtime Neurobrix y sus kernels Triton; no hay evidencia de soporte en ecosistemas estandar como vLLM, llama.cpp u Ollama.
-- Tamano del repositorio de 96,1 GB: implica almacenamiento considerable y tiempos de descarga largos.
-- Sesgos conocidos: no documentados en la ficha; al heredar del modelo base, pueden existir sesgos de genero, idioma y dominio propios de los datos de entrenamiento de Mistral.
-- Riesgo de alucinacion: presente como en cualquier LLM de 24B; en tareas de codigo puede generar APIs inexistentes o dependencias no verificadas.
-- Limitaciones de contexto e idioma: no disponibles; no se confirma el soporte multilingue ni la ventana de contexto efectiva en esta conversion.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben revisarse las condiciones del gating y los terminos del runtime Neurobrix.
-- Caveat para produccion: al ser una conversion no oficial del modelo base, no hay garantia de equivalencia numerica con el original; se recomienda validar calidad antes de desplegar.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones antes de descargar; automatizaciones de CI o descargas masivas deben gestionar el token de Hugging Face.
+- Formato propietario: los pesos en nbx solo se usan con la librería neurobrix; no hay en este repositorio versiones GGUF o safetensors listas para vLLM, llama.cpp u Ollama.
+- Licencia: Apache 2.0 en apariencia permisiva, pero las condiciones del gating pueden imponer obligaciones adicionales; revisar la licencia y los términos de acceso antes de uso comercial.
+- Idiomas y contexto: no se documentan idiomas soportados ni longitud de contexto, datos críticos para desplegar en producción.
+- Riesgo de alucinacion: como cualquier LLM, puede generar código incorrecto o explicaciones inventadas; en flujos agenticos con ejecución de comandos conviene validar en sandbox.
+- Sesgos conocidos: no documentados en la información disponible.
+- Sin benchmarks: no hay evidencia publicada en esta ficha de que el runtime nbx conserve el rendimiento numérico del modelo base; su rendimiento estará condicionado por la implementación de los kernels Triton.
+- Tamaño del repo: 144,2 GB de descarga, con requisitos de almacenamiento y ancho de banda elevados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/Devstral-Small-2-24B-Instruct-2512-nbx
+- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/Devstral-Small-2-24B-Instruct-2512-nbx
 - Modelo base: https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512
-- Repositorio Neurobrix: no disponible en la informacion proporcionada
-- Paper o blog tecnico: no disponible en la informacion proporcionada

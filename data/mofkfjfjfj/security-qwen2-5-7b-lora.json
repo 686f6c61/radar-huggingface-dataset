@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Mofkfjfjfj/security-qwen2.5-7b-lora",
+  "slug": "mofkfjfjfj-security-qwen2-5-7b-lora",
+  "author": "Mofkfjfjfj",
+  "url": "https://huggingface.co/Mofkfjfjfj/security-qwen2.5-7b-lora",
+  "created_at": "2026-12-27T03:21:39.000Z",
+  "updated_at": "2026-12-27T03:21:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 172955084,
+  "storage_human": "173 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Yahoo Mail | Email with smart features and top-notch security",
+      "url": "https://fr.mail.yahoo.com/",
+      "snippet": "Yahoo Mail: Your smarter, faster, free email solution. Organize your inbox, protect your privacy, and tackle tasks efficiently with AI …"
+    }
+  ]
+}

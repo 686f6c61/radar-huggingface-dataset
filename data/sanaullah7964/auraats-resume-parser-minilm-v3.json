@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "sanaullah7964/AuraATS-Resume-Parser-MiniLM-V3",
+  "slug": "sanaullah7964-auraats-resume-parser-minilm-v3",
+  "author": "sanaullah7964",
+  "url": "https://huggingface.co/sanaullah7964/AuraATS-Resume-Parser-MiniLM-V3",
+  "created_at": "2026-10-18T15:46:22.000Z",
+  "updated_at": "2026-12-26T20:57:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "bert",
+    "token-classification",
+    "auraats",
+    "resume-parsing",
+    "named-entity-recognition",
+    "minilm",
+    "onnxruntime",
+    "quantization",
+    "information-extraction",
+    "en",
+    "base_model:sanaullah7964/AuraATS-Resume-Parser-MiniLM-V2",
+    "base_model:finetune:sanaullah7964/AuraATS-Resume-Parser-MiniLM-V2",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 166976775,
+  "storage_human": "167 MB",
+  "context_length": null,
+  "base_model": "sanaullah7964/AuraATS-Resume-Parser-MiniLM-V2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "Same-source validation (652 resumes)",
+      "metric": "Precision (strict span)",
+      "value": 0.9687
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "Same-source validation (652 resumes)",
+      "metric": "Recall (strict span)",
+      "value": 0.9729
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "Same-source validation (652 resumes)",
+      "metric": "F1 (strict span)",
+      "value": 0.9708
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "External long resumes (93 resumes)",
+      "metric": "Precision (strict span)",
+      "value": 0.196
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "External long resumes (93 resumes)",
+      "metric": "Recall (strict span)",
+      "value": 0.181
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "External long resumes (93 resumes)",
+      "metric": "F1 (strict span)",
+      "value": 0.188
+    }
+  ],
+  "sources": []
+}

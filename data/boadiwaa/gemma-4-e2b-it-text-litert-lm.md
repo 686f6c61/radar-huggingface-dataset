@@ -2,101 +2,92 @@
 
 ## Resumen
 
-`Boadiwaa/gemma-4-E2B-it-text-litert-lm` es una copia derivada de `google/gemma-4-E2B-it` en formato LiteRT-LM, recortada para uso exclusivamente de texto en dispositivos Android. El autor (Boadiwaa) la creo para Decode My Labs, una aplicacion Android que explica resultados de laboratorio en el propio telefono. El archivo resultante, `gemma-4-E2B-it-text.litertlm`, ocupa 2.211.357.552 bytes frente a los 2.583.085.056 bytes del archivo original de Google, es decir, unos 372 MB menos.
+`Boadiwaa/gemma-4-E2B-it-text-litert-lm` es un derivado recortado del modelo `google/gemma-4-E2B-it` de Google, empaquetado en formato LiteRT-LM para inferencia en dispositivo (on-device). El autor, Boadiwaa, lo creo para Decode My Labs, una aplicacion Android que explica resultados de analiticas en el propio telefono. El repositorio contiene dos variantes: una copia solo de texto que conserva el tokenizador completo de 262.144 piezas y otra de 78.000 piezas orientada a ingles con vocabulario medico.
 
-La modificacion no implica reentrenamiento ni recuantizacion: se eliminan el codificador y adaptador de vision, el codificador y adaptador de audio, los marcadores de fin de imagen y fin de audio, y el drafter de prediccion multi-token empleado para decodificacion especulativa. El tokenizador, las tablas de embeddings y el modelo de texto se copian tal cual y el archivo se desempaqueta y reempaqueta con `litert-lm` 0.20.1.
-
-Su relevancia es practica: permite reducir el peso de la aplicacion en Android descartando modalidades no usadas, manteniendo el comportamiento del modelo de texto subyacente. No obstante, la verificacion publicada es limitada (99 prompts sobre explicaciones de analiticas en CPU), por lo que el resto de capacidades del modelo base heredan el comportamiento de Gemma 4 E2B-it sin validacion adicional en este formato.
+La relevancia practica es que elimina los codificadores de vision y audio, los marcadores de fin de imagen y audio y el borrador de prediccion multi-token usado para decodificacion especulativa, reduciendo el tamano del archivo de 2.583.085.056 bytes a 2.211.357.552 bytes (variante completa) y 1.157.735.504 bytes (variante 78k). No se reentreno ni se recuantizo nada: los archivos se desempaquetaron y reempaquetaron con `litert-lm` 0.20.1. Es un ejemplo de optimizacion de despliegue movil mediante poda de componentes multimodales y reduccion de vocabulario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de `google/gemma-4-E2B-it`; el autor no detalla la arquitectura interna) |
-| Parametros totales | no disponible (el identificador "E2B" sugiere aproximadamente 2.000 millones de parametros efectivos, dato no confirmado en la informacion) |
+| Arquitectura | Transformer (heredada de Gemma 4 E2B-it, sin vision ni audio) |
+| Parametros totales | no disponible (el tamano del repo es de 3,4 GB; no se indica el numero de parametros) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no se ha probado con contextos largos) |
-| Tipos de cuantizacion | no disponible (los pesos se copian del archivo de LiteRT-LM sin recuantizar) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el autor indica que no se recuantizo; el formato LiteRT-LM es de ejecucion en dispositivo) |
+| Idiomas soportados | Todos los de Gemma en la variante completa; la variante 78k esta pensada para ingles (con vocabulario medico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`), archivo `gemma-4-E2B-it-text.litertlm` |
-| Tamano del archivo | 2.211.357.552 bytes (2,2 GB) |
-| SHA-256 | `9eceb390a7360ef1a14d8ea4147e2e07dc94a6a9c7ca84cab5a0c49b0d6629d4` |
-| MD5 | `327df4883d928cd009a4deaca72a519f` |
-| Modelo base | `google/gemma-4-E2B-it` |
-| Origen | `litert-community/gemma-4-E2B-it-litert-lm`, revision `7fa1d78473894f7e736a21d920c3aa80f950c0db` |
-| Libreria | litert-lm (0.20.1 para empaquetado) |
-| Pipeline | text-generation |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una copia modificada del archivo LiteRT-LM publicado por la comunidad para `google/gemma-4-E2B-it`. No hay entrenamiento adicional, ajuste fino ni recuantizacion: el tokenizador, las tablas de embeddings y el modelo de texto se copian literalmente del archivo fuente y se vuelven a empaquetar con `litert-lm` 0.20.1. Las modificaciones son eliminaciones de componentes: el codificador y adaptador de vision, el codificador y adaptador de audio, los marcadores de fin de imagen y fin de audio, y el drafter de prediccion multi-token usado para decodificacion especulativa.
+El modelo hereda la arquitectura de `google/gemma-4-E2B-it` y no fue reentrenado. Las modificaciones son puramente estructurales sobre el artefacto LiteRT-LM: en ambos archivos se eliminaron el codificador y adaptador de vision, el codificador y adaptador de audio, los marcadores de fin de imagen y audio y el borrador de prediccion multi-token empleado para decodificacion especulativa. En la variante de 78.000 piezas se eliminaron ademas 184.144 de las 262.144 piezas del tokenizador y sus filas correspondientes en las 37 tablas que contienen una fila por pieza. Las piezas conservadas cubren el texto de la aplicacion, terminos medicos, nombres de farmacos y enfermedades, unidades y abreviaturas de laboratorio, ingles comun y las piezas mas frecuentes en alfabeto latino.
 
-El archivo fuente tenia SHA-256 `ab7838cdfc8f77e54d8ca45eadceb20452d9f01e4bfade03e5dce27911b27e42` y 2.583.085.056 bytes; el archivo resultante tiene SHA-256 `9eceb390a7360ef1a14d8ea4147e2e07dc94a6a9c7ca84cab5a0c49b0d6629d4` y 2.211.357.552 bytes. La arquitectura interna (tipo de transformer, atencion, datos de entrenamiento, uso de RLHF o DPO) no se describe en la informacion proporcionada; se hereda la del modelo base de Google.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO, ya que esta ficha se limita a la informacion del repositorio derivado. El proceso de empaquetado se realizo con `litert-lm` 0.20.1 y los archivos tambien cargan en LiteRT-LM 0.10.1 en CPU.
 
 ## Capacidades
 
-- Generacion de texto en el dispositivo (on-device), orientada a Android mediante LiteRT-LM.
-- Explicacion en lenguaje sencillo de resultados de laboratorio, caso de uso para el que fue creado (Decode My Labs).
-- Hereda las capacidades de texto de Gemma 4 E2B-it, aunque no se han verificado en esta copia mas alla de 99 prompts de explicacion de analiticas.
-- Sin soporte de vision: el codificador y adaptador de imagen fueron eliminados.
-- Sin soporte de audio: el codificador y adaptador de audio fueron eliminados.
-- Sin decodificacion especulativa: el drafter de prediccion multi-token fue eliminado.
-- Tool calling y function calling: no probado en esta copia.
-- Razonamiento multi-paso y agentes: no probado en esta copia.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto en ingles y en los idiomas cubiertos por el tokenizador heredado.
+- Explicaciones en lenguaje llano de resultados de analiticas clinicas (caso de uso principal verificado).
+- Extraccion de datos estructurados a partir de informes de laboratorio (10 paginas convertidas a datos, identicas en la variante 78k).
+- Manejo de vocabulario medico: nombres de pruebas, farmacos, enfermedades, unidades y abreviaturas.
+- Ejecucion en dispositivo bajo LiteRT-LM, sin dependencia de servidor.
+- No soporta vision ni audio en ninguna de las dos variantes.
+- No verificado: tool calling, decodificacion restringida, contextos largos y otros idiomas.
 
 ## Casos de uso
 
-- Explicacion de analiticas en una app Android: el modelo recibe el texto de un resultado de laboratorio y devuelve una explicacion en lenguaje sencillo, ejecutandose en CPU del telefono con LiteRT-LM. Es el proposito original de la copia (Decode My Labs) y se ha validado con 99 prompts de este tipo.
-- Aplicaciones Android solo texto que quieran reducir el tamano del APK o del paquete de modelo: al eliminar vision, audio y el drafter, el archivo baja de 2,58 GB a 2,21 GB, unos 372 MB menos, utiles en descargas moviles.
-- Asistentes de texto off-line en el dispositivo: el modelo puede cargarse y responder en LiteRT-LM 0.10.1 y 0.20.1 en CPU, lo que permite escenarios sin conectividad.
-- Chat de texto embebido en apps de salud, bienestar o educacion: el modelo hereda el comportamiento de Gemma 4 E2B-it, aunque la app debe implementar sus propias comprobaciones sobre lo que se muestra al usuario.
-- Prototipado rapido en Android con LiteRT-LM: util para desarrolladores que quieran integrar un modelo de ~2 GB sin las dependencias de vision y audio.
-- Generacion de resumenes o explicaciones de texto corto en el dispositivo: el autor solo ha probado prompts de explicacion de analiticas, pero el modelo de texto subyacente es el mismo que el de Gemma 4 E2B-it.
-- Escenarios con requisitos estrictos de privacidad: al ejecutarse en el telefono, los datos de texto no salen del dispositivo.
+- Explicacion de analiticas en aplicaciones moviles: el modelo convierte valores de laboratorio en explicaciones en lenguaje llano directamente en el telefono, sin enviar datos clinicos a la nube. Es el escenario para el que se creo y el que se valido con 99 prompts con resultados identicos a los de Google.
+- Extraccion estructurada de informes: a partir de una pagina de resultados se obtienen campos estructurados; se valido con 10 paginas convertidas a datos de forma identica con la variante 78k.
+- Asistentes de salud offline: aplicaciones Android que funcionan sin conectividad y necesitan un modelo pequeno con vocabulario clinico; la variante 78k reduce el peso a 1,16 GB.
+- Reduccion del tamano de la aplicacion: los desarrolladores pueden usar la variante 78k para recortar unos 1,05 GB respecto al archivo de Google, a costa de limitar el soporte a ingles.
+- Clasificacion y resumen de notas clinicas: el vocabulario conservado incluye farmacos y enfermedades, lo que permite procesar textos medicos en ingles con un modelo de bolsillo.
+- Prototipado de inferencia on-device: sirve como referencia para quien quiera podar un modelo LiteRT-LM y medir el impacto en calidad con sus propios prompts.
+- Despliegue en dispositivos con poca memoria: al eliminar codificadores multimodales y el borrador especulativo, el consumo de memoria y almacenamiento baja respecto al artefacto original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica comparaciones cualitativas en CPU con LiteRT-LM 0.20.1, tomando siempre el token mas probable:
 
-La unica verificacion publicada es una prueba de equivalencia: 99 prompts que piden una explicacion en lenguaje sencillo de un resultado de laboratorio, ejecutados en CPU con LiteRT-LM 0.20.1 y tomando siempre el token mas probable, produjeron respuestas identicas a las del archivo de Google. Tambien se comprobo que el archivo carga y responde en LiteRT-LM 0.10.1 en CPU.
+| Prompts | Archivo solo texto frente al de Google | Archivo 78k frente al solo texto |
+|---|---|---|
+| 99 explicaciones en lenguaje llano de un resultado de laboratorio | 99 identicas | 99 identicas |
+| 10 paginas de informe de laboratorio convertidas a datos | No ejecutado | 10 identicas |
+| 52 explicaciones con pruebas, medicamentos y condiciones raras | No ejecutado | 51 identicas, 1 reformulada |
 
-No se han probado: GPU, NPU, decodificacion especulativa (eliminada), tool calling, contextos largos ni otros tipos de prompt.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Tampoco se han medido latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El archivo pesa 2,2 GB; en ejecucion en CPU no se ha publicado el consumo de memoria ni de VRAM.
-- GPU recomendadas: no disponibles. El autor solo ha probado CPU; GPU y NPU no se han probado.
-- Cabe en GPU de consumo: no confirmado. El formato LiteRT-LM esta orientado a ejecucion en dispositivo (Android), no a GPUs de escritorio.
-- Opciones de despliegue: LiteRT-LM 0.20.1 (probado en CPU) y LiteRT-LM 0.10.1 (probado en CPU). No hay informacion sobre vLLM, llama.cpp, Ollama ni TGI para este formato.
+- VRAM o memoria: no disponible de forma explicita; el archivo de la variante completa ocupa 2.211.357.552 bytes y el de 78k 1.157.735.504 bytes, por lo que la memoria necesaria sera del mismo orden.
+- GPU recomendadas: no disponible. Las pruebas publicadas se hicieron en CPU.
+- Cabe en GPU de consumo: no verificado; el modelo esta orientado a dispositivos moviles Android mediante LiteRT-LM.
+- Opciones de despliegue: LiteRT-LM 0.20.1 y 0.10.1 (verificado en CPU). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- No probado: GPU, NPU, tool calling, decodificacion restringida y contextos largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Formato | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| `Boadiwaa/gemma-4-E2B-it-text-litert-lm` | no disponible (base Gemma 4 E2B) | no disponible | solo texto | LiteRT-LM (2,21 GB) | Apache 2.0 | Copia sin vision, audio ni drafter |
-| `google/gemma-4-E2B-it` (archivo LiteRT-LM de Google) | no disponible | no disponible | texto, imagen, audio | LiteRT-LM (2,58 GB) | Apache 2.0 | Original; incluye vision, audio y decodificacion especulativa |
-| `litert-community/gemma-4-E2B-it-litert-lm` | no disponible | no disponible | texto, imagen, audio | LiteRT-LM | no disponible en la informacion | Fuente de la que se deriva esta copia (revision `7fa1d784...`) |
+| Modelo | Formato | Tamano | Multimodal | Idiomas | Licencia |
+|---|---|---|---|---|---|
+| `Boadiwaa/gemma-4-E2B-it-text-litert-lm` (completo) | `.litertlm` | 2.211.357.552 bytes | No | Todos los de Gemma | Apache 2.0 |
+| `Boadiwaa/gemma-4-E2B-it-text-litert-lm` (78k) | `.litertlm` | 1.157.735.504 bytes | No | Ingles (vocabulario medico) | Apache 2.0 |
+| `litert-community/gemma-4-E2B-it-litert-lm` | `.litertlm` | 2.583.085.056 bytes | Si (imagen y audio) | Todos los de Gemma | Apache 2.0 |
 
-La unica diferencia documentada entre esta copia y el archivo de Google es la eliminacion de vision, audio y el drafter de decodificacion especulativa, con una reduccion de tamano de unos 372 MB. El comportamiento de texto se mantiene identico en la prueba de 99 prompts publicada.
+La comparativa se limita a las tres variantes del mismo modelo base; no se dispone de datos de benchmarks frente a otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Vision y audio no funcionan con este archivo: los codificadores y adaptadores correspondientes fueron eliminados.
-- La decodificacion especulativa no esta disponible: el drafter de prediccion multi-token fue eliminado.
-- No es un dispositivo medico y no se ha entrenado con texto medico adicional; una app que lo use para informacion de salud debe implementar sus propias comprobaciones sobre lo que muestra.
-- La verificacion publicada es muy limitada: 99 prompts de explicacion de analiticas en CPU; no se han probado GPU, NPU, tool calling, contextos largos ni otros tipos de prompt.
-- Hereda los errores y sesgos de Gemma 4 E2B-it, segun el propio autor ("including its mistakes"); no se detallan sesgos concretos.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas para esta copia.
-- Idiomas soportados: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0, la misma que Gemma 4 E2B-it. Gemma es de Google; esta copia no esta hecha ni respaldada por Google.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 2026-12-23, por lo que no hay historial de uso ni validacion de la comunidad.
+- Las variantes no procesan imagenes ni audio.
+- La variante 78k esta restringida a texto en ingles similar a los prompts probados; el autor recomienda probarla con prompts propios antes de usarla. Con una lista de piezas mas pequena se produjo un error ortografico en el nombre de una prueba de laboratorio rara.
+- El modelo conserva los errores del modelo base, incluida la alucinacion propia de un modelo de lenguaje.
+- No es un dispositivo medico y no se entreno adicionalmente con texto clinico; una aplicacion sanitaria debe incorporar sus propias comprobaciones sobre lo que muestra.
+- No verificado: tool calling, decodificacion restringida, contextos largos, otros idiomas, GPU y NPU.
+- Licencia Apache 2.0, la misma que Gemma 4 E2B-it; el autor aclara que estas copias no estan hechas ni respaldadas por Google.
+- No se han publicado datos sobre sesgos, numero de parametros, contexto ni cuantizaciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Boadiwaa/gemma-4-E2B-it-text-litert-lm
+- Repositorio en Hugging Face: https://huggingface.co/Boadiwaa/gemma-4-E2B-it-text-litert-lm
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Fuente de la copia: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm (revision `7fa1d78473894f7e736a21d920c3aa80f950c0db`)
-- Aplicacion asociada: Decode My Labs (app Android; no se proporciona URL en la informacion disponible)
+- Repositorio fuente del artefacto LiteRT-LM: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm (revision `7fa1d78473894f7e736a21d920c3aa80f950c0db`)

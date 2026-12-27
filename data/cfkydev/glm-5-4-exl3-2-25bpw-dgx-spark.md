@@ -2,97 +2,104 @@
 
 ## Resumen
 
-GLM-5.4-EXL3-2.25bpw-DGX-Spark es una cuantizacion EXL3 (formato `mul1` trellis de ExLlamaV3) del modelo base `zai-org/GLM-5.4-BF16`, un transformer MoE de 754.000 millones de parametros con arquitectura "loop" publicado por Z.ai (zai-org). La cuantizacion la firma el usuario `cfkydev` y esta disenada especificamente para ejecutar el modelo completo en memoria unificada de dos nodos NVIDIA DGX Spark (256 GiB en total), con un checkpoint de 199 GiB y unos 2,22 bits por peso de media.
+GLM-5.4-EXL3-2.25bpw-DGX-Spark es un checkpoint cuantizado en EXL3 a precision mixta (2,25 bits por peso de media) del modelo zai-org/GLM-5.4, un transformer MoE con arquitectura de bucle (loop transformer) de 754.000 millones de parametros y 106 capas virtuales distribuidas en tres regiones: prelude (L0..25), region de bucle ejecutada dos veces por token (L26..53 x 2) y coda (L54..77). Lo publica el usuario cfkydev el 24 de diciembre de 2026 con el objetivo de hacer correr el modelo completo en un par de estaciones NVIDIA DGX Spark (GB10, sm_121a, 128 GB de memoria unificada por nodo).
 
-El punto diferencial es la asignacion de bits consciente del bucle: GLM-5.4 ejecuta sus 28 capas MoE centrales (capas 26 a 53) dos veces por token, de modo que la cuantizacion asigna mas bits a ese nucleo (2,5 bpw objetivo, 2,57 alcanzado) y a los MLP densos (4,0 bpw objetivo, 4,64 alcanzado), mientras comprime a 2,0 bpw las capas MoE de un solo paso (anteriores y posteriores al bucle). El `lm_head` se mantiene a 6,0 bpw y las embeddings, routers, gates de amortiguacion, normas y la torre de vision se conservan en BF16/FP16.
+El paquete no es solo un fichero de pesos: incluye un parche en Zig y CUDA para el motor ExpertAtlas que implementa la ejecucion nativa de doble bucle, decodificacion especulativa batcheada con el drafter DFlash2 de Inferact y especulacion de contexto completo (SAM), con un lanzador listo para dos Sparks conectados por RoCE. Segun el autor, la pila es estrictamente sin perdida (4 de 4 coincidencias SHA-256 bit a bit frente al modelo objetivo en decodificacion determinista) y alcanza entre 27 y 45 tokens por segundo en cargas de trabajo reales tipo SWE-bench.
 
-Es relevante porque demuestra que un modelo de 754B con capacidad multimodal (torre visual incluida) puede residir integramente en VRAM/unified memory de hardware compacto (2x DGX Spark con GB10, 200GbE RoCE v2) sin paginacion a disco, mediante tensor parallelism puro sobre NCCL.
+Es relevante ahora porque demuestra que un MoE de 754B con regiones recurrentes de atencion y contexto de 98K puede servirse en hardware de escritorio de NVIDIA con 256 GB de memoria unificada, algo imposible con tecnicas de cuantizacion convencionales de 4 bits (que no caben en 128 GB por nodo).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con region de bucle (glm_loop): 78 capas fisicas, 106 capas virtuales; atencion MLA/DSA con SWA-128 en Pass-2 |
-| Parametros totales | 754B (metadatos del Hub: 106.641.381.378 parametros de pesos completos) |
-| Parametros activos | no disponible (el checkpoint es MoE; la model card no explicita el numero de expertos activos por token) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 (`mul1` trellis), bitrate global 2,22 bpw; por componente: 4,64 bpw denso, 2,07 bpw MoE exterior, 2,57 bpw nucleo en bucle, 6,00 bpw `lm_head`, 16,00 bpw BF16/FP16 en embeddings, routers, gates, normas y vision |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (31 shards, 233.649 tensores), compatible con ExLlamaV3 (`exllamav3` con parche `glm_loop`) |
+| Arquitectura | Transformer MoE loop (2 pasadas sobre L26..53; 106 capas virtuales) |
+| Parametros totales | 106.641.381.378 en los metadatos del Hub; el autor declara 754B para el modelo base |
+| Parametros activos | No disponible |
+| Longitud de contexto | Pool KV de 98K tokens (maximo practico de inferencia en 2x DGX Spark) |
+| Tipos de cuantizacion | EXL3 a 2,25 bpw media: 2,5 bpw en capas MoE del bucle, 2,0 bpw en MoE externas, 6 bpw en atencion, densas y lm_head |
+| Idiomas soportados | Ingles y chino (en, zh) |
+| Licencia | "other" con licencia glm-5.4 (enlace LICENSE en el repo) |
+| Formato de pesos | safetensors con EXLlamaV3, 198,78 GiB / ~99,4 GiB por nodo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con una region de bucle: las 28 capas MoE centrales (26 a 53) se ejecutan dos veces por token, lo que equivale a 106 capas virtuales y aproximadamente el 53 % de la profundidad efectiva. El bucle se controla con gates escalares de amortiguacion (`loop_region_gate_1_{0,1}`) y una atencion SWA-128 de doble banco en el segundo paso (Pass-2). La atencion usa MLA/DSA (Multi-head Latent Attention / DeepSeek Sparse Attention). El checkpoint conserva ademas la torre de vision (`model.visual`, 347 tensores en BF16/FP16).
+El modelo base es un MoE con region recurrente de dos pasadas (loop transformer). En la ejecucion normal, cada token atraviesa las capas L0..25 (prelude), luego las L26..53 dos veces consecutivas (region de bucle), y por ultimo L54..77 (coda), lo que da 106 capas virtuales efectivas a partir de 78 bloques fisicos. El autor anade un patch que maneja de forma nativa el control de los gates de bucle (`loop_region_gate_1_{0,1}`), un doble banco de estado con ventana deslizante de 128 (SWA-128) en la segunda pasada y reutilizacion del indice top-k de la primera pasada, ademas de decodificacion EXL3 del lm_head. No se han publicado detalles sobre los datos de entrenamiento (numero de tokens, composicion, RLHF/DPO) en la informacion proporcionada.
 
-El proceso de cuantizacion es propio de este repositorio: asignacion de bits ponderada por el bucle (`glm54_2xspark_loop25_outer20.yaml`), con calibracion de 200 x 2048 filas/columnas y acumulacion de Hessians consciente del bucle en dos pasadas (`conversion_schedule()`, `--scaled_hessian`). Se verifico la SQNR por capa: minimo/medio/maximo de 40,21/41,34/43,03 dB en MLP densos, 25,09/26,14/31,14 dB en el nucleo en bucle y 22,85/24,11/26,39 dB en la coda exterior MoE, con error coseno de 0,00141 y 0,00248 respectivamente. No se proporcionan datos sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO).
+En cuanto a inferencia, el paquete incorpora decodificacion especulativa con DFlash2 (Drafter de Inferact, 5 capas, 2 GB de pesos) y la tecnica SAM de busqueda de coincidencias en el contexto completo. El patch batchea multiples conversaciones (blockPassBatch + addTapsBatch) para leer los pesos del drafter una vez por ronda en lugar de una vez por peticion (de 80 ms a 6,4-9,6 ms), ancla en `mlock` los codebooks bf16 del drafter (reduciendo RAM de 317 a 159 MB y eliminando page faults de 10-12 ms), admite anchos de verificacion adaptativos por concurrencia (8,4,3,3,2,2,2,2), y usa capturas CUDA graph de un solo fork (de 32,9 ms a 0,2-0,5 ms). El profiling del autor indica que el motor opera al 95-98% del techo agregado de DRAM de GB10 (472 GB/s).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con verificacion cualitativa en codigo, matematicas y prosa (Fibonacci iterativo exacto en Python y un problema verbal de trenes resuelto correctamente).
-- Capacidad multimodal: el checkpoint incluye la torre de vision completa (`model.visual`) en BF16/FP16, aunque la model card no detalla las tareas visuales soportadas.
-- Razonamiento iterativo reforzado por la arquitectura de bucle: las capas centrales se aplican dos veces por token, lo que incrementa la profundidad efectiva de computo sin aumentar el numero de pesos.
-- Atencion con ventana deslizante SWA-128 en el segundo paso del bucle y atencion MLA/DSA, orientada a contextos largos con cache KV reducida.
-- Soporte de tensor parallelism multi-nodo (`TP=2` sobre 200GbE RoCE v2 via `EXL3_TP_MULTI_NODE=1` y `TPBackendNCCL`).
-- Soporte de tool calling, agentes o modo "thinking": no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multilingue en ingles y chino.
+- Modo de razonamiento extendido ("thinking mode") con etiquetas think, activado y verificado en trazas de codigo.
+- Generacion de codigo en produccion, incluida la produccion de parches SWE-bench de 6K tokens de contexto.
+- Razonamiento multi-paso mediante tool calling y uso de harness de agentes (validado en pi-harness con trazas de 13,6K y 24,4K tokens).
+- Soporte de agentes concurrentes con pool de inferencia C=1..8 (hasta 8 agentes simultaneos con contexto agregado de 83,4K tokens).
+- Decodificacion especulativa sin perdida con drafter DFlash2 y busqueda de coincidencias de hasta 2K en contexto (SAM).
+- Speculative tree de dos pasadas para aprovechar la estructura de bucle del modelo (opcion experimental TF_GLM54_TREE=1).
+- Servidor compatible con API OpenAI (`/v1/chat/completions`) en el puerto 8090.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de 754B en dos DGX Spark: el checkpoint de 199 GiB cabe integramente en los 256 GiB de memoria unificada de dos nodos, dejando mas de 50 GiB para el sistema operativo, CUDA y la cache KV de MLA/DSA, sin paginacion a disco. Adecuado para laboratorios que quieran evaluar modelos frontier sin infraestructura de centro de datos.
-- Investigacion en arquitecturas con bucle: al conservar los gates de amortiguacion y la estructura de doble pasada, el checkpoint permite estudiar el efecto del bucle en calidad y coste computacional, y comparar asignaciones de bits alternativas.
-- Evaluacion de tecnicas de cuantizacion ponderada por profundidad efectiva: la asignacion de bits por region (denso, pre-bucle, nucleo en bucle, coda) sirve como referencia reproducible con metricas de SQNR y error coseno por capa.
-- Prototipado multimodal en hardware compacto: la torre visual se mantiene sin cuantizar, por lo que el modelo puede usarse para tareas de vision-lenguaje en el mismo despliegue que el modelo de texto.
-- Servicio de generacion de codigo y matematicas en entornos con requisitos de soberania de datos: al ejecutarse en dos nodos locales con RoCE, no requiere salida a la nube.
-- Banco de pruebas para ExLlamaV3 y tensor parallelism multi-nodo: el repositorio incluye parches (`glm_loop.py` y `exllamav3_glm_loop_core.patch`) que anaden registro de `GlmLoopModel`, atencion dual-bank con fusion LSE y un backend NCCL puro, utiles para validar despliegues TP sobre interconexiones de 200 GbE.
-- Referencia para planificacion de capacidad: las cifras de 199 GiB, 31 shards y 2,22 bpw permiten dimensionar despliegues equivalentes de modelos MoE de gran tamano en memoria unificada.
+- Generacion de parches de codigo de gran contexto (6K-24K tokens): el modelo produce parches SWE-bench completos con trazas reales a 27-32 tok/s en un solo stream, gracias al pool KV de 98K. Apto para bots de reparacion de bugs en repositorios medianos.
+- Agente de herramientas (tool calling) en terminal: integrable como backend de un harness tipo pi con 13-24K tokens de contexto y tool calls a 22-26 tok/s en C=1, lo que permite un agente autonomo con historial largo sin degradar latencia.
+- Servicio multiagente concurrente: el motor soporta C=8 con 30-45 tok/s agregados (5,6-15,5 tok/s por usuario), suficiente para atender a varios desarrolladores o agentes en paralelo sobre un par de Sparks.
+- Asistente de razonamiento en matematicas y problemas complejos: el modo thinking con decodificacion especulativa permite cadenas de razonamiento largas sin coste prohibitivo.
+- Servidor conversacional self-hosted en ingles y chino: para empresas con datos sensibles que no pueden salir a la nube y disponen de 2x DGX Spark.
+- Reproduccion de benchmarks de investigacion: la determinacion bit-exacta bajo TF_GLM53_DETERMINISTIC=1 (SHA-256 coincidente con el modelo base sin cuantizar) permite ejecuciones reproducibles para evaluar decodificacion especulativa.
+- Simulacion experimental del bucle del modelo: el patch permite saltar la segunda pasada (TF_GLM54_SKIP_PASS2=1) o hacer early-exit zero-shot, util para investigar el comportamiento interno del transformer de bucle.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| NLL (evaluacion sanity held-out) | 1,8117 | Verificado en 8x NVIDIA H200 con `exllamav3` (`GlmLoopModel`, `layer_map len=106`, `EXL3_BC_MLA=0`) |
-| Perplejidad (PPL) | 6,12 | Misma evaluacion |
-| Tiempo de carga | 19,5 s | Repartido entre 8 GPU |
-| SQNR MLP densos (min/medio/max) | 40,21 / 41,34 / 43,03 dB | Por capa, tras cuantizacion |
-| SQNR nucleo MoE en bucle | 25,09 / 26,14 / 31,14 dB | Por capa, con Hessians combinados de 2 pasadas (`cos_err=0,00141`) |
-| SQNR coda MoE exterior | 22,85 / 24,11 / 26,39 dB | Por capa (`cos_err=0,00248`) |
-| SQNR `lm_head` | 41,52 dB | `cos_err=0,000043` |
-| Pruebas greedy cualitativas | Correctas | Fibonacci iterativo exacto en Python; problema verbal de trenes con resultado exacto "4 hours" |
+El autor publica resultados de inferencia (no de calidad del modelo) en 2x DGX Spark con TP=2 y DRAM de 472 GB/s:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Carga (2x DGX Spark, TP=2) | Objetivo puro sin draft | Port inicial a 2x Spark | Pila final (este repo) | Mejora |
+|---|---|---|---|---|
+| C=1 SWE-bench (6K-24K ctx) | 6,8-7,1 tok/s | 23,8-27,6 tok/s | 27,1-31,9 tok/s | +15-38% (4,5x vs objetivo) |
+| C=1 pi-harness tool calls (13,6K / 24,4K ctx) | 6,7-7,0 tok/s | 17,5-18,0 tok/s | 21,8-25,5 tok/s | +24-41% |
+| C=2 agentes concurrentes (19,0K ctx, 384 tok/req) | 13,0 tok/s | 24,8 tok/s | 31,0 tok/s (15,5 tok/usuario) | +25% |
+| C=4 agentes concurrentes (41,6K ctx, 384 tok/req) | 23,5 tok/s | 28,2 tok/s | 37,8 tok/s (9,44 tok/usuario) | +34% |
+| C=8 agentes concurrentes (83,4K ctx, 384 tok/req) | 35,9 tok/s | 24,8 tok/s | 44,7 tok/s (5,58 tok/usuario) | +80% |
+
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 199 GiB de checkpoint, disenado para 2x NVIDIA DGX Spark con 256 GiB de memoria unificada total (aproximadamente 99,5 GiB por Spark), con mas de 50 GiB de margen para sistema operativo, CUDA y cache KV.
-- GPU recomendadas: 2x NVIDIA DGX Spark (GB10, arquitectura `sm_121`, interconexion 200GbE RoCE v2) como objetivo principal; verificacion realizada en 8x NVIDIA H200.
-- GPU de consumo: no cabe en GPU consumer individual (el checkpoint de 199 GiB excede cualquier VRAM consumer); requiere el conjunto de dos nodos DGX Spark o un nodo multi-GPU de gran memoria.
-- Opciones de despliegue: ExLlamaV3 (`exllamav3`) con el parche `glm_loop` incluido en `patches/`; compilacion con `TORCH_CUDA_ARCH_LIST="12.1a"`; tensor parallelism `TP=2` con `EXL3_TP_MULTI_NODE=1`, `EXL3_BC_MLA=0`, `WORLD_SIZE=2`, `RANK` por nodo y `NCCL_SOCKET_IFNAME` apuntando a la interfaz RoCE. No se mencionan vLLM, llama.cpp ni Ollama para este formato.
-- Latencia y throughput: no disponible. Solo se reporta tiempo de carga de 19,5 s en 8x H200 y la evaluacion de perplejidad; no hay cifras de tokens por segundo.
+- Requiere 2x NVIDIA DGX Spark (SoC GB10, sm_121a, 128 GB de memoria unificada por nodo, interconexion dual-rail 200GbE/400GbE RoCE v2) para encajar los 198,78 GiB (~99,4 GiB por nodo) junto con el pool KV de 98K y el drafter DFlash2 de 2 GB, con solo ~3 GiB libres por nodo.
+- No cabe en GPU consumer (RTX 4090, RTX 5090) ni en un unico Spark de 128 GB: haria falta un nodo de al menos 256 GB incluso a 2,25 bpw.
+- Toolchain: CUDA 13.0+ con compilacion para sm_121a, Zig 0.17 para construir el motor ExpertAtlas parcheado, y huggingface_hub CLI para la descarga.
+- Despliegue: el repositorio incluye `serve.sh` con modo multiagente adaptativo (C=1..8, anchos 8,4,3,3,2,2,2,2) y modo dedicado de un solo stream con PREWARM=1. El servidor expone un endpoint compatible con OpenAI en el puerto 8090.
+- No se ha documentado integracion con vLLM, llama.cpp, Ollama ni TGI; el motor especifico es ExpertAtlas (Zig + CUDA) con EXLlamaV3.
+- Latencia y throughput estimados: ver la tabla de la seccion de benchmarks; el autor reporta overhead no objetivo de 11,9 ms por ronda en C=8, con drafts de 11,0 ms, captura de 0,5 ms y aceptacion de 0,4 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GLM-5.4-EXL3-2.25bpw-DGX-Spark (este) | 754B (metadatos: 106,6B de pesos completos) | no disponible | EXL3 `mul1` 2,22 bpw, safetensors, 199 GiB | no disponible | Hugging Face, 0 descargas, 0 likes |
-| zai-org/GLM-5.4-BF16 (modelo base) | 754B | no disponible | BF16, safetensors | no disponible | Hugging Face |
-| cfkydev/GLM-5.4-DGX-Spark (Track 1) | 754B | no disponible | SGLang MXFP4 Paged Experts + DFlash2 + perfil de calidez en 2 pasadas | no disponible | Hugging Face |
+No hay modelos comparables equivalentes publicados en la informacion disponible. A modo de referencia, se puede comparar con:
 
-No se dispone de datos de benchmarks comparativos entre estas variantes ni de modelos de la competencia en la informacion proporcionada. La comparativa se limita a las dos alternativas citadas en la model card (modelo base en BF16 y la variante Track 1 para SGLang).
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GLM-5.4-EXL3-2.25bpw-DGX-Spark (este) | 754B (declarado) / 106,6B en metadatos | 98K (pool KV) | other (glm-5.4) | 187 descargas |
+| zai-org/GLM-5.4 (bf16, base) | no disponible | no disponible | glm-5.4 | publico en HF |
+| Inferact/GLM-5.4-DFlash2 (drafter) | 2 GB de pesos, 5 capas | no disponible | no disponible | publico en HF |
+| ExpertAtlas-GLM5.3 (motor) | no es un modelo | no aplica | no disponible | GitHub Fiore-lab |
+
+Rendimiento, parametros y contexto de los modelos comparables: no disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se especifica la licencia del modelo base ni de la cuantizacion, por lo que no puede confirmarse el uso comercial sin consultar el repositorio original `zai-org/GLM-5.4-BF16`.
-- Cuantizacion agresiva: 2,07 bpw en las capas MoE exteriores y 2,57 bpw en el nucleo en bucle implican perdida de precision medible (SQNR minimo de 22,85 dB en la coda). La verificacion se limita a NLL, PPL y unas pocas pruebas greedy; no hay evaluaciones exhaustivas de calidad.
-- Dependencia de parches: requiere aplicar `exllamav3_glm_loop_core.patch` y copiar `glm_loop.py` al arbol de ExLlamaV3; no funciona con versiones estandar de exllamav3 ni con otros motores de inferencia.
-- Hardware muy especifico: el despliegue esta optimizado para 2x DGX Spark con GB10 (`sm_121`) y RoCE v2; la configuracion multi-nodo exige variables de entorno concretas (`EXL3_TP_MULTI_NODE`, `NCCL_SOCKET_IFNAME`, `NCCL_IB_DISABLE`) y puede fallar si la red no es compatible.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser una cuantizacion de baja precision, el riesgo puede ser mayor que en el modelo BF16.
-- Idiomas y contexto: no se documentan idiomas soportados ni longitud de contexto, lo que impide garantizar comportamiento multilingue o ventanas largas.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado; es un artefacto experimental de un autor individual, no una publicacion oficial de Z.ai.
-- Sin datos de entrenamiento: no se conocen tokens, composicion del dataset ni si hubo RLHF/DPO, lo que limita la evaluacion de sesgos y del comportamiento en dominios sensibles.
+- La cuantizacion a 2,25 bpw media y 2,0 bpw en las MoE externas es muy agresiva; aunque el autor demuestra coincidencia bit-exacta frente al modelo objetivo en 4 casos deterministas, no se han publicado mediciones de degradacion de calidad (perplejidad, benchmarks) para esta cuantizacion.
+- El modelo solo declara ingles y chino; no hay garantias de rendimiento en castellano u otros idiomas.
+- Requiere hardware muy especifico (2x DGX Spark con RoCE v2) y un toolchain no estandar (Zig 0.17 + parche CUDA); no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- El parche del motor y el script `serve.sh` son codigo de un solo autor, no auditado publicamente; riesgo de seguridad y mantenimiento.
+- La licencia "other" con nombre glm-5.4 impone restricciones adicionales al uso comercial que no se detallan en la informacion disponible: hay que consultar el fichero LICENSE del repositorio antes de desplegar.
+- Riesgo de alucinacion inherente a los modelos MoE grandes de 754B, sin evaluacion publicada especifica para esta cuantizacion.
+- El contexto maximo practico (98K KV pool) esta limitado por la memoria libre en 2x DGX Spark (~3 GiB por nodo); ampliarlo exigiria reducir el pool o anadir hardware.
+- Las cifras de throughput provienen solo del autor (no reproducidas por terceros) y dependen de un profiling y un tuning muy acoplados al GB10.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/cfkydev/GLM-5.4-EXL3-2.25bpw-DGX-Spark
-- Modelo base: https://huggingface.co/zai-org/GLM-5.4-BF16
-- Variante Track 1 (SGLang MXFP4 Paged Experts): https://huggingface.co/cfkydev/GLM-5.4-DGX-Spark
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Hugging Face: https://huggingface.co/cfkydev/GLM-5.4-EXL3-2.25bpw-DGX-Spark
+- Modelo base: https://huggingface.co/zai-org/GLM-5.4
+- Modelo base BF16: https://huggingface.co/zai-org/GLM-5.4-BF16 (referenciado en metadatos)
+- Drafter: https://huggingface.co/Inferact/GLM-5.4-DFlash2
+- Motor ExpertAtlas: https://github.com/Fiore-lab/ExpertAtlas-GLM5.3
+- Licencia: LICENSE del repositorio de Hugging Face (no enlazado externamente en la informacion disponible)

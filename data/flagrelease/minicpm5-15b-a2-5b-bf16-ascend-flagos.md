@@ -2,107 +2,110 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B es un modelo de lenguaje de arquitectura MoE dispersa desarrollado por ModelBest, orientado a despliegue nativo en dispositivos de borde como smartphones y PC. Cuenta con 15.002.556.640 parametros totales y 2.500 millones de parametros activos por token, lo que permite separar la capacidad de almacenamiento (15B) del coste computacional por inferencia (2.5B). El modelo esta disenado como base para agentes: razonamiento, uso de herramientas y tareas multi-paso ejecutadas en local.
+MiniCPM5-15B-A2.5B es un modelo base de tipo agente nativo para entornos edge desarrollado por ModelBest, disenado para ejecutarse en dispositivos como telefonos moviles y PC. Emplea una arquitectura MoE dispersa con 15.000 millones de parametros totales y 2.500 millones de parametros activos, lo que permite un equilibrio entre capacidad de razonamiento y requisitos de computo reducidos. La adaptacion publicada por la comunidad FlagOS de Zhongzhi (repositorio FlagRelease) es una variante BF16 optimizada para Huawei Ascend que permite desplegar el modelo sobre la pila de software multicip FlagOS sin modificar los pesos originales.
 
-La version recogida en esta ficha no es el checkpoint original de ModelBest, sino la adaptacion cross-chip realizada por la comunidad Zhongzhi FlagOS sobre su pila de software unificada multi-chip. Esta variante concreta (BF16-ascend-FlagOS) esta empaquetada para ejecutarse sobre Huawei Ascend 910C mediante el runtime SGLang incluido en la imagen FlagOS, y forma parte de un conjunto de adaptaciones que cubre diez plataformas (T-Head, NVIDIA, Huawei Ascend, Hygon, Kunlun, Metax, Moore Threads, Iluvatar, Mac M5 y CIX P1). El interes practico es la portabilidad: el mismo modelo puede desplegarse en centro de datos o en borde ARM sin reescribir el stack.
-
-La relevancia actual radica en dos factores. Primero, el rendimiento declarado por el autor: 11 puntos en el Artificial Analysis Intelligence Index, primer puesto entre modelos de menos de 20B parametros, y resultados de razonamiento matematico competitivos (123/126 en la final del CMO 2026 con test-time scaling generate-verify-refine, y 32 puntos en autoevaluacion IMO 2026 frente a un corte de oro de 29). Segundo, la licencia Apache 2.0, que facilita su integracion comercial. La model card no detalla la longitud de contexto ni la composicion del dataset de entrenamiento.
+La relevancia de esta ficha concreta radica en que FlagOS completa la adaptacion cross-chip desde el dia cero, cubriendo 10 plataformas (T-Head, NVIDIA, Huawei Ascend, Hygon, Kunlun, Metax, Moore Threads, Iluvatar, Mac M5 y CIX P1). Segun los datos publicados por el autor, el modelo obtuvo 11 puntos en el Artificial Analysis Intelligence Index (primer puesto entre modelos de menos de 20.000 millones de parametros) y logro 123 de 126 puntos en la final del CMO 2026 mediante una estrategia de test-time scaling "generate-verify-refine".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE dispersa (tipo `minicpm5_moe`, requiere `trust_remote_code`) |
-| Parametros totales | 15.002.556.640 (15B) |
-| Parametros activos | 2.500 millones (2.5B) |
+| Arquitectura | MoE dispersa (minicpm5_moe, codigo personalizado) |
+| Parametros totales | 15.000 millones (15B) |
+| Parametros activos | 2.500 millones (2,5B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en esta variante; W4A8 en las variantes para CPU de Mac M5 y CIX P1 |
-| Idiomas soportados | chino (zh) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code) |
+| Tipos de cuantizacion | BF16 (variante Ascend); el ecosistema FlagOS ofrece W4A8 para plataformas CPU (Mac M5 y CIX P1) |
+| Idiomas soportados | chino (zh), ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16) |
+| Tarea (pipeline) | no disponible |
+| Tamano del repo | 30,0 GB |
+| Fecha de creacion | 2026-11-30 |
+| Ultima actualizacion | 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos dispersa: 15B parametros almacenados de los que se activan 2.5B por token, lo que reduce el coste de inferencia respecto a un denso equivalente manteniendo la capacidad del modelo completo. El identificador de arquitectura en el repositorio es `minicpm5_moe` y el checkpoint incluye codigo personalizado, por lo que la carga exige `--trust-remote-code`. La model card no especifica el numero de expertos, el numero de expertos activados por token, el regimen de atencion ni los detalles de la capa de enrutamiento.
+El modelo utiliza una arquitectura de mezcla de expertos (MoE) dispersa con 15.000 millones de parametros totales de los que solo se activan 2.500 millones por token, lo que reduce drasticamente el coste computacional por inferencia frente a un modelo denso del mismo tamano. La implementacion requiere codigo personalizado (`custom_code`), por lo que es necesario cargarlo con `--trust-remote-code`. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-En cuanto al entrenamiento, la informacion disponible no detalla el volumen de tokens, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. Lo que si se documenta es una estrategia de escalado en tiempo de test denominada generate-verify-refine, usada para obtener los resultados de competicion matematica (CMO 2026 e IMO 2026). El modelo expone un modo de razonamiento controlable mediante el parametro `enable_thinking` en el template de chat, lo que sugiere un entrenamiento orientado a cadenas de razonamiento explicitas. La adaptacion FlagOS anade una capa de portabilidad: kernels optimizados (FlagGems) y un servidor SGLang compilado para NPU Ascend con CANN 9.2 y PyTorch NPU 2.1.3.
+La innovacion practica de esta variante es la integracion con la pila FlagOS (FlagTree 0.7.1, FlagGems 5.5.0 y sglang-fl 0.1.0), que abstrae las diferencias de hardware entre chips de distintos fabricantes. El repositorio incluye una imagen Docker especifica para Huawei Ascend 910C con SGLang 0.5.18 y CANN 9.2, con scripts de arranque preconfigurados. Segun el autor, la validacion de consistencia frente a la pila nativa de NVIDIA muestra diferencias minimas en benchmarks publicos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general con modo de pensamiento activable (`enable_thinking`).
-- Razonamiento matematico de nivel competitivo, con resultados declarados en CMO 2026 e IMO 2026 bajo test-time scaling.
-- Capacidades de agente: ejecucion de tareas multi-paso, desarrollo de codigo y analisis de documentos segun la model card.
-- Integracion con frameworks de agentes de terceros, mencionandose explicitamente Codex y Claude Code.
-- Tool calling y function calling como base del diseno del modelo (agente nativo en dispositivo).
-- Soporte bilingue chino-ingles.
-- Despliegue en local (inferencia en dispositivo) sin dependencia obligatoria de la nube.
-- Servido mediante API compatible con OpenAI (`/v1/chat/completions`) a traves de SGLang.
-- No se documentan capacidades de vision, audio ni otros modalidades.
+- Generacion de texto y razonamiento general en chino e ingles.
+- Razonamiento matematico avanzado: el autor reporta 123/126 en la final del CMO 2026 con test-time scaling y 32 puntos en autoevaluacion IMO 2026 (umbral de oro: 29).
+- Capacidades de agente: interfaz con frameworks como Codex y Claude Code para tareas multi-paso.
+- Soporte de tool calling y function calling para ejecucion local de tareas.
+- Desarrollo de codigo y analisis de documentos en flujos de agente.
+- Estrategia de test-time scaling "generate-verify-refine" para tareas de razonamiento dificiles.
+- Ejecucion local en dispositivos edge (moviles y PC) gracias a los 2,5B de parametros activos.
+- Orientado a despliegue cloud-to-edge seleccionable por el desarrollador segun la infraestructura disponible.
 
 ## Casos de uso
 
-- Agente de codigo en local: el modelo puede conectarse a frameworks como Codex o Claude Code y ejecutar tareas de desarrollo multi-paso mediante tool calling, sin enviar el codigo a un servicio externo, lo que resulta adecuado para entornos con requisitos de confidencialidad.
-- Asistente de escritorio o movil: con 2.5B parametros activos, la inferencia por token es lo bastante contenida para ejecutarse en PC y, en variantes W4A8, en plataformas ARM como Mac M5 o CIX P1, habilitando asistentes que funcionan sin conexion.
-- Analisis de documentos con razonamiento: el modelo puede descomponer un documento en pasos, verificar conclusiones intermedias y refinar la respuesta, aprovechando el patron generate-verify-refine para tareas donde la exactitud importa mas que la latencia.
-- Tutoria y resolucion de problemas matematicos: los resultados declarados en olimpiadas lo hacen util para generar soluciones paso a paso con verificacion, en entornos educativos o de investigacion.
-- Automatizacion de flujos internos con function calling: integrado en un servidor SGLang con API OpenAI-compatible, puede orquestar llamadas a herramientas internas (consultas a bases de datos, APIs corporativas) en pipelines de automatizacion.
-- Despliegue en infraestructura Ascend: la variante de esta ficha permite servir el modelo en Huawei Ascend 910C dentro de un contenedor FlagOS preconfigurado, util para organizaciones con hardware NPU y requisitos de soberania tecnologica.
-- Evaluacion y prototipado rapido: la imagen Docker con parametros preconfigurados permite levantar un endpoint funcional en minutos, lo que simplifica la comparacion de calidad frente al stack nativo NVIDIA.
+- Asistente de programacion local en PC o portatil: el modelo puede conectarse a frameworks de agente como Claude Code o Codex y ejecutar ciclos multi-paso de edicion y verificacion de codigo sin salir del dispositivo, reduciendo la dependencia de APIs en la nube.
+- Analisis de documentos en movil: con 2,5B de parametros activos y soporte de tool calling, puede resumir, extraer datos y responder preguntas sobre documentos locales en dispositivos ARM con poca memoria disponible.
+- Razonamiento matematico asistido: la estrategia generate-verify-refine permite usar el modelo para resolver problemas de olimpiadas y competiciones, verificando y refinando la solucion antes de entregarla.
+- Agentes de automatizacion de escritorio: el modelo puede orquestar llamadas a herramientas locales (sistema de archivos, busqueda, scripts) en flujos de multiples pasos para tareas administrativas o de investigacion.
+- Despliegue en centros de datos sobre Ascend: gracias a la imagen FlagOS-Ascend y SGLang, se puede servir el modelo en un nodo Huawei Ascend 910C con `--tp 1` para cargas de inferencia concurrentes (hasta 256 peticiones simultaneas en la configuracion publicada).
+- Inferencia soberana o regulada: al ser Apache 2.0 y soportar chips nacionales (Kunlun, Metax, Hygon, Iluvatar, T-Head), encaja en entornos que exigen soberania tecnologica y ejecucion local sin salida a servicios extranjeros.
+- Evaluacion comparativa de hardware: la ficha incluye un baseline verificado frente a NVIDIA con diferencias de 0,2 puntos en Math_500 y 0,12 en MMLU, lo que permite usar este despliegue como referencia para validar rendimiento en Ascend.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparando el checkpoint original sobre NVIDIA con la adaptacion Ascend-FlagOS:
+| Benchmark | MiniCPM5-15B-A2.5B-Nvidia-Origin | MiniCPM5-15B-A2.5B-Ascend-FlagOS |
+|---|---:|---:|
+| Math_500 | 97,2 | 97 |
+| MMLU | 90,77 | 90,65 |
 
-| Metrica | NVIDIA (original) | Ascend (FlagOS) |
-|---|---|---|
-| Math_500 | 96,40 | 95,00 |
-| GPQA_Diamond | 86,9 | 89,90 |
+Otros resultados mencionados en la model card, sin tabla detallada:
 
-Datos adicionales declarados por el autor, sin tabla comparativa asociada:
-
-| Metrica | Resultado |
+| Indicador | Resultado |
 |---|---|
-| Artificial Analysis Intelligence Index | 11 (primer puesto entre modelos de menos de 20B) |
-| CMO 2026 (final, con generate-verify-refine) | 123/126, medalla de oro |
-| IMO 2026 (autoevaluacion) | 32 puntos (corte de oro: 29) |
+| Artificial Analysis Intelligence Index | 11 puntos (primer puesto entre modelos <20B) |
+| CMO 2026 (final) | 123/126 (con test-time scaling, medalla de oro reconocida) |
+| IMO 2026 (autoevaluacion) | 32 puntos (umbral de oro: 29) |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
+El baseline de NVIDIA proviene de FlagEval (https://flageval.baai.ac.cn/#/eval/detail?id=3887). No se han publicado resultados de HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 30 GB solo para pesos (el repositorio ocupa 30,0 GB), mas cache KV y overhead del runtime; en la practica se recomienda un acelerador con 40-80 GB.
-- GPU/NPU recomendadas: Huawei Ascend 910C (una tarjeta, configuracion validada en la model card con `--tp 1`); el modelo original se distribuye tambien para NVIDIA y otras ocho plataformas via FlagOS.
-- Cabe en GPU de consumo: no en BF16 con holgura; las variantes cuantizadas W4A8 estan pensadas para CPU (Mac M5 y CIX P1), no para GPU de consumo. No se documenta una variante GGUF para llama.cpp u Ollama.
-- Opciones de despliegue: SGLang (runtime incluido en la imagen FlagOS, con `--device npu`), servidor con API compatible con OpenAI; integracion con AnythingLLM documentada. No se mencionan vLLM, TGI ni llama.cpp para esta variante.
-- Parametros de servido validados: `--tp 1`, `--chunked-prefill-size 32768`, `--max-prefill-tokens 65536`, `--max-running-requests 256`, `--mem-fraction-static 0.85`.
-- Entorno validado: openEuler 22.03 LTS-SP4, driver 25.5.0, CANN 8.5.0 en host y CANN 9.2 en la imagen, Python 3.12.
+- VRAM estimada para inferencia: el repo pesa 30,0 GB en BF16, por lo que se necesita aproximadamente esa cantidad de memoria para cargar los pesos completos. En cuantizacion W4A8 (disponible solo para CPU) el requisito baja significativamente, aunque no se especifica el valor exacto.
+- GPUs/NPUs recomendadas: Huawei Ascend 910C (validado en la model card, con una tarjeta y `--tp 1`); Ascend 910B requiere montajes adicionales de CANN 9.2.1 y `SOC_VERSION=ascend910b1`. Tambien existe variante BF16 para NVIDIA y otros seis chips (T-Head, Hygon, Kunlun, Metax, Moore Threads, Iluvatar).
+- En consumer GPU: no disponible en la model card; con 30 GB de pesos en BF16 no cabe en consumidores de 24 GB sin cuantizacion. Las variantes W4A8 estan orientadas a CPU (Mac M5 y CIX P1), no a GPU consumer.
+- Opciones de despliegue: SGLang 0.5.18 con `sglang-fl 0.1.0` sobre FlagGems 5.5.0 y FlagTree 0.7.1; la imagen Docker `harbor.baai.ac.cn/flagrelease-public/minicpm5-15b-a2.5b-ascend001-...` permite despliegue en minutos. Compatible con clientes OpenAI-style (`/v1/chat/completions`) y guia de integracion con AnythingLLM.
+- Configuracion publicada de servidor: `--device npu --tp 1 --disable-radix-cache --chunked-prefill-size 32768 --max-prefill-tokens 65536 --max-running-requests 256 --mem-fraction-static 0.85`.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de modelos comparables en la informacion proporcionada. La model card solo establece una comparacion agregada: primer puesto en el AA-Index entre modelos de menos de 20B parametros, sin nombrar a los competidores ni aportar sus puntuaciones. Por tanto, la comparativa con alternativas concretas de la misma categoria (MoE de borde con 2-3B activos) se indica como no disponible.
+| Modelo | Parametros | Activos (MoE) | Licencia | Hardware objetivo | Contexto | Notas |
+|---|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B (esta ficha, Ascend-FlagOS) | 15B | 2,5B | Apache 2.0 | Ascend 910C/B, otros 9 chips FlagOS | no disponible | AA-Index 11; Math_500 97; MMLU 90,65 |
+| MiniCPM5-15B-A2.5B-Nvidia-Origin | 15B | 2,5B | Apache 2.0 | NVIDIA | no disponible | Rendimiento de referencia: Math_500 97,2; MMLU 90,77 |
+| Modelos <20B evaluados en AA-Index | no disponible | no disponible | no disponible | no disponible | no disponible | El autor afirma que MiniCPM5 es primero en su categoria, sin listar cuales son |
+| Otras variantes FlagOS para Ascend del ecosistema | no disponible | no disponible | no disponible | Ascend | no disponible | No se proporcionan nombres concretos en la informacion disponible |
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B (Ascend-FlagOS) | 15B | 2,5B | no disponible | Apache 2.0 | Hugging Face y ModelScope |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No hay modelos comparables adicionales detallados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse solo con chino e ingles, el comportamiento fuera de esos idiomas es incierto y no esta evaluado.
-- Riesgo de alucinacion: no se publican tasas de alucinacion ni evaluaciones de factualidad; los benchmarks presentados son de matemticas y conocimiento cientifico, no de veracidad en generacion abierta.
-- Cobertura linguistica limitada: solo zh y en; el castellano no figura entre los idiomas soportados.
-- Contexto: la longitud de ventana no se especifica, lo que impide planificar cargas con documentos largos sin una prueba previa.
-- Codigo personalizado: el checkpoint requiere `trust_remote_code`, lo que implica ejecutar codigo del autor al cargar el modelo; conviene auditar ese codigo antes de usarlo en produccion.
-- Licencia: Apache 2.0 permite uso comercial, pero esta ficha no sustituye la revision de los terminos del checkpoint original de ModelBest ni de los componentes de la imagen FlagOS (SGLang, CANN, driver Ascend), que pueden tener sus propias condiciones.
-- Resultados de competicion: las puntuaciones de CMO 2026 e IMO 2026 se obtuvieron con test-time scaling (generate-verify-refine) y, en el caso de IMO, mediante autoevaluacion; no equivalen al rendimiento en una sola pasada sin verificacion.
-- Madurez del artefacto: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la adaptacion Ascend esta validada con una unica configuracion de hardware (910C, `--tp 1`); no hay evidencia publica de despliegues a mayor escala.
-- Dependencia de plataforma: la variante de esta ficha esta atada al stack Ascend/FlagOS; usarla en NVIDIA u otro hardware requiere el paquete FlagOS correspondiente o el checkpoint original.
+- El recuento de parametros no esta verificado por la plataforma (aviso de Hugging Face); el tamano de pesos en BF16 (30 GB) es coherente con 15B, pero la cifra oficial no esta contrastada.
+- Solo se declaran idiomas chino e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- La longitud de contexto no se indica en la ficha; no se pueden garantizar ventanas largas de conversacion.
+- Requiere `trust_remote_code` y codigo personalizado (`minicpm5_moe`), lo que implica revisar el codigo del repositorio antes de ejecutarlo en produccion.
+- La variante W4A8 solo esta disponible para CPU (Mac M5 y CIX P1); no hay cuantizaciones GPU documentadas para consumer.
+- Las pruebas del autor son en su mayoria autoevaluaciones o resultados internos (AA-Index 11, CMO 2026, IMO 2026); no hay validacion independiente en gran escala publicada.
+- Riesgo de alucinacion estandar en modelos de 2,5B activos; para tareas criticas conviene encadenar verificacion (como propone la propia estrategia generate-verify-refine).
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero no exime de cumplir las condiciones de los componentes FlagOS (FlagTree, FlagGems, SGLang) ni de la imagen Docker.
+- El despliegue en Ascend 910C requiere CANN 9.2, driver 25.5.0 y permisos `--privileged` en Docker; en Ascend 910B se necesita un montaje adicional, lo que complica entornos no controlados.
+- Solo 32 descargas y 0 likes en el momento de la consulta: comunidad pequena, sin soporte comunitario verificado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/FlagRelease/MiniCPM5-15B-A2.5B-BF16-ascend-FlagOS
-- AnythingLLM (integracion documentada): https://anythingllm.com/
-- ModelScope (distribucion FlagRelease, referenciada en la model card): no disponible como enlace directo en la informacion proporcionada
-- Paper, blog o repositorio de ModelBest sobre MiniCPM5: no disponible en la informacion proporcionada
-- Documentacion de FlagOS: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/FlagRelease/MiniCPM5-15B-A2.5B-BF16-ascend-FlagOS
+- Baseline NVIDIA en FlagEval: https://flageval.baai.ac.cn/#/eval/detail?id=3887
+- AnythingLLM: https://anythingllm.com/
+- Paper: no disponible en la informacion proporcionada.
+- Blog: no disponible en la informacion proporcionada.
+- Repositorio de codigo: no disponible en la informacion proporcionada.
+- Demo: no disponible en la informacion proporcionada.

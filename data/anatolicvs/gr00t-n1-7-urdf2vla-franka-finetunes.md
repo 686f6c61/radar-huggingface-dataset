@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Este repositorio contiene tres ajustes finos (fine-tunes) del modelo vision-language-action (VLA) NVIDIA GR00T N1.7, derivados de `nvidia/GR00T-N1.7-DROID`, adaptados a la tarea de pick-and-place de un brazo robotico Franka Panda en simulacion. Lo publica el usuario anatolicvs como material de investigacion asociado al proyecto urdf2vla, y su proposito es demostrar el flujo de conversion de una descripcion URDF de robot a una politica VLA entrenable con Isaac-GR00T.
+`anatolicvs/gr00t-n1.7-urdf2vla-franka-finetunes` es un conjunto de 12 checkpoints (tres ejecuciones de entrenamiento con cuatro pasos guardados cada una) que parten del modelo fundacional de robótica `nvidia/GR00T-N1.7-DROID` y lo ajustan para una tarea concreta de *pick-and-place* con un brazo Franka Panda en simulacion. Lo publica el usuario `anatolicvs` el 23 de diciembre de 2026, y la receta de entrenamiento sigue el flujo `train_vla` del proyecto `urdf2vla`, que convierte descripciones URDF de robots en politicas vision-language-action.
 
-Cada ejecucion se entrena sobre las mismas 1,28 millones de muestras (50 demostraciones simuladas de pick-and-place) variando el tamano de batch por GPU (256, 288 y 512), y guarda cuatro checkpoints intermedios con los pesos completos mas el estado de DeepSpeed en el ultimo paso. El repositorio ocupa 169,3 GB en total, con 207 ficheros y checkpoints individuales de 6,9 GB sin estado de entrenamiento.
+El modelo resuelve el problema de adaptar una politica generalista VLA a un robot y una tarea especificos con muy pocos datos: 50 demostraciones simuladas, ampliadas hasta 1,28 millones de muestras, sobre las que se entrena solo el proyector y la cabeza de accion (flow-matching), manteniendo congelado el modelo vision-lenguaje base. Es relevante porque documenta de forma reproducible una receta de ajuste fino completa (hiperparametros, pasos, perdidas, estado DeepSpeed) sobre hardware de datacenter (4x H200) con los pesos completos disponibles.
 
-Es relevante como referencia practica para quien quiera reproducir o extender el ajuste de GR00T N1.7 a un nuevo embodiment robotico: incluye fichero de modalidad, argumentos de entrenamiento, enlaces al codigo de urdf2vla y registro de los trabajos Slurm. No se trata de un modelo listo para produccion: la evaluacion es una comprobacion de liberacion sobre episodios de entrenamiento y la politica no se ha probado en un robot real.
+La relevancia practica es acotada: es un artefacto de investigacion de 169,3 GB con 0 descargas y 0 *likes* en el momento de la consulta, y el propio autor advierte de que la politica nunca se ha ejecutado en un robot real y no se ha medido la tasa de exito en bucle cerrado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (GR00T N1.7): modelo vision-lenguaje congelado (`nvidia/Cosmos-Reason2-2B`) mas proyector y cabeza de accion con flow matching |
-| Parametros totales | no disponible (el checkpoint sin estado de entrenamiento pesa 6,9 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponibles |
-| Idiomas soportados | no disponibles |
-| Licencia | NVIDIA Open Model License (`other`, con nombre `nvidia-open-model-license`) |
-| Formato de pesos | safetensors |
-| Libreria | gr00t (Isaac-GR00T) |
-| Pipeline | robotics |
-| Tamano del repositorio | 169,3 GB (207 ficheros) |
-| Dataset de entrenamiento | `umegan/urdf2vla-franka-pickplace` (50 demostraciones simuladas, Apache-2.0) |
+| Arquitectura | Vision-language-action (GR00T N1.7): modelo vision-lenguaje congelado (Cosmos-Reason2-2B) + proyector + cabeza de accion con flow-matching |
+| Parametros totales | No disponible por componente; un checkpoint individual sin estado de entrenamiento ocupa 6,9 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (distribucion en safetensors; no se publican versiones cuantizadas) |
+| Idiomas soportados | No disponible |
+| Licencia | NVIDIA Open Model License (`license: other`) |
+| Formato de pesos | safetensors; estado de entrenamiento DeepSpeed en el ultimo paso de cada ejecucion |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `nvidia/GR00T-N1.7-DROID` y mantiene congelado el modelo vision-lenguaje (`nvidia/Cosmos-Reason2-2B`), entrenando unicamente el proyector de modalidad y la cabeza de accion con flow matching. El ajuste se realizo a una tasa de aprendizaje de 1e-4 sobre cuatro GPU H200 siguiendo la receta `train_vla` del proyecto urdf2vla.
+El modelo es un derivado de `nvidia/GR00T-N1.7-DROID`, que a su vez contiene como parte congelada el modelo vision-lenguaje `nvidia/Cosmos-Reason2-2B`. Durante el ajuste fino el modelo vision-lenguaje permanece congelado y solo se entrenan el proyector y la cabeza de accion basada en flow-matching, con una tasa de aprendizaje de 1e-4 sobre cuatro GPUs H200. La receta reproduce `train_vla` del repositorio `urdf2vla`; el embebimiento (embodiment) se registra como `new_embodiment` con el fichero de modalidad `urdf2vla_modality_franka.py` incluido en el repositorio.
 
-Se publican tres ejecuciones sobre el mismo dataset de 1,28 millones de muestras, diferenciadas solo por el tamano de batch por GPU:
+Los datos son 50 demostraciones simuladas de pick-and-place de un Franka Panda (dataset `umegan/urdf2vla-franka-pickplace`, licencia Apache-2.0), que las tres ejecuciones comparten: 1,28 millones de muestras en total, diferenciandose solo en el tamano de batch. Se publican tres ejecuciones con su curva de perdida:
 
 | Ejecucion | Batch por GPU | Pasos | Pasos guardados | Perdida (primero a ultimo) |
 |---|---|---|---|---|
-| `franka_b256` | 256 | 1.250 | 313, 626, 939, 1250 | 1,24 a 0,013 |
-| `franka_probe2` | 288 | 1.112 | 278, 556, 834, 1112 | 1,24 a 0,015 |
+| `franka_b256` | 256 | 1250 | 313, 626, 939, 1250 | 1,24 a 0,013 |
+| `franka_probe2` | 288 | 1112 | 278, 556, 834, 1112 | 1,24 a 0,015 |
 | `franka_fit` | 512 | 625 | 157, 314, 471, 625 | 1,24 a 0,020 |
 
-Cada paso guardado incluye los pesos completos. El ultimo paso de cada ejecucion guarda ademas el estado de DeepSpeed (`global_step*/`, 4 GPU, ZeRO etapa 2) para reanudar el entrenamiento. Cada carpeta `checkpoints` ocupa 56,4 GB (63 ficheros).
+Cada paso guardado contiene los pesos completos; el ultimo paso de cada ejecucion incluye ademas el estado de DeepSpeed (`global_step*/`, 4 GPUs, ZeRO etapa 2) para poder reanudar el entrenamiento. El repositorio ocupa 169,3 GB repartidos en 207 ficheros (63 ficheros y 56,4 GB por ejecucion), con un `backup.json` que lista el SHA-256 de cada fichero. Los trabajos de Slurm asociados son 26192402, 26192485 y 26192498, todos en estado `finished`.
 
 ## Capacidades
 
-- Generacion de acciones de control para un brazo Franka Panda en tareas de pick-and-place a partir de observaciones visuales y de la descripcion del embodiment.
-- Integracion con Isaac-GR00T cargando la carpeta del checkpoint como `new_embodiment` junto con el fichero de modalidad `urdf2vla_modality_franka.py`.
-- Reanudacion del entrenamiento desde el ultimo paso gracias al estado de DeepSpeed incluido.
-- Soporte de tool calling / function calling: no disponible (modelo de robotica, no de chat).
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad de texto; el bucle de control se limita a la tarea pick-and-place simulada.
+- Control de robótica: genera acciones de una politica vision-language-action para un brazo Franka Panda en tarea de pick-and-place (abrir/cerrar pinza y trayectorias de agarre).
+- Acondicionamiento multimodal: consume observaciones visuales y de estado del robot como entrada, segun la modalidad definida en `urdf2vla_modality_franka.py`.
+- Generacion de acciones por flow-matching: la cabeza de accion produce trayectorias continuas, no texto.
+- Reutilizacion del backbone vision-lenguaje de Cosmos-Reason2-2B congelado, lo que permite heredar su representacion de escenas sin reentrenarlo.
+- Registro como nuevo embebimiento (`new_embodiment`) en el ecosistema Isaac-GR00T, lo que permite integrarlo en el pipeline de inferencia de NVIDIA.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el modelo esta especializado en una unica tarea de manipulacion.
 - Capacidades multilingues: no disponibles.
-- Capacidad especial: apertura de pinza dentro de plazo verificada en la comprobacion de liberacion (10 de 10 respuestas abren la pinza a tiempo sobre 5 episodios del conjunto de entrenamiento).
+- Capacidades especiales: no se documentan modos de pensamiento, vision o audio mas alla del bucle VLA del backbone.
 
 ## Casos de uso
 
-- Reproduccion del ajuste de GR00T N1.7 a un nuevo robot: el repositorio incluye configuracion (`slurms/urdf2vla_gr00t_train.sh`), argumentos de entrenamiento (`train_args.json`) e identificadores de trabajos Slurm (26192402, 26192485, 26192498), lo que permite replicar el pipeline sobre otro URDF.
-- Estudio del efecto del tamano de batch en VLA: las tres ejecuciones comparten datos y solo cambian el batch por GPU, por lo que sirven para analizar convergencia (perdida final de 0,013 a 0,020) y pasos necesarios (625 a 1.250).
-- Punto de partida para ajuste adicional: el estado de DeepSpeed en el ultimo checkpoint permite continuar el entrenamiento con mas demostraciones o con datos de otro brazo sin empezar desde cero.
-- Validacion del flujo URDF a VLA en simulacion: el fichero `urdf2vla_modality_franka.py` define la modalidad del robot, util para comprobar que la conversion de la descripcion cinematica a la interfaz de Isaac-GR00T funciona antes de invertir en datos reales.
-- Pruebas de inferencia en bucle abierto: los resultados de `release_check` documentados por el autor (10 de 10 aperturas de pinza a tiempo) sirven como prueba de humo de que el checkpoint se carga y responde.
-- Referencia docente o de benchmarking interno: el repositorio documenta hashes SHA-256 de cada fichero en `backup.json`, lo que facilita la verificacion de integridad en entornos academicos o de laboratorio.
+- Validacion de recetas de ajuste fino VLA: las tres ejecuciones con distinto batch y sus curvas de perdida permiten comparar la estabilidad del entrenamiento de proyector y cabeza de accion en un entorno reproducible, reutilizando los hiperparametros publicados.
+- Punto de partida para reanudar entrenamientos: el estado DeepSpeed (ZeRO etapa 2, 4 GPUs) del ultimo paso permite continuar el ajuste en un cluster sin repetir las 1250 iteraciones iniciales.
+- Pruebas de integracion con Isaac-GR00T: sirve para verificar el flujo de carga de un nuevo embebimiento (`new_embodiment`) y el fichero de modalidad personalizado en la pila de inferencia de NVIDIA.
+- Prototipado de pick-and-place en simulacion: la tarea entrenada corresponde a agarre y colocacion de un Franka Panda, por lo que el checkpoint final (perdida 0,013) es el candidato natural para reproducir la tarea en un entorno simulado antes de evaluar en hardware.
+- Generacion automatica de politicas desde URDF: combinado con el pipeline `urdf2vla`, el mismo procedimiento puede replicarse sobre otros robots cuyo URDF este disponible, usando este repositorio como ejemplo de referencia de la modalidad y los argumentos de entrenamiento.
+- Auditoria de licencias y trazabilidad: el repositorio incluye los textos de licencia de cada entrada (`licenses/NVIDIA_Open_Model_License.txt`) y la procedencia de cada componente, lo que facilita la revision legal interna antes de usar los pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta la comprobacion de liberacion `release_check` (10 de 10 respuestas abren la pinza a tiempo sobre 5 episodios de los datos de entrenamiento), la evolucion de la perdida y el numero de pasos de cada ejecucion. No se ha medido la tasa de exito en bucle cerrado y la politica nunca se ha ejecutado en un robot real.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta la comprobacion `release_check`, en la que 10 de 10 respuestas abren la pinza a tiempo; esa prueba consulta 5 episodios del propio conjunto de entrenamiento, por lo que detecta publicaciones defectuosas y no mide generalizacion ni tasa de exito en bucle cerrado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de peso, un checkpoint sin estado de entrenamiento ocupa 6,9 GB en disco en safetensors.
-- GPU recomendadas para entrenamiento: 4 GPU H200, segun la model card (entrenamiento con DeepSpeed ZeRO etapa 2).
-- GPU recomendadas para inferencia: no disponibles.
-- Compatibilidad con GPU de consumo: no disponible; el peso de 6,9 GB sugiere que un checkpoint en precision nativa encajaria en GPUs con 12-16 GB o mas, pero no hay datos publicados por el autor.
-- Opciones de despliegue: Isaac-GR00T cargando la carpeta como `new_embodiment` con `urdf2vla_modality_franka.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia: un checkpoint individual sin estado de entrenamiento ocupa 6,9 GB en safetensors; con pesos en precision de entrenamiento y el backbone Cosmos-Reason2-2B cargado, se necesita una GPU con memoria suficiente para alojar el modelo vision-lenguaje congelado mas la cabeza de accion, aunque no se publica la VRAM exacta recomendada.
+- GPU recomendadas: el entrenamiento se realizo en 4x H200 con ZeRO etapa 2; para inferencia no se documenta ninguna recomendacion especifica.
+- Cabe en GPU de consumo: no disponible; no se publican medidas ni cuantizaciones que lo confirmen.
+- Opciones de despliegue: carga mediante la libreria `gr00t` (Isaac-GR00T) como `new_embodiment` con el fichero `urdf2vla_modality_franka.py`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican directamente a una politica de control robotico.
+- Descarga selectiva: el autor demuestra el comando `hf download` con `--include "franka_b256/checkpoints/checkpoint-1250/*" --exclude "*/global_step*/*"` para bajar solo un checkpoint sin el estado de entrenamiento.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Dataset | Licencia | Checkpoints publicados |
-|---|---|---|---|---|
-| `anatolicvs/gr00t-n1.7-urdf2vla-franka-finetunes` | `nvidia/GR00T-N1.7-DROID` | 50 demostraciones simuladas (`umegan/urdf2vla-franka-pickplace`) | NVIDIA Open Model License | 3 ejecuciones, 12 checkpoints |
-| `nvidia/GR00T-N1.7-DROID` | GR00T N1.7 | datos DROID | NVIDIA Open Model License | no disponible en la informacion |
-| `nvidia/Cosmos-Reason2-2B` | Cosmos-Reason2 | no disponible en la informacion | NVIDIA Open Model License | no disponible en la informacion |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `anatolicvs/gr00t-n1.7-urdf2vla-franka-finetunes` | No disponible (6,9 GB por checkpoint) | No disponible | Solo `release_check`: 10/10 | NVIDIA Open Model License | Hugging Face, 169,3 GB |
+| `nvidia/GR00T-N1.7-DROID` (base) | No disponible | No disponible | No disponible en la informacion proporcionada | NVIDIA Open Model License | Hugging Face |
+| `nvidia/Cosmos-Reason2-2B` (componente congelado) | 2B | No disponible | No disponible en la informacion proporcionada | NVIDIA Open Model License | Hugging Face |
+| Politicas VLA genericas de la misma categoria | No disponible | No disponible | No disponible | Variable | No disponible |
 
-No se dispone de cifras de parametros, contexto ni rendimiento comparativo de los modelos de la tabla en la informacion proporcionada.
+La unica comparativa realmente informada es de linaje: este repositorio es un ajuste fino de GR00T-N1.7-DROID sobre 50 demostraciones, que a su vez integra Cosmos-Reason2-2B congelado. No se dispone de datos de otros modelos VLA para una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Evaluacion muy limitada: `release_check` se ejecuta sobre 5 episodios de los propios datos de entrenamiento y solo detecta una liberacion defectuosa; no mide generalizacion.
-- No se ha medido la tasa de exito en bucle cerrado ni se ha ejecutado la politica en un robot real.
-- Entrenado exclusivamente con 50 demostraciones simuladas de un Franka Panda en pick-and-place; cabe esperar un comportamiento pobre fuera de esa tarea, ese brazo o ese entorno.
-- Licencia NVIDIA Open Model License: los terminos del repositorio derivan de los modelos base y deben transmitirse a cualquier tercero que reciba los ficheros; revisar condiciones de uso comercial en el texto de `licenses/NVIDIA_Open_Model_License.txt`.
-- Licencias de las entradas: los modelos base y Cosmos-Reason2-2B estan bajo NVIDIA Open Model License; el codigo de Isaac-GR00T y urdf2vla y el dataset estan bajo Apache-2.0; los activos de NVIDIA contenidos en las imagenes del dataset conservan sus propias licencias.
-- Repositorio muy pesado (169,3 GB, 207 ficheros): conviene descargar solo el checkpoint y los ficheros necesarios con `--include`/`--exclude`, como indica la model card.
-- Idiomas y sesgos: no disponibles en la informacion; al estar disenado para control robotico, las capacidades linguisticas del modelo congelado no estan validadas en este repositorio.
-- Riesgo de alucinacion: no se aplica de forma directa como en modelos de texto, pero el modelo puede generar trayectorias o aperturas de pinza incorrectas fuera de la distribucion de entrenamiento.
+- No se ha medido la tasa de exito en bucle cerrado: la unica comprobacion publicada es `release_check` sobre 5 episodios de entrenamiento, insuficiente para afirmar generalizacion.
+- La politica nunca se ha ejecutado en un robot real; solo se entreno y comprobo en simulacion.
+- Entrenado para una unica tarea (pick-and-place) y un unico robot (Franka Panda) con 50 demostraciones; cualquier cambio de objeto, posicion inicial o robot invalida el ajuste.
+- Riesgo de sobreajuste al conjunto de entrenamiento: la perdida cae de 1,24 a 0,013 en 1250 pasos sobre 1,28 millones de muestras repetidas, sin validacion independiente documentada.
+- Tamano del repositorio de 169,3 GB: la descarga completa es costosa; es necesario filtrar con `--include`/`--exclude` para bajar un solo checkpoint.
+- Licencia NVIDIA Open Model License con condiciones adicionales; el autor exige trasladar los terminos a cualquier tercero que reciba los ficheros. No se garantiza uso comercial sin revisar el texto completo en `licenses/` y el enlace de NVIDIA.
+- Datos de entrenamiento no incluidos en el repositorio y con licencias propias de los recursos de NVIDIA contenidos en sus imagenes; hay que revisar la carta del dataset `umegan/urdf2vla-franka-pickplace`.
+- Idiomas, contexto, cuantizaciones y requisitos de latencia no documentados, lo que dificulta estimar el coste de despliegue en produccion.
+- Repositorio sin traccion publica (0 descargas, 0 likes) y con fecha de creacion muy reciente; no existe validacion externa de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/anatolicvs/gr00t-n1.7-urdf2vla-franka-finetunes
 - Modelo base: https://huggingface.co/nvidia/GR00T-N1.7-DROID
-- Componente congelado: https://huggingface.co/nvidia/Cosmos-Reason2-2B
-- Dataset: https://huggingface.co/datasets/umegan/urdf2vla-franka-pickplace
-- Codigo de urdf2vla: https://github.com/momoiorg-repository/urdf2vla
-- Codigo del autor (vla/urdf2vla): https://github.com/anatolicvs/intelligentmachinevision/tree/main/vla/urdf2vla
-- Isaac-GR00T: https://github.com/NVIDIA/Isaac-GR00T
+- Componente vision-lenguaje congelado: https://huggingface.co/nvidia/Cosmos-Reason2-2B
+- Dataset de entrenamiento: https://huggingface.co/datasets/umegan/urdf2vla-franka-pickplace
+- Codigo Isaac-GR00T: https://github.com/NVIDIA/Isaac-GR00T
+- Receta de entrenamiento urdf2vla: https://github.com/momoiorg-repository/urdf2vla
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/

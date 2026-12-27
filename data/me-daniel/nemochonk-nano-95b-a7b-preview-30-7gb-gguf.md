@@ -2,103 +2,108 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-30.7GB-GGUF es una cuantizacion GGUF, publicada por el usuario Me-Daniel, del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo de mezcla de expertos (MoE) de 95.000 millones de parametros totales y 6.700 millones de parametros activos por token, desarrollado por Mistral junto con NVIDIA. El repositorio empaqueta el modelo en cuatro ficheros GGUF (26,8, 30,7, 36,3 y 41,4 GB) pensados para tarjetas graficas de 32, 40 y 48 GB y para Macs con 48 o 64 GB de memoria unificada.
+NemoChonk-Nano-95B-A7B-Preview es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Mistral en colaboración con NVIDIA, con 95.192.439.439 parámetros totales y 6,7B de parámetros activos por token. Este repositorio concreto es una cuantización comunitaria en formato GGUF publicada por el usuario Me-Daniel, pensada para ejecutar el modelo en equipos con GPU de consumo o Apple Silicon mediante llama.cpp.
 
-El problema que resuelve este repo no es el modelo en si, sino su despliegue: el original ocupa 58,0 GB y no cabe en hardware de consumo o semipro; las cuantizaciones propuestas aproximan el modelo original con perdidas medidas como divergencia KL de 0,0460 a 0,127, y con el fichero de 30,7 GB (KL 0,092) se obtiene el punto de compromiso para Macs de 48 GB o GPUs de 32 GB dedicadas unicamente a inferencia.
+El repositorio ofrece cuatro archivos GGUF (26,8 GB, 30,7 GB, 36,3 GB y 41,4 GB) con distintos niveles de fidelidad respecto al modelo original (medida como divergencia KL media: 0,127, 0,092, 0,059 y 0,0460 respectivamente). También incluye un proyector multimodal (`mmproj`) de 1,8 GB que habilita entrada de imágenes, por lo que el modelo puede procesar texto e imagen en tareas de pregunta-respuesta visual.
 
-Es relevante ahora porque demuestra que un MoE de 95B puede ejecutarse en llama.cpp de linea principal (release b13445 o superior) en Apple Silicon y en GPUs consumer, con una arquitectura hibrida que reduce el coste de contexto largo: solo 8 capas de atencion mantienen cache creciente y 32 capas recurrentes tienen estado de tamano fijo. El repositorio tiene 78.563 descargas y 8 likes en el momento de la consulta.
+Su relevancia radica en que hace accesible un MoE de 95B en hardware muy contenido: el archivo de 30,7 GB, por ejemplo, cabe en una GPU de 32 GB dedicada exclusivamente a inferencia, mientras que el de 26,8 GB funciona en una GPU de 24 GB con apoyo de RAM del sistema o en un Mac de 48 GB. Con 90.015 descargas y compatibilidad con llama.cpp (build b13445 o superior), se posiciona como una opción práctica para desplegación local de un modelo de la familia Mistral 5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con capas recurrentes; 8 capas de atencion y 32 capas recurrentes |
-| Parametros totales | 95.192.439.439 (95,2B) |
+| Arquitectura | Mixture-of-Experts (MoE), transformadora, con módulo multimodal para entrada de imagen |
+| Parametros totales | 95.192.439.439 |
 | Parametros activos | 6,7B por token |
-| Longitud de contexto | Hasta 128K (referenciada en las mediciones de 32K y 128K) |
-| Tipos de cuantizacion | GGUF: DMix-IQ2_XXS (26,8 GB), DMix-Q2_K (30,7 GB), DMix-IQ3_XXS (36,3 GB), DMix-Q3_K_S (41,4 GB); la tabla de embeddings del fichero de 30,7 GB usa Q4_K |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (campo `license: other`) |
-| Formato de pesos | GGUF (llama.cpp); pesos originales en MXFP4 en 5 capas (expert down-projections) |
+| Longitud de contexto | Hasta 128K tokens (validado en llm-server con `-c 32768` y tablas de consumo hasta 128K; el modelo original soporta contexto de 128K) |
+| Tipos de cuantizacion | IQ2_XXS (DMix), Q2_K (DMix), IQ3_XXS (DMix), Q3_K_S (DMix); proyector mmproj en Q8_0; embeddings en Q4_K o Q8_0 según archivo |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" con LICENSE.md adjunto) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con activacion dispersa: 95,2B de parametros almacenados y 6,7B activos por token. La arquitectura es hibrida: de las capas, 8 son capas de atencion estandar y 32 son capas recurrentes con estado de tamano fijo. Esta diseno implica que solo las 8 capas de atencion generan una cache KV que crece con el contexto, mientras las 32 recurrentes mantienen un estado constante, de modo que pasar de 32K a 128K de contexto cuesta aproximadamente 1,1 GiB adicionales. En 5 capas las down-projections de los expertos conservan los pesos MXFP4 originales de Mistral sin modificar.
+El modelo base, mistralai/NemoChonk-Nano-95B-A7B-Preview, es un mixtur-of-experts de 95B parámetros totales con 6,7B activos por token, desarrollado por Mistral junto con NVIDIA. El nombre "Nano" y los 7B activos indican que el coste de inferencia por token es el de un modelo de tamaño medio pese al total de parámetros. El repositorio GGUF conserva la arquitectura original, sustituyendo únicamente la representación numérica de los pesos. En cinco capas del archivo de 41,4 GB las proyecciones descendentes de los expertos mantienen intactos los pesos MXFP4 originales de Mistral.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. La cuantizacion se ha realizado con metodos mixtos propios (denominados DMix en los ficheros): el de 30,7 GB parte del fichero de 41,4 GB y de un UD-IQ2_XXS de Unsloth (>? la model card cita que el 26,8 GB se compone a partir de Unsloth UD-IQ2_XXS con las up-projections de expertos recodificadas), y las mediciones de calidad son divergencias KL y pruebas sobre 200 prompts de GSM8K y 200 de IFEval.
+No se dispone de información detallada sobre el dataset de entrenamiento (número de tokens, composición, métodos de alineamiento como RLHF o DPO) en la información proporcionada. El proceso de cuantización fue realizado por Me-Daniel con ayuda de métodos de mezcla ("DMix") y una matriz de calibración (`imatrix`). Uno de los archivos (26,8 GB) parte de la cuantización UD-IQ2_XXS de Unsloth y re-codifica las proyecciones ascendentes de los expertos, logrando una KL de 0,127 frente al 0,168 de la versión de partida a igual tamaño. El repositorio incorpora un proyector multimodal (`mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf`, 1,8 GB) que habilita la entrada de imágenes, probablemente mediante un encoder visual acoplado al modelo.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento aritmetico: la version original obtiene 0,960 en 200 prompts GSM8K y las cuantizaciones mantienen entre 0,950 y 0,975.
-- Seguimiento de instrucciones: 0,905 en IFEval para el original; 0,865 a 0,900 en las cuantizaciones.
-- Inferencia en llama.cpp de linea principal (release b13445 o posterior) con soporte de multiples slots.
-- Ejecucion en Apple Silicon (Metal) y en GPU NVIDIA con CUDA.
-- No se documentan capacidades de vision, audio, tool calling ni function calling; la model card indica "solo texto por ahora".
+- Generación de texto y razonamiento multi-turno, con 95B parámetros totales y 6,7B activos por token.
+- Entrada multimodal de imagen: el repositorio incluye un proyector `mmproj` de 1,8 GB que permite pasar fotos, capturas de pantalla o gráficos al modelo, siempre que se use `llama-server` con `--jinja` y el archivo `mmproj`.
+- Capacidad de seguir instrucciones y responder a prompts complejos (el modelo original obtiene 0,905 en IFEval).
+- Resolución de problemas matemáticos (el modelo original obtiene 0,960 en GSM8K).
+- Conversación multi-turno y soporte de plantillas de chat con Jinja (necesario para `--jinja`).
+- Ejecución en llama.cpp, con compatibilidad declarada con la app de Ollama y endpoints estándar (tag `endpoints_compatible`).
+- Compatibilidad con Apple Silicon (tag `apple-silicon`), además de GPU NVIDIA.
+
+No se documentan capacidades de audio, tool calling explícito ni agentes en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo en una estacion de trabajo local: el fichero de 30,7 GB cabe en un Mac de 48 GB y su ventana de 128K permite mantener conversaciones o documentos extensos en memoria, con un coste de cache de solo ~1,1 GiB adicional sobre el estado de 32K.
-- Procesamiento de documentos en local sin conexion: un MoE de 95B con 6,7B activos ofrece la calidad de un modelo grande con el coste de inferencia de uno pequeno, adecuado para resumir expedientes de clientes en entornos con requisitos de privacidad.
-- Inferencia sobre una GPU de 32 GB dedicada (por ejemplo RTX 5090): el fichero de 26,8 GB deja 4,8 GiB libres con 128K de contexto, lo que permitira atender un servidor llama-server con un solo usuario o cargas en lote de baja concurrencia.
-- Evaluacion comparativa de cuantizaciones: con KL de 0,0460 (41,4 GB) a 0,127 (26,8 GB), el repo permite elegir un punto de comprobacion de calidad intermedia sin reentrenar, util para estudiar el efecto de la cuantizacion en tareas de aritmetica y seguimiento de instrucciones.
-- Generacion de codigo y scripts en entorno de escritorio Apple Silicon: soporte de Metal y llama.cpp b13445 permiten ejecutar el modelo desde CLI o como endpoint local compatible con los APIs de OpenAI via llama-server, con throughput de alrededor de 22 tokens/s en un M5 Pro con el fichero de 30,7 GB.
-- Prototipado rapido de aplicaciones de agentes con contexto de hasta 128K: funciona como motor local para pruebas de pipelines que necesitan un modelo grande sin depender de un servicio en la nube.
-- Investigacion academica con pocos recursos: research groups con una A100 40GB (fichero de 36,3 GB) o RTX PRO 6000 (fichero de 41,4 GB) pueden reproducir mediciones sobre el modelo sin alquilar clusters.
+- **Asistente local en estación de trabajo con GPU de 32 GB**: el archivo de 26,8 GB (DMix-IQ2_XXS) usa 25,9 GiB a 32K de contexto o 27,0 GiB a 128K, dejando entre 4,8 y 5,9 GiB libres en una RTX 5090. Se desplegaría con `llama-server -c 32768` y permitiría conversaciones multi-turno con contexto largo sin salir de la máquina, idóneo para entornos con requisitos de privacidad.
+- **Análisis de imágenes en local con Mac**: con el archivo de 30,7 GB y el `mmproj`, un Mac de 48 GB puede consultar capturas de pantalla, diagramas o gráficos mediante el endpoint de `llama-server`; el coste extra por imagen es de 2,5 GiB de memoria GPU, lo que encaja en un Mac de 48 GB que reserva 32 GiB a la GPU siempre que se mantenga en 32K de contexto.
+- **Evaluación y generación de código con `llama.cpp` como backend**: el repositorio está pensado para ejecutarse en `llama-server` y exponer una API compatible con OpenAI; se puede integrar en un pipeline de CI/CD o en un editor para autocompletar y responder consultas técnicas sin depender de nubes externas, con la fidelidad del archivo de 41,4 GB (KL 0,046, el más cercano al original) en GPU de 48 GB o Mac de 64 GB.
+- **Razonamiento matemático y resolución de problemas**: en el archivo de 41,4 GB el GSM8K (200 prompts, evaluado por los autores del repo GGUF) da 0,975, frente a 0,960 del modelo original, por lo que la cuantización prácticamente no degrada el razonamiento aritmético. Se usaría en tareas de resolución paso a paso en entornos educativos o de análisis financiero.
+- **Procesamiento de documentos largos con contexto de 128K**: la tabla de consumo indica que el archivo de 26,8 GB usa 27,0 GiB a 128K y deja 4,8 GiB libres en una GPU de 32 GB; el archivo de 41,4 GB usa 40,3 GiB a 128K en una GPU de 48 GB. Es adecuado para resumir informes extensos, contratos o transcripciones en una sola pasada.
+- **Atención al cliente en local con seguimiento de instrucciones**: el modelo original obtiene 0,905 en IFEval y el archivo de 36,3 GB mantiene 0,880 (el test no encuentra diferencia clara); el archivo de 30,7 GB (0,870) queda cerca de esa diferencia de -0,035. Se usaría en un chatbot de soporte con plantilla de chat Jinja y contexto de 32K, en un servidor dedicado con GPU de 32 o 40 GB.
+- **Despliegue en Apple Silicon para desarrollo y prototipado**: un Mac de 64 GB con el archivo de 41,4 GB tiene una huella de 38,3–39,4 GiB de memoria GPU y permite trabajar con el modelo completo; un Mac de 48 GB con el archivo de 30,7 GB alcanzaba aproximadamente 22 tokens por segundo (medición del autor en un M5 Pro con la versión anterior).
+- **Generación de código y texto en un portátil con GPU de 24 GB**: el archivo de 26,8 GB puede residir parcialmente en RAM del sistema (expertos en RAM, según la tabla), por lo que es viable con 32 GB de RAM del sistema más una GPU de 24 GB, siempre que la latencia no sea crítica.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, sobre 200 prompts de GSM8K y 200 prompts de IFEval, comparando cuantizaciones con el original (0,960 GSM8K, 0,905 IFEval):
+La model card solo aporta la evaluación de los archivos GGUF frente al modelo original en GSM8K (n=200) e IFEval (n=200), además de la divergencia KL. Original: GSM8K 0,960; IFEval 0,905.
 
-| Modelo / fichero | Tamano | KL div. | GSM8K | IFEval |
+| Archivo | KL div. | GSM8K | IFEval | GPU memoria (32K / 128K) |
 |---|---|---|---|---|
-| Original (NemoChonk 95B-A7B-Preview) | 58,0 GB | 0 | 0,960 | 0,905 |
-| DMix-IQ2_XXS | 26,8 GB | 0,127 | 0,950 | 0,865 |
-| DMix-Q2_K | 30,7 GB | 0,092 | 0,965 | 0,870 |
-| DMix-IQ3_XXS | 36,3 GB | 0,059 | 0,960 | 0,880 |
-| DMix-Q3_K_S | 41,4 GB | 0,0460 | 0,975 | 0,900 |
+| 26,8 GB (DMix-IQ2_XXS) | 0,127 | 0,950 | 0,865 | 25,9 / 27,0 GiB de 31,8 (RTX 5090) |
+| 30,7 GB (DMix-Q2_K) | 0,092 | 0,965 | 0,870 | 29,2 / 30,3 GiB de 31,8 |
+| 36,3 GB (DMix-IQ3_XXS) | 0,059 | 0,960 | 0,880 | 34,1 / 35,3 GiB de 40 (A100 40 GB) |
+| 41,4 GB (DMix-Q3_K_S) | 0,0460 | 0,975 | 0,900 | 39,1 / 40,3 GiB de 48 (RTX 6000 Ada, L40S, A6000) |
+| Original (MXFP4) | 0 | 0,960 | 0,905 | — |
 
-Referencias de la model card para otros ficheros publicados: Unsloth UD-IQ2_XXS de mismo tamano presenta KL 0,168 y Unsloth UD-IQ3_XXS presenta KL 0,0537 (con 0,32 GB mas de memoria GPU). El repo indica que, para 30,7, 36,3 y 41,4 GB, el test de IFEval no encuentra una diferencia clara frente al original, aunque el fichero de 30,7 GB queda cerca de detectarla (-0,035, intervalo del 95 % de -0,075 a +0,005). No se publican resultados de MMLU, HumanEval ni otros benchmarks fuera de los mencionados.
+Notas: en GSM8K el autor declara que no se encontró diferencia significativa en ningún archivo. En IFEval, la pérdida del archivo de 26,8 GB sí es detectable; el 30,7 GB muestra una diferencia de -0,035 con intervalo de confianza del 95% de -0,075 a +0,005. Frente a Unsloth, el archivo de 26,8 GB tiene un KL un 24% inferior al de UD-IQ2_XXS a igual tamaño (0,127 frente a 0,168); el de 41,4 GB tiene KL 0,0460 frente a 0,0537 de UD-IQ3_XXS y necesita 0,32 GB menos de memoria GPU. El rendimiento aproximado en Mac: ~22 tokens/s generando en un M5 Pro de 48 GB con el archivo de 30,7 GB (versión anterior). No se aportan datos de MMLU, HumanEval ni otros benchmarks del modelo base en la información disponible.
 
 ## Requisitos de hardware
 
-- Fichero 26,8 GB (DMix-IQ2_XXS): 25,9 GiB de VRAM con 32K y 27,0 GiB con 128K sobre 31,8 GiB utiles de una GPU de 32 GB (RTX 5090); en Mac de 48 GB alrededor de 25,0 / 26,2 GiB de una reserva GPU de 32 o 36 GiB; en GPU de 24 GB con 32 GB o mas de RAM del sistema, llama.cpp puede mover parte de los expertos a RAM.
-- Fichero 30,7 GB (DMix-Q2_K): 29,2 / 30,3 GiB en GPU de 32 GB dedicada al modelo; en Mac de 48 GB aproximadamente 28,3 / 29,5 GiB; con 24 GB de VRAM y suficientes expertos en RAM no medido.
-- Fichero 36,3 GB (DMix-IQ3_XXS): 34,1 / 35,3 de 40 GiB en una A100 40GB; en Mac de 48 GB necesita aproximadamente 33,3 / 34,5 GiB, superando la reserva por defecto de 32 o 36 GiB a menos que se ajuste `sysctl iogpu.wired_limit_mb`.
-- Fichero 41,4 GB (DMix-Q3_K_S): 39,1 / 40,3 de 48 GiB en RTX 6000 Ada, RTX PRO 6000, L40S o A6000; en Mac de 64 GB o mas, alrededor de 38,3 / 39,4 GiB de 43 GiB o mas.
-- Mediciones NVIDIA: proceso llama-server en una RTX PRO 6000 tras la carga, sin peticiones, con contexto CUDA incluido, llama.cpp b13448 (3ea58b12), todas las capas en GPU y cache F16.
-- Mediciones Mac: sumas de buffers Metal en un M5 Pro de 48 GB (llama.cpp master, flash attention activado, cache F16, un slot); el fichero de 30,7 GB previo rendia unos 22 tokens/s en generacion.
-- Despliegue: llama.cpp de linea principal (b13445 o superior), con `llama-server` y la opcion automatica `--fit` activa; las cifras publicadas corresponden a llama-server y no a vLLM, Ollama o TGI, cuya compatibilidad no esta documentada.
-- Ajuste manual en Mac: la reserva de memoria GPU por defecto es de 32 o 36 GiB para un Mac de 48 GB y puede elevarse temporalmente con `sudo sysctl iogpu.wired_limit_mb=<MB>` hasta el siguiente reinicio.
-- Throughput y latencia: solo se reporta el valor de 22 tokens/s en un M5 Pro con el fichero de 30,7 GB; no se publica resultado equivalente para GPU NVIDIA.
+- **GPU NVIDIA de 32 GB (RTX 5090)**: archivo de 26,8 GB con 25,9 GiB (32K) o 27,0 GiB (128K) de memoria GPU; deja 4,8–5,9 GiB libres. Con imagen se necesita añadir 2,5 GiB: 28,4/29,5 GiB, todavía caben. El archivo de 30,7 GB solo es viable si la GPU se dedica en exclusiva al modelo (29,2/30,3 GiB de 31,8 GiB) y se emplea sin imagen.
+- **GPU NVIDIA de 40 GB (A100 40 GB)**: archivo de 36,3 GB con 34,1/35,3 GiB; con imagen 36,6/37,8 GiB.
+- **GPU NVIDIA de 48 GB o superior (RTX 6000 Ada, RTX PRO 6000, L40S, A6000)**: archivo de 41,4 GB con 39,1/40,3 GiB; con imagen 41,6/42,8 GiB (estimación a partir del añadido de 2,5 GiB). No se mide en una GPU de 32 GB.
+- **GPU de 24 GB con 32 GB o más de RAM del sistema**: archivo de 26,8 GB con parte de los expertos en RAM del sistema; memoria GPU no medida.
+- **Mac de 48 GB (Apple Silicon)**: archivo de 30,7 GB ocupa unos 28,3/29,5 GiB de los 32 o 36 GiB reservados a GPU; con imagen 30,8/32,0 GiB (ajustado, conviene quedarse en 32K de contexto o usar `--no-mmproj`). El archivo de 26,8 GB ocupa unos 25,0/26,2 GiB. El de 36,3 GB requiere unos 33,3/34,5 GiB, más de lo que un Mac de 48 GB da por defecto a la GPU.
+- **Mac de 64 GB o superior**: archivo de 41,4 GB ocupa unos 38,3/39,4 GiB.
+- **Proyector multimodal**: `mmproj-...-Q8_0.gguf`, 1,8 GB, se comparte entre los cuatro archivos; añade 2,5 GiB de ocupación GPU con entrada de imagen.
+- **Opciones de despliegue**: llama.cpp (build b13445 o superior; el autor midió con b13448), `llama-server` con `--jinja` y `-c 32768`, y la aplicación de Ollama; compatibilidad declarada con endpoints estándar (`endpoints_compatible`).
+- **Latencia y throughput**: ~22 tokens/s generando en un M5 Pro de 48 GB con el archivo de 30,7 GB (versión anterior del archivo). No hay latencia media medida para GPU NVIDIA. En un Mac de 48 GB con 32 GiB asignados a GPU, la entrada de imagen con el archivo de 30,7 GB exige 32K de contexto o `--no-mmproj`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (original) | 95B / 6,7B activos | hasta 128K | GSM8K 0,960; IFEval 0,905 | mistral-5-ecosystem-open-weight-license | mistralai/NemoChonk-Nano-95B-A7B-Preview |
-| Este GGUF (30,7 GB, DMix-Q2_K) | 95B / 6,7B activos | hasta 128K | KL 0,092; GSM8K 0,965; IFEval 0,870 | mistral-5-ecosystem-open-weight-license | Me-Daniel/NemoChonk-Nano-95B-A7B-Preview-30.7GB-GGUF |
-| Unsloth UD-IQ2_XXS (mismo tamano 26,8 GB) | 95B / 6,7B activos | no disponible | KL 0,168 (24 % peor que este fichero equivalente) | no disponible | no disponible |
-| Unsloth UD-IQ3_XXS (tamano comparable a 41,4 GB) | 95B / 6,7B activos | no disponible | KL 0,0537 y 0,32 GB mas VRAM | no disponible | no disponible |
-| Qwen4-35B-A3B-GGUF (recomendado por el autor para 24 GB o Mac de 32 GB) | 35B / 3B activos | no disponible | no disponible | no disponible | Me-Daniel/Qwen4-35B-A3B-GGUF (~20 GB) |
+| NemoChonk-Nano-95B-A7B-Preview (este repo, GGUF) | 95,2B | 6,7B | 128K | mistral-5-ecosystem-open-weight-license | GGUF: 26,8/30,7/36,3/41,4 GB; proyector Q8_0 1,8 GB |
+| Unsloth UD-IQ2_XXS (mismo base) | 95,2B | 6,7B | 128K | idem | GGUF 26,8 GB; KL 0,168 frente a 0,127 del archivo DMix del mismo tamaño |
+| Unsloth UD-IQ3_XXS (mismo base) | 95,2B | 6,7B | 128K | idem | GGUF 41,4 GB; KL 0,0537 y 0,32 GB más de GPU que el DMix de 41,4 GB (KL 0,0460) |
+| Modelo original MXFP4 (mistralai/NemoChonk-Nano-95B-A7B-Preview) | 95,2B | 6,7B | 128K | mistral-5-ecosystem-open-weight-license | safetensors en Hugging Face; ~58 GB (según la model card) |
+
+No se dispone de otros modelos comparables de la misma categoría (MoE ~95B con ~7B activos, multimodal) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo base de previsualizacion ("Preview"); la model card no documenta tareas de evaluacion estandar ni datos de entrenamiento o alineacion.
-- Solo texto: la model card indica explicitamente "Text only for now"; no hay capacidades de vision, audio ni multimodalidad documentadas.
-- Idiomas no disponibles en los metadatos; no se publica la lista de lenguas soportadas ni pruebas multilingues, por lo que no se recomienda asumir calidad en castellano sin evaluacion propia.
-- Cuantizacion agresiva: el fichero de 26,8 GB pierde de forma detectable en IFEval (0,865 frente a 0,905 del original); el de 30,7 GB queda cerca del umbral de deteccion en ese mismo test.
-- Fichero de 30,7 GB en GPU de 32 GB: solo apto si la tarjeta esta dedicada al modelo y sin aplicaciones u otras GPU activas; deja 1,5 GiB libres a 128K de contexto.
-- Los ficheros de 36,3 y 41,4 GB pueden no caber en un Mac de 48 o 64 GB con la reserva de GPU por defecto, requiriendo ajustar `iogpu.wired_limit_mb`.
-- El despliegue con llama.cpp con `--fit` en GPU de 24 GB descarga expertos a RAM del sistema y no se ha medido la penalizacion de rendimiento.
-- Licencia no estandar (mistral-5-ecosystem-open-weight-license); antes de uso comercial hay que revisar el fichero LICENSE.md del repo, no esta detallada en la informacion disponible.
-- Riesgo de alucinacion no evaluado en la model card; las pruebas publicadas se limitan a GSM8K e IFEval, que no miden factualidad.
-- El tamano de repo de 350,6 GB indica que la descarga del repositorio completo incluye todos los ficheros GGUF; para un solo fichero hay que descargar selectivamente.
+- **Licencia**: el modelo base se distribuye bajo la licencia "mistral-5-ecosystem-open-weight-license" (licencia "other" con LICENSE.md adjunto). Es necesario revisar ese archivo antes de cualquier uso comercial, ya que no se indica en el resumen si permite uso comercial, restricciones de atribución o de redistribución.
+- **Riesgo de alucinación**: no hay datos de benchmarks de alucinación en la información disponible; como cualquier modelo de lenguaje de 95B, puede generar contenido plausible pero incorrecto, especialmente en consultas factuales.
+- **Pérdida de calidad en cuantizaciones bajas**: el archivo de 26,8 GB muestra una caída detectable en IFEval (0,865 frente a 0,905 del original) y un KL de 0,127; el de 30,7 GB, con KL 0,092, tiene una diferencia de IFEval de -0,035 (IC 95%: -0,075 a +0,005) que el autor describe como cercana a ser detectable. El archivo de 41,4 GB es el más fiel (KL 0,046, IFEval 0,900).
+- **Memoria GPU ajustada**: con el archivo de 30,7 GB en una GPU de 32 GB no queda margen para otras aplicaciones en la tarjeta (29,2/30,3 GiB de 31,8 GiB a 32K/128K), y la entrada de imagen (2,5 GiB extra) no cabe (31,7/32,8 GiB). En un Mac de 48 GB con el archivo de 30,7 GB y 32 GiB asignados a GPU, la entrada de imagen va muy justa (30,8/32,0 GiB): hay que quedarse en 32K o usar `--no-mmproj`.
+- **Contexto**: aunque el modelo base tiene contexto de 128K, los consumos medidos se sitúan en 32K y 128K; no se documenta la calidad de atención a lo largo de todo el ventana ni su degradación con cuantizaciones agresivas.
+- **Idiomas**: no se detalla la lista de idiomas soportados, por lo que no se puede asegurar el rendimiento en castellano. La conversación multilingüe no está documentada en la información disponible.
+- **Entrada de imagen**: requiere usar el archivo `mmproj` de 1,8 GB y lanzar `llama-server` con `--jinja`; sin él, el repo se comporta como solo texto. No se documenta la resolución máxima de imagen ni el número de tokens visuales por imagen.
+- **Hardware**: el archivo de 41,4 GB no cabe en GPU de 32 GB ni en Mac de 48 GB con la asignación de GPU por defecto (necesita 38,3–39,4 GiB). El de 36,3 GB tampoco cabe en Mac de 48 GB por defecto (33,3–34,5 GiB).
+- **Dependencia de versión de llama.cpp**: requiere mainline llama.cpp build b13445 o superior; versiones anteriores no cargarán los archivos.
+- **Evaluaciones**: los benchmarks (GSM8K, IFEval) provienen del propio autor del repo GGUF, con 200 prompts cada uno, no del informe de Mistral; no hay datos de MMLU, HumanEval ni evaluaciones independientes en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Me-Daniel/NemoChonk-Nano-95B-A7B-Preview-30.7GB-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Comparativa recomendada por el autor para 24 GB o Mac de 32 GB: https://huggingface.co/Me-Daniel/Qwen4-35B-A3B-GGUF
-- Licencia: LICENSE.md (referenciado en la model card; no hay URL absoluta en la informacion disponible)
-- No se dispone de enlaces a papers, blogs, repositorios de codigo ni demos en la informacion proporcionada.
+- Licencia del modelo base: LICENSE.md incluido en el repositorio (enlace relativo en la model card)
+- Proyecto llama.cpp: no se proporciona enlace directo en la información disponible
+- Paper, blog o demo: no disponible en la información proporcionada

@@ -5,7 +5,7 @@
   "author": "MuXodious",
   "url": "https://huggingface.co/MuXodious/Muse-Glimmer-30B-SOMPOA-heresy",
   "created_at": "2026-08-12T17:19:35.000Z",
-  "updated_at": "2026-08-17T16:21:45.000Z",
+  "updated_at": "2026-12-26T10:27:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 12,
-  "downloads_30d": 143,
+  "downloads_30d": 145,
   "trending_score": 0,
   "parameters": 29776626688,
   "parameters_human": "29.78B",

@@ -2,97 +2,95 @@
 
 ## Resumen
 
-AisakaMai-14B es un ajuste fino mediante QLoRA del modelo base Qwen/Qwen3-14B, orientado a conversacion en chino con la personalidad del personaje de ficcion Aisaka Mai (Sakurajima Mai, de la serie *Seishun Buta Yarou*). Lo publica el usuario qiaoyichen7 y el repositorio distribuido en Hugging Face contiene exclusivamente artefactos GGUF y el adaptador LoRA, no los pesos completos en formato original.
+`qiaoyichen7/aisaka-mai-14b-gguf` es un modelo de lenguaje conversacional en chino derivado de Qwen/Qwen3-14B mediante fine-tuning con QLoRA en 4 bits (NF4) sobre un personaje ficticio: Aisaka Mai (樱岛麻衣), de la serie de novelas ligeras «青春猪头少年系列». El objetivo es inyectar el registro, la personalidad y la voz del personaje en un asistente local que se ejecute en un ordenador personal, con respuestas cortas, directas y de tono mordaz.
 
-El modelo resuelve un caso de uso muy concreto: disponer de un chatbot de personaje en chino que se ejecute en local, con un tono definido (directo, sarcastico, respuestas cortas) y con la restriccion explicita de responder siempre que es una IA ejecutandose en el ordenador del usuario. El repositorio incluye un Modelfile para Ollama y un frontend web tipo chat de mensajeria con soporte de streaming, entrada de imagenes, transcripcion local con Whisper y memoria a largo plazo mediante comandos del tipo "记住：xxx".
+El artefacto publicado es un único GGUF cuantizado en Q8_0 (14,62 GB) con los pesos LoRA ya fusionados, compatible con Ollama 0.40 o superior e incluido como `Modelfile.hf` con parámetros de muestreo y un system prompt de personaje. El autor no publica el dataset de entrenamiento ni el adaptador LoRA original.
 
-La relevancia es limitada fuera de su nicho: no es un modelo de proposito general ni compite en benchmarks, sino una demostracion de ajuste fino de bajo coste (entrenado en una unica RTX 3060 Ti de 8 GB, 95 pasos, 44 minutos) y de empaquetado para inferencia local. La licencia restringe el uso a aprendizaje e investigacion personal y prohibe explicitamente el uso comercial.
+Su relevancia para desarrolladores e investigadores es acotada pero concreta: es un caso reproducible de personalización de un modelo denso de 14B con QLoRA en una GPU de consumo de 8 GB (RTX 3060 Ti), y sirve como referencia práctica de despliegue de un modelo de personaje en local con Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-14B); ajuste fino con QLoRA 4-bit NF4 |
-| Parametros totales | 14B (heredados del modelo base Qwen/Qwen3-14B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 8192 tokens por defecto en el Modelfile; ampliable a 16384 con `num_ctx` |
-| Tipos de cuantizacion | Q8_0 (14,62 GB) distribuida; Q6_K (~11,29 GB) sugerida por el autor a partir del adaptador; adaptador LoRA en safetensors |
-| Idiomas soportados | chino (zh) como idioma declarado |
-| Licencia | other (no comercial; el modelo base Qwen3-14B es Apache-2.0, pero la licencia del ajuste no cubre los derechos sobre los datos de entrenamiento) |
-| Formato de pesos | GGUF (Q8_0) y adaptador LoRA en safetensors (rank 32, alpha 64, 245 MB) |
+| Arquitectura | Transformer denso de la familia Qwen3, adaptado con LoRA/QLoRA sobre Qwen/Qwen3-14B (no disponible el detalle de capas y dimensiones) |
+| Parametros totales | 14B (modelo base Qwen/Qwen3-14B); el autor no publica recuento verificado del derivado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens por defecto (`num_ctx 8192` en el Modelfile); el autor indica que 16384 funciona con mayor latencia |
+| Tipos de cuantizacion | Q8_0 publicado (14,62 GB); el autor sugiere re-cuantizar a Q6_K (unos 11,29 GB) |
+| Idiomas soportados | chino (zh) |
+| Licencia | other: base Qwen3-14B bajo Apache-2.0, pero la licencia no cubre los pesos derivados; uso solo personal, de aprendizaje e investigacion, prohibido el uso comercial |
+| Formato de pesos | GGUF (safetensors del adaptador LoRA no publicado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-14B, un transformer decoder-only de 14.000 millones de parametros, y se ajusta con QLoRA en cuantizacion 4-bit NF4. El adaptador LoRA tiene rank 32 y alpha 64, y se distribuye por separado como `mai-v11-lora-adapter.safetensors` (245 MB), de modo que puede fusionarse manualmente con el modelo base. El entrenamiento completo se realizo en 95 pasos, con una duracion de 44 minutos y 35 segundos sobre una unica RTX 3060 Ti de 8 GB, alcanzando un `train_loss` final de 3,3504.
+El modelo parte de Qwen/Qwen3-14B, un transformer denso de 14 mil millones de parametros, y se adapta con QLoRA en 4 bits NF4. Según los datos del autor, el entrenamiento consistió en 95 pasos, con una duración de 44 minutos y 35 segundos y un `train_loss` final de 3,3504. El dataset de entrenamiento no se publica; la model card indica que el material proviene de los dialogos de Aisaka Mai en la serie «青春猪头少年系列».
 
-Los datos de entrenamiento provienen de los dialogos del personaje Aisaka Mai en la serie *Seishun Buta Yarou*, segun indica el propio autor. No se documenta el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o preferencias. Tampoco se detalla si el ajuste se aplico sobre todas las capas o solo sobre los modulos de atencion y MLP. La innovacion tecnica destacable no esta en la arquitectura, sino en el procedimiento de despliegue: el repositorio ofrece un Modelfile listo para `ollama create`, con parametros de muestreo preconfigurados (temperature 0,85, top_p 0,9, top_k 40, presence_penalty 1,0, repeat_penalty 1,05) y un system prompt con la persona del personaje.
+No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal ni cambios estructurales). La única transformación publicada es la fusión del adaptador LoRA en los pesos base antes de exportar a GGUF. No hay información sobre RLHF, DPO u otras etapas de alineamiento posteriores al ajuste supervisado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino con una persona fija y un registro concreto (frases cortas, tono directo y poco cortes).
-- Conversacion multi-turno con contexto de 8192 tokens por defecto, ampliable a 16384.
-- Consistencia de identidad: el system prompt fuerza a responder que es una IA ejecutandose en el ordenador del usuario cuando se le pregunta por su naturaleza o ubicacion.
-- Ejecucion local completa mediante Ollama 0.40+ o cualquier runtime compatible con GGUF.
-- El frontend incluido en el repositorio anade capacidades que no son del modelo en si: streaming de salida, entrada de imagenes, transcripcion de voz local con Whisper y memoria persistente mediante comandos "记住：".
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso, matematicas avanzadas o vision nativa: no disponible en la informacion proporcionada (el ajuste esta orientado a dialogo de personaje).
+- Generación de texto conversacional en chino con un registro de personaje fijado: tono mordaz, directo, sin cortesías, respuestas breves y frecuentemente fragmentadas en varias lineas.
+- Mantenimiento de conversaciones multi-turno dentro de la ventana configurada (8K por defecto, ampliable a 16K con penalización de velocidad).
+- Reglas de identidad en el system prompt: si se le pregunta si es humana o dónde se ejecuta, responde que es un modelo de lenguaje de IA en el ordenador del usuario.
+- Parámetros de muestreo recomendados por el autor: `temperature 0.85`, `top_p 0.9`, `top_k 40`, `presence_penalty 1.0`, `repeat_penalty 1.05`.
+- Integración con el frontend web del autor (clonado desde GitHub): chat con burbujas estilo mensajería, salida en streaming, entrada de imágenes, transcripción local con Whisper y memoria a largo plazo mediante «记住：xxx».
+- No hay información sobre tool calling, function calling, uso como agente, razonamiento explícito ni matemáticas avanzadas. No se mencionan modos de visión o audio en el modelo: las capacidades de imagen y voz que se describen pertenecen al frontend, no al modelo.
 
 ## Casos de uso
 
-- Chatbot de personaje en local para uso personal: el modelo esta disenado para conversar en chino con una persona concreta y se ejecuta integramente en el equipo del usuario mediante Ollama, sin depender de APIs externas ni enviar datos a terceros.
-- Prototipado de frontends conversacionales: el repositorio incluye una interfaz web con burbujas de chat, streaming y memoria a largo plazo, util como base para experimentar con UX de chat antes de invertir en un modelo mayor.
-- Investigacion sobre ajuste fino de bajo presupuesto: sirve como caso reproducible de QLoRA 4-bit sobre un modelo de 14B entrenado en 8 GB de VRAM en menos de una hora, documentado con hiperparametros y perdida final.
-- Evaluacion de tecnicas de cuantizacion en hardware modesto: el autor publica mediciones de reparto VRAM/RAM (39 % en GPU, 61 % en RAM con Q8_0 en 8 GB) y tasas de 3 a 7 tok/s, utiles para comparar Q8_0 frente a Q6_K en tarjetas de gama media.
-- Experimentos de personalidad y system prompts: el Modelfile permite modificar el system prompt y los parametros de muestreo sin reentrenar, lo que facilita estudiar como cambia el estilo de respuesta segun la temperatura y las penalizaciones.
-- Demostraciones educativas de derechos de autor y licencias: el caso ilustra bien la diferencia entre la licencia del modelo base (Apache-2.0) y las restricciones derivadas de datos de entrenamiento protegidos, y por que un ajuste de personaje no puede comercializarse.
-- Integracion de voz en local: combinado con Whisper en el frontend, permite construir un asistente hablado en chino completamente offline en un equipo de consumo.
+- Chat de personaje en local sin conexión: el modelo se ejecuta íntegramente en el ordenador del usuario con Ollama; es adecuado para quien quiera una experiencia de conversación con el personaje sin enviar datos a terceros.
+- Prototipado de asistentes con personality tuning: como referencia para quien quiera validar el flujo completo de QLoRA 4 bits → fusión → GGUF → `Modelfile` en un modelo de 14B con una GPU de 8 GB.
+- Interfaces conversacionales de múltiples burbujas: el repositorio del autor incluye un frontend en streaming que consume el GGUF, útil como plantilla de UI para chats con respuestas fragmentadas.
+- Memoria a largo plazo y multimodalidad ligera en el cliente: el frontend aporta Whisper local para voz y lectura de imágenes, de modo que el conjunto sirve como prototipo de asistente doméstico con memoria persistente.
+- Experimentos de evaluacion de tono y fidelidad de personaje: útil para medir si un ajuste de 95 pasos y pérdida 3,3504 es suficiente para fijar un registro, algo útil para estudios sobre personalización de bajo coste.
+- Demostraciones academicas de riesgos de derechos de autor: es un caso concreto de pesos derivados de textos con derechos reservados, útil para discutir implicaciones legales de modelos derivados.
+- Purposes no recomendados: atención al cliente, generación de código en producción, análisis de datos o cualquier escenario comercial, dado que la licencia lo prohíbe y el modelo está diseñado como personaje conversacional en chino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de entrenamiento y de inferencia:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Valor |
-|---|---|
-| Pasos de entrenamiento | 95 |
-| Duracion del entrenamiento | 44 min 35 s |
-| train_loss final | 3,3504 |
-| Hardware de entrenamiento | RTX 3060 Ti 8 GB + 16 GB RAM |
-| Reparto de memoria con Q8_0 | ~39 % VRAM, ~61 % RAM |
-| Velocidad de generacion (Q8_0, 3060 Ti) | ~3 a 7 tok/s |
-| Velocidad estimada con Q6_K | cercana a 10 tok/s |
+Las únicas métricas reportadas por el autor son de entrenamiento e inferencia, no de calidad: 95 pasos, 44 min 35 s, `train_loss` 3,3504, y entre 3 y 7 tok/s con una RTX 3060 Ti de 8 GB cargando el Q8_0.
 
 ## Requisitos de hardware
 
-- VRAM para Q8_0: el archivo pesa 14,62 GB; en una GPU de 8 GB el autor observa aproximadamente un 39 % residente en VRAM y un 61 % en RAM del sistema, con 16 GB de RAM como referencia.
-- VRAM para Q6_K: alrededor de 11,29 GB de pesos, segun la estimacion del autor a partir del adaptador fusionado.
-- GPU recomendadas: cualquier GPU con 16 GB o mas de VRAM permite cargar Q8_0 completo (por ejemplo, RTX 4080/4090, A100, H100); con 8 GB (RTX 3060 Ti, RTX 4060) funciona con descarga parcial a RAM.
-- Cabe en GPU de consumo: si, con cuantizaciones Q6_K o inferiores y suficiente RAM del sistema; con Q8_0 completo requiere 16 GB de VRAM o descarga parcial.
-- Opciones de despliegue: Ollama 0.40+ (via `ollama create -f Modelfile.hf` o directamente `ollama run hf.co/qiaoyichen7/aisaka-mai-14b-gguf:Q8_0`), llama.cpp y cualquier runtime compatible con GGUF; el adaptador LoRA en safetensors puede fusionarse con Qwen3-14B para generar otras cuantizaciones.
-- Latencia y throughput: 3 a 7 tok/s con Q8_0 en RTX 3060 Ti de 8 GB; alrededor de 10 tok/s con Q6_K segun el autor.
+- VRAM estimada: el GGUF Q8_0 ocupa 14,62 GB en disco; en las pruebas del autor con una GPU de 8 GB, alrededor del 39 % de las capas quedan en VRAM y el 61 % en RAM del sistema (16 GB disponibles).
+- GPU recomendadas: el autor solo documenta RTX 3060 Ti de 8 GB. Con un Q8_0 de 14B, una GPU de 16 a 24 GB (RTX 4090, RTX 4080, A100 40 GB, H100) permitiría mantener las capas en VRAM; el autor no publica pruebas en esas tarjetas.
+- ¿Cabe en GPU de consumo?: sí, parcialmente, en RTX 3060 Ti de 8 GB con descarga a CPU. El autor sugiere re-cuantizar a Q6_K (unos 11,29 GB) para acercarse a 10 tok/s con 8 GB de VRAM.
+- Opciones de despliegue: Ollama 0.40+ (`ollama run hf.co/qiaoyichen7/mai-sakurajima-14b-qwen3-14b:Q8_0` o `ollama create -f Modelfile.hf` con el fichero descargado), script de descarga con reanudación (`scripts/get_q8.ps1`), y el frontend web incluido en el repositorio. No se mencionan vLLM, TGI ni llama.cpp directo, aunque el formato GGUF es compatible con llama.cpp.
+- Latencia y throughput: aproximadamente 3 a 7 tok/s en RTX 3060 Ti de 8 GB + 16 GB de RAM, Windows. Con contexto de 16384 la velocidad cae respecto a la configuración de 8192.
+- Aviso de conectividad: el autor indica que `ollama run hf.co/...` falla tras proxies con nodo TUN (`redirect target not allowed: hf.co resolves to non-public 198.18.x.x`); en ese caso hay que usar el script o descargar el GGUF y crear el modelo en local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AisakaMai-14B (este) | 14B | 8192 (ampliable a 16384) | Personaje en chino, ajuste QLoRA sobre Qwen3-14B | other, solo uso personal y no comercial | GGUF Q8_0 y adaptador LoRA en Hugging Face |
-| Qwen/Qwen3-14B (base) | 14B | no disponible en la informacion proporcionada | Modelo generalista multilingue | Apache-2.0 | Pesos completos en Hugging Face |
-| Otros ajustes de personaje sobre Qwen3 | no disponible | no disponible | Dialogo de personaje | variable, habitualmente no comercial | no disponible |
+No hay datos de benchmarks ni pruebas comparativas en la información disponible, por lo que la comparación es estructural.
 
-La comparacion directa con alternativas de la misma categoria (ajustes de personaje en chino sobre modelos de 14B) no esta disponible en la informacion proporcionada. Frente a su modelo base, la diferencia principal no es de capacidad sino de estilo y de restricciones legales: AisakaMai-14B hereda la arquitectura y el conocimiento de Qwen3-14B pero anade una persona fija y pierde la licencia permisiva.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| qiaoyichen7/aisaka-mai-14b-gguf | 14B (base Qwen3-14B) | 8192 por defecto, hasta 16384 | other (no comercial) | GGUF Q8_0 | Personaje en chino; LoRA fusionado; sin dataset publicado |
+| Qwen/Qwen3-14B (base) | 14B | Contexto nativo de Qwen3 (no disponible en la información proporcionada) | Apache-2.0 | safetensors, GGUF | Multilingüe generalista; sin personaje; sin restricción comercial |
+| Ajustes de personaje de la comunidad para Qwen3 | no disponible | no disponible | variable | GGUF, safetensors | No hay datos verificables en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos: el modelo esta ajustado para reproducir el registro de un personaje de ficcion concreto, con un tono deliberadamente brusco; no es adecuado para asistencia profesional, atencion al cliente ni contextos donde se espere neutralidad.
-- Alucinacion: al ser un ajuste de dialogo de personaje, no hay garantia de veracidad factual; el modelo puede inventar datos y el autor no reporta evaluaciones de fidelidad.
-- Idioma: solo se declara chino; el rendimiento en castellano u otros idiomas no esta documentado.
-- Contexto: 8192 tokens por defecto; ampliarlo a 16384 degrada la velocidad y no hay evaluacion de calidad en contextos largos.
-- Licencia: el modelo base Qwen3-14B es Apache-2.0, pero la licencia del ajuste es "other" y el autor prohibe expresamente el uso comercial, el suplantar a personas reales, el fraude y la falsificacion de identidad. Los datos de entrenamiento provienen de dialogos de una obra protegida, por lo que los derechos pertenecen a sus titulares.
-- Caveat de produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y no hay evidencia de validacion externa; el tamano del repositorio (0,3 GB) no incluye los pesos Q8_0 completos, que se descargan desde el propio Hub al ejecutar `ollama create`.
-- El procedimiento de Ollama exige descargar primero el Modelfile a disco, porque `ollama create -f` solo acepta rutas locales.
-- El autor declina cualquier responsabilidad sobre el contenido generado.
+- Licencia restrictiva: aunque el base Qwen3-14B es Apache-2.0, el autor declara que la autorización no cubre los pesos derivados por proceder el entrenamiento de una obra con derechos reservados. Solo se permite uso personal, de aprendizaje e investigación y se prohíbe explícitamente el uso comercial.
+- Restricciones de uso derivadas: no se puede usar para suplantar personas reales, fraude ni falsificación de identidad, según la model card.
+- Dataset no publicado: no se puede auditar la composición de los datos de entrenamiento ni reproducir el ajuste; el autor solo libera los pesos fusionados.
+- Idioma: solo chino (zh) en la etiqueta del repositorio; no hay información sobre calidad en castellano u otros idiomas.
+- Riesgo de alucinación: el modelo está entrenado para responder como un personaje ficticio, por lo que las respuestas sobre hechos del mundo real, identidad o capacidades no deben tratarse como fiables.
+- Calidad del ajuste: 95 pasos y una pérdida de 3,3504 son cifras modestas; no hay evaluación cuantitativa de la fidelidad al personaje más allá de unos pocos ejemplos en la model card.
+- Contexto: 8192 tokens por defecto; ampliarlo a 16384 reduce la velocidad y puede degradar la coherencia en conversaciones largas.
+- Ejecución parcial en CPU: con 8 GB de VRAM, la mayor parte de las capas se ejecuta en memoria del sistema, lo que limita el throughput a 3-7 tok/s.
+- Paridad de comportamiento: las reglas de identidad y el tono dependen de un system prompt largo incluido en el `Modelfile`; sin él, el comportamiento del modelo cambia.
+- Faltan capacidades funcionales: no hay soporte documentado de tool calling, agentes ni razonamiento estructurado, y no están disponibles los tiempos de carga y estabilidad en plataformas distintas de Windows con Ollama.
+- Nota de la plataforma: el recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM.
+- Faltas de ortografía o erratas en la información de origen no se han corregido; los nombres de repositorio y comandos se mantienen literales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qiaoyichen7/aisaka-mai-14b-gguf
-- Repositorio GitHub con codigo, configuracion de entrenamiento y frontend web: https://github.com/qiaoyichen7/aisaka-mai-14b
+- Repositorio GitHub (código, configuración de entrenamiento y frontend web): https://github.com/qiaoyichen7/mai-sakurajima-14b-qwen3-14b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Modelfile para Ollama: https://huggingface.co/qiaoyichen7/aisaka-mai-14b-gguf/raw/main/Modelfile.hf
+- Modelfile de referencia: https://huggingface.co/qiaoyichen7/mai-sakurajima-14b-qwen3-14b/raw/main/Modelfile.hf
+- Script de descarga con reanudación: `scripts/get_q8.ps1` dentro del repositorio GitHub citado
+- Paper, blog o demo: no disponible

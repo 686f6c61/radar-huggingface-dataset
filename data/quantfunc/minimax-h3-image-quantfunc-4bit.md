@@ -2,106 +2,103 @@
 
 ## Resumen
 
-MiniMax-H3-Image-QuantFunc-4bit es una version cuantizada a 4 bits del modelo de generacion de imagen MiniMax-H3-Image (20.000 millones de parametros) publicado por Comfy-Org. La cuantizacion la desarrolla QuantFunc y aplica un esquema A4W4 real (activaciones y pesos en 4 bits durante toda la ejecucion, no A8W4), con dos variantes segun la arquitectura de GPU: INT4 v3 para SM75/SM86/SM89 y NVFP4 para Blackwell SM120. El modelo base es un modelo nativo de 6 pasos que no requiere LoRA de aceleracion externa.
+MiniMax-H3-Image-QuantFunc-4bit es una cuantizacion de 4 bits del modelo de generacion y edicion de imagenes MiniMax-H3-Image (20B parametros, 6 pasos de muestreo nativos), publicada por QuantFunc y derivada del checkpoint de Comfy-Org/MiniMax-H3-Image. El modelo base resuelve tareas de text-to-image, edicion de imagen guiada y generacion con multiples referencias de identidad, y esta cuantizacion reduce el peso de los pesos de 19,54 GiB (INT8 ConvRot nativo de ComfyUI) a entre 10,57 y 11,68 GiB, lo que permite ejecutarlo en GPUs de 8-15 GB de VRAM donde la version nativa se queda sin memoria.
 
-El problema que resuelve es el consumo de memoria y el tiempo de inferencia del modelo original: segun los datos del autor, reduce el tamano de los pesos entre un 40,2% y un 45,9% respecto a la carga nativa INT8 ConvRot de ComfyUI, rebaja el pico de VRAM en 9,0-9,3 GiB y permite ejecutar tareas de texto-a-imagen y edicion con multiples referencias en GPUs donde la version nativa agota la memoria, como una Tesla T4 de 15 GB o una RTX 5060 Ti de 8 GB. El repositorio ocupa 23,9 GB e incluye pesos en formato diffusers para la pipeline MiniMaxH3ImagePipeline.
+La relevancia inmediata de esta ficha es de despliegue: se publican dos variantes de cuantizacion, una INT4 v3 para arquitecturas SM75/SM86/SM89 (Turing, Ampere y Ada) y otra NVFP4 para SM120 (Blackwell y RTX 50), con aceleraciones declaradas de entre 1,41x y 2,76x frente al cargador UNETLoader nativo de ComfyUI en INT8 ConvRot, y un ahorro de hasta 9,3 GiB de VRAM maxima durante generaciones de 1K a 4K. El repositorio ocupa 23,9 GB, usa la libreria diffusers con una pipeline personalizada (MiniMaxH3ImagePipeline) y se distribuye bajo la licencia comunitaria de MiniMax para H3-Image.
 
-Es relevante ahora porque el modelo se publica el 24 de diciembre de 2026 y llega con soporte declarado para ComfyUI mediante el nodo ComfyUI-QuantFunc y un SDK de Python, lo que facilita su integracion en flujos de generacion de imagen de alta resolucion (hasta 4K, 2176x3840) en hardware de gama consumer.
+Es un modelo destinado a comunidades de difusion y flujos ComfyUI que necesitan inferencia de alta resolucion (hasta 2176x3840, 8,36 MP) en hardware de gama media o de generaciones anteriores, no a un modelo de lenguaje o multimodal conversacional: no hay informacion sobre capacidades de texto, razonamiento o tool calling y la ficha se limita a su dominio de generacion de imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor indica DiT, es decir, diffusion transformer; no se detalla la arquitectura interna) |
-| Parametros totales | 20B (modelo base MiniMax-H3-Image; no se indica si la cuantizacion cambia el recuento) |
+| Arquitectura | DiT (diffusion transformer) de 6 pasos, modelo base MiniMax-H3-Image; pipeline MiniMaxH3ImagePipeline de diffusers |
+| Parametros totales | 20B (modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica; es un modelo de difusion texto-a-imagen) |
-| Tipos de cuantizacion | INT4 v3 (SM75/SM86/SM89) y NVFP4 (SM120); A4W4 real (4 bits en activaciones y pesos) |
-| Idiomas soportados | no disponible |
-| Licencia | minimax-h3-image-community-license-agreement (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | diffusers (MiniMaxH3ImagePipeline); no se indica disponibilidad de GGUF |
+| Longitud de contexto | no disponible (no es un modelo de contexto; resolucion de salida hasta 2176x3840) |
+| Tipos de cuantizacion | INT4 v3 (SM75/SM86/SM89) y NVFP4 (SM120); 4-bit, int4 |
+| Idiomas soportados | no disponibles (prompts de texto, sin lista de idiomas publicada) |
+| Licencia | minimax-h3-image-community-license-agreement (other) |
+| Formato de pesos | no especificado en la informacion disponible; repo de 23,9 GB compatible con diffusers y ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniMax-H3-Image es un modelo de difusion de 20.000 millones de parametros con un bloque DiT (diffusion transformer) que, segun el autor, funciona de forma nativa en 6 pasos de muestreo sin necesidad de LoRA de aceleracion. La informacion disponible no detalla el numero de capas, la dimension del modelo, el mecanismo de atencion ni la composicion del conjunto de datos de entrenamiento; tampoco se indica si hubo fases de ajuste con RLHF, DPO o similares.
+El modelo es una cuantizacion del checkpoint MiniMax-H3-Image de 20B parametros, que emplea un modelo de difusion de tipo transformer (DiT) con un esquema nativo de 6 pasos de muestreo y CFG=1.0. CuantFunc no reentrena el modelo: transforma los pesos y el runtime del modelo de Comfy-Org para ejecutar la misma pipeline con pesos de 4 bits, generando dos formatos distintos segun la generacion de GPU (INT4 v3 para SM75/86/89 y NVFP4 para SM120). No se detallan datos de entrenamiento, numero de tokens de imagen, composicion del dataset ni uso de RLHF/DPO.
 
-La innovacion de esta variante es exclusivamente de cuantizacion: QuantFunc aplica un esquema A4W4 real (4 bits en activaciones y en pesos durante toda la ejecucion) con dos implementaciones especificas por arquitectura, INT4 v3 para GPUs Turing, Ampere y Ada (SM75/SM86/SM89) y NVFP4 para Blackwell (SM120). El autor afirma que el resultado conserva detalle fotorrealista, tipografia nitida y fidelidad de identidad con multiples referencias en generacion de 1K, 2K y hasta 4K. Los pesos resultantes ocupan entre 10,57 y 11,68 GiB segun la variante.
+La innovacion tecnica declarada es el runtime: la cuantizacion reduce el peso de 19,54 GiB (INT8 ConvRot) a 10,57-11,68 GiB, con una reduccion del 40,2%-45,9% frente a INT8 y aproximadamente 4x frente a BF16 (40,2 GB). El runtime incluye un interruptor opcional de aceleracion multi-referencia (`refs_speedup`, desactivado por defecto) y funciona con QuantFunc PC Engine >= 0.0.30 sobre ComfyUI, mediante el nodo/extensions ComfyUI-QuantFunc.
 
 ## Capacidades
 
-- Generacion de texto a imagen (text-to-image) en resoluciones de 1K, 2K nativo y hasta 4K (el autor muestra ejemplos a 2176x3840, 8,36 MP).
-- Edicion de imagen condicionada por texto (image-editing).
-- Generacion con multiples imagenes de referencia (multi-reference), con fidelidad de identidad segun el autor.
-- Muestreo nativo en 6 pasos con CFG = 1.0.
-- No se declara soporte de tool calling, function calling, agentes ni razonamiento multi-paso, lo cual es coherente con un modelo generativo de imagen.
-- No se indica un modo "thinking" ni etiquetas think.
-- Capacidades multilingues: no disponibles; la model card no documenta idiomas de los prompts.
+- Generacion de texto a imagen (text-to-image) en resoluciones de 1K, 2K nativo y hasta 4K (ejemplo publicado: 2176x3840, 8,36 MP).
+- Edicion de imagen guiada por prompt.
+- Generacion con multiples imagenes de referencia (multi-reference) para preservar fidelidad de identidad.
+- Generacion fotorrealista con tipografia nitida, segun la model card del autor.
+- Muestreo nativo en 6 pasos con CFG=1.0 (sin LoRA de aceleracion externo).
+- Integracion con ComfyUI y con la libreria diffusers (pipeline MiniMaxH3ImagePipeline).
+- No se declaran capacidades de texto, razonamiento, codigo, tool calling, agentes ni audio.
 
 ## Casos de uso
 
-- Generacion de arte conceptual de alta resolucion: con 6 pasos y soporte hasta 4K, se puede usar para producir keyframes o ilustraciones 2176x3840 en estaciones de trabajo con GPUs Ampere o Ada, donde el autor reporta tiempos de 0,51-1,84 s en texto-a-imagen a 1K y 2K.
-- Edicion de imagen con multiples referencias para productos: la capacidad multi-reference permite mantener la identidad de un objeto o personaje a partir de varias imagenes de entrada, util en catalogos de e-commerce o diseno de packaging.
-- Flujos de ComfyUI en equipos con poca VRAM: el autor reporta que la version 4-bit cabe en una Tesla T4 de 15 GB (pico de 12,9-13,2 GiB) y en una RTX 5060 Ti de 8 GB (pico de 5,91 GiB), escenarios donde la carga nativa INT8 ConvRot agota la memoria; sirve para talleres, prototipado local o infraestructura antigua.
-- Generacion por lotes en servidores con A10 o L40S: con reducciones de latencia del 1,41x al 2,23x frente a la carga nativa, es adecuado para pipelines que necesitan generar muchas variantes de una misma escena o prompt.
-- Prototipado rapido en portatiles o equipos de escritorio con RTX 40/50: el formato NVFP4 en SM120 y el INT4 v3 en SM89 permiten iterar sobre prompts y estilos sin depender de la nube.
-- Integracion en aplicaciones propias mediante SDK de Python o nodos de ComfyUI: el autor publica un SDK y un nodo ComfyUI dedicados, lo que simplifica incrustar el modelo en herramientas internas de diseno o en flujos de automatizacion creativa.
+- Generacion de imagenes fotorrealistas en ComfyUI: el modelo ejecuta text-to-image en 6 pasos con un pico de VRAM de 12,7-13,8 GiB segun arquitectura, por lo que puede montarse en flujos de trabajo graficos en GPUs consumer de 12-16 GB o en A10/L40S.
+- Edicion de imagenes con multiples referencias para identidad de personaje: la capacidad multi-reference permite fijar rostros o productos a partir de 1-3 imagenes; la variante INT4 v3 lo ejecuta en 1,60-15,91 s segun resolucion y arquitectura, frente a OOM en T4 15 GB con el modelo nativo.
+- Generacion a resolucion 2K y 4K en tarjetas de 16 GB: la reduccion de 9,0-9,3 GiB de pico de VRAM frente a INT8 permite instancias de 2K/4K donde la version nativa no cabe.
+- Despliegue en GPUs antiguas (Turing, RTX 20 / Tesla T4 15 GB): la variante INT4 v3 hace viable la inferencia alli donde el cargador UNETLoader nativo se queda sin memoria (más de 14,6 GiB), con tiempos de 3,93 s a 1K y 51,82 s a 2K.
+- Prototipado y pruebas en RTX 5060 Ti 8 GB: la variante NVFP4 reduce el consumo a 5,91-6,13 GiB y acelera la generacion 2,76x frente a la nativa (119,48 s -> 43,22 s en 1K).
+- Produccion de contenido visual a granel (avatares, banners, imagenes de catalogo) en servidores modestos: el runtime de 4 bits reduce el peso de pesos de 40,2 GB BF16 a ~11 GiB, lo que abarata el coste por imagen en despliegues con A10 o L40S mediante QuantFunc PC Engine y el SDK de Python.
+- Investigacion sobre cuantizacion de difusion: el repo ofrece como referencia las dos variantes y los comparativos de throughput/VRAM por arquitectura SM, utiles para evaluar tecnicas de cuantizacion 4-bit en DiT de 20B.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son los publicados por el autor, medidos frente a la carga nativa de ComfyUI con INT8 ConvRot, a 6 pasos y CFG = 1.0.
+La informacion disponible incluye comparativas de rendimiento y VRAM frente al ComfyUI UNETLoader nativo en INT8 ConvRot (19,54 GiB de pesos), todas con 6 pasos y CFG=1.0:
 
-| GPU (arquitectura) | Formato | t2i_1k | t2i_2k | edit_1ref_1k | edit_3ref_2k | Pico VRAM (nativo -> 4-bit) |
-|---|---|---:|---:|---:|---:|---:|
-| Turing SM75 (RTX 20 / T4 15 GB) | INT4 v3 | OOM nativo -> 3,93 s | OOM nativo -> 15,30 s | OOM nativo -> 15,91 s / 13,28 s | OOM nativo -> 51,82 s / 39,30 s | >14,6 GiB (OOM) -> 12,9-13,2 GiB |
-| Ampere SM86 (RTX 30 / A10 24 GB) | INT4 v3 | 1,66x (2,50 s -> 1,51 s) | 1,78x (10,65 s -> 5,97 s) | 1,74x / 2,09x (5,13 s) | 1,67x / 2,23x (15,24 s) | 21,8 -> 12,7-13,1 GiB (-9,1 GiB) |
-| Ada SM89 (RTX 40 / L40S 48 GB) | INT4 v3 | 1,61x (0,82 s -> 0,51 s) | 1,65x (3,04 s -> 1,84 s) | 1,63x / 1,93x (1,60 s) | 1,58x / 2,12x (4,61 s) | 22,2 -> 12,9-13,3 GiB (-9,3 GiB) |
-| Blackwell SM120 (RTX 50 / RTX PRO 6000) | NVFP4 | 1,41x (0,53 s -> 0,38 s) | 1,53x (1,83 s -> 1,20 s) | 1,52x / 1,78x (1,04 s) | 1,49x / 2,00x (2,96 s) | 22,4 -> 13,4-13,8 GiB (-9,0 GiB) |
-| Consumer SM120 (RTX 5060 Ti 8 GB) | NVFP4 | 2,76x (119,48 s -> 43,22 s) | no disponible | 2,57x (49,01 s) / 2,74x (45,91 s) | no disponible | 6,13 -> 5,91 GiB |
+| Arquitectura GPU | Formato 4-bit | t2i_1k | t2i_2k | edit_1ref_1k | edit_3ref_2k | Pico VRAM (nativo -> 4-bit) |
+|---|---|---|---|---|---|---|
+| Turing SM75 (RTX 20 / T4 15 GB) | INT4 v3 | OOM -> 3,93 s | OOM -> 15,30 s | OOM -> 15,91 s / 13,28 s | OOM -> 51,82 s / 39,30 s | >14,6 GiB (OOM) -> 12,9-13,2 GiB |
+| Ampere SM86 (RTX 30 / A10 24 GB) | INT4 v3 | 1,66x (2,50 -> 1,51 s) | 1,78x (10,65 -> 5,97 s) | 1,74x / 2,09x (5,13 s) | 1,67x / 2,23x (15,24 s) | 21,8 -> 12,7-13,1 GiB (-9,1 GiB) |
+| Ada SM89 (RTX 40 / L40S 48 GB) | INT4 v3 | 1,61x (0,82 -> 0,51 s) | 1,65x (3,04 -> 1,84 s) | 1,63x / 1,93x (1,60 s) | 1,58x / 2,12x (4,61 s) | 22,2 -> 12,9-13,3 GiB (-9,3 GiB) |
+| Blackwell SM120 (RTX 50 / RTX PRO 6000) | NVFP4 | 1,41x (0,53 -> 0,38 s) | 1,53x (1,83 -> 1,20 s) | 1,52x / 1,78x (1,04 s) | 1,49x / 2,00x (2,96 s) | 22,4 -> 13,4-13,8 GiB (-9,0 GiB) |
+| Windows consumer SM120 (RTX 5060 Ti 8 GB) | NVFP4 | 2,76x (119,48 -> 43,22 s) | no disponible | 2,57x (49,01 s) / 2,74x (45,91 s) | no disponible | 6,13 -> 5,91 GiB |
 
-No se han publicado resultados de benchmarks estandar (MMLU, FID, CLIP score u otros) en la informacion disponible. Los datos anteriores son medidas de tiempo de inferencia y VRAM frente a la variante nativa de ComfyUI.
+Los valores de la columna "edit" se presentan como sin perdida (`refs_speedup` desactivado) / con `refs_speedup` activado. Mediciones con QuantFunc PC Engine >= 0.0.30.
 
 ## Requisitos de hardware
 
-- Peso en disco: repositorio de 23,9 GB; los pesos cuantizados ocupan 10,57-11,68 GiB segun la variante segun el autor.
-- Pico de VRAM en ejecucion: 12,7-13,8 GiB en SM86/SM89/SM120 y 12,9-13,2 GiB en SM75; en una RTX 5060 Ti de 8 GB el pico medido es de 5,91 GiB (con el modelo cargado en memoria gestionada por el sistema, segun los datos disponibles).
-- GPUs recomendadas: Ampere o superior (A10 24 GB, L40S 48 GB, RTX PRO 6000) para el mejor equilibrio entre latencia y memoria; RTX 30 y 40 con INT4 v3; RTX 50 y Blackwell con NVFP4; Turing (RTX 20 o Tesla T4 15 GB) funciona con INT4 v3, donde la version nativa no cabe.
-- Cabe en GPU consumer: si, segun el autor en RTX 5060 Ti 8 GB (5,91 GiB de pico) y en RTX 30/40/50 de gama media-alta con 12 GB o mas.
-- Opciones de despliegue: pipeline diffusersMiniMaxH3ImagePipeline; nodos ComfyUI-QuantFunc; SDK de Python de QuantFunc; no se indica soporte de vLLM, llama.cpp, Ollama o TGI (son herramientas orientadas a LLM y no se mencionan para este modelo).
-- Latencia segun los datos del autor: en Ada, 0,51 s para texto-a-imagen 1K y 1,84 s para 2K con 6 pasos; en Blackwell, 0,38 s (1K) y 1,20 s (2K); en RTX 5060 Ti 8 GB, 43,22 s (1K) y 45,91-49,01 s en edicion con referencias.
-- Throughput: no disponible.
+- Peso de los pesos: 10,57-11,68 GiB para las variantes 4-bit, frente a 19,54 GiB en INT8 ConvRot y 40,2 GB en BF16.
+- Pico de VRAM observado: 12,7-13,8 GiB en SM86/SM89/SM120 (A10 24 GB, RTX 30/40/50, L40S, RTX PRO 6000) y 5,91-6,13 GiB en RTX 5060 Ti 8 GB; 12,9-13,2 GiB en Tesla T4 15 GB (donde el nativo OOM).
+- GPUs recomendadas: NVIDIA A10 24 GB, L40S 48 GB, RTX 30/40/50 (incluidas RTX 5060 Ti 8 GB), RTX PRO 6000 y Tesla T4 15 GB como caso limite.
+- GPUs consumer compatibles: RTX 5060 Ti 8 GB verificado; RTX 20, 30 y 40 en las variantes SM75/SM86/SM89.
+- Requisito de arquitectura por variante: INT4 v3 para SM75/SM86/SM89; NVFP4 para SM120. Una GPU de arquitectura distinta a la de la variante no esta validada en la informacion disponible.
+- Opciones de despliegue: ComfyUI con extensiones ComfyUI-QuantFunc y QuantFunc PC Engine >= 0.0.30; diffusers (pipeline MiniMaxH3ImagePipeline); no se declaran vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion).
+- Latencia y throughput: 0,38-0,51 s en t2i_1k en SM120/SM89; 43,22 s en t2i_1k en RTX 5060 Ti 8 GB; hasta 51,82 s en edit_3ref_2k en T4 15 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento relativo | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato / cuantizacion | Resolucion / edicion | Licencia | Notas de disponibilidad |
 |---|---|---|---|---|---|
-| MiniMax-H3-Image-QuantFunc-4bit (este) | 20B (modelo base) | hasta 4K (2176x3840), 6 pasos | 1,41x-2,23x sobre nativo INT8 ConvRot en SM86-SM120; 2,76x en RTX 5060 Ti 8 GB | minimax-h3-image-community-license-agreement | Hugging Face (QuantFunc), ComfyUI-QuantFunc, SDK Python |
-| Comfy-Org/MiniMax-H3-Image (nativo, INT8 ConvRot) | 20B | hasta 4K, 6 pasos nativo | linea base de la comparativa; no cabe en T4 15 GB ni RTX 5060 Ti 8 GB | misma licencia comunitaria (modelo base) | Hugging Face (Comfy-Org), ComfyUI |
-| MiniMaxAI/MiniMax-H3-Image (original) | 20B | no disponible | no disponible | minimax-h3-image-community-license-agreement | Hugging Face (MiniMaxAI) |
-
-No se dispone de datos de otros modelos de texto-a-imagen cuantizados a 4 bits en la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo base.
+| MiniMax-H3-Image-QuantFunc-4bit (este) | 20B | 4-bit INT4 v3 y NVFP4 | Hasta 4K (2176x3840), edicion multi-referencia | Comunitaria de MiniMax H3-Image | Hugging Face, 181 descargas, 2 likes, 23,9 GB |
+| Comfy-Org/MiniMax-H3-Image (base) | 20B | INT8 ConvRot (19,54 GiB), BF16 (40,2 GB) | Igual (mismo modelo) | Comunitaria de MiniMax H3-Image | OOM en T4 15 GB; mayor VRAM y menor velocidad segun las mediciones del autor |
+| Otros modelos de difusion 20B comparables | no disponible | no disponible | no disponible | no disponible | No se aportan benchmarks en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- La informacion publicada se centra en rendimiento y memoria; no hay datos de calidad percibida (FID, CLIP score, evaluaciones humanas) ni comparativas con modelos de imagen de otros fabricantes.
-- Los datos de speedup y VRAM proceden del autor y de su banco de pruebas frente a la variante nativa de ComfyUI; no hay verificacion independiente en la informacion disponible.
-- La licencia es una licencia comunitaria propia (minimax-h3-image-community-license-agreement), no una licencia permisiva tipo Apache 2.0 o MIT; antes de uso comercial hay que revisar el texto completo enlazado en la model card.
-- El modelo depende de la arquitectura de GPU: INT4 v3 para SM75/SM86/SM89 y NVFP4 para SM120; usar el formato incorrecto puede impedir la ejecucion o degradar el rendimiento.
-- La cuantizacion a 4 bits puede introducir perdidas de calidad frente a la version BF16 o INT8 en casos extremos; no hay evaluaciones de calidad publicadas que lo cuantifiquen.
-- No se documentan idiomas de los prompts ni sesgos conocidos; como modelo de difusion de imagenes, existe riesgo de generar contenido estereotipado o inapropiado segun el prompt, y el filtrado debe gestionarse en la aplicacion.
-- No se especifica si el modelo es seguro para produccion con datos sensibles ni si incorpora filtros de contenido.
-- El repositorio se publico el 24 de diciembre de 2026 y no tiene descargas ni "likes" en el momento de la consulta, por lo que la validacion de la comunidad es todavia inexistente.
-- El modelo se distribuye como pipeline diffusers con un nombre de pipeline personalizado (MiniMaxH3ImagePipeline), lo que puede requerir versiones recientes de diffusers o los nodos de QuantFunc para cargarlo.
+- La licencia es la `minimax-h3-image-community-license-agreement`, no open source estandar; deben revisarse las condiciones de uso comercial antes de explotar el modelo en produccion.
+- La cuantizacion es una modificacion de terceros: la calidad fotorrealista, la tipografia y la fidelidad multi-referencia se declaran preservadas por el autor, pero no se publican metricas objetivas (FID, CLIP, similitud de identidad) que lo respalden.
+- Riesgo de alucinacion visual: como todo modelo generativo de imagen, puede producir artefactos, texto mal formado o identidades inconsistentes, especialmente en resoluciones 2K/4K y con multiples referencias.
+- Limitaciones de compatibilidad: la variante INT4 v3 esta orientada a SM75/SM86/SM89 y la NVFP4 a SM120; no se garantiza funcionamiento en otras arquitecturas ni en GPUs no NVIDIA.
+- Dependencia de runtime: los datos de rendimiento se midieron con QuantFunc PC Engine >= 0.0.30 sobre ComfyUI; sin esas extensiones no se reproducen las aceleraciones ni el ahorro de VRAM mencionados.
+- No hay informacion sobre idiomas de prompt, sesgos ni cargas de trabajo fuera del dominio de imagen; el modelo no debe usarse como modelo conversacional.
+- Requisitos de hardware: en configuraciones por debajo de 8 GB de VRAM o sin soporte de las arquitecturas citadas, no hay datos que confirmen que el modelo quepa o funcione correctamente.
+- El modelo base de referencia es Comfy-Org/MiniMax-H3-Image; cualquier actualizacion de ese checkpoint no queda cubierta por esta cuantizacion.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/QuantFunc/Minimax-H3-Image-Quantfunc-4bit
-- Modelo base en Hugging Face (Comfy-Org): https://huggingface.co/Comfy-Org/MiniMax-H3-Image
-- Modelo original MiniMax: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
-- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE
-- ComfyUI-QuantFunc (GitHub): https://github.com/QuantFunc/ComfyUI-QuantFunc
-- Quantfunc Python SDK (GitHub): https://github.com/QuantFunc/Quantfunc-Python-SDK
-- Web de QuantFunc: https://www.quantfunc.com/
-- Perfil de QuantFunc en Hugging Face: https://huggingface.co/QuantFunc
-- Perfil de QuantFunc en ModelScope: https://www.modelscope.cn/profile/QuantFunc
-- Perfil de QuantFunc en Civitai: https://civitai.com/user/quantfunc
-- Discord de QuantFunc: https://discord.gg/jCp9TpFWcn
+- Modelo en Hugging Face: https://huggingface.co/QuantFunc/Minimax-H3-Image-Quantfunc-4bit
+- Modelo base cuantizado: https://huggingface.co/Comfy-Org/MiniMax-H3-Image
+- Licencia (MiniMax H3-Image community license): https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE
+- Extension ComfyUI-QuantFunc: https://github.com/QuantFunc/ComfyUI-QuantFunc
+- Python SDK: https://github.com/QuantFunc/Quantfunc-Python-SDK
+- Sitio web de QuantFunc: https://www.quantfunc.com/
+- Perfil en Hugging Face: https://huggingface.co/QuantFunc
+- Perfil en ModelScope: https://www.modelscope.cn/profile/QuantFunc
+- Perfil en Civitai: https://civitai.com/user/quantfunc
+- Discord: https://discord.gg/jCp9TpFWcn

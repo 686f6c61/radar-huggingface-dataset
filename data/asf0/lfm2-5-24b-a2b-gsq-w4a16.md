@@ -1,116 +1,86 @@
 # asf0/LFM2.5-24B-A2B-GSQ-W4A16
 
 ## Resumen
+LFM2.5-24B-A2B-GSQ-W4A16 es una cuantización mixta en precisión W4A16, publicada por el usuario asf0, del modelo base LiquidAI/LFM2.5-24B-A2B de Liquid AI. El modelo base es un transformer híbrido MoE de tipo LFM2.5, con 40 capas, 64 expertos enrutados y una combinación de convoluciones cortas y capas de atención estándar, diseñado para generación de texto conversacional.
 
-LFM2.5-24B-A2B-GSQ-W4A16 es una cuantizacion mixta de precision del modelo LiquidAI/LFM2.5-24B-A2B, publicada por el usuario asf0. Se trata de un derivado cuantizado en formato `compressed-tensors` (`pack-quantized`) con esquema W4A16 generalizado y una capa selectiva de proyecciones promovidas a W8A16, disenado para funcionar sin kernels personalizados en vLLM estandar.
-
-El modelo base es un Mixture-of-Experts hibrido de 40 capas con 64 expertos enrutados y atencion combinada con convolucion corta, con un total de 24B parametros nominales y 2B activos. Esta cuantizacion reduce el peso en disco a unos 13 GB y el uso de VRAM a unos 13,57 GiB en vLLM estandar, frente a 48,19 GiB en BF16 y 24,53 GiB en FP8, lo que permite ejecutarlo en una GPU de 16 GB.
-
-Su relevancia actual radica en que mantiene una calidad cercana a FP8 en GSM8K emparejado (50,8% frente a 51,6%, p = 0,856) y mejora la aceptacion de decodificacion especulativa DSpark en c=4 (3,14 frente a 2,98 tok/step), con soporte de tool calling y parser de razonamiento en vLLM. Hereda la licencia LFM Open License v1.0 del modelo base.
+La cuantización resulta relevante porque reduce los pesos a formato `compressed-tensors` (`pack-quantized`) compatible con vLLM sin kernels personalizados, pasando de 48,19 GiB de VRAM en BF16 a 14,84 GiB en W4A16, lo que permite desplegar este modelo MoE de 24B en una GPU de 16 GB. Según la model card del autor, la versión v4 reduce la divergencia KL (BOS-KLD) a 0,0639 frente a los 0,1219 de la versión v2, con un acuerdo top-1 del 89,77 % y un rendimiento en GSM8K emparejado de 184/250 (73,6 %) frente a 183/250 (73,2 %) del modelo BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida (convolucion corta + atencion), transformer con 40 capas y 64 expertos enrutados |
-| Parametros totales | 24B (nominales, segun nombre del modelo; no verificado) |
-| Parametros activos | 2B (nominales, segun nombre del modelo; no verificado) |
-| Longitud de contexto | 131.072 tokens (configurado en vLLM con `--max-model-len 131072`) |
-| Tipos de cuantizacion | W4A16-g32 + W8A16-g128 (top 15% de proyecciones densas), uint4b8 y uint8b128 simetricos |
-| Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (`other` / `lfm1.0`) |
-| Formato de pesos | safetensors (`compressed-tensors`, `pack-quantized`) |
+| Arquitectura | Transformer híbrido MoE (convolución corta + atención) |
+| Parametros totales | No disponible (la model card menciona 24B-A2B en el nombre y 64 expertos enrutados con 38 capas MoE) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 131072 (según el comando de despliegue con `--max-model-len 131072` en vLLM) |
+| Tipos de cuantizacion | W4A16-g32 (`uint4b8`) y W8A16-g128 (`uint8b128`), incluido en `compressed-tensors` |
+| Idiomas soportados | No disponible |
+| Licencia | LFM Open License v1.0 (heredada del modelo base) |
+| Formato de pesos | `safetensors` (`compressed-tensors`, `pack-quantized`) |
 
 ## Arquitectura y entrenamiento
-
-El modelo base LFM2.5-24B-A2B combina capas de convolucion corta (`short_conv`) con atencion, organizadas en 40 capas con 64 expertos enrutados en las capas MoE y capas densas en las posiciones 0 y 1. La cuantizacion de asf0 aplica un proceso en tres fases sobre los pesos BF16:
-
-- Fase 1: GSQ por bloques con straight-through estimator (150 pasos, W4A16-g32, lr=0,03) sobre 64 secuencias de 1024 tokens de dominios multiples (WikiText-103, codigo Python, GSM8K, Wikipedia en frances y espanol) para todas las lineales densas; y GPTQ por experto con Hessians exactos mediante Cholesky (Act-Order GPTQ, W4A16-g32) para los 38 x 64 expertos enrutados (w1, w3, w2).
-- Fase 2: RCO guiado por sensibilidad que promueve el top 15% del presupuesto extra de bytes (33 proyecciones densas) a W8A16-g128, respetando los limites de modulos fusionados de vLLM.
-- Fase 3: KL-QAD extremo a extremo sobre escalas por grupo y pesos de RMSNorm (160 pasos) contra logprobs top-64 de un profesor BF16 en cache (256 secuencias de 1024 tokens), restaurando la instantanea de menor KL de validacion.
-
-Los embeddings (`embed_tokens`), `lm_head`, los kernels depthwise de `short_conv.conv` y los routers de los expertos (`feed_forward.gate`) permanecen en BF16.
+El modelo base es un MoE híbrido con 40 capas, 64 expertos enrutados por capa MoE, y una mezcla de convoluciones cortas (`short_conv`) y capas de atención. La cuantización GSQ-W4A16 se aplicó en tres fases: (1) GPTQ dinámico con suavizado SwiGLU sobre los 38 × 64 expertos enrutados, calibrado con 256 secuencias de 1024 tokens procedentes de WikiText-103, código Python, GSM8K y Wikipedia en francés y español; (2) promoción de las 6 capas MoE más sensibles (384 expertos) a W8A16-g128 según el error relativo normalizado por varianza; y (3) ajuste KL-QAD con gradientes exactos de cola, 160 pasos, frente a las top-64 logprobs del profesor BF16. Las 106 proyecciones densas se promovieron a W8A16-g128. Los embeddings, `lm_head`, los kernels de convolución corta y los routers se mantuvieron en BF16.
 
 ## Capacidades
-
-- Generacion de texto conversacional con plantillas de chat (pipeline `conversational`).
-- Tool calling / function calling, verificado en vLLM con `--tool-call-parser lfm2`.
-- Razonamiento multi-paso con parser `deepseek_r1` (etiquetas think) verificado PASS.
-- Decodificacion especulativa DSpark con `LiquidAI/LFM2.5-24B-A2B-DSpark` (hasta 4 tokens especulativos).
-- Prefill largo verificado con 4206 tokens y ventana configurable de hasta 131072 tokens.
-- Multilingue: no confirmado en la informacion disponible (el calibrado incluye datos en frances y espanol, pero no se declaran idiomas soportados).
-- No se documentan capacidades de vision ni audio.
+- Generación de texto conversacional, con plantilla de chat declarada (`conversational`).
+- Razonamiento con modo de pensamiento, con etiquetas think compatibles con el parser `deepseek_r1` de vLLM.
+- Uso de herramientas (tool calling) con parser `lfm2` (`--enable-auto-tool-choice`).
+- Decodificación especulativa con el borrador `LiquidAI/LFM2.5-24B-A2B-DSpark` (4 tokens especulativos).
+- Generación multilingüe parcial, dado que la calibración incluyó datos en francés y español, aunque no se documentan los idiomas oficiales.
+- Compatibilidad con `transformers` y con vLLM en NVIDIA (Marlin), AMD ROCm y GPUs de memoria unificada.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con una ventana configurable de hasta 131072 tokens, lo que permite mantener historial extenso y contexto de cuenta sin recortes agresivos.
-- Asistente de codigo en produccion: el soporte de tool calling con el parser `lfm2` permite integrarlo en pipelines que invocan ejecutores, linters o APIs, con la ventaja de caber en una GPU de 16 GB.
-- Razonamiento con modo thinking en entornos con presupuesto de memoria limitado: el parser `deepseek_r1` y el modo razonamiento offline del modelo permiten usarlo en estaciones de trabajo con una sola GPU consumer.
-- Despliegue en GPU unificada (AMD Strix Halo / Radeon 8060S): con `libstrix` alcanza 61,7 tok/s (c=1) y 124,2 tok/s (c=4) en generacion con DSpark, y 3429 tok/s en prefill, lo que lo hace viable en portatiles o mini-PC de memoria unificada.
-- Servicio de generacion de alto rendimiento con decodificacion especulativa: la aceptacion de 3,14 tok/step en c=4 mejora el throughput frente a FP8 en el mismo hardware.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repo incluye artefactos y recetas de GSQ, Act-Order GPTQ, RCO y KL-QAD, utiles para investigacion de compresion de MoE.
-- Procesado de documentos largos con prefill de varios miles de tokens: se ha verificado PASS un prefill de 4206 tokens, apto para resumen o extraccion sobre contratos, informes o logs extensos.
+- Atención al cliente multiplataforma: el modelo soporta conversación multiturno y 128K tokens de contexto, permitiendo mantener historiales largos y consultar políticas y pedidos mediante tool calling.
+- Automatización de agentes con herramientas: al integrarse en vLLM con `--tool-call-parser lfm2`, el modelo puede encadenar llamadas a APIs, bases de datos y webs para tareas de varios pasos.
+- Generación y análisis de código: está calibrado con código Python y admite razonamiento en modo think, lo que permite revisiones de código y generación de scripts técnicos.
+- Razonamiento matemático: el modelo se evaluó y cuantizó con GSM8K, ofreciendo resultados prácticamente idénticos al BF16 (73,6 % vs 73,2 %), lo que lo hace válido para tutores matemáticos y resolución de problemas escolares.
+- Asistentes de búsqueda y resumen documental: con 128K tokens de contexto, puede procesar informes extensos y extraer respuestas estructuradas con citas de la fuente.
+- Despliegue en hardware con recursos limitados: cabe en una GPU de 16 GB (14,84 GiB de VRAM) o en sistemas con memoria unificada como AMD Strix Halo, siendo viable para equipos de desarrollo con una RTX 4090 o RTX 4080 de 16 GB.
+- Chat en línea de bajo coste: al ejecutarse en vLLM con soporte de decodificación especulativa y cuantización mixta, permite servir varias sesiones sobre una sola GPU.
 
 ## Benchmarks y rendimiento
+La model card del autor incluye los siguientes resultados verificados en vLLM V1 (WikiText-2 held-out, `depth=2048`, y GSM8K emparejado con decodificación greedy):
 
-Evaluados en vLLM V1 sobre WikiText-2 retenido (depth=2048 con `<bos>`), GSM8K emparejado (n=250, greedy, thinking off) y aceptacion DSpark con `SPEC_TOKENS=4`.
+| Modelo | Disco | VRAM (vLLM) | BOS-KLD @ 2K (↓) | p95 KLD (↓) | Top-1 (↑) | Delta top-20 | PPL vs BF16 (5,917) | GSM8K emparejado (n=250) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| BF16 referencia | 45 GB | 48,19 GiB | 0,00000 | 0,0000 | 100,0 % | 0,0000 | 5,917 | 183/250 (73,2 %) |
+| FP8 | 24 GB | 24,53 GiB | 0,04992 | 0,1688 | 90,51 % | -0,0025 | 6,076 (+2,67 %) | — |
+| GSQ-W4A16 v2 | 13 GB | 13,57 GiB | 0,12185 | 0,4501 | 84,68 % | +0,0118 | 5,513 (-6,83 %) | — |
+| **GSQ-W4A16 v4** | **15,9 GB** | **14,84 GiB** | **0,06390** | **0,2499** | **89,77 %** | **-0,0009** | **5,749 (-2,84 %)** | **184/250 (73,6 %)** |
 
-| Checkpoint | Disco | VRAM (vLLM estandar) | BOS-KLD @ 2k (menor mejor) | PPL vs BF16 (5,917) | DSpark tok/step (c=1 / c=4) | GSM8K emparejado (n=250) |
-|---|---:|---:|---:|---:|---:|---:|
-| LFM2.5-24B-A2B (BF16 ref) | 45 GB | 48,19 GiB | 0,000 | 5,917 | — | — |
-| LFM2.5-24B-A2B-FP8 | 24 GB | 24,53 GiB | 0,04992 | 6,076 (+2,67%) | 3,12 / 2,98 | 129/250 (51,6%) |
-| GSQ-W4A16 | 13 GB | 13,57 GiB | 0,13857 | 5,674 (-4,12%) | 3,07 / 3,14 | 127/250 (50,8%) |
-
-Prueba de McNemar exacta bilateral sobre GSM8K emparejado: p = 0,856 (solo FP8 = 16, solo GSQ = 14).
-
-Rendimiento en AMD Strix Halo (Radeon 8060S, `ghcr.io/asf0/strix-vllm:latest`):
-
-| Modo | Metrica | Valor |
-|---|---|---:|
-| Plano (depth=2048, vLLM estandar) | Decode | 49,58 tok/s (+22% vs BF16 40,62) |
-| Plano (depth=2048, libstrix) | Prefill | 3429 tok/s (+56% vs 2201 estandar) |
-| DSpark servido (c=1) | Decode | 61,7 tok/s |
-| DSpark servido (c=4) | Decode | 124,2 tok/s |
-| DSpark servido (c=1/c=4) | Aceptacion | 3,07 / 3,14 tok/step |
-| Memoria (GPU_UTIL=0,80) | Pesos | 14,36 GiB (incluye DSpark + w4rescore) |
-| Memoria (GPU_UTIL=0,80) | KV int8 | 83,16 GiB (5,43M tokens, 41,46x @ 131k) |
+Mejoras declaradas por el autor: reducción de BOS-KLD del 47,6 % respecto a v2 y del 52,9 % respecto a v1; reducción del error p95 del 44,5 %; mejora del top-1 de +5,09 puntos; y eliminación del sesgo de masa top-20 (+0,0118 → -0,0009). La diferencia en GSM8K emparejado frente a BF16 no es estadísticamente significativa (p = 1,0000).
 
 ## Requisitos de hardware
-
-- VRAM para inferencia: 13,57 GiB en vLLM estandar (pesos en disco 13 GB); con DSpark y `w4rescore` en Strix Halo, 14,36 GiB de pesos.
-- GPU recomendadas: NVIDIA con 16 GB o mas (Marlin), AMD ROCm, y GPUs de memoria unificada.
-- Cabe en consumer GPU: si, en cualquier tarjeta con al menos 16 GB de VRAM (por ejemplo RTX 4080 / 4090 con margen para KV cache), aunque la ventana de 131072 tokens exige margen adicional de KV.
-- Opciones de despliegue: vLLM estandar (soporte nativo `compressed-tensors` `pack-quantized`, sin kernels personalizados), vLLM V1, contenedor `ghcr.io/asf0/strix-vllm:latest` para Strix Halo. No se documenta soporte para llama.cpp, Ollama o TGI.
-- Flags recomendados en vLLM: `--max-model-len 131072 --enable-auto-tool-choice --tool-call-parser lfm2 --reasoning-parser deepseek_r1 --override-generation-config '{"temperature": 0.1, "top_k": 50, "repetition_penalty": 1.05}'`.
-- En AMD Strix Halo: `--attention-backend=TRITON_ATTN --kv-cache-dtype=int8_per_token_head`, `STRIX_LM_HEAD_W8=w4rescore`, `STRIX_DRAFT_HEAD_W4=128`.
-- Latencia y throughput medidos (Strix Halo, depth=2048): 49,58 tok/s decode en vLLM estandar; 61,7 / 124,2 tok/s con DSpark servido; 3429 tok/s de prefill con `libstrix`.
+- VRAM para inferencia: 14,84 GiB en vLLM con la cuantización W4A16 v4.
+- GPUs recomendadas: cualquier GPU NVIDIA con 16 GB o más (RTX 4080 16 GB, RTX 4090 24 GB, A100, H100) con backend Marlin; GPUs AMD con ROCm; y GPUs con memoria unificada.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 4080 16 GB y 4080 Super; también en AMD Strix Halo (Radeon 8060S).
+- Opciones de despliegue: vLLM upstream (integrado, sin kernels personalizados), `transformers`, y la imagen `ghcr.io/asf0/strix-vllm:latest` para Strix Halo. No se documenta soporte para llama.cpp ni Ollama.
+- Rendimiento medido en Strix Halo: 54,3 tok/s en decodificación (+44,0 % frente al vLLM estándar, que obtiene 37,7) y 3.103 tok/s en prefill (+63,4 % frente a 1.899).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad en GSM8K emparejado | VRAM en vLLM | Licencia |
-|---|---:|---:|---:|---:|---|
-| LFM2.5-24B-A2B (BF16) | 24B totales / 2B activos (nominal) | 131072 | Referencia (no medida) | 48,19 GiB | LFM Open License v1.0 |
-| LFM2.5-24B-A2B-FP8 | 24B totales / 2B activos (nominal) | 131072 | 129/250 (51,6%) | 24,53 GiB | LFM Open License v1.0 |
-| LFM2.5-24B-A2B-GSQ-W4A16 | 24B totales / 2B activos (nominal) | 131072 | 127/250 (50,8%) | 13,57 GiB | LFM Open License v1.0 |
+| Modelo | Parametros | Contexto | Precisión | VRAM (vLLM) | Licencia |
+|---|---|---|---|---|---|
+| LFM2.5-24B-A2B (BF16) | 24B-A2B (MoE) | No disponible | BF16 | 48,19 GiB | LFM Open License v1.0 |
+| LFM2.5-24B-A2B-FP8 | 24B-A2B (MoE) | No disponible | FP8 | 24,53 GiB | LFM Open License v1.0 |
+| GSQ-W4A16 v2 | 24B-A2B (MoE) | No disponible | W4A16 | 13,57 GiB | LFM Open License v1.0 |
+| **GSQ-W4A16 v4 (este)** | 24B-A2B (MoE) | 131072 | W4A16/W8A16 | 14,84 GiB | LFM Open License v1.0 |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+Otras alternativas comparables como Qwen2.5-MoE o Mixtral no se han evaluado en la información disponible; no hay datos disponibles para compararlas.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion introduce una divergencia medida frente a BF16 (BOS-KLD 0,13857 frente a 0,04992 en FP8), por lo que la fidelidad a logprobs es menor que en FP8 aunque la perplexidad observada sea inferior (5,674 frente a 5,917).
-- La evaluacion emparejada de GSM8K usa solo 250 ejemplos; la diferencia frente a FP8 no es significativa (p = 0,856), pero el tamano muestral es limitado.
-- El recuento de parametros no esta verificado y no se ha de inferir de los pesos.
-- No se declaran idiomas soportados ni evaluaciones multilingues formales; el calibrado incluyo frances y espanol, pero no garantiza calidad equivalente.
-- Licencia `other` (LFM Open License v1.0): deben revisarse las condiciones del archivo LICENSE para uso comercial y de redistribucion; el derivado hereda la licencia del modelo base.
-- Requiere vLLM con soporte `compressed-tensors` `pack-quantized`; no hay pesos GGUF ni soporte documentado para llama.cpp u Ollama.
-- El modelo es de tipo investigacion/reciente (repo creado el 2026-12-23), sin descargas ni likes, por lo que la validacion comunitaria es practicamente nula.
-- Los valores de throughput de Strix Halo dependen de configuraciones especificas (`STRIX_LM_HEAD_W8=w4rescore`, KV int8) y de un contenedor propio, no de vLLM estandar.
-- Riesgo de alucinacion inherente a modelos generativos: no se han publicado evaluaciones de fidelidad factual en la informacion disponible.
+- Sesgos: no se documentan sesgos específicos, aunque el modelo hereda los del modelo base LFM2.5.
+- Riesgo de alucinación: inherente a los modelos generativos y no cuantificado en la model card.
+- Idiomas: no se especifica la lista oficial de idiomas; la calibración usó textos en inglés, francés y español.
+- Licencia: LFM Open License v1.0, que puede contener restricciones para uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en producción.
+- Precisión: aunque el BOS-KLD (0,0639) es cercano al de FP8 (0,0499), no es idéntico al BF16; la PPL empeora un 2,84 %. Aunque GSM8K muestra equivalencia estadística, tareas más sensibles pueden acusar la cuantización.
+- Calibración sesgada al dominio: los datos de calibración incluyen WikiText-103, Python, GSM8K y Wikipedia; dominios muy alejados podrían presentar mayor degradación.
+- No hay soporte documentado para llama.cpp, Ollama o GGUF, lo que limita el despliegue en entornos sin vLLM o transformers.
+- La model card no documenta la longitud exacta de contexto del modelo base, solo el valor usado en el comando de vLLM (`--max-model-len 131072`).
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/asf0/LFM2.5-24B-A2B-GSQ-W4A16
-- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B
-- Modelo DSpark: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-DSpark
-- Repositorio libstrix: https://github.com/asf0/libstrix
-- Imagen de contenedor Strix Halo: https://ghcr.io/asf0/strix-vllm:latest
+- [Modelo en Hugging Face](https://huggingface.co/asf0/LFM2.5-24B-A2B-GSQ-W4A16)
+- [Modelo base LiquidAI/LFM2.5-24B-A2B](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B)
+- [Borrador especulativo LiquidAI/LFM2.5-24B-A2B-DSpark](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-DSpark)
+- [Repositorio libstrix de asf0](https://github.com/asf0/libstrix)
+- [Imagen Docker strix-vllm](https://github.com/asf0/libstrix)

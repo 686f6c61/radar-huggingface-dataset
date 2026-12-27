@@ -32,8 +32,8 @@
   "trending_score": 0,
   "parameters": 26053721165,
   "parameters_human": "26.05B",
-  "storage_bytes": 116941171880,
-  "storage_human": "116.9 GB",
+  "storage_bytes": 165781663016,
+  "storage_human": "165.8 GB",
   "context_length": null,
   "base_model": "tencent/Hy4.1-flash",
   "formats": [

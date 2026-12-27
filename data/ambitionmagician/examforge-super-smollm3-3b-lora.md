@@ -1,90 +1,85 @@
 # ambitionmagician/examforge-super-smollm3-3b-lora
 
 ## Resumen
+ExamForge SUPER es un adaptador LoRA (rango 32) entrenado sobre el modelo base HuggingFaceTB/SmolLM3-3B, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador ambitionmagician/examforge-super-smollm3-3b-lora. Su proposito es convertir un pasaje fuente en items de examen limpios y parseables por maquina, con las respuestas ancladas al propio pasaje, de modo que el conjunto de evaluacion quede aislado del entrenamiento y las metricas resultantes sean honestas.
 
-ExamForge SUPER es un adaptador LoRA (r32) entrenado sobre el modelo base SmolLM3-3B de HuggingFaceTB, desarrollado por Dr. Brent Allen Jensen (Radical Blueprinting Research). Su proposito es convertir un pasaje fuente en items de examen estructurados y parseables por maquina, con respuestas fundamentadas exclusivamente en ese pasaje, de modo que el conjunto de evaluacion permanezca "sellado" (fuera del conjunto de entrenamiento) y las puntuaciones obtenidas sean fiables.
+El adaptador ocupa aproximadamente 242 MB y se carga sobre el modelo base de 3B parametros, que se descarga desde Hugging Face en la primera ejecucion (unos 6 GB) y despues opera completamente en local. La propuesta encaja en el flujo de trabajo de quienes construyen modelos especialistas o bancos de preguntas: generar el examen a partir de un texto, mantenerlo fuera del entrenamiento y puntuar sin limpieza manual ni expresiones regulares.
 
-El adaptador ocupa aproximadamente 242 MB y se carga sobre SmolLM3-3B, un modelo de 3.000 millones de parametros. El autor reporta en su model card una mejora de F1 de 0,3372 (base) a 0,6502 (+0,3130) sobre un examen sellado de 120 items retenidos, con una tasa de parseo de 1,000 y una tasa de respuestas presentes en el pasaje de 1,000.
-
-Es relevante para creadores de datasets y evaluadores de modelos especializados que necesitan generar pruebas held-out automaticamente y calificables sin limpieza manual. El repositorio publico es una demo gratuita (tarjeta y recibo); el kit completo se distribuye de pago en Gumroad, y segun una nota de estado de diciembre de 2026 la subida del fichero de pesos del adaptador estaba pendiente.
+Es relevante porque aborda un problema concreto de contaminacion de benchmarks (fuga del examen al conjunto de entrenamiento) con un adaptador pequeno y una licencia permisiva (Apache-2.0). No obstante, el repositorio publico solo contiene la model card y el recibo de resultados: los pesos del adaptador no estan en el repositorio y se distribuyen mediante un kit de pago (29 USD) en Gumroad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre SmolLM3-3B (transformer decoder-only) |
-| Parametros totales | No disponible para el adaptador; modelo base SmolLM3-3B con 3.000 millones |
+| Arquitectura | LoRA (PEFT, rango 32) sobre un transformer decoder-only (SmolLM3-3B) |
+| Parametros totales | No disponible (adaptador de ~242 MB; modelo base de 3B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | Pesos PEFT/LoRA (adaptador); modelo base en safetensors segun Hugging Face |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | No disponible en el repositorio publico (el kit incluye adaptador, config y tokenizer; el modelo base se carga en safetensors) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA de rango 32 acoplado a HuggingFaceTB.SmolLM3-3B, un transformer decoder-only de 3.000 millones de parametros. La carga se realiza con `transformers` y `peft` mediante `PeftModel.from_pretrained` sobre el modelo base, que se descarga en la primera ejecucion. El adaptador pesa unos 242 MB, coherente con un LoRA r32 sobre un modelo de 3B.
 
-El modelo es un adaptador LoRA de rango 32 (r32) de unos 242 MB que se aplica sobre SmolLM3-3B, un transformer decoder-only de 3.000 millones de parametros. El adaptador se carga mediante la libreria PEFT sobre el modelo base, que se descarga de Hugging Face en la primera ejecucion (aproximadamente 6 GB) y despues funciona completamente offline con transformers, peft y torch.
-
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor describe un entrenamiento orientado a una tarea concreta: transformar un pasaje fuente en items de examen parseables con respuestas ancladas al pasaje. El recibo reportado corresponde a un examen sellado de 120 items dentro de la misma distribucion de tareas del entrenamiento.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El kit de pago incluye una libreria de referencia de 953 fragmentos sobre diseno de examenes y protocolo de examen sellado, con embeddings de 1024 dimensiones (BAAI/bge-large-en-v1.5), que el autor asocia a un modulo RAG de asignatura. El entrenamiento esta orientado a una unica tarea: generar items de examen parseables a partir de un pasaje.
 
 ## Capacidades
-
-- Generacion de texto orientada a la creacion de items de examen a partir de un pasaje fuente.
-- Produccion de items parseables por maquina (tasa de parseo reportada de 1,000).
-- Respuestas fundamentadas en el pasaje de entrada (tasa de respuesta en el pasaje reportada de 1,000).
-- Generacion de preguntas y respuestas calificables automaticamente.
-- Capacidades multilingues: no disponibles.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades especiales (modo de pensamiento, vision, audio): no documentadas.
+- Generacion de items de examen (preguntas y respuestas) a partir de un pasaje fuente.
+- Anclaje de respuestas al contenido del pasaje (answer-in-passage).
+- Produccion de salida estructurada y parseable por maquina (tasa de parseo reportada de 1,000).
+- Flujo de trabajo offline tras la descarga inicial del modelo base.
+- Integracion opcional con recuperacion aumentada (RAG) mediante la libreria de 953 fragmentos incluida en el kit de pago.
+- Inferencia con `transformers` y `peft`; se recomienda GPU, aunque funciona en CPU de forma lenta.
+- Capacidades de tool calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Evaluacion de modelos especializados: generar un examen held-out a partir de un pasaje que nunca haya entrado en el entrenamiento del modelo evaluado, de modo que la puntuacion resultante no este contaminada.
-- Creacion de datasets de evaluacion: producir items de examen en masa con respuestas ancladas al pasaje fuente, eliminando trabajo manual de limpieza y expresiones regulares.
-- Docencia y elaboracion de pruebas: convertir apuntes o articulos en preguntas calificables de forma automatica.
-- Pipelines de validacion de calidad: integrar la generacion de items en un flujo que extraiga heuristicamente las preguntas y las puntue contra el pasaje.
-- Experimentos de investigacion reproducibles: usar el mismo generador de examenes sellados para comparar distintos modelos especializados de forma consistente.
-- Generacion offline de material de estudio: tras descargar el modelo base, la inferencia puede ejecutarse sin conexion, util en entornos restringidos.
+- Generacion de examenes para evaluacion de modelos especialistas: el adaptador convierte un pasaje en items puntuables, que pueden mantenerse fuera del entrenamiento para medir de forma honesta si el especialista ha mejorado.
+- Creacion de bancos de preguntas para docentes: a partir de un texto de referencia, se obtienen preguntas y respuestas ya ancladas al material, reduciendo la revision manual.
+- Construccion de datasets de evaluacion parseables: la salida estructurada y la tasa de parseo completa evitan trabajo de limpieza con expresiones regulares.
+- Auditoria de contaminacion de benchmarks: al generar items desde un pasaje concreto y sellarlos, se reduce el riesgo de que el examen acabe filtrandose en datasets de entrenamiento.
+- Generacion en local y sin conexion: tras la descarga del modelo base, la generacion se ejecuta en maquina propia, adecuado para entornos con restricciones de privacidad.
+- Prototipos de pipelines de evaluacion con RAG: el kit permite indexar material de referencia (953 fragmentos con embeddings bge-large-en-v1.5) y generar examenes en funcion de la asignatura.
+- Evaluacion de calidad de contenido educativo: se puede generar un examen por pasaje y usar las respuestas para comprobar la comprension o el ajuste de un modelo o curso.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base | ExamForge SUPER | Ganancia |
+| Metrica | Modelo base | ExamForge SUPER | Diferencia |
 |---|---|---|---|
-| F1 en examen sellado (120 items) | 0,3372 | 0,6502 | +0,3130 |
-| Tasa de parseo | No disponible | 1,000 | No disponible |
-| Tasa de respuesta en el pasaje | No disponible | 1,000 | No disponible |
+| F1 (examen sellado de 120 items) | 0,3372 | 0,6502 | +0,3130 |
+| Tasa de parseo | No disponible | 1,000 | - |
+| Tasa de respuesta en el pasaje (answer-in-passage) | No disponible | 1,000 | - |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El recibo corresponde a un examen sellado de 120 items perteneciente a la misma distribucion de tarea con la que se entreno el especialista. No se han publicado resultados en benchmarks generalistas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 6 GB para el modelo base SmolLM3-3B en precision completa; no se especifican valores para cuantizaciones.
-- GPU recomendadas: no disponibles; el autor recomienda GPU en general.
-- Caben en GPU de consumo: si, cualquier GPU con alrededor de 6-8 GB de VRAM para el modelo base; el adaptador añade unos 242 MB.
-- Opciones de despliegue: transformers + peft + torch (segun la informacion disponible); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica que en CPU funciona lentamente.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo base de 3B en precision de 16 bits requiere aproximadamente 6 GB segun el peso de descarga indicado, y el adaptador anade unos 242 MB.
+- GPU recomendadas: no se indica una GPU concreta; el autor senala que se recomienda GPU y que CPU funciona de forma lenta.
+- Encaje en GPU de consumo: no confirmado de forma explicita; por tamano del base (3B) es potencialmente viable en tarjetas de consumo con 8-12 GB, pero el dato no esta publicado.
+- Opciones de despliegue: `transformers` con `peft` (metodo documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador LoRA sobre un modelo base en safetensors, la integracion con otros motores no esta verificada en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables en la informacion proporcionada. Se indica como referencia el modelo base sobre el cual se aplica el adaptador.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ExamForge SUPER (LoRA sobre SmolLM3-3B) | 3B (base) + LoRA r32 | No disponible | Generacion de items de examen anclados al pasaje | Apache-2.0 | Model card y recibo publicos; pesos via kit de pago |
+| SmolLM3-3B (modelo base) | 3B | No disponible | Modelo de proposito general | Apache-2.0 | Publico en Hugging Face |
+| Otros adaptadores LoRA de tarea especifica | Variable | No disponible | Especializacion por tarea | Variable | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| ExamForge SUPER (este) | LoRA sobre SmolLM3-3B | No disponible | No disponible | Adaptador especializado en examenes |
-| SmolLM3-3B (base) | 3.000 millones | No disponible | No disponible | Modelo base; F1 0,3372 en la tarea |
+No se dispone de modelos comparables en la misma categoria de generacion de examenes anclados al pasaje con datos publicados.
 
 ## Limitaciones y advertencias
-
-- El recibo de F1 proviene de un examen sellado dentro de la misma distribucion de tareas que el entrenamiento; demuestra buen rendimiento en distribucion, no inteligencia general ni rendimiento en formatos no relacionados.
-- Riesgo de sesgos: no documentado.
-- Riesgo de alucinacion: el autor enfatiza que las respuestas se anclan al pasaje, pero recomienda verificar los items generados antes de usarlos en pruebas de alto impacto.
-- Restricciones de licencia: la licencia no esta disponible en el repositorio; el kit completo es de pago (29 USD en Gumroad), luego el uso no es totalmente libre.
-- Advertencia de disponibilidad: segun una nota de estado de diciembre de 2026, la subida del fichero de pesos del adaptador estaba pendiente, por lo que el repositorio puede no ser directamente utilizable en el momento de redactar esta ficha.
-- Limitaciones de contexto y de idioma: no disponibles.
+- El recibo de rendimiento proviene de un examen sellado dentro de la misma distribucion de la tarea de entrenamiento; no demuestra capacidad general ni rendimiento en formatos no relacionados.
+- El repositorio publico solo contiene la model card y el recibo: los pesos del adaptador no estan en el repositorio y se obtienen mediante el kit de pago en Gumroad (29 USD).
+- Se recomienda verificar los items generados antes de utilizarlos en pruebas de alto riesgo.
+- La longitud de contexto, los idiomas soportados y las cuantizaciones no estan documentados en la informacion disponible.
+- Riesgo de sesgo y de alucinacion: no documentado explicitamente; la tasa answer-in-passage de 1,000 reduce el riesgo de respuestas inventadas en la tarea, pero no garantiza ausencia de sesgos en el modelo base.
+- La licencia declarada es Apache-2.0; conviene revisar la distribucion por el kit de pago y si el autor impone condiciones adicionales en su tienda.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/ambitionmagician/examforge-super-smollm3-3b-lora
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Kit completo (Gumroad): https://drbrentallenjensen.gumroad.com/l/klpsjf
+- Kit completo en Gumroad: https://drbrentallenjensen.gumroad.com/l/klpsjf
+- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Modelo de embeddings citado en el kit: https://huggingface.co/BAAI/bge-large-en-v1.5

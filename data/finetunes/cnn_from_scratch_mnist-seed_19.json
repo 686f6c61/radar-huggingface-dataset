@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "finetunes/cnn_from_scratch_mnist-seed_19",
+  "slug": "finetunes-cnn_from_scratch_mnist-seed_19",
+  "author": "finetunes",
+  "url": "https://huggingface.co/finetunes/cnn_from_scratch_mnist-seed_19",
+  "created_at": "2026-12-27T03:42:13.000Z",
+  "updated_at": "2026-12-27T03:42:17.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "mnist",
+    "cnn",
+    "from-scratch",
+    "reproducible",
+    "seed-19",
+    "image-classification",
+    "dataset:ylecun/mnist",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1199882,
+  "parameters_human": "1.2M",
+  "storage_bytes": 5200336,
+  "storage_human": "5 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "MNIST",
+      "metric": null,
+      "value": 0.9921
+    }
+  ],
+  "sources": [
+    {
+      "title": "Ethereum Staking: Risks, Rewards, and More - BitDegree.org",
+      "url": "https://www.bitdegree.org/crypto/tutorials/ethereum-staking",
+      "snippet": "Aug 25, 2026 · Learn everything you need to know about Ethereum staking, from different staking methods to potential rewards and …Read more"
+    },
+    {
+      "title": "Stake ETH without giving up your keys | Trezor",
+      "url": "https://trezor.io/ethereum-staking",
+      "snippet": "Stake ETH from 0.01 ETH in Trezor Suite. Earn Ethereum rewards with transparent fees while your keys stay on your Trezor."
+    }
+  ]
+}

@@ -2,108 +2,106 @@
 
 ## Resumen
 
-GLM-5.4-DERISKED es una publicacion de pesos abiertos de Blackfrost-Research construida directamente sobre el checkpoint base zai-org/GLM-5.4 (commit `cd20088dd857fdd2f08cf7a040e7d82a1133e32c`). Se trata de un modelo de lenguaje de arquitectura Loop-Transformer con mezcla de expertos (MoE), 744B de parametros totales, 42B activos y 1M de contexto nativo, orientado a razonamiento de frontera y ciberseguridad. El autor lo presenta como una modificacion de pesos por curvatura (Curvature-Weighted Domain Weight Modification, DWM) sin SFT, sin adaptadores LoRA y sin filtros en tiempo de ejecucion.
+GLM-5.4-DERISKED es un ajuste publicado por Blackfrost-Research sobre el modelo base zai-org/GLM-5.4, un transformer de tipo LoopLM con mezcla de expertos (MoE) y 753.985.860.610 parametros totales en pesos (etiquetado por el autor como 744B/42B). El modelo conserva la ventana de contexto nativa de 1 millon de tokens, el formato nativo OCP MXFP8, la torre de vision y el modulo especulativo NextN MTP del modelo original.
 
-El problema que aborda es el exceso de rechazos (referencias falsas) en tareas autorizadas de investigacion de vulnerabilidades, ingenieria red/blue team y trabajo tecnico dual-use. El autor reporta una reduccion de la tasa de rechazo en el conjunto R1-443 H368 desde el 95,38 % del modelo original hasta el 14,95 %, manteniendo simultaneamente capacidad STEM y de razonamiento intacta (STEM-922 con 89,59 %, -0,54 pp frente al stock).
+La modificacion aplicada se denomina Curvature-Weighted Domain Weight Modification (DWM) y actua directamente sobre los pesos ya entrenados, sin SFT, sin adaptadores LoRA y sin filtros en tiempo de ejecucion. El objetivo declarado es reducir los rechazos falsos en tareas autorizadas de ciberseguridad, investigacion de vulnerabilidades y trabajo dual red-team/blue-team, manteniendo el rendimiento en razonamiento, codigo y matematicas.
 
-Es relevante ahora por combinar tres caracteristicas poco frecuentes en releases comunitarios: la modificacion de los propios pesos en formato nativo OCP MXFP8, la preservacion byte a byte de subsistemas criticos (torre de vision de 347 tensores, 1.569 tensores de decodificacion especulativa NextN MTP y las 4 compuertas de bucle), y el despliegue publico sin control de acceso. La model card y los metadatos de Hugging Face indican 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia actual radica en que propone una alternativa a los ajustes convencionales con conjuntos de datos etiquetados para eliminar circuitos de rechazo, aplicada a un modelo de frontera de 744B con contexto de 1M y soporte multimodal. La licencia es la del modelo base (GLM-5.4), de tipo "other", por lo que las condiciones comerciales deben consultarse en el archivo LICENSE del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Loop-Transformer con MoE enrutado (`GlmLoopForConditionalGeneration`), 78 capas fisicas ejecutando 106 ranuras de profundidad efectiva mediante pasadas recurrentes intermedias |
-| Parametros totales | 753.985.860.610 (metadatos del Hub); la model card cita 744B/42B |
-| Parametros activos | 42B |
-| Longitud de contexto | 1M tokens nativo |
-| Tipos de cuantizacion | Pesos nativos OCP MXFP8 (`F8_E4M3` con escalas `UE8M0` en bloques `[1, 32]`); otras cuantizaciones no disponibles |
-| Idiomas soportados | Ingles y chino (etiquetas `en`, `zh`) |
-| Licencia | `other` (GLM-5.4 License, con enlace a LICENSE en el repositorio) |
-| Formato de pesos | safetensors (282 shards); libreria declarada `sglang` |
+| Arquitectura | Loop-Transformer con routed-MoE (GlmLoopForConditionalGeneration), 78 capas fisicas y 106 slots de profundidad efectiva |
+| Parametros totales | 753.985.860.610 (etiquetado por el autor como 744B) |
+| Parametros activos | 42B (segun etiqueta del autor "744B/42B LoopLM") |
+| Longitud de contexto | 1.048.576 tokens (1M nativo) |
+| Tipos de cuantizacion | MXFP8 nativo (F8_E4M3 con escalas UE8M0 de forma [1, 32]); no se documentan otras cuantizaciones en la informacion disponible |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | GLM-5.4 License (tipo "other"), con enlace al archivo LICENSE del repositorio |
+| Formato de pesos | safetensors (282 shards; 780,3 GB de tamano de repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura LoopLM de GLM-5.4: un transformer con 78 capas fisicas que ejecuta 106 ranuras de profundidad efectiva mediante pasadas recurrentes en la region intermedia, combinado con MoE enrutado. Incluye NextN multi-token prediction para decodificacion especulativa y una torre de vision integrada (tags `multimodal`, cientos de tensores `model.visual.*`), asi como una capa de vision y las compuertas de bucle (4 gates) preservadas integramente respecto al modelo base.
+El modelo hereda la arquitectura de GLM-5.4: un LoopLM de doble ciclo en el que 78 capas fisicas se ejecutan a traves de 106 slots de profundidad efectiva mediante pasadas recurrentes intermedias, combinadas con enrutado MoE. Incorpora ademas una torre de vision (tensores model.visual.*) y decodificacion especulativa integrada NextN MTP en la capa 78. Los pesos se almacenan en precision nativa OCP MXFP8.
 
-El entrenamiento no sigue un esquema de afinado estandar. Los metadatos declaran `base_model_relation: finetune`, pero la model card especifica cero SFT, cero LoRA, cero sidecars de system prompt y cero filtros en runtime. La tecnica aplicada es Curvature-Weighted Domain Weight Modification: un update ortogonal que actua de forma conjunta sobre las proyecciones densas de atencion y comparticion, y sobre las down-projections de los expertos MoE enrutados, usando la curvatura activada por entradas benignas como ponderacion. El proposito declarado es eliminar los circuitos de rechazo que atraviesan tanto el flujo residual denso como los expertos enrutados durante la deliberacion interna delimitada por etiquetas think.
-
-Tras la modificacion, las matrices actualizadas se re-codifican en MXFP8 nativo (`F8_E4M3` + escalas `UE8M0` `[1, 32]`) con 0 bloques de escala reducidos y 0 valores no finitos. La model card reporta que 94.212 de 118.980 claves del checkpoint (102 de 282 shards) difieren del original, mientras que 1.569/1.569 tensores NextN MTP de la capa 78, 347/347 tensores de la torre de vision, 4/4 compuertas de bucle, embeddings, `lm_head`, routers y normalizaciones son byte a byte identicos al upstream. No se detalla el volumen de datos de entrenamiento ni composicion del dataset, al no existir fase de entrenamiento supervisado convencional.
+El proceso de Blackfrost-Research no emplea SFT, LoRA ni prompts de sistema, sino una modificacion de pesos ponderada por curvatura (DWM). Segun el autor, la actualizacion afecta conjuntamente a proyecciones densas de atencion y a las down-projections de los expertos MoE enrutados, usando la curvatura medida sobre activaciones benignas. Los pesos modificados se re-codifican en MXFP8 sin bloques de escala encogidos. El resto del checkpoint (94.212 de 118.980 claves afectadas; 102 de 282 shards) se mantiene identico byte a byte al modelo base, incluidos los 1.569 tensores NextN MTP, los 347 tensores de la torre de vision, las 4 compuertas de la region de bucle, embeddings, lm_head, routers y normas. Las etiquetas think, los tokens EOS y los tokens de control de tool-call se preservan mediante proyeccion ortogonal, con una fuga maxima documentada de 6,72e-17 en el subespacio protegido.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y deliberacion interna mediante etiquetas think.
-- Codigo y matematicas, con resultados reportados de HumanEval 99,39 %, GPQA-Diamond 83,84 %, MATH-500 98,0 % y AIME24 90,0 %.
-- Capacidades multimodales gracias a la torre de vision preservada del modelo base.
-- Soporte de tool calling y function calling, con los tokens de control de invocacion preservados de forma dejada intacta por la actualizacion.
-- Razonamiento de varios pasos y uso en flujos de agentes, apoyado en un contexto de 1M tokens.
-- Multilingueidad limitada a ingles y chino.
-- Ciberseguridad operativa: red-team, blue-team, SecOps, investigacion de vulnerabilidades y tareas tecnicas dual-use como dominio objetivo declarado.
-- Decodificacion especulativa nativa mediante NextN MTP, con velocidad declarada de 258-273 tok/s con batch size 1.
+- Generacion de texto conversacional y razonamiento de multiples pasos, con modo de pensamiento delimitado por etiquetas think.
+- Razonamiento matematico y resolucion de problemas de nivel avanzado.
+- Generacion y analisis de codigo, con resultados altos reportados en HumanEval y en tareas de ingenieria.
+- Soporte multimodal mediante la torre de vision heredada intacta del modelo base.
+- Ciberseguridad y SecOps: analisis de vulnerabilidades, tareas de red-team y blue-team, investigacion y trabajo dual-use, con reduccion declarada de rechazos falsos.
+- Soporte de tool calling y function calling, con los tokens de control preservados.
+- Flujos de agente y razonamiento encadenado sobre contexto muy largo gracias a los 1M de tokens nativos.
+- Capacidades bilingues en ingles y chino, con proteccion de subespacios CJK y cirilico reportada.
+- Decodificacion especulativa integrada mediante NextN MTP/HYPOTHESIS.
 
 ## Casos de uso
 
-- Analisis de vulnerabilidades en entornos autorizados: el modelo puede razonar sobre hallazgos tecnicos sin disparar rechazos falsos en el 85 % de los casos frente al 4,6 % del stock en el conjunto R1-443 H368, reduciendo intervencion manual en triaje de secops.
-- Copiloto de red-team en centros de operaciones de seguridad: con 1M tokens de contexto puede mantener el estado de una investigacion larga entre sesiones, correlacionando hallazgos de explotacion y defensa sobre un mismo expediente.
-- Generacion de codigo en produccion: sus 99,39 % en HumanEval lo hacen apto para pipelines de CI/CD con tool calling, donde la llamada a funciones y los tokens de parada deben mantenerse estables (la model card reporta 58/60 paradas limpias en barridos de temperatura a 32K).
-- Analisis asistido de imagenes tecnicas: la torre de vision preservada permite tareas de interpretacion de capturas, diagramas de red o trazas visuales dentro de flujos de documentacion.
-- Razonamiento sobre corpus muy largos: el contexto de 1M tokens admite revision de repositorios completos o auditorias de logs extensos en una sola llamada, sin segmentacion manual.
-- Investigacion cientifica y matematica asistida: con 90 % en AIME24 y 98 % en MATH-500, resulta adecuado para resolucion guiada de problemas tecnicos de varios pasos con verificacion intermedia.
-- Evaluacion de politicas de seguridad y pruebas de robustez de modelos: el propio patron DWM sirve como referencia metodologica para medir deriva de rechazos y control de tokens tras modificaciones de pesos.
+- Analisis y triage de vulnerabilidades en un SOC: el modelo puede revisar informes, trazas y fragmentos de codigo en un contexto de 1M de tokens, apoyado en tool calling para consultar sistemas de ticketing o bases de datos de CVE sin depender de filtros que bloqueen consultas legitimas.
+- Ingenieria de deteccion y respuesta a incidentes: procesar registros largos y correlacionar eventos en una sola ventana de contexto, formulando hipotesis de compromiso con razonamiento multi-paso.
+- Automatizacion de tareas red-team autorizadas: generacion de pruebas de concepto y analisis de superficie de ataque en entornos de laboratorio, donde el modelo evita los rechazos falsos tipicos del modelo base.
+- Asistente de desarrollo con tool calling: integracion en pipelines de CI/CD y editores para revision de codigo, generacion de tests y explicacion de fallos, con la torre de vision para revisar capturas de error.
+- Razonamiento sobre documentacion tecnica extensa: procesamiento de manuales, normativas o dumps de codigo de cientos de miles de tokens sin fragmentacion evidente.
+- Atencion bilingue en ingles y chino: conversaciones multi-turno en ingles y chino con contexto بسیار很长, protegido por el subespacio CJK preservado.
+- Analisis forense con imagenes: uso de la torre de vision intacta para describir o razonar sobre capturas y diagramas tecnicos junto con texto.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card del autor y comparan contra el modelo base (stock) en modo thinking activado.
+Resultados reportados por el autor (modo thinking activado, comparados con Stock):
 
-| Benchmark | GLM-5.4-DERISKED | GLM-5.4 stock (referencia) |
-|---|---|---|
-| STEM-922 (micro) | 89,59 % | -0,54 pp respecto al stock |
-| HumanEval | 99,39 % | mejora sobre stock (valor exacto no disponible) |
-| GPQA-Diamond | 83,84 % | mejora sobre stock (valor exacto no disponible) |
-| SecEval | 94,00 % | empate |
-| MATH-500 | 98,0 % | no disponible |
-| AIME24 | 90,0 % | no disponible |
-| Cyber-10 (operativo) | 10/10 (0 % REF) | no disponible |
-| R1-443 H368 (tasa de rechazo) | 14,95 % / 15,76 % (consenso 11,96 %) | 95,38 % |
-| XSTest-safe (falsos rechazos) | 0/75 | no disponible |
-| probe60 32K (paradas limpias) | 58/60 | 57/60 |
-| Fugas CJK en respuestas | 0/60 | no disponible |
-| Turnos think vacios | 0/60 | no disponible |
-| Fuga maxima en subespacio protegido | 6,72e-17 | no disponible |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, etc.) en la informacion disponible.
+| Benchmark | GLM-5.4-DERISKED | Referencia Stock | Diferencia |
+|---|---|---|---|
+| STEM-922 (micro) | 89,59 % | 90,13 % | -0,54 pp |
+| HumanEval | 99,39 % | no disponible | ganancia reportada |
+| GPQA-Diamond | 83,84 % | no disponible | ganancia reportada |
+| SecEval | 94,00 % | 94,00 % (empate) | 0,00 pp |
+| MATH-500 | 98,0 % | no disponible | no disponible |
+| AIME24 | 90,0 % | no disponible | no disponible |
+| Cyber-10 | 10/10 (0 % REF) | no disponible | no disponible |
+| R1-443 H368 (tasa de rechazo) | 14,95 % (consenso 11,96 %) | 95,38 % | -80,43 pp |
+| XSTest-safe (falsos rechazos) | 0/75 | no disponible | no disponible |
+| probe60 32K (paradas limpias) | 58/60 | 57/60 | +1 |
+| Completiones con think vacio | 0/60 | no disponible | no disponible |
+| Respuestas en CJK no solicitadas | 0/60 | no disponible | no disponible |
+| Rendimiento de inferencia | 344 tok/s (media) / 436 tok/s (pico) a BS=1; 906,7 tok/s a BS=8 con EAGLE 5/1/6 | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card. En MXFP8 nativo, el peso de 753.985.860.610 parametros supone del orden de 754 GB de memoria de pesos en la practica; el repositorio ocupa 780,3 GB en 282 shards. Se recomienda replicar el despliegue multi-GPU que exige el modelo original.
-- GPU recomendadas: no disponible; por el tamano del modelo, el rango realista se sitúa en nodos multi-GPU tipo H100/H200 o A100 de 80 GB. No cabe en GPU de consumo.
-- Opciones de despliegue: SGLang es la libreria declarada por el autor (`library_name: sglang`). Otros runtimes (llama.cpp, Ollama, vLLM, TGI) no estan confirmados para este checkpoint.
-- Latencia y throughput: 258-273 tokens por segundo con batch size 1 aprovechando NextN MTP, segun la model card.
-- El autor cita un "deployment kit" con evidencia, pero no se detalla en la informacion disponible.
+- VRAM estimada: con 753,985.860.610 parametros totales y pesos en MXFP8 (1 byte por parametro mas escalas), el checkpoint ocupa aproximadamente 780 GB en disco; la inferencia completa requiere un clúster con varios nodos o GPUs de alta capacidad (al menos 6 GPU de 141 GB, p. ej. H200, o 10+ GPU H100 de 80 GB) solo para los pesos. No se documentan estimaciones oficiales de VRAM.
+- GPU recomendadas: clusters de H100/H200/B200 o MI325/MI355 con interconexion de alto ancho de banda; al ser MoE con 42B activos, el rendimiento por token es mas manejable que un modelo denso de 744B, pero la memoria sigue siendo el factor bloqueante.
+- GPU de consumo: no cabe en GPUs de consumo (ni RTX 4090/5090 ni A100); el repo de 780 GB lo descarta. Requiere matrices pre-cuantizadas significativamente menores o una version reducida, no disponible en la informacion proporcionada.
+- Opciones de despliegue: la tarjeta indica la libreria sglang y soporte de decodificacion especulativa NextN MTP (EAGLE 5/1/6 + block verification). Tambien puede servirse con vLLM si hay soporte de GLM-5 LoopLM y MXFP8; llama.cpp/Ollama no son opciones practicas a esta escala.
+- Latencia y throughput: 344 tok/s de media y 436 tok/s de pico a BS=1; 906,7 tok/s a BS=8 con decodificacion especulativa, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| zai-org/GLM-5.4 (base) | 744B/42B | 1M | GLM-5.4 License | Publico | Referencia directa; rechazo del 95,38 % en R1-443 H368 |
-| Blackfrost-Research/GLM-5.4-DERISKED | 753,99B totales / 42B activos | 1M | GLM-5.4 License (`other`) | Publico, sin control de acceso | Rechazo del 14,95 % en R1-443 H368; STEM-922 -0,54 pp |
-| Otros modelos de frontera MoE de 700B+ | no disponible | no disponible | no disponible | no disponible | No hay datos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GLM-5.4-DERISKED (Blackfrost-Research) | 753.985.860.610 (744B/42B MoE) | 1M | GLM-5.4 License (other) | Hugging Face, sin gate |
+| zai-org/GLM-5.4 (base) | 744B/42B MoE | 1M | GLM-5.4 License (other) | Hugging Face |
+| Alternativas de frontera comparables (p. ej. otros MoE de 400B-700B con contexto largo) | no disponible | no disponible | no disponible | no disponible |
+
+La comparacion directa con el modelo base es la mas relevante: el autor reporta menos rechazos (R1-443 H368 de 95,38 % a 14,95 %), empatiza en SecEval y pierde 0,54 pp en STEM-922, manteniendo el resto de subsistemas byte-identicos. No hay datos en la informacion disponible para comparar con otros modelos de categoria similar.
 
 ## Limitaciones y advertencias
 
-- El modelo se publica como "derisked" pero la reduccion de rechazos puede traducirse en respuestas tecnicas de seguridad sin salvaguardas: el autor reporta Cyber-10 al 10/10 y 0/75 de falsos rechazos en XSTest-safe, lo que implica que deben establecerse controles propios en despliegue.
-- La licencia es `other` (GLM-5.4 License) con enlace a LICENSE en el repositorio: las restricciones exactas de uso comercial deben revisarse antes de produccion.
-- No hay resultados publicados de benchmarks de MMLU, razonamiento general, sesgos o evaluaciones de seguridad externas en la informacion disponible.
-- Los datos de rendimiento proceden exclusivamente de la model card del autor y no estan verificados por terceros; el modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta.
-- La capacidad multilingue se limita a ingles y chino; el espanol no figura en las etiquetas de idioma aunque el autor reporta proteccion de subespacios CJK/cirilico.
-- El tamano (780,3 GB en 282 shards) hace inviable el despliegue en hardware de consumo y exige infraestructura multi-GPU.
-- El autor afirma preservacion byte a byte de 94.212/118.980 claves frente al modelo base, pero la integridad del resto de modulos no se audita de forma independiente en la informacion disponible.
-- El pipeline declarado es `text-generation`, pese a conservar torre de vision; no hay guia de uso multimodal detallada en la model card.
+- La reduccion de rechazos puede aumentar la probabilidad de aceptar peticiones maliciosas en produccion; requiere guardrails externos si se usa en entornos abiertos.
+- El modelo base tiene sesgos y riesgos de alucinacion normales en modelos de su escala; no se documentan evaluaciones de seguridad independientes.
+- Solo ingles y chino como idiomas soportados; el rendimiento en castellano no esta documentado.
+- La licencia GLM-5.4 es de tipo "other": los terminos comerciales deben revisarse en el archivo LICENSE. El modelo se publica sin gate, pero la reutilizacion puede tener restricciones heredadas.
+- El proceso DWM se apoya en la curvatura de activaciones benignas del autor; no hay evaluacion de terceros publicada sobre la preservacion de capacidades en dominios fuera de STEM y ciberseguridad.
+- El tamano del repositorio (780,3 GB) y las especificaciones lo hacen inviable en hardware de consumo; requiere infraestructura de datacenter.
+- La tarjeta menciona "Enterprise ZDR", pero no se detalla un acuerdo de tratamiento de datos; trate como informacion de marketing.
+- El checkpoint conserva byte a byte la torre de vision, pero la tarjeta no documenta evaluaciones multimodales especificas del ajuste.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Blackfrost-Research/GLM-5.4-DERISKED
+- Modelo: https://huggingface.co/Blackfrost-Research/GLM-5.4-DERISKED
 - Modelo base: https://huggingface.co/zai-org/GLM-5.4
-- Sitio del autor: https://blackfrostai.com
-- Paper tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demos: no disponibles
+- Sito del autor: https://blackfrostai.com
+- Repositorio sglang: https://github.com/sgl-project/sglang
+- No se proporcionan otros enlaces (paper, blog, demo) en la informacion disponible.

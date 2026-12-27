@@ -55,6 +55,31 @@
   "removal_pattern": null,
   "renamed_to": "Axyndra-Research/Axyndra-35B-A3B-R1-LoRA",
   "renamed_at": "2026-12-25T07:25:51.787Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Mathematical Reasoning (Greedy, think_2048 Dev)",
+      "dataset": "MATH-500 Dev L3-L5 (30)",
+      "metric": "Accuracy (%)",
+      "value": 80
+    },
+    {
+      "task": "Code Generation (Greedy, think_2048 Dev)",
+      "dataset": "MBPP Dev (25)",
+      "metric": "Pass@1 (%)",
+      "value": 96
+    },
+    {
+      "task": "Code Generation (Greedy, think_2048 Dev)",
+      "dataset": "HumanEval Dev (35)",
+      "metric": "Pass@1 (%)",
+      "value": 97.1
+    },
+    {
+      "task": "Language Modeling",
+      "dataset": "WikiText-2 (4096 tok)",
+      "metric": "Perplexity (↓)",
+      "value": 11.35
+    }
+  ],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "LeonidasTGBU",
   "url": "https://huggingface.co/LeonidasTGBU/Temple-Tiny-LFM25-350M-Complete",
   "created_at": "2026-12-25T22:30:25.000Z",
-  "updated_at": "2026-12-25T22:30:41.000Z",
+  "updated_at": "2026-12-26T05:56:44.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 60,
   "trending_score": 0,
   "parameters": 354483968,
   "parameters_human": "354.5M",

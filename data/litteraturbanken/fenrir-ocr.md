@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Fenrir OCR es un sistema de reconocimiento óptico de caracteres para paginas escaneadas de impresos suecos de los siglos XVII a principios del XX, tanto en tipo fraktur (letra gotica) como en tipo romano. Lo desarrolla Litteraturbanken (el Banco de Literatura Sueco) y se distribuye como un adaptador LoRA sobre el modelo multimodal Swe19centOCR-8B (a su vez ajustado a partir de Qwen3-VL-8B-Instruct de Alibaba Cloud), con el modelo base congelado en cuantizacion de 4 bits y convertido al formato MLX de Apple.
+Fenrir OCR es un sistema de reconocimiento óptico de caracteres especializado en páginas escaneadas de impresos suecos entre los siglos XVII y principios del XX, tanto en tipografía fraktur (gótica) como en letra romana. Lo desarrolla Litteraturbanken, la biblioteca digital de literatura sueca, y se distribuye como un adaptador LoRA sobre el modelo multimodal Swe19centOCR-8B (a su vez fine-tuning de Qwen3-VL-8B-Instruct de Alibaba Cloud).
 
-El sistema combina el adaptador con un lector (`read.py`) que observa cada pagina varias veces y fusiona los resultados para reducir errores. Sobre 75 paginas de referencia alcanza un error de caracteres del 1,80 % en fraktur y del 0,26 % en tipo romano, con tiempos de 50-90 segundos por pagina (unos 15 segundos en modo `--fast`) en un Apple M5 Pro. Es relevante porque el OCR de fraktur historico sueco presenta tasas de error notoriamente altas en las herramientas habituales y porque este sistema funciona en local sobre Apple Silicon sin enviar material a servicios en la nube.
+El sistema combina el adaptador con un lector que procesa cada página varias veces y fusiona las transcripciones resultantes, lo que reduce de forma notable la tasa de error de caracteres (CER). Según la model card, alcanza un 1,63 % de CER en páginas fraktur y un 0,27 % en páginas en letra romana, frente al 7,47 % y el 0,99 % respectivamente del modelo base en una sola lectura.
 
-## Especificaciones tecnicas
+Su relevancia radica en que permite digitalizar fondos históricos en tipografía gótica sin depender de servicios en la nube: funciona en local sobre Apple Silicon con unos 7 GB de memoria libre, y el procedimiento de entrenamiento (1.546 páginas, 5.511 pasos, alrededor de 14 USD en una H100) es completamente reproducible con el dataset y los scripts publicados.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo vision-lenguaje basado en Qwen3-VL-8B-Instruct (transformer multimodal) con adaptador LoRA de rango 16; inferencia mediante libreria MLX |
-| Parametros totales | 8B (modelo base Swe19centOCR-8B; el adaptador anade un conjunto reducido de parametros LoRA de rango 16) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (modelo base congelado en 4 bits, formato MLX); no se documentan otras variantes |
-| Idiomas soportados | sueco (sv) |
+| Arquitectura | Adaptador LoRA (rango 16) sobre modelo multimodal Qwen3-VL-8B-Instruct (vía Swe19centOCR-8B) |
+| Parámetros totales | No disponible (el base es de 8B; el adaptador, de rango 16 sobre proyecciones query/value, fusor visual y 6 bloques de visión) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Base congelado en 4 bits (formato MLX) |
+| Idiomas soportados | Sueco (sv) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX; el adaptador se distribuye como `adapter.safetensors` y el base en el directorio `base/`; tamano del repositorio 5,8 GB |
+| Formato de pesos | Safetensors en formato MLX (`adapter.safetensors` y directorio `base/` convertido a MLX en 4 bits) |
 
 ## Arquitectura y entrenamiento
 
-El sistema parte de un modelo vision-lenguaje de 8.000 millones de parametros (Qwen3-VL-8B-Instruct, fine-tuneado por J0hanski como Swe19centOCR-8B) congelado en cuantizacion de 4 bits. Sobre el se entrenó un adaptador LoRA de rango 16 aplicado a las proyecciones query y value de todas las capas de lenguaje, al fusionador visual (visual merger) y a los seis ultimos bloques de vision. El entrenamiento se realizó en ocho etapas con un total de 5.491 pasos; la ultima etapa empleó 1.449 paginas de 65 obras, de las cuales 1.401 estan en el conjunto de datos publicado.
+Fenrir OCR no entrena un modelo desde cero: parte de Swe19centOCR-8B, un modelo visual-lenguaje de 8B parámetros derivado de Qwen3-VL-8B-Instruct, congelado en cuantización de 4 bits, y le añade un adaptador de rango 16 entrenado sobre las proyecciones query y value de todas las capas de lenguaje, el fusionador visual (visual merger) y los seis últimos bloques de visión. El entrenamiento se realizó en una única ejecución de 5.511 pasos sobre 1.546 páginas procedentes de 97 obras, con 89 páginas de validación de otras obras para seleccionar la versión final. Todo ello cuesta unas tres horas en una H100 alquilada y aproximadamente 14 dólares, y el dataset `litteraturbanken/fenrir-ocr-data` y el script de entrenamiento en GitHub permiten reproducir el proceso.
 
-Los datos de entrenamiento son transcripciones generadas mayoritariamente por modelos de IA (Claude Opus y Claude Sonnet de Anthropic, y Codex de OpenAI); las lineas en las que los modelos discreparon y no se pudieron dirimir quedaron excluidas. Las primeras etapas usaron el corpus Svensk fraktur 1626-1816 de Språkbanken Text (CC BY 4.0). Ademas del adaptador, el repositorio incluye un lector que procesa cada pagina en varias lecturas y las combina por consenso, estrategia que mejora los resultados frente a una unica lectura.
+La mayoría de las transcripciones de referencia se generaron con modelos de IA (Claude Opus y Claude Sonnet de Anthropic, y Codex de OpenAI); las líneas en las que estos modelos discrepaban y no se podían dirimir se excluyeron del entrenamiento. La innovación práctica no está solo en el adaptador, sino en el lector (`read.py`): consulta la página varias veces y combina las lecturas, lo que reduce el CER de 7,47 % a 1,63 % en fraktur y de 0,99 % a 0,27 % en roman. Con la opción `--fast` (una sola lectura por página) el CER sube a 1,94 % y 0,51 %.
 
 ## Capacidades
 
-- Reconocimiento de texto (imagen a texto) en paginas escaneadas de impresos suecos de 1600 a principios de 1900.
-- Manejo conjunto de tipografia fraktur (blackletter) y romana en el mismo modelo.
-- Estrategia de lectura multiple con fusion de resultados por pagina para reducir el error de caracteres.
-- Salida exclusivamente textual, sin coordenadas ni cajas delimitadoras de palabras o lineas.
-- Procesamiento local en equipos con Apple Silicon mediante MLX, sin dependencia de servicios externos.
-- Modo rapido (`--fast`) con una lectura por pagina, que reduce el tiempo de procesamiento a costa de mayor tasa de error.
-- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni otras modalidades (audio, video).
+- Reconocimiento de texto en imágenes de páginas impresas en tipografía fraktur (gótica) y romana de los siglos XVII a principios del XX.
+- Preserva la letra s larga (ſ) cuando aparece en la página, con una tasa de acierto superior al 99,8 % en el benchmark.
+- Mantiene ortografía, mayúsculas, puntuación y guiones del original.
+- Salida únicamente de texto sin coordenadas ni posiciones sobre la página (no devuelve bounding boxes).
+- Modo `--fast` para una sola lectura por página, orientado a velocidad.
+- Ejecución local en Mac con Apple Silicon mediante la librería MLX.
+- No soporta otros idiomas distintos del sueco, ni periódicos, tablas o manuscritos (no probado).
 
 ## Casos de uso
 
-- Digitalizacion masiva de fondos bibliograficos: procesar paginas de libros escaneados del XVII al XX y generar transcripciones alineadas con las imagenes para catalogos de bibliotecas digitales. Es adecuado por su bajo error en ambos tipos tipograficos y su funcionamiento local.
-- Investigacion literaria e historica en lengua sueca: obtener texto de ediciones historicas en fraktur para busqueda a texto completo y analisis linguistico sin depender de OCR generico, que en fraktur tiene tasas de error muy superiores.
-- Flujos de metadatos de biblioteca: integrar `read.py` en un pipeline que recorre carpetas de imagenes y escribe archivos `.txt` por pagina, apropiado porque el lector ya automatiza el proceso y los checksums (`SHA256SUMS`) permiten verificar la integridad de los pesos.
-- Prototipado e investigacion en entrenamiento de adaptadores: el repositorio documenta etapas, pasos y composicion de datos, lo que sirve como referencia reproducible para adaptar un modelo vision-lenguaje cuantizado a dominio historico con LoRA.
-- Revision asistida de digitalizaciones: usar el modo `--fast` (unos 15 segundos por pagina en un M5 Pro) como primera pasada sobre lotes grandes y releer con la configuracion completa solo las paginas marcadas por un revisor humano.
-- Portales de acceso publico a fondos historicos: servir transcripciones generadas localmente en un entorno institucional con datos que no pueden salir a la nube, dado que el modelo se distribuye bajo Apache 2.0 y no requiere servicios externos.
-- Preservacion de la ortografia historica: el sistema respeta mayusculas, puntuacion y guiones y normaliza la s larga (ſ) a s, lo que resulta util cuando se busca un texto legible mas que un facsimil diplomatico.
+- Digitalización masiva de fondos históricos en Litteraturbanken o bibliotecas nacionales: el modelo transcribe páginas fraktur con un CER de 1,63 %, lo que hace viable procesar corpus completos con revisión humana limitada.
+- Recuperación de texto para búsqueda en catálogos antiguos: la salida en texto plano permite indexar obras de los siglos XVII y XVIII que antes solo eran consultables como imágenes. Conviene normalizar la s larga (ſ → s) si se busca con ortografía moderna.
+- Investigación lingüística de corpus diacrónicos: la preservación de mayúsculas, puntuación y grafías históricas permite estudios de evolución ortográfica.
+- Edición crítica asistida: el flujo lectura múltiple + fusión sirve como primera pasada de transcripción que un filólogo revisa después.
+- Integración en pipelines editoriales de una institución cultural mediante el script `read.py`, que convierte cada imagen en un `.txt` en unos 50–90 segundos en un M5 Pro (unos 15 s con `--fast`).
+- Prueba de concepto reproducible en entornos docentes: el entrenamiento completo del adaptador se puede repetir en una H100 en unas tres horas por unos 14 dólares.
+- Digitalización de archivos con mezcla de fraktur y roman: el modelo distingue ambos tipos en el mismo corpus sin cambiar de modelo (CER de 0,27 % en roman).
 
 ## Benchmarks y rendimiento
 
-Tasa de error de caracteres (CER) sobre las 75 paginas de referencia del conjunto `fenrir-ocr-data`. Menor es mejor.
+Tasa de error de caracteres (CER) sobre 75 páginas del benchmark de `fenrir-ocr-data` (menor es mejor). Las páginas del benchmark no pertenecen a ninguna obra ni autor presente en los datos de entrenamiento.
 
-| Sistema | Fraktur (25 paginas, 6 libros) | Romano (50 paginas, 20 libros) |
+| Modelo | Fraktur (25 págs., 6 libros) | Roman (50 págs., 20 libros) |
 |---|---:|---:|
-| Fenrir | 1,80 % | 0,26 % |
-| Fenrir, `--fast` | 2,18 % | 0,47 % |
+| **Fenrir** | **1,63 %** | **0,27 %** |
+| Fenrir `--fast` | 1,94 % | 0,51 % |
 | Kraken svensk-fraktur | 5,00 % | 4,17 % |
-| Swe19centOCR-8B (Q4_K_M, una lectura por pagina) | 7,47 % | 0,99 % |
+| Swe19centOCR-8B (Q4_K_M, una lectura) | 7,47 % | 0,99 % |
 
-Notas del autor sobre la medicion: ningun libro ni autor del banco de pruebas aparece en los datos de entrenamiento; se compararon muchas versiones de Fenrir en esas paginas, por lo que sus cifras propias son algo optimistas. En otros dos conjuntos de paginas en fraktur el error fue del 2,04 % (10 paginas de 7 libros) y del 1,44 % (10 paginas de 10 libros), con textos de referencia revisados por IA y no publicados. En la metrica, la s larga (ſ) cuenta como s y las secuencias de espacios y saltos de linea cuentan como un solo espacio; se penalizan la ortografia, las mayusculas, la puntuacion y los guiones.
+Cifras adicionales en otras páginas fraktur de obras fuera del entrenamiento: 1,83 % de errores en 10 páginas de 7 libros y 1,36 % en 10 páginas de 10 libros. En esos dos conjuntos las transcripciones de referencia fueron revisadas por IA, no por una persona, y no se publican. Nota metodológica del autor: la versión se eligió con páginas de validación, pero varias versiones anteriores se compararon sobre este mismo benchmark, así que las cifras son algo optimistas. Convenciones: la s larga cuenta como s, las secuencias de espacios y saltos de línea cuentan como un espacio, y cuentan los errores de ortografía, mayúsculas, puntuación y guiones.
 
 ## Requisitos de hardware
 
-- Equipo: Mac con Apple Silicon, aproximadamente 7 GB de memoria libre; no se ha probado en otros Macs.
-- VRAM/unified memory estimada: no disponible como cifra exacta; el autor indica unos 7 GB de memoria libre necesarios.
-- GPU recomendadas: Apple Silicon (inferencia MLX); no se documenta soporte en GPU NVIDIA u otros aceleradores.
-- Cabe en consumer GPU: si, en el sentido de que cabe en memoria unificada de Apple Silicon; no hay datos para GPU de consumo de NVIDIA.
-- Opciones de despliegue: MLX mediante el entorno Python del propio repositorio (instalado con `uv`, Python 3.12, `requirements.txt`), ejecutacdo con `read.py`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 50-90 segundos por pagina en configuracion normal y unos 15 segundos con `--fast`, medidos en un Apple M5 Pro.
-- Proceso de descarga e instalacion: `uvx hf download litteraturbanken/fenrir-ocr --local-dir fenrir-ocr`, creacion de entorno virtual con `uv` y ejecucion de `read.py page.jpg` (genera `page.txt`).
+- Mac con Apple Silicon (necesario, por MLX) y aproximadamente 7 GB de memoria libre.
+- Referencia de rendimiento: 50–90 s por página en un M5 Pro; unos 15 s con `--fast`. El autor no ha probado otros Mac.
+- Para el entrenamiento del adaptador: una H100 alquilada, unas tres horas, aproximadamente 14 USD.
+- El modelo base, Swe19centOCR-8B (8B parámetros) cuantizado en 4 bits, ocupa dentro del repo de 5,8 GB junto con el adaptador.
+- Despliegue: instructivo con `uv` y el script `read.py` incluido en el repositorio; no se mencionan vLLM, llama.cpp u Ollama en la información disponible (el formato MLX limita el despliegue a Apple Silicon).
+- No se dan cifras de throughput ni latencia para GPU convencionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER fraktur | CER romano | Licencia | Disponibilidad |
+| Modelo | Base | Idiomas | CER fraktur | CER roman | Licencia | Distribución |
 |---|---|---|---|---|---|---|
-| Fenrir OCR | 8B (base) + adaptador LoRA rango 16 | no disponible | 1,80 % | 0,26 % | Apache 2.0 | Hugging Face, formato MLX |
-| Swe19centOCR-8B (Q4_K_M, una lectura) | 8B | no disponible | 7,47 % | 0,99 % | no disponible | Hugging Face |
-| Kraken svensk-fraktur | no disponible | no disponible | 5,00 % | 4,17 % | no disponible | Hugging Face (MagnusKolsjo) |
-| Qwen3-VL-8B-Instruct | 8B | no disponible | no disponible | no disponible | no disponible | Alibaba Cloud |
-
-Las cifras de Fenrir y de los dos competidores proceden del mismo banco de pruebas de 75 paginas descrito por el autor. Para Qwen3-VL-8B-Instruct no hay mediciones publicadas en esa informacion.
+| Fenrir OCR | Adaptador sobre Swe19centOCR-8B (Qwen3-VL-8B) | Sueco | 1,63 % | 0,27 % | Apache 2.0 | MLX, local en Apple Silicon |
+| Swe19centOCR-8B (Q4_K_M) | Qwen3-VL-8B fine-tune | Sueco | 7,47 % | 0,99 % | No disponible en esta ficha | Hugging Face (GGUF) |
+| Kraken svensk-fraktur | Kraken OCR | Sueco | 5,00 % | 4,17 % | No disponible en esta ficha | Hugging Face (modelo Kraken) |
 
 ## Limitaciones y advertencias
 
-- Escribe s en lugar de la s larga (ſ), de modo que no conserva la ortografia original en ese aspecto.
-- En fraktur de los siglos XVII y XVIII confunde aun la barra (/) con la coma; es el error mas frecuente en el libro del banco de pruebas donde peor resultado obtiene.
-- No esta probado en paginas de periodico, tablas ni escritura manuscrita, ni en idiomas distintos del sueco.
-- Devuelve solo texto, sin posiciones en la pagina (no hay coordenadas de palabras ni lineas).
-- Una pagina en blanco produce un mensaje de error en lugar de un texto vacio.
-- Riesgo de alucinacion: como otros modelos de lenguaje, puede escribir texto plausible que no aparece en la pagina; es necesario revisar antes de citar.
-- Las transcripciones de entrenamiento fueron generadas mayoritariamente por modelos de IA (Claude Opus, Claude Sonnet, Codex), con posible transmision de errores sistematicos.
-- Las cifras de benchmark del propio modelo son algo optimistas, segun el autor, por la comparacion reiterada de versiones sobre las mismas paginas.
-- Dependencia de plataforma: la libreria MLX y el requisito de Apple Silicon limitan el despliegue a equipos de Apple.
-- Licencia: Apache 2.0, con `LICENSE` y `NOTICE` en el repositorio; conviene revisar las condiciones de los componentes base (Swe19centOCR-8B y Qwen3-VL-8B-Instruct) y del corpus Svensk fraktur 1626-1816 (CC BY 4.0) antes de un uso comercial.
+- Escribe la s larga (ſ) cuando la página la tiene; sustitúyala por s si desea ortografía moderna o facilitar la búsqueda.
+- En fraktur de los siglos XVII y XVIII confunde todavía la barra inclinada (/) con la coma; es el error más frecuente en el libro del benchmark donde peor rinde.
+- No se ha probado en páginas de periódico, tablas ni manuscritos, ni en idiomas distintos del sueco.
+- Devuelve solo texto, sin posiciones en la página.
+- Una página en blanco produce un mensaje de error en lugar de un texto vacío.
+- Como otros modelos de lenguaje, puede inventar texto plausible que no está en la página: revise antes de citar.
+- Las cifras del benchmark son algo optimistas (selección de versión con páginas de validación y comparación de varias versiones sobre el mismo conjunto).
+- Restricción de plataforma: MLX solo funciona en Apple Silicon; no hay pesos GGUF ni vías de despliegue en GPU NVIDIA documentadas.
+- Licencia Apache 2.0; el modelo base derivado de Qwen3-VL-8B-Instruct y los créditos de Språkbanken Text (CC BY 4.0) deben respetarse según el NOTICE incluido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/litteraturbanken/fenrir-ocr
-- Conjunto de datos: https://huggingface.co/datasets/litteraturbanken/fenrir-ocr-data
+- Dataset de entrenamiento y benchmark: https://huggingface.co/datasets/litteraturbanken/fenrir-ocr-data
 - Modelo base: https://huggingface.co/J0hanski/Swe19centOCR-8B
 - Kraken svensk-fraktur (comparativa): https://huggingface.co/MagnusKolsjo/svensk-fraktur-kraken
+- Repositorio y guía de entrenamiento: https://github.com/Litteraturbanken/lbocr/tree/main/training
+- Instrucciones de los lectores de IA: https://github.com/Litteraturbanken/lbocr/blob/main/training/AI_READERS.md
 - Litteraturbanken: https://litteraturbanken.se
-- Corpus Svensk fraktur 1626-1816 (Språkbanken Text, CC BY 4.0): https://doi.org/10.23695/5sme-7437
-- Documentacion de uv: https://docs.astral.sh/uv/
+- Dataset SveПдагnsk fraktur 1626–1816 (Språkbanken Text, CC BY 4.0): https://doi.org/10.23695/5sme-7437

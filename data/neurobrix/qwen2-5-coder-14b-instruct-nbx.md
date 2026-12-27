@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Qwen2.5-Coder-14B-Instruct-nbx es una adaptacion del modelo Qwen2.5-Coder-14B-Instruct de Alibaba, publicada por Neurobrix. El modelo se distribuye en formato nbx, el formato propietario del ecosistema Neurobrix, ejecutable mediante Triton, con el objetivo de ofrecer inferencia local. Se trata de un ajuste sobre el modelo base cerrado de 14 000 millones de parametros, con la misma licencia Apache 2.0.
+Qwen2.5-Coder-14B-Instruct-nbx es una variante del modelo Qwen2.5-Coder-14B-Instruct de Alibaba Qwen, publicada por Neurobrix bajo el identificador `Neurobrix/Qwen2.5-Coder-14B-Instruct-nbx`. El sufijo `-nbx` y la libreria `neurobrix` indican que se trata de una distribucion orientada a inferencia local con kernels Triton, no de un modelo entrenado desde cero. Su proposito es ofrecer el comportamiento del Coder-14B-Instruct en un formato y runtime gestionados por Neurobrix.
 
-La ficha de Hugging Face es de reciente creacion (21 de diciembre de 2026) y registra 4 descargas. El repositorio pesa 59,2 GB, un tamano considerablemente mayor que el de un checkpoint safetensors en fp16 (alrededor de 28-30 GB), lo que sugiere que el repo incluye multiples formatos o copias adicionales de los pesos. El acceso esta restringido: requiere aceptar condiciones en Hugging Face antes de la descarga.
+El modelo hereda la base tecnica de Qwen2.5-Coder-14B-Instruct: un transformer decoder-only de 14.700 millones de parametros disenado para generacion y edicion de codigo, con ventana de contexto de 131.072 tokens en la version original. La ficha de esta variante no documenta cambios en los pesos ni en la arquitectura, por lo que debe evaluarse como un reempaquetado del modelo base.
 
-La relevancia practica de esta publicacion depende de que el ecosistema Neurobrix/Triton realmente aporte ventajas en inferencia local frente a los formatos habituales (GGUF, safetensors). La model card no publica especificaciones propias, datos de entrenamiento ni benchmarks, por lo que la ficha se apoya en las caracteristicas conocidas del modelo base y en lo que la propia pagina documenta.
+Es relevante ahora porque aparece como una opcion de despliegue local con soporte Triton, pero con dos condiciones practicas importantes: el acceso esta restringido (gated) y el repositorio ocupa 29,6 GB, lo que implica pesos en precision alta y requisitos de almacenamiento y VRAM considerables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-14B-Instruct); no disponible en la model card de esta derivada |
-| Parametros totales | 14 000 millones (segun el nombre del modelo) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en esta derivada (el modelo base Qwen2.5-Coder-14B-Instruct soporta 32 768 tokens de entrada) |
-| Tipos de cuantizacion | No disponible (formato nbx propietario; no se documentan variantes de cuantizacion) |
-| Idiomas soportados | No disponible en la model card |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-14B-Instruct) |
+| Parametros totales | 14,7 mil millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens (modelo base); no confirmado en esta variante |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | nbx (formato propio de Neurobrix); libreria neurobrix |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Tamano del repositorio | 59,2 GB |
-| Pipeline | text-generation |
+| Formato de pesos | no disponible; repositorio de 29,6 GB, libreria `neurobrix` |
 
 ## Arquitectura y entrenamiento
 
-La derivada hereda la arquitectura del modelo base Qwen/Qwen2.5-Coder-14B-Instruct: un transformer decoder-only de 14 000 millones de parametros, entrenado por Alibaba sobre un corpus orientado a codigo, con fase de ajuste instruccional posterior. La etiqueta base_model:finetune sugiere que Neurobrix partio de los pesos del instruct y realizo un proceso adicional de ajuste o conversion orientado a su runtime.
+La arquitectura corresponde al modelo base Qwen2.5-Coder-14B-Instruct: un transformer decoder-only con atencion por ventanas deslizantes y full attention en combinacion, normalizacion RMSNorm, activacion SwiGLU y embeddings atados. Incluye soporte nativo de RoPE para contextos largos, lo que permite la ventana de 131.072 tokens documentada por Qwen.
 
-No hay informacion publica sobre el proceso de conversion o reentrenamiento de Neurobrix: no se documenta el numero de tokens adicionales, la composicion del dataset, el uso de RLHF/DPO ni si el objetivo del ajuste fue puramente formativo (conversion a nbx) o motivo cambios en pesos. Tampoco se documentan innovaciones tecnicas propias. Las etiquetas "triton" y "local-inference" indican que la ejecucion se delega a kernels de Triton, pero no se especifica el detalle del backend.
+Neurobrix no publica en la informacion disponible detalles sobre el proceso de conversion, el formato de empaquetado ni si se ha aplicado cuantizacion. La etiqueta `triton` sugiere que el artefacto esta pensado para ejecutarse con kernels Triton en GPU, y la etiqueta `local-inference` confirma el enfoque de despliegue local. No hay datos sobre datos de entrenamiento, RLHF, DPO ni innovaciones tecnicas propias de esta variante.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes (heredada del modelo base Qwen2.5-Coder-14B-Instruct).
-- Razonamiento sobre codigo: explicacion, depuracion, refactorizacion y generacion de tests.
-- Generacion de texto y matematica de nivel general.
-- Soporte de tool calling y function calling (caracteristica del modelo base instruct).
-- Multi-step reasoning y uso como base de flujos agenticos.
-- Capacidad multilingue: no documentada en esta derivada; el modelo base cubre 29 idiomas (ingles, chino y otros), pero la model card no lo confirma.
-- Inferencia local mediante el runtime neurobrix sobre Triton.
-- No se documenta modo "thinking" ni capacidad de vision o audio.
+- Generacion de codigo en multiples lenguajes de programacion, heredada de Qwen2.5-Coder.
+- Razonamiento y resolucion de problemas de programacion, incluyendo generacion de pruebas y correccion de errores.
+- Razonamiento matematico y logico.
+- Edicion y transformacion de codigo con instrucciones en lenguaje natural.
+- Soporte de tool calling y function calling (modelo Instruct).
+- Uso en flujos de agentes y razonamiento multi-paso.
+- Generacion de texto general en contexto tecnico.
+- Capacidades multilingues: no confirmadas en esta variante; el modelo base soporta multiples idiomas, pero la ficha no lo documenta.
+- Ejecucion local con kernels Triton, segun las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Asistente de codigo dentro del editor: el modelo puede completar y explicar fragmentos de codigo en local, sin enviar codigo propietario a un servicio externo, siempre que el runtime nbx/Triton funcione sobre el hardware del desarrollador.
-- Revision de pull requests en local: con soporte de tool calling, puede consultar archivos del repositorio y emitir comentarios o parches en un pipeline de CI sin salida de red.
-- Generacion de tests unitarios: a partir de una funcion y su documentacion, produce casos de prueba; su naturaleza instruccional permite aceptar instrucciones en lenguaje natural.
-- Depuracion asistida: el modelo puede analizar stack traces y proponer correcciones dentro de una herramienta de terminal o pipeline de logs.
-- Educacion y formacion: tutoriales interactivos de programacion en los que el modelo explica errores y sugiere ejercicios, ejecutandose en equipos de aula sin depender de APIs en la nube.
-- Extraccion estructurada de informacion: usando function calling, transformar salidas no estructuradas de scripts o logs en JSON tipado.
-- Prototipado de agentes: el modelo puede encadenar llamadas a herramientas (lectura de ficheros, ejecucion de comandos) en flujos de varios pasos, siempre que el runtime permita exponer esas herramientas.
+- Asistente de codigo en IDE o editor: el modelo puede completar, explicar y refactorizar codigo con instrucciones en lenguaje natural, y su ventana de contexto original de 131.072 tokens permite trabajar sobre repositorios o ficheros extensos.
+- Revision de pull requests automatizada: integrado en un pipeline de CI, el modelo puede analizar diffs, detectar errores logicos y proponer parches, aprovechando su especializacion en codigo.
+- Generacion de pruebas unitarias: dado un modulo, el modelo produce tests y casos limite, y puede iterar sobre los fallos reportados.
+- Migracion de codigo entre lenguajes o versiones de framework: el modelo transforma fragmentos manteniendo la intencion y la semantica.
+- Documentacion tecnica automatica: a partir de codigo fuente, genera docstrings, guias de API y README estructurados.
+- Agentes de automatizacion con tool calling: el modelo puede invocar funciones externas para consultar ficheros, ejecutar comandos o consultar APIs en flujos multi-paso.
+- Inferencia local en estaciones de trabajo con GPU: la propuesta de Neurobrix con Triton apunta a despliegues locales sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta derivada. La model card de Neurobrix no incluye tablas de evaluacion propietarias ni comparaciones con el modelo base. Para evaluaciones del modelo base Qwen2.5-Coder-14B-Instruct (HumanEval, MBPP, MMLU, etc.) conviene consultar la model card oficial de Qwen.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 28-30 GB para los 14 000 millones de parametros; mas con cache KV segun contexto. En cuantizacion de 4 bits (si el runtime nbx la soportara) se estimaria en 8-10 GB; no se documenta si el formato nbx admite cuantizacion.
-- GPU recomendadas por categoria: una A100 40 GB o H100 80 GB para el modelo completo en fp16 sin cuantizar; una RTX 4090 (24 GB) no cabe en fp16, pero si en cuantizaciones de 4-8 bits. Una RTX 3090 (24 GB) se comporta de forma analoga.
-- Cabe en consumer GPU solo si se soporta cuantizacion; con el formato nbx no se documenta el nivel de cuantizacion ni el soporte para GPUs de escritorio.
-- Requisito de backend: el modelo depende del runtime neurobrix sobre Triton. No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI; la libreria en la ficha es "neurobrix".
+- VRAM estimada para inferencia: con 14,7 mil millones de parametros y pesos presumiblemente en bf16/fp16 (repositorio de 29,6 GB), se requieren aproximadamente 30-32 GB de VRAM para inferencia sin cuantizar, mas memoria para el KV cache.
+- Con cuantizacion a 8 bits, la estimacion seria de unos 15-16 GB; a 4 bits, unos 8-10 GB. No obstante, la ficha no documenta cuantizaciones disponibles.
+- GPU recomendadas para precision completa: A100 40 GB, A100 80 GB, H100 80 GB, L40S 48 GB o RTX A6000 48 GB.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) en precision completa; podria caber con cuantizacion 8 bits o 4 bits, pero no hay formatos GGUF ni cuantizaciones confirmadas en el repositorio.
+- Opciones de despliegue: la libreria nativa es `neurobrix` con kernels Triton; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
-- Advertencia de despliegue: el repo pesa 59,2 GB, por lo que se necesita espacio en disco muy superior al de un checkpoint fp16 convencional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Neurobrix/Qwen2.5-Coder-14B-Instruct-nbx | 14B | No disponible (base: 32 768) | Apache 2.0 | nbx | Gated en HF; requiere neurobrix/Triton |
-| Qwen/Qwen2.5-Coder-14B-Instruct | 14B | 32 768 | Apache 2.0 | safetensors | Publico en HF; compatible con Transformers, vLLM, llama.cpp via GGUF |
-| Qwen/Qwen2.5-Coder-32B-Instruct | 32B | 32 768 | Apache 2.0 | safetensors | Publico en HF |
-| DeepSeek-Coder-V2-Lite-Instruct | 16B (2.4B activos) | 128K | Permisiva (licencia propia de DeepSeek) | safetensors | Publico en HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen2.5-Coder-14B-Instruct-nbx | 14,7B | 131.072 (base) | Apache 2.0 | Gated, libreria neurobrix |
+| Qwen2.5-Coder-14B-Instruct | 14,7B | 131.072 | Apache 2.0 | Abierto en Hugging Face |
+| DeepSeek-Coder-V2-Lite-Instruct | 16B (2,4B activos, MoE) | 128.000 | Licencia propia DeepSeek | Abierto en Hugging Face |
+| CodeLlama-13B-Instruct | 13B | 16.384 | Llama 2 Community License | Abierto en Hugging Face |
 
-La derivada de Neurobrix comparte pesos base y licencia con la version oficial de Qwen, pero se diferencia en formato (nbx propietario), acceso restringido y dependencia de un runtime concreto. El modelo oficial es preferible para la mayoria de despliegues estandar.
+La variante Neurobrix no aporta mejoras documentadas frente al modelo base de Qwen; su principal diferencia es el empaquetado y la libreria de inferencia. El acceso restringido y la ausencia de cuantizaciones documentadas reducen su atractivo frente al modelo base, que esta disponible publicamente y con mejor soporte en ecosistemas como vLLM y llama.cpp.
 
 ## Limitaciones y advertencias
 
-- No hay datos publicados sobre el efecto real del ajuste de Neurobrix frente al modelo base; no puede asumirse paridad de calidad sin evaluacion propia.
-- Sesgos: heredados de los datos de entrenamiento de Qwen2.5-Coder; el modelo puede reproducir sesgos de genero, idioma o dominio presentes en el corpus.
-- Riesgo de alucinacion en APIs o codigo poco comunes; conviene verificar las salidas codigo con tests.
-- Idioma: la model card no documenta que idiomas cubre la derivada; el soporte multilingue del modelo base no esta garantizado tras el ajuste.
-- Licencia Apache 2.0: permite uso comercial, pero se debe conservar el aviso de licencia y las atribuciones al modelo base de Qwen.
-- Acceso restringido (gated): la descarga requiere aprobacion por parte del autor en Hugging Face, lo que introduce latencia y riesgo operativo en pipelines de produccion.
-- Dependencia de un runtime propietario (neurobrix y kernels Triton): sin soporte documentado para vLLM, llama.cpp u Ollama, la migracion a estandares puede requerir trabajo adicional.
-- Tamano del repo de 59,2 GB: implica almacenamiento considerable y no se detalla por que supera lo esperable para un modelo de 14B.
-- No se documenta cuantizacion, contexto efectivo ni rendimiento medido; cualquier despliegue en produccion exige evaluacion previa.
-- La model card no incluye informacion de entrenamiento, dataset ni evaluacion; la trazabilidad es limitada.
+- Acceso restringido: el repositorio esta gated, por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
+- Tamano del repositorio de 29,6 GB, lo que exige almacenamiento y ancho de banda considerables.
+- No hay documentacion sobre el proceso de conversion, cuantizaciones ni cambios respecto al modelo base; el riesgo de comportamiento impredecible frente al original no puede descartarse.
+- Benchmarking ausente: no hay datos publicados que confirmen que el rendimiento se mantiene respecto a Qwen2.5-Coder-14B-Instruct.
+- Riesgo de alucinacion en codigo: como cualquier modelo generativo, puede producir APIs, librerias o fragmentos inexistentes; es necesario validar en ejecucion.
+- Limitaciones de idioma no documentadas: la ficha no confirma que idiomas soporta la variante.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del acceso gated de Hugging Face y la licencia del modelo base.
+- Compatibilidad de despliegue limitada: la dependencia de la libreria `neurobrix` y de Triton puede complicar la integracion en infraestructuras existentes basadas en vLLM, TGI o llama.cpp.
+- La ficha tiene muy pocas descargas (49) y cero likes, lo que indica una adopcion minima y poca validacion comunitaria.
 
 ## Enlaces
 
-- [Hugging Face — Neurobrix/Qwen2.5-Coder-14B-Instruct-nbx](https://huggingface.co/Neurobrix/Qwen2.5-Coder-14B-Instruct-nbx)
-- [Modelo base — Qwen/Qwen2.5-Coder-14B-Instruct](https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct)
-- [Organizacion Neurobrix en Hugging Face](https://huggingface.co/Neurobrix)
+- Hugging Face: https://huggingface.co/Neurobrix/Qwen2.5-Coder-14B-Instruct-nbx
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct

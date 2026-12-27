@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Iwas-6127/act-model-my_pick_block_with_hand_camera-20261227_101926",
+  "slug": "iwas-6127-act-model-my_pick_block_with_hand_camera-20261227_101926",
+  "author": "Iwas-6127",
+  "url": "https://huggingface.co/Iwas-6127/act-model-my_pick_block_with_hand_camera-20261227_101926",
+  "created_at": "2026-12-27T01:42:30.000Z",
+  "updated_at": "2026-12-27T01:43:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "act",
+    "dataset:Iwas-6127/my_pick_block_with_hand_camera_20261227_094904",
+    "arxiv:2304.13705",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 51668614,
+  "parameters_human": "51.7M",
+  "storage_bytes": 206712944,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Delete or unsubscribe from a calendar - Google Help",
+      "url": "https://support.google.com/calendar/answer/37188?hl=en&co=GENIE.Platform%3DDesktop",
+      "snippet": "If you share a calendar with other people or groups, the calendar is removed for everyone when you delete it. If you’re the calendar …"
+    }
+  ]
+}

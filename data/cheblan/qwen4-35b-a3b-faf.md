@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-faf es una cuantización precompilada del modelo Qwen4-35B-A3B de Qwen Team, publicada por el usuario Cheblan bajo el identificador `Cheblan/Qwen4-35B-A3B-faf`. Se distribuye en el formato binario propietario `.faf` v5, disenado especificamente para el motor de inferencia fastasfuck sobre memoria unificada de AMD Strix Halo (arquitectura gfx1151, RDNA3.5). No es un modelo nuevo, sino una version optimizada en precision mixta del modelo base, orientada a maximizar el rendimiento en hardware AMD de consumo con memoria unificada.
+Qwen4-35B-A3B-faf es una cuantización pre-empaquetada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Cheblan en formato binario `.faf` v6 y pensada específicamente para el motor de inferencia faf sobre memoria unificada AMD Strix Halo (`gfx1151`, Ryzen AI Max+ 395). El modelo base es un transformer MoE híbrido de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos, 40 capas híbridas (30 GDN y 10 QSA), 256 expertos enrutados con top-8 más un experto compartido, y una ventana de contexto nativa de 1M de tokens.
 
-El modelo base es un Mixture-of-Experts (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos, con 40 capas hibridas (30 GDN y 10 QSA), 256 expertos enrutados con top-8 mas un experto compartido, y una ventana de contexto nativa de 1M de tokens. La release `P02_SweetSpot` aqui publicada combina GPTQ con ActOrder de 258.048 tokens en FP64, LDLQ por bloques de 16 y trellis Hadamard QTIP (`ht4`) para las proyecciones de atencion completa, seleccionada como optimo de Pareto entre 326.592 combinaciones de capa/precision evaluadas sobre gfx1151.
-
-La relevancia de esta ficha radica en que documenta un caso de cuantizacion extrema orientada a hardware concreto: el autor reporta un KLD medio de 0.035250, un prefill de 3.038-3.253 tok/s en contextos de 16k a 128k y una decodificacion greedy de 109,24 tok/s, con un peso total de 24,03 GiB. Es, por tanto, un artefacto de despliegue mas que un modelo de proposito general, y su uso esta fuertemente condicionado por el motor y la plataforma para los que fue construido.
+La relevancia de esta release radica en que ofrece dos paquetes de pesos estandarizados (uno "speedy" de 24,22 GiB y otro "near_native" de 36,05 GiB) cuantizados con GPTQ ActOrder en precisión FP64 sobre un corpus de calibración de 258.048 tokens en 8 dominios, con métricas de divergencia KL frente a la referencia BF16 y datos de rendimiento medidos en hardware real. Está orientada a despliegues de agentes y razonamiento multi-paso en equipos con memoria unificada AMD, donde el formato `.faf`, el decodificado especulativo MTP-7 y el suffix-draft permiten alcanzar entre 102 y 177 tok/s en generación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido: 40 capas (30 GDN + 10 QSA), 256 expertos enrutados top-8 + 1 experto compartido, `mtp.layers.0` |
-| Parametros totales | 35B (aproximado, segun denominacion del modelo base) |
-| Parametros activos | ~3B (segun denominacion del modelo base) |
-| Longitud de contexto | 1M tokens nativos (modelo base) |
-| Tipos de cuantizacion | Mixta: GPTQ Q5_G64 y Q6_G64 (ActOrder, FP64, `static_groups=True`), HT4 (Block-16 LDLQ + QTIP Hadamard trellis, 4.0 bpw), Q8_G64, bf16 en embeddings |
-| Idiomas soportados | no disponible (la model card no los detalla; el corpus de calibracion incluye dominios en ingles, ruso y multilingue CJK) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.faf` v5 (formato binario propietario del motor fastasfuck); no se ofrecen safetensors ni GGUF |
+| Arquitectura | Transformer MoE híbrido (30 capas GDN + 10 capas QSA, 40 capas totales) |
+| Parametros totales | 35B (aproximado, segun nombre del modelo) |
+| Parametros activos | ~3B (MoE top-8 de 256 expertos enrutados + 1 experto compartido) |
+| Longitud de contexto | 1M nativo |
+| Tipos de cuantizacion | GPTQ ActOrder FP64 (q5g64, q6g64, q8g32, q8g64) + embeddings BF16 |
+| Idiomas soportados | no disponible (el corpus de calibración incluye inglés, ruso, CJK y datos estructurados) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.faf` v6 (formato binario propio del motor faf); safetensors en el repo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE hibrida con 40 capas: 30 capas GDN (probablemente variantes de atencion lineal o state-space) y 10 capas de atencion completa QSA. El enrutamiento usa 256 expertos con top-8 mas un experto compartido, y dispone de una capa de multi-token prediction (`mtp.layers.0`) que habilita decodificacion especulativa. La ventana de contexto nativa es de 1M de tokens.
+El modelo base Qwen4-35B-A3B utiliza una arquitectura MoE híbrida con 40 capas, de las cuales 30 son GDN (atención lineal) y 10 son QSA (atención cuadrática estándar). El bloque MoE dispone de 256 expertos enrutados con selección top-8 y un experto compartido adicional. Incluye una capa MTP (`mtp.layers.0`) para decodificado especulativo y una ventana de contexto nativa de 1M de tokens. Los detalles del entrenamiento original (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
-Esta release concreta no reentrena el modelo: aplica un pipeline de cuantizacion post-entrenamiento sobre los pesos de Qwen Team. El proceso incluye calibracion con un corpus de 258.048 tokens en 8 dominios (codigo SWE-bench, agentico con herramientas, matematicas STEM, prosa inglesa, ruso, dialogo de ficcion, multilingue CJK y datos estructurados), acumulacion estricta de hessianos en FP64 con resolucion de Cholesky, y shrinkage empirico bayesiano normalizado para `exp_down` sobre los 256 expertos. Las proyecciones de atencion completa se cuantizan con LDLQ por bloques de 16 y trellis Hadamard QTIP a 4.0 bpw, mientras que los expertos enrutados y las capas GDN usan GPTQ Q5/Q6 con grupos estaticos. La release del 7 de diciembre de 2026 incorpora los pesos MTP actualizados de Qwen Team, mejorando la decodificacion en solitario un 15,4 % (greedy) y un 14,6 % (muestreo a T=0.6).
+La cuantización de esta release se realizó con GPTQ ActOrder acumulando Hessians estrictamente en FP64 (`.double()`, `damp = 0.05`, `static_groups=True`, layout `Panel16` en carga) sobre un corpus de calibración de 258.048 tokens repartidos en 8 dominios: código, razonamiento agéntico con herramientas, matemáticas/STEM, prosa/wiki, ruso, ficción, multilingüe CJK y datos estructurados. Para `exp_down` se aplica un shrinkage de Empirical Bayes normalizado combinando la covarianza SwiGLU por token de cada experto con la covarianza media del chunk de capa (`tau = 384.0`, `damp = 0.05`). El paquete "speedy" usa `q5g64` en `exp_gu`/`exp_down`, `q6g64` en `gdn_in`/`gdn_out`/`attn_o`, `q8g32` en proyecciones densas y `q8g64` en `hc_down`/`hc_up`/`lm_head`; el paquete "near_native" usa `q8g64` por defecto con `q8g32` en `gdn_in`, `attn_qkv` y `sh_gu`. Ambos incluyen los pesos MTP actualizados (`1207`) del checkpoint upstream.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con contexto de hasta 1M de tokens.
-- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`), segun la metadata del repositorio.
-- Capacidades agenticas: la model card etiqueta el modelo como `agentic` y el corpus de calibracion incluye un dominio `agentic_think_tools`.
-- Soporte de tool calling / function calling inferido de la etiqueta `agentic` y del dominio de calibracion, aunque la model card no detalla el esquema.
-- Decodificacion especulativa mediante pesos MTP (`mtp.layers.0`), con ganancias reportadas de throughput en decodificacion.
-- Capacidades multilingues parciales: el corpus de calibracion incluye ruso y CJK, pero no se especifica la cobertura oficial de idiomas.
-- Modo de razonamiento: la model card menciona etiquetas think en el dominio de calibracion `agentic_think_tools`, sin detallar su comportamiento.
+- Generación de texto y razonamiento multi-paso en modo agéntico.
+- Procesamiento de imagen y texto (`image-text-to-text` según el pipeline declarado).
+- Soporte de tool calling y function calling (etiqueta `agentic` en el modelo).
+- Decodificado especulativo mediante MTP-7 y suffix-draft, con coincidencia exacta greedy verificada (`AR == MTP-7 == suffix-draft`, 18/18).
+- Capacidades multilingües parciales: el corpus de calibración cubre inglés, ruso y CJK, aunque no se declara la lista oficial de idiomas soportados.
+- Modo de razonamiento extendido mediante etiquetas think (heredado del modelo base).
+- Contexto largo de hasta 1M de tokens nativo.
 
 ## Casos de uso
 
-- Despliegue en estaciones AMD Strix Halo: el artefacto esta optimizado para gfx1151 con 128 GB de LPDDR5X-8533 unificada, por lo que encaja en equipos Ryzen AI Max+ 395 para inferencia local de un MoE de 35B con contexto largo.
-- Asistentes de codigo en local: con 1M de tokens de contexto y calibracion que incluye SWE-bench, puede mantener repositorios completos en ventana para tareas de refactorizacion y revision, siempre que se use el motor fastasfuck.
-- Agentes con herramientas: la etiqueta `agentic` y el dominio `agentic_think_tools` sugieren uso en pipelines de razonamiento multi-paso con llamadas a funciones, aunque el soporte exacto debe validarse en el motor.
-- Procesamiento de documentos largos multimodal: al declararse `image-text-to-text`, podria emplearse en extraccion y resumen de documentos con imagenes y texto extenso, sujeto a verificacion del soporte real de vision en el formato `.faf`.
-- Analisis de corpus multilingues: la calibracion incluye ruso y CJK, lo que permite abordar tareas de traduccion o resumen en esos idiomas con cautela sobre la calidad fuera de los dominios calibrados.
-- Servicio de chat de baja latencia en hardware de consumo: con 109,24 tok/s en greedy y 3.038-3.253 tok/s de prefill, es viable para atencion al cliente o asistentes interactivos en una unica maquina.
-- Experimentacion en cuantizacion: el repositorio incluye scripts y telemetria de calibracion, util para investigadores que estudien tecnicas GPTQ, LDLQ y QTIP sobre MoE.
+- Agentes autónomos con herramientas: el modelo puede orquestar llamadas a funciones en cadenas multi-paso gracias a su entrenamiento agéntico y al soporte de tool calling, con contexto de 1M tokens para mantener el estado de la tarea.
+- Asistentes de código en IDE: la cuantización GPTQ con calibración en código y sistemas mantiene una divergencia KL de 0,025 en OOD-8K, suficiente para autocompletado y refactorización en local sobre Strix Halo.
+- Razonamiento matemático y STEM offline: el paquete "near_native" preserva Top-1 del 97,12% frente a BF16, adecuado para resolución de problemas paso a paso sin conexión a la nube.
+- Procesamiento de documentos largos con imagen: el pipeline `image-text-to-text` y el contexto de 1M tokens permiten analizar informes extensos con figuras y tablas en una sola pasada.
+- Inferencia en estaciones de trabajo AMD sin GPU dedicada: el formato `.faf` está optimizado para memoria unificada LPDDR5X-8533 (273 GB/s), lo que permite ejecutar el modelo en un Ryzen AI Max+ 395 con 128 GB sin tarjeta gráfica discreta.
+- Servicio de chat multi-turno de baja latencia: con MTP-7 y suffix-draft se alcanzan 119,45 tok/s en el paquete "speedy" y 177,37 tok/s en el escenario E1..E11, apto para atención al cliente automatizada con contexto largo.
+- Evaluación comparativa de cuantizaciones: los scripts y telemetría en `calibration/` permiten reproducir el análisis Pareto entre precisión y rendimiento para otros modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de rendimiento del propio artefacto, no de calidad en benchmarks academicos estandar.
+Evaluación de calidad frente a la referencia BF16 del propio checkpoint, sobre dos slices estériles sin solapamiento de 50 caracteres con el corpus de calibración:
 
-| Metrica | Valor reportado |
-|---|---|
-| KLD medio | 0.035250 |
-| KLD p95 (cola) | -16,0 % respecto a la release anterior |
-| Top-1 agreement | 95,02 % |
-| Top-5 agreement | 99,83 % |
-| Prefill (16k-128k contexto) | 3.038-3.253 tok/s |
-| Decodificacion greedy (T=0.0) | 109,24 tok/s |
-| Decodificacion muestreada (T=0.6) | 110,60 tok/s |
-| Tamano de pesos | 24,03 GiB (25.800.142.848 B) |
-| Identidad SHA-256 | 100,000 % bit-identity |
+| Pack | Tamano | Slice | Mean KLD | Median KLD | p95 KLD | Top-1 | Top-5 | PPL (BF16) | ΔPPL |
+| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `weights_speedy.faf` | 24,22 GiB | WT2-4K | 0,030283 | 0,009744 | 0,115025 | 92,67% | 99,78% | 6,182 (6,138) | +0,044 |
+| `weights_speedy.faf` | 24,22 GiB | OOD-8K | 0,025093 | 0,000287 | 0,113571 | 96,61% | 99,88% | 2,056 (2,052) | +0,004 |
+| `weights_near_native.faf` | 36,05 GiB | WT2-4K | 0,015861 | 0,005764 | 0,061551 | 94,60% | 99,98% | 6,163 (6,138) | +0,025 |
+| `weights_near_native.faf` | 36,05 GiB | OOD-8K | 0,015957 | 0,000189 | 0,072300 | 97,12% | 99,91% | 2,052 (2,052) | +0,000 |
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros).
+Rendimiento medido en AMD Ryzen AI Max+ 395 (40 CUs RDNA 3.5 `gfx1151`, 128 GB LPDDR5X-8533 a 273 GB/s), con `prompt-cache = off`, `prefix-index = off`, `chunk = 8192`, `gdn-precision = half-u`, `attention-precision = fast`, `kv-cache = q8`, `T = 0.0`:
+
+| Pack | AR (P1..P6) | MTP-7 (P1..P6) | MTP-7 + SFX (P1..P6) | E1..E11 (srv tok/s) | Prefill 16K | Prefill 32K |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `weights_speedy.faf` | no disponible | no disponible | 119,45 tok/s | 177,37 tok/s | 3855,8 tok/s | 3846,7 tok/s |
+| `weights_near_native.faf` | no disponible | no disponible | 102,21 tok/s | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el artefacto pesa 24,03 GiB en disco; requiere al menos esa cantidad de memoria unificada o VRAM, mas overhead del motor. El hardware objetivo declarado es AMD Ryzen AI Max+ 395 con 128 GB de LPDDR5X-8533 unificada.
-- GPU recomendadas: AMD Strix Halo (gfx1151, RDNA3.5) es la plataforma de referencia. No se documenta soporte para NVIDIA (A100, H100, RTX 4090) ni para otras GPU AMD.
-- Cabe en GPU de consumo: si, en equipos con memoria unificada de 32 GB o superior dentro de la familia Strix Halo; no se confirma en GPU discretas de consumo.
-- Opciones de despliegue: exclusivamente el motor fastasfuck (`FAF_PANEL16=1` para repacking Panel16). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 3.038-3.253 tok/s y decodificacion de 109,24-110,60 tok/s en la plataforma de referencia, segun el autor.
+- VRAM/memoria unificada estimada: 24,22 GiB para `weights_speedy.faf` y 36,05 GiB para `weights_near_native.faf`, más overhead de KV cache (q8) y buffers de inferencia.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 (Strix Halo, `gfx1151`, RDNA 3.5, 128 GB LPDDR5X-8533). No se han publicado datos para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no hay datos publicados para tarjetas consumer NVIDIA; el formato `.faf` está orientado a memoria unificada AMD y no se indica compatibilidad con CUDA.
+- Opciones de despliegue: motor faf (repositorio `github.com/Cheblan/faf`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput estimados: 119,45 tok/s (speedy) y 102,21 tok/s (near_native) en MTP-7 + suffix-draft; 177,37 tok/s en el escenario E1..E11 para speedy; prefill de 3855,8 tok/s a 16K y 3846,7 tok/s a 32K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Plataforma |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-faf (esta ficha) | 35B totales / ~3B activos | 1M | `.faf` v5 | apache-2.0 | AMD Strix Halo (gfx1151) |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | 1M | safetensors | apache-2.0 | Multiples (segun motor) |
-| Otras cuantizaciones del mismo base | 35B totales / ~3B activos | 1M | GGUF / GPTQ / AWQ (segun autor) | apache-2.0 | Multiples |
+No se dispone de datos comparativos con otros modelos de la misma categoría en la información proporcionada. Los únicos puntos de comparación internos son los dos paquetes de la propia release:
 
-La comparativa se limita al modelo base y a otras cuantizaciones del mismo, ya que no se dispone de datos de benchmarks de calidad que permitan contrastar con alternativas de otros fabricantes. No disponible informacion sobre modelos comparables de otros desarrolladores evaluados en el mismo hardware.
+| Aspecto | `weights_speedy.faf` | `weights_near_native.faf` |
+|---|---|---|
+| Tamano | 24,22 GiB | 36,05 GiB |
+| Mean KLD OOD-8K | 0,025093 | 0,015957 |
+| Top-1 OOD-8K | 96,61% | 97,12% |
+| Generación MTP-7 + SFX | 119,45 tok/s | 102,21 tok/s |
+| Uso previsto | Máxima velocidad con pérdida mínima | Máxima fidelidad frente a BF16 |
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos solo son utilizables con el motor fastasfuck; no hay conversion documentada a safetensors, GGUF ni otros formatos.
-- Dependencia de hardware: optimizado para gfx1151 (Strix Halo); no se garantiza funcionamiento en otras GPU AMD ni NVIDIA.
-- Calidad degradada respecto al modelo base: el KLD medio de 0.035250 y el 95,02 % de Top-1 implican divergencia respecto a la distribucion original, con riesgo de degradacion en tareas fuera de los dominios de calibracion.
-- Idiomas no documentados: la model card no declara cobertura oficial de idiomas; el castellano no aparece en el corpus de calibracion.
-- Riesgo de alucinacion: inherente a los modelos generativos y potencialmente amplificado por la cuantizacion mixta.
-- Soporte de vision incierto: aunque la metadata declara `image-text-to-text`, la model card no detalla el pipeline multimodal ni su validacion.
-- Tool calling no verificado: la etiqueta `agentic` no equivale a un esquema de function calling documentado y probado.
-- Licencia apache-2.0 permite uso comercial, pero el formato `.faf` y el motor fastasfuck pueden tener sus propias condiciones que deben revisarse por separado.
-- Modelo de fecha futura: creado el 2026-12-04, por lo que la informacion disponible puede cambiar con rapidez.
+- Formato propietario `.faf` v6: solo es utilizable con el motor faf; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI.
+- Hardware específico: las métricas de rendimiento se han medido exclusivamente en AMD Strix Halo; el comportamiento en otras plataformas no está caracterizado.
+- Sesgos conocidos: no disponibles en la información proporcionada; el modelo hereda los sesgos del checkpoint base Qwen4-35B-A3B.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; la cuantización introduce una divergencia KL adicional (0,0159–0,0303 en OOD-8K) que puede aumentar errores en tareas sensibles.
+- Idiomas: la lista oficial de idiomas soportados no está disponible; el corpus de calibración cubre inglés, ruso y CJK, pero no garantiza cobertura completa.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de producción.
+- Contexto de 1M tokens: el rendimiento de prefill medido solo llega a 32K; el comportamiento a contextos muy largos no está documentado.
+- Tamaño del repo (164,4 GB): incluye ambos paquetes y telemetría; el despliegue real solo requiere el archivo `.faf` elegido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Cheblan/Qwen4-35B-A3B-faf
+- Modelo en Hugging Face: https://huggingface.co/Cheblan/Qwen4-35B-A3B-faf
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Commit de pesos MTP actualizados: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
-- Repositorio del motor: https://github.com/Cheblan/fastasfuck
-- Coleccion de cuantizaciones: https://huggingface.co/collections/Cheblan/fastasfuck-quantizations
+- Repositorio del motor faf: https://github.com/Cheblan/faf
+- Colección de cuantizaciones faf: https://huggingface.co/collections/Cheblan/faf-quantizations

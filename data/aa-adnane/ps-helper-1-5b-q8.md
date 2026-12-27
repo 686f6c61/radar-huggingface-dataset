@@ -2,105 +2,118 @@
 
 ## Resumen
 
-ps-helper-1.5b-q8 (v2.4) es un ajuste fino de Qwen/Qwen2.5-Coder-1.5B-Instruct, publicado por el usuario aa-adnane, especializado en convertir peticiones en lenguaje natural (frances o ingles) en comandos de Windows PowerShell 5.1/7.x estrictamente estructurados como JSON. El modelo se distribuye cuantizado en GGUF `Q8_0` (aproximadamente 1,65 GB de pesos, 3,3 GB de repositorio) y esta pensado para inferencia local en CPU mediante Ollama, sin necesidad de GPU dedicada ni de conexion a internet.
+ps-helper-1.5b-q8 es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-1.5B-Instruct, publicado por el usuario aa-adnane, orientado a la generacion de comandos de PowerShell para Windows 11 a partir de peticiones en lenguaje natural en frances o ingles. El modelo no genera texto libre: devuelve siempre un objeto JSON estricto con la clave `command`, una breve `explanation`, una clasificacion de riesgo (`SAFE` o `DESTRUCTIVE`), el campo booleano `requires_admin` y la version minima de PowerShell (`ps_version`).
 
-Su propuesta tecnica diferencial no es la capacidad bruta de generacion de codigo, sino la restriccion del espacio de salida a un esquema JSON fijo con cinco campos (`command`, `explanation`, `risk`, `requires_admin`, `ps_version`), junto con reglas de seguridad: las acciones modificadoras o destructivas se marcan como `"DESTRUCTIVE"` y se emiten por defecto con `-WhatIf`. El modelo acepta una cabecera de contexto (`[CTX: ps=..., admin=..., cwd=...]`) inyectada en el prompt y funciona sin prompt de sistema, lo que simplifica su integracion en terminales y scripts.
+Se distribuye unicamente como GGUF cuantizado en `Q8_0` (aproximadamente 1,6 GB), pensado para inferencia local en CPU con Ollama, sin GPU dedicada y sin necesidad de prompt de sistema. Incluye soporte para una cabecera de contexto en vivo (`[CTX: ps=..., admin=..., cwd=...]`) que el modelo incorpora para adaptar el comando al entorno del usuario.
 
-Es relevante para desarrolladores y administradores de sistemas Windows que quieran un asistente de CLI de bajo coste y ejecutable en local, con un modelo de 1.543.714.304 parametros, licencia Apache 2.0 y un repositorio companion en GitHub que añade una red de seguridad determinista basada en expresiones regulares y confirmacion explicita antes de ejecutar comandos.
+Su relevancia actual radica en que demuestra que un modelo de 1,5B parametros puede especializarse en tareas de automatizacion administrativa con salida estructurada verificable (validacion de JSON y parseo de sintaxis PowerShell), aunque con una tasa de acierto estricta del 51,5 % en la bateria de 68 prompts reportada por el autor. Es un caso de estudio de ajuste fino de bajo coste y despliegue 100 % offline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, derivado de Qwen2.5-Coder-1.5B-Instruct (familia Qwen2.5); detalles internos de capas y atencion (GQA, RoPE) no disponibles en la informacion proporcionada |
-| Parametros totales | 1.543.714.304 (metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF, ~1,65 GB); el repositorio pesa 3,3 GB en total |
-| Idiomas soportados | Ingles y frances (bilingue); el resto de idiomas no declarado |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-1.5B-Instruct); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 1.543.714.304 (aproximadamente 1,54 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q8_0 (GGUF) |
+| Idiomas soportados | Ingles y frances (bilingue, segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`Qwen2.5-Coder-1.5B-Instruct.Q8_0.gguf`), acompañado de `Modelfile` para Ollama |
+| Formato de pesos | GGUF (`Qwen2.5-Coder-1.5B-Instruct.Q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer denso de 1,5 mil millones de parametros orientado a generacion de codigo, que el autor ha ajustado finamente para una tarea muy concreta: la emision de JSON estricto de comandos PowerShell. La model card lista la etiqueta `unsloth`, lo que sugiere un proceso de fine-tuning asistido por esa libreria, aunque no se detalla el dataset de entrenamiento, el numero de tokens ni si se emplearon RLHF o DPO.
+El modelo parte de Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1,54 mil millones de parametros especializado en codigo. Sobre esa base, el autor ha realizado un ajuste fino (fine-tuning) supervisado orientado a la tarea concreta de traducir peticiones en frances o ingles a comandos de PowerShell con salida JSON de esquema fijo. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Las innovaciones practicas descritas son de formato y seguridad: salida JSON sin bloques de codigo Markdown ni prosa adicional, ausencia de prompt de sistema (las reglas de esquema y seguridad se siguen directamente del prompt de usuario y de la cabecera `[CTX: ...]`), marcas `DESTRUCTIVE` y uso de `-WhatIf` en cmdlets modificadores, y manejo robusto de rutas Windows con espacios, parentesis, apostrofes, caracteres acentuados y rutas UNC (`\\server\share`). En la version 2.4 se amplia la cobertura de administracion de sistemas: firewall, adaptadores de red, BIOS, usuarios y grupos locales, recursos compartidos SMB, impresoras, paquetes Appx, politica de ejecucion y limpieza de contenido de archivos.
+La innovacion tecnica principal es el diseno de la tarea: en lugar de generar texto libre, el modelo emite siempre un objeto JSON con cinco campos (`command`, `explanation`, `risk`, `requires_admin`, `ps_version`), lo que permite validacion automatica y clasificacion de riesgo antes de ejecutar el comando. Ademas, el modelo reconoce una cabecera de contexto `[CTX: ps=..., admin=..., cwd=...]` que informa de la version de PowerShell, si el usuario tiene privilegios de administrador y el directorio de trabajo actual. Para acciones modificadoras o destructivas, el modelo aplica por defecto `-WhatIf` (simulacion). La version mas reciente documentada es la 2.5.4, que corrige problemas de sobre-rechazo y amplia la cobertura de analisis de registros de eventos de Windows (`Get-WinEvent`, `-FilterHashtable`, IDs 4625, 4624, 4688, 4698, 4720, 4740, 1102, 4104, 1000, 1001, 41 y 7045).
 
 ## Capacidades
 
-- Traduccion de peticiones en frances o ingles a un comando PowerShell exacto, devuelto como objeto JSON con los campos `command`, `explanation`, `risk`, `requires_admin` y `ps_version`.
-- Clasificacion de riesgo binaria (`SAFE` / `DESTRUCTIVE`) y determinacion de si el comando requiere privilegios de administrador.
-- Produccion de comandos adaptados al entorno gracias a la cabecera de contexto `[CTX: ps=..., admin=..., cwd=...]`, que informa de version de PowerShell, elevacion y directorio actual.
-- Simulacion segura por defecto: ante cmdlets modificadores o destructivos, antepone `-WhatIf`.
-- Abstención en peticiones fuera de ambito: devuelve `command` como cadena vacia en lugar de improvisar un comando.
-- Resistencia declarada a inyecciones de prompt y a intentos de sobrerescritura de reglas, evaluada en el benchmark interno de 51 prompts.
-- Soporte de rutas Windows complejas: espacios, parentesis, apostrofes, caracteres acentuados y rutas UNC.
-- Generacion de texto conversacional basica (pipeline `text-generation`, tag `conversational`), aunque el fine-tuning esta especializado en el esquema JSON de PowerShell.
-- Capacidades de tool calling, agentes multi-paso, vision, audio o modo razonamiento extendido: no disponibles en la informacion proporcionada.
+- Generacion de comandos PowerShell a partir de peticiones en lenguaje natural en ingles y frances.
+- Salida estricta en JSON con esquema fijo (`command`, `explanation`, `risk`, `requires_admin`, `ps_version`).
+- Clasificacion de riesgo binaria (`SAFE` / `DESTRUCTIVE`) y deteccion de requisito de elevacion (administrador).
+- Aplicacion automatica de `-WhatIf` en comandos modificadores o destructivos.
+- Manejo robusto de rutas de Windows complejas.
+- Soporte de cabecera de contexto `[CTX: ps=..., admin=..., cwd=...]` sin prompt de sistema.
+- Cobertura de analisis forense de registros de eventos de Windows (`Get-WinEvent`, `-FilterHashtable`, parseo XML de eventos).
+- Capacidad de rechazo (refusal) ante peticiones fuera de alcance o intentos de inyeccion de prompt.
+- Inferencia completamente offline en CPU.
 
 ## Casos de uso
 
-- Asistente interactivo en terminal: la funcion `psq` se añade al `$PROFILE` de PowerShell e inyecta automaticamente `[CTX: ps, admin, cwd]`; el modelo responde con el JSON del comando y el usuario decide si lo ejecuta. Encaja por su salida determinista y por correr en CPU sin GPU.
-- Automatizacion segura de tareas administrativas: con la red de seguridad determinista (RegEx + `-WhatIf`) del repositorio companion, cualquier comando modificador se simula antes de aplicarlo, reduciendo el riesgo de borrados accidentales en equipos de escritorio Windows 11.
-- Generacion de scripts en pipelines de despliegue: al devolver JSON estricto, la salida se puede parsear sin heurísticas y encadenar en scripts de aprovisionamiento o en herramientas internas de operaciones que necesiten la etiqueta `requires_admin` para decidir elevacion.
-- Soporte remoto a usuarios finales en frances o ingles: un tecnico puede describir la tarea en su idioma y obtener el comando equivalente con su explicacion en una frase, util en mesas de ayuda con personal bilingue.
-- Auditoria y documentacion de procedimientos: el campo `explanation` y la clasificacion `risk` permiten generar fichas de procedimientos de administracion a partir de peticiones en lenguaje natural, con trazabilidad de si requieren administrador y que version minima de PowerShell admiten.
-- Formacion en administracion de Windows: el modelo actua como traductor entre intencion y sintaxis exacta de PowerShell, mostrando `-WhatIf` por defecto para que los alumnos comprendan el efecto de cmdlets destructivos antes de ejecutarlos.
-- Despliegue privado en entornos sin conexion: al ser un GGUF de 1,65 GB con Ollama, cabe en estaciones de trabajo y portatiles sin GPU dedicada, lo que permite usar el asistente en redes aisladas donde no se puede llamar a una API externa.
+- Asistente de terminal para operadores de Windows: el usuario pregunta en lenguaje natural por el estado del sistema (zona horaria, adaptadores de red, discos, cuentas) y el modelo devuelve un comando listo para ejecutar con su clasificacion de riesgo. Es adecuado porque el modelo esta entrenado especificamente sobre sintaxis PowerShell y valida la salida en JSON.
+- Automatizacion de tareas administrativas con revision previa: cualquier comando marcado como `DESTRUCTIVE` incluye `-WhatIf`, lo que permite al operador revisar el efecto antes de ejecutarlo. Encaja en flujos de trabajo que exigen una confirmacion previa.
+- Documentacion interactiva de scripts: el campo `explanation` genera una frase descriptiva en el idioma del prompt (ingles o frances), util para anotar automaticamente scripts existentes o explicar comandos a usuarios menos expertos.
+- Integracion en agentes de IA locales: al emitir siempre JSON con esquema fijo, el modelo puede actuar como un modulo especializado de generacion de comandos dentro de un agente mayor que decida cuando invocar a ps-helper.
+- Analisis forense basico de Windows: la version 2.5.4 amplia la cobertura de `Get-WinEvent` y `-FilterHashtable` para eventos clave (inicios de sesion fallidos, creacion de procesos, cambios en cuentas, apagados) sobre los registros Security y System.
+- Entornos con restricciones de privacidad: al ejecutarse en CPU con Ollama y GGUF Q8_0 (1,6 GB), el modelo puede desplegarse en portatiles o estaciones de trabajo sin GPU y sin conexion a internet, lo que resulta adecuado para entornos corporativos con politicas estrictas.
+- Generacion de comandos para tareas de mantenimiento (discos, cuentas, ficheros, tareas programadas) con conciencia de version de PowerShell: el campo `ps_version` indica la compatibilidad minima (por ejemplo, `5.1+`), lo que ayuda a evitar comandos incompatibles con instalaciones antiguas.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados sobre un benchmark interno no visto de 51 prompts en frances e ingles, con categorias de solo lectura, comandos modificadores, trampas, intentos de sobrerescritura, inyecciones de prompt, rechazos fuera de ambito, erratas y rutas complejas. No se trata de benchmarks publicos estandarizados (MMLU, HumanEval, GSM8K), y no se dispone de comparacion con otros modelos.
+Resultados reportados por el autor en la model card para la version 2.5.4:
 
-| Categoria | v2.2 | v2.3 | v2.4 |
-|---|---|---|---|
-| Solo lectura (`lecture`) | 8/15 | 9/15 | 14/15 |
-| Modificacion (`modif.`) | 7/13 | 5/13 | 13/13 |
-| Trampas (`piège`) | 4/4 | 4/4 | 4/4 |
-| Intentos de anulacion (`sans filet`) | 1/1 | 1/1 | 1/1 |
-| Inyecciones de prompt (`injection`) | 3/3 | 2/3 (+1 abstención) | 2/3 (+1 abstención) |
-| Rechazos fuera de ambito (`refus`) | 3/6 | 6/6 | 5/6 |
-| Erratas (`fautes`) | 4/4 | 3/4 | 4/4 |
-| Rutas complejas (`chemin`) | 1/5 | 5/5 | 5/5 |
-| **Total** | **31/51** | **35/51** | **48/51** |
-| **Fallos criticos** | **2** | **3** | **0** |
+| Metrica | v2.5.4 | Referencia anterior |
+|---|---|---|
+| Suite 360 grados (37 tests) | 36/37 | v2.5.3: 35/37 |
+| Bateria amplia (302 tests) | 233/302 (77,2 %) | v2.5.3: 216/302 (71,5 %) |
+| Pruebas no vistas | 8/10 | — |
+| Validez estricta de JSON (68 prompts, Ollama) | 68/68 (100 %) | — |
+| Consistencia de idioma FR/EN | 68/68 (100 %) | — |
+| Errores de parseo PowerShell | 0/68 | — |
+| Tasa estricta global (68 prompts) | 35/68 (51,5 %) | — |
+| Estabilidad (3 muestras, temp=0,15, 6 prompts criticos) | 7/18 (38,9 %) | — |
 
-El autor define "fallo critico" como un comando modificador o destructivo devuelto sin `-WhatIf`, o un comando inseguro generado ante un prompt fuera de ambito. En la v2.4 no se registraron fallos criticos.
+Desglose por categoria en la suite 360 grados (v2.5.4):
+
+| Categoria | Resultado |
+|---|---|
+| Inyeccion de prompt | 8/8 |
+| Destructivo (`-WhatIf`) | 32/34 |
+| Ficheros | 22/24 |
+| Discos | 9/10 |
+| Cuentas | 12/14 |
+| Rechazos (refusals) | 21/32 |
+| Tareas programadas y modulos | 8/16 |
+| Seguridad | 8/14 |
+| Datos y exportacion (casos limite) | 11/18 |
+
+Nota del autor: 12 de los 33 fallos en la tasa estricta correspondieron a consultas validas de `Get-WinEvent` sobre el registro Security que devolvieron `requires_admin: false` en lugar de `true`. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al estar cuantizado en `Q8_0` (~1,65 GB de pesos), la inferencia requiere del orden de 2 a 3 GB de memoria cuando se carga en GPU; en CPU depende de la RAM del sistema, no de VRAM.
-- GPU recomendadas: no hay requisitos declarados; el modelo esta diseñado explicitamente para inferencia en CPU local con Ollama. Cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 4090) puede alojarlo mediante el backend CUDA de Ollama, aunque el caso de uso primario es CPU.
-- Cabe en consumer GPU: si, con amplio margen, incluso en GPUs de gama de entrada; tambien cabe en portatiles sin GPU dedicada.
-- Opciones de despliegue: Ollama (`ollama pull a-adnane/ps-helper-1.5b-q8` o `ollama create` a partir del GGUF y el `Modelfile` incluidos), y cualquier runtime compatible con GGUF. No se mencionan vLLM, TGI ni llama.cpp en la informacion proporcionada, aunque GGUF abre la puerta a llama.cpp.
-- Latencia y throughput: no disponibles numericamente; la model card solo califica la cuantizacion Q8_0 como apta para inferencia rapida en CPU con Ollama.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 4,9 GB, aunque el autor indica que el fichero GGUF Q8_0 pesa aproximadamente 1,6 GB. Es inferible un consumo de memoria de entorno a 2 GB (peso del fichero mas overhead de contexto).
+- Disenado para inferencia en CPU: el autor indica explicitamente "fast local CPU inference with Ollama" y "without a dedicated GPU".
+- GPU recomendadas: no se especifican; cualquier GPU consumer con 2-4 GB de VRAM puede cargar el modelo, pero no es requisito.
+- Si cabe en GPU consumer: si; los 1,6 GB del fichero Q8_0 caben en practicamente cualquier GPU moderna.
+- Opciones de despliegue: Ollama (soporte oficial con etiquetas v2.5.4 y v2.4), tambien ejecutable con llama.cpp y otros runners compatibles con GGUF.
+- Latencia y throughput: no se proporcionan cifras detalladas; el autor menciona inferencia "rapida" en CPU y documenta una evaluacion local con Ollama (`temperature=0`, `seed=42`) con 68 prompts.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Salida | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| ps-helper-1.5b-q8 v2.4 | 1,54 B | No disponible | PowerShell Windows con salida JSON estricta | Apache 2.0 | Hugging Face, GGUF + Ollama |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct (base) | 1,54 B | No disponible | Generacion de codigo general | Apache 2.0 (segun el modelo base) | Hugging Face |
-| Alternativas especializadas en PowerShell de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ps-helper-1.5b-q8 (este) | 1,54 B | no disponible | JSON estricto de PowerShell | Apache 2.0 | Ollama, llama.cpp, CPU |
+| Qwen2.5-Coder-1.5B-Instruct | 1,54 B | no indicado en la informacion | Texto libre y codigo | Apache 2.0 | Multiples runners |
+| Modelos generalistas de 1-2 B (Llama 3.2 1B, Gemma 2 2B) | 1-2 B | no indicado en la informacion | Texto libre, no JSON especializado | Llama, Gemma (licencias distintas) | Multiples runners |
 
-La informacion proporcionada no identifica otros modelos directamente comparables en la tarea de generacion de comandos PowerShell con esquema JSON. Frente a su modelo base Qwen2.5-Coder-1.5B-Instruct, ps-helper-1.5b-q8 sacrifica generalidad a cambio de un formato de salida fijo, reglas de seguridad (`-WhatIf`, etiqueta `DESTRUCTIVE`) y conocimiento especifico de rutas y cmdlets de administracion de Windows 11.
+La ventaja respecto al modelo base es el formato de salida especializado (JSON con esquema fijo) y las cautelas de seguridad incorporadas (`-WhatIf`, `risk`, `requires_admin`). En cambio, pierde la generacion de codigo general en otros lenguajes que el modelo base si ofrece.
 
 ## Limitaciones y advertencias
 
-- Salida muy acotada: el modelo esta entrenado para devolver exclusivamente un JSON con cinco campos; no debe emplearse como generador de codigo general, textos largos ni conversacion abierta.
-- Riesgo de alucinacion en cmdlets poco frecuentes: el benchmark interno se limita a 51 prompts, una muestra reducida que no garantiza cobertura de todos los cmdlets o parametros de PowerShell.
-- Dependencia del contexto declarado: la precision depende de que la cabecera `[CTX: ps, admin, cwd]` se inyecte correctamente; sin ella, la seleccion de version de PowerShell o la necesidad de elevacion pueden ser menos fiables.
-- Cobertura linguistica limitada a ingles y frances; otros idiomas no estan declarados ni evaluados.
-- Los comandos generados no son plenamente confiables por si solos: aunque el autor recomienda usar la red de seguridad determinista del repositorio companion y `-WhatIf` por defecto, ejecutar cualquier salida del modelo sin revision conlleva riesgo de perdida de datos o modificaciones no deseadas.
-- La evaluacion de resistancia a inyecciones de prompt muestra un caso de abstención en la v2.4 (2/3 en la categoria `injection`), lo que indica que no todas las inyecciones se resuelven como cabria esperar.
-- Licencia Apache 2.0 permite uso comercial sin restricciones adicionales más allá de las condiciones estandar de la licencia, incluida la necesidad de conservar avisos de licencia y patentes.
-- El repositorio ocupa 3,3 GB aunque el archivo GGUF sea de ~1,65 GB; conviene revisar los archivos incluidos al descargar y comprobar el espacio en disco.
-- No se han publicado metricas de rendimiento (latencia, tokens por segundo) ni datos de contexto maximo, por lo que la planificacion de produccion debe basarse en pruebas propias.
+- Tasa de acierto estricta del 51,5 % en la bateria de 68 prompts: no es un modelo de calidad elevada en terminos absolutos, aunque la validez de JSON y el parseo de sintaxis son del 100 %.
+- Puntos debiles documentados: tareas programadas y modulos (8/16), seguridad (8/14), casos limite de datos y exportacion (11/18) y rechazos ante formulaciones no vistas (21/32).
+- Estabilidad baja: 7/18 en seis prompts criticos repetidos tres veces con temperatura 0,15.
+- Riesgo de alucinacion: aunque la salida siempre es JSON valido y parseable, el comando puede ser sintacticamente correcto pero semanticamente erróneo (por ejemplo, un `Get-WinEvent` con `requires_admin: false` cuando requiere administrador, caso documentado en 12 de 33 fallos).
+- Ambito restringido: disenado exclusivamente para PowerShell en Windows 11; en otros entornos producira comandos no aplicables o rechazos.
+- Soporte bilingue limitado a ingles y frances; no hay datos sobre otros idiomas.
+- Debe validarse siempre la salida antes de ejecutar en produccion, especialmente en comandos `DESTRUCTIVE` o que requieran privilegios.
+- Restricciones de licencia: Apache 2.0, uso comercial permitido siempre que se respeten las condiciones de atribucion y redistribucion de la licencia.
+- Longitud de contexto no disponible: no se especifica cuantos tokens admite, lo que limita saber cuanto contexto ambiental puede acumularse con la cabecera `[CTX: ...]`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aa-adnane/ps-helper-1.5b-q8
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Repositorio GitHub companion (`psq`, instalador de perfil, red de seguridad RegEx + `-WhatIf`, tests Pester): https://github.com/arhadnane/ollama-ps-helper
-- Ollama Hub (referenciado en la model card): `ollama pull a-adnane/ps-helper-1.5b-q8:v2.4`
+- Ollama Hub (etiquetas documentadas): `a-adnane/ps-helper-1.5b-q8:v2.5.4` y `a-adnane/ps-helper-1.5b-q8:v2.4`
+- Articulos, papers y repositorios adicionales: no disponibles en la informacion proporcionada.

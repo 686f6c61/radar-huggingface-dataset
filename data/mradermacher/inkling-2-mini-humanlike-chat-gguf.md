@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Inkling-2-Mini-Humanlike-Chat-GGUF es la version cuantizada en formato GGUF del modelo LessThanThreeAI/Inkling-2-Mini-Humanlike-Chat, publicada por mradermacher. Se trata de un modelo conversacional orientado a roleplay, personajes y llamadas a herramientas (tool calling / function calling), con soporte para ingles y ruso, publicado bajo licencia Apache 2.0.
+Inkling-2-Mini-Humanlike-Chat-GGUF es la version cuantizada en formato GGUF del modelo LessThanThreeAI/Inkling-2-Mini-Humanlike-Chat, publicada por el cuantizador mradermacher. El modelo original esta orientado a conversacion humanizada, roleplay de personajes y llamadas a herramientas (tool calling y function calling), con soporte documentado para ingles y ruso y licencia Apache 2.0.
 
-La informacion disponible en la model card es muy limitada: no se detallan el numero de parametros, la longitud de contexto, el numero de tokens de entrenamiento ni los datos de entrenamiento. Las etiquetas del repositorio indican que el modelo base es de tipo MoE (mixture of experts) y que incorpora adaptadores LoRA/PEFT sobre una arquitectura denominada inkling2-loop, pero no se especifican dimensiones ni configuracion de expertos.
+La arquitectura es de tipo Mixture-of-Experts (MoE) segun las etiquetas del repositorio, e incorpora tecnicas de bucle iterativo (tag inkling2-loop) y adaptadores LoRA/PEFT sobre el modelo base. El repositorio incluye cuantizaciones estaticas desde Q2_K (11,0 GB) hasta Q8_0 (27,9 GB), ademas de ficheros multimodales mmproj en Q8_0 y f16, y se distribuye con tags de compatibilidad para vLLM, transformers y nvfp4/mxfp8.
 
-El repositorio incluye cuantizaciones estaticas del modelo original para su uso con llama.cpp y otras herramientas compatibles con GGUF, con un tamano total de repo de 27.9 GB y un fichero Q4_K_S de 16.2 GB. No hay datos de benchmarks publicados ni informacion sobre el pipeline de inferencia.
+Su relevancia actual radica en que permite desplegar en hardware de consumo un modelo conversacional con capacidades de agente y llamada a funciones, en el momento de su publicacion (diciembre de 2026), con una bateria amplia de niveles de cuantizacion para ajustar calidad frente a recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) segun etiquetas del repositorio (variante inkling2-loop); detalle de configuracion no disponible |
-| Parametros totales | No disponible (el recuento del repositorio no esta verificado y no debe usarse para inferir tamano) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 (y mmproj-f16 / mmproj-Q8_0 para el componente multimodal) |
-| Idiomas soportados | Ingles (en), ruso (ru) |
+| Arquitectura | MoE (Mixture-of-Experts), segun etiquetas del repo |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (es MoE, pero no se publica el numero de activos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas); versiones imatrix/i1 disponibles en repositorio separado |
+| Idiomas soportados | ingles (en), ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien safetensors en el modelo base) |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion disponible sobre la arquitectura procede de las etiquetas del repositorio, que indican un modelo de tipo MoE (mixture of experts) con el identificador "inkling2" y la variante "inkling2-loop". El modelo base incorpora un adaptador LoRA/PEFT sobre dicha arquitectura, segun las etiquetas `lora` y `peft`. No se dispone de informacion sobre el numero de capas, dimensiones ocultas, numero de expertos ni sobre innovaciones tecnicas concretas.
+Las etiquetas del repositorio indican que el modelo emplea una arquitectura MoE (mixture-of-experts) con un mecanismo de bucle iterativo (inkling2-loop) y adaptadores LoRA/PEFT sobre el modelo base LessThanThreeAI/Inkling-2-Mini-Humanlike-Chat. No se dispone de informacion detallada sobre el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens ni si se aplicaron tecnicas de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-Tampoco hay datos sobre el entrenamiento: ni numero de tokens, ni composicion del dataset, ni si se aplico RLHF, DPO u otras tecnicas de alineacion. El modelo base se distribuye en safetensors con etiquetas que mencionan `nvfp4` y `mxfp8`, lo que sugiere formatos de cuantizacion de baja precision para el modelo original, pero no se detalla el uso.
+El repositorio cuantizado incluye ficheros multimodales (mmproj en Q8_0 y f16), lo que sugiere capacidad de vision en el modelo original, aunque no se detallan las modalidades soportadas ni el componente de proyeccion exacto. La model card tambien menciona cuantizaciones nvfp4 y mxfp8 como parte del ecosistema del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a roleplay y personajes (etiquetas `conversational`, `roleplay`, `character`, `humanlike`).
-- Soporte de tool calling y function calling (etiquetas `tool-calling`, `function-calling`).
-- Capacidad multimodal: el repositorio incluye ficheros `mmproj` (f16 y Q8_0) para un componente multimodal, aunque no se detalla que modalidades cubre.
-- Multilingue restringido a ingles y ruso.
-- Integracion compatible con vLLM y transformers segun las etiquetas `vllm` y `transformers`.
-- No se especifican capacidades de razonamiento avanzado, modo de pensamiento, codigo o matematicas.
+- Generacion de texto conversacional con estilo humanizado y orientado a personajes (roleplay y character).
+- Tool calling y function calling, con integracion en flujos de agentes.
+- Razonamiento multi-paso y capacidades de agente (segun tags y documentacion del autor).
+- Idiomas: ingles y ruso.
+- Capacidad multimodal (vision) indicada por la presencia de ficheros mmproj en el repositorio GGUF, aunque no se detallan las modalidades completas.
+- Soporte de llamadas a funciones compatible con endpoints estandar.
 
 ## Casos de uso
 
-- Chatbots de personaje y roleplay: el modelo esta etiquetado especificamente para roleplay y personajes, por lo que encaja en aplicaciones de entretenimiento conversacional o agentes de caracter.
-- Asistentes conversacionales en produccion: al soportar tool calling y function calling, puede integrarse en flujos que requieran invocar APIs o funciones externas durante una conversacion.
-- Despliegue en local con llama.cpp u Ollama: al ofrecer cuantizaciones GGUF desde Q2_K hasta Q8_0, permite ejecutar el modelo en equipos con recursos moderados.
-- Aplicaciones multilingues ingles-ruso: util para productos dirigidos a usuarios de ambos idiomas.
-- Servidores de inferencia con vLLM: la etiqueta `vllm` indica compatibilidad con este motor para despliegues de alta concurrencia.
-- Experimentacion con adaptadores LoRA: al tratarse de un modelo base con adaptador LoRA/PEFT, puede servir de punto de partida para ajuste fino o investigacion sobre la arquitectura inkling2-loop.
-- Sistemas con componente multimodal: los ficheros mmproj permiten habilitar entrada multimodal en herramientas compatibles, aunque la modalidad concreta no esta documentada.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con tool calling para consultar sistemas internos (pedidos, incidencias, tickets) y responder con un tono humanizado.
+- Roleplay y personajes interactivos: adecuado para plataformas de ficcion interactiva y chatbots con personalidad, gracias a su entrenamiento especifico en roleplay y estilo humanizado.
+- Asistentes con integracion en servicios: function calling para conectar el modelo a APIs externas (calendarios, correo, bases de datos) en pipelines de agentes.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (17,6 GB) y Q5_K_M (20,0 GB) permiten ejecutar el modelo en GPUs de consumo con memoria suficiente.
+- Prototipado rapido en entornos de investigacion: la disponibilidad de multiples niveles de cuantizacion, desde Q2_K (11,0 GB) hasta Q8_0 (27,9 GB), facilita experimentar segun los recursos disponibles.
+- Automatizacion de tareas conversacionales en ruso e ingles: soporte documentado para ambos idiomas, util en entornos bilingues o mercados de habla rusa.
+- Despliegue servido con vLLM: el repo incluye tag vllm y variedades nvfp4/mxfp8, orientadas a inferencia de alto rendimiento en servidores.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la cuantizacion Q4_K_S ocupa 16.2 GB, por lo que se necesita aproximadamente esa cifra mas overhead de contexto y KV cache. Las cuantizaciones Q2_K y Q3_K son sensiblemente menores, pero no se publican sus tamanos exactos. El repositorio completo ocupa 27.9 GB.
-- GPU recomendadas: no disponible (no se especifican GPU concretas en la informacion).
-- Cabe en consumer GPU: la cuantizacion Q4_K_S (16.2 GB) no cabe en GPUs con menos de 24 GB, como RTX 4090 (24 GB), donde encajaria con margen limitado para contexto. En GPUs de 16 GB o menos seria necesario usar cuantizaciones de menor precision (Q3_K, Q2_K).
-- Opciones de despliegue: llama.cpp, Ollama u otras herramientas compatibles con GGUF; vLLM y transformers para el modelo base en safetensors.
-- Latencia y throughput: no disponible.
+- VRAM estimada segun cuantizacion: aproximadamente 11,0 GB (Q2_K), 14,9 GB (IQ4_XS), 16,2 GB (Q4_K_S), 17,6 GB (Q4_K_M), 20,0 GB (Q5_K_M), 23,6 GB (Q6_K) y 27,9 GB (Q8_0), a los que hay que sumar la sobrecarga de contexto y de memoria activa.
+- GPUs recomendadas: no se dispone de recomendaciones especificas del autor; las cuantizaciones Q4 y Q5 caben en GPUs de 24 GB como RTX 3090 o RTX 4090, mientras que Q8_0 requiere 32 GB o mas (A100 40 GB, H100, RTX 5090 si dispone de esa memoria).
+- GPU de consumo: si cabe en GPUs consumer de 24 GB con cuantizaciones Q4 y Q5; Q2 y Q3 permiten ir a GPUs de 16 GB.
+- Opciones de despliegue: llama.cpp y cualquier frontend compatible con GGUF (p. ej. Ollama, LM Studio, koboldcpp); el modelo base ofrece compatibilidad con vLLM y transformers.
+- Latencia y throughput: no disponibles; dependen de la cuantizacion, el hardware y el modo de ejecucion (CPU vs GPU).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria o tamano con datos verificables.
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada. La comparativa detallada con alternativas de la misma categoria (tamano similar o misma tarea) queda como no disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Inkling-2-Mini-Humanlike-Chat-GGUF | no disponible (MoE) | no disponible | Apache 2.0 | Disponible en HF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no proporciona informacion sobre sesgos conocidos ni evaluaciones de seguridad.
-- No hay datos de benchmarks que permitan evaluar el riesgo de alucinacion o la calidad del razonamiento.
-- La longitud de contexto no esta documentada, por lo que no se puede planificar su uso en tareas de contexto largo sin verificacion previa.
-- Soporte de idiomas limitado a ingles y ruso; no se garantiza el rendimiento en castellano.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base y del adaptador LoRA original (LessThanThreeAI/Inkling-2-Mini-Humanlike-Chat) ante posibles restricciones adicionales.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar notablemente la calidad respecto a Q4_K_S.
-- No estan disponibles las cuantizaciones ponderadas/imatrix en el momento de publicacion de esta ficha.
-- El recuento de parametros del repositorio no esta verificado; no debe usarse para inferir el tamano del modelo.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al tratarse de un modelo entrenado para roleplay y estilo humanizado, puede reflejar sesgos presentes en sus datos de conversacion.
+- Riesgo de alucinacion: no se han publicado evaluaciones que cuantifiquen la tasa de alucinacion; en tareas factuales se recomienda verificar las respuestas contra fuentes.
+- Limitaciones de contexto e idioma: solo se documentan ingles y ruso; el rendimiento en otros idiomas (incluido el castellano) no esta garantizado. La longitud de contexto no esta publicada.
+- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar las condiciones del modelo base por si existieran requisitos adicionales no reflejados aqui.
+- Caveats para produccion: se recomienda validar la calidad de las cuantizaciones bajas (Q2_K, Q3_K) frente a Q4/Q5 en las tareas objetivo antes de desplegar; las etiquetas nvfp4/mxfp8 no implican que el GGUF las utilice, ya que el formato GGUF tiene sus propios esquemas de cuantizacion.
+- Los datos de arquitectura y parametros son inferidos solo de las etiquetas del repo; la model card no confirma el numero de expertos, activos ni el contexto efEctivo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Inkling-2-Mini-Humanlike-Chat-GGUF
-- Vista general de cuantizaciones: https://hf.tst.eu/model#Inkling-2-Mini-Humanlike-Chat-GGUF
-- Modelo base: https://huggingface.co/LessThanThreeAI/Inkling-2-Mini-Humanlike-Chat
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes y FAQ de cuantizaciones: https://huggingface.co/mradermacher/model_requests
-- Comparativa de calidad de cuantizaciones (grafico): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Proveedor de infraestructura: https://www.nethype.de/
+- [Repositorio GGUF en Hugging Face](https://huggingface.co/mradermacher/Inkling-2-Mini-Humanlike-Chat-GGUF)
+- [Modelo base: LessThanThreeAI/Inkling-2-Mini-Humanlike-Chat](https://huggingface.co/LessThanThreeAI/Inkling-2-Mini-Humanlike-Chat)
+- [Variante imatrix/i1](https://huggingface.co/mradermacher/Inkling-2-Mini-Humanlike-Chat-i1-GGUF)
+- [Pagina de resumen del modelo GGUF](https://hf.tst.eu/model#Inkling-2-Mini-Humanlike-Chat-GGUF)
+- [Peticiones de cuantizacion de mradermacher](https://huggingface.co/mradermacher/model_requests)
+- [Grafico de calidad de cuantizaciones de ikawrakow](https://www.nethype.de/huggingface_embed/quantpplgraph.png)
+- [Notas de Artefact2 sobre cuantizacion](https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9)

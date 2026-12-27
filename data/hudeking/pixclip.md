@@ -2,51 +2,48 @@
 
 ## Resumen
 
-PixCLIP es un checkpoint de modelo vision-language de tipo CLIP, concretamente una variante PixCLIP-B/16 construida sobre la arquitectura EVA02-CLIP-B-16, entrenada con un marco contrastivo de tres ramas (tri-branch contrastive framework). Lo publica el usuario HudeKing en Hugging Face bajo licencia Apache 2.0, con el codigo de entrenamiento y reproduccion alojado en el repositorio de GitHub StuHude/PixCLIP.
+PixCLIP es un checkpoint preentrenado de un modelo vision-language orientado a la comprension de regiones a cualquier granularidad ("any-granularity pixel-text alignment"). Lo desarrolla el usuario HudeKing y se publica bajo licencia Apache 2.0 en Hugging Face, con un unico fichero de pesos (`PixCLIP_B16.pth`) de aproximadamente 3,8 GB en el repositorio.
 
-El modelo esta orientado a la comprension de regiones (region-understanding) dentro de imagenes, una tarea que los CLIP clasicos abordan de forma limitada porque trabajan a nivel de imagen completa. La propuesta de PixCLIP es extender el paradigma contrastivo de CLIP para alinear representaciones visuales locales con texto, lo que resulta relevante para tareas de grounding, deteccion guiada por lenguaje y recuperacion visual de regiones.
+El modelo combina una torre visual `EVA02-CLIP-B/16` con un canal adicional de "mask prompt", operando sobre imagenes de 224x224 y produciendo embeddings de 1280 dimensiones. Se entrena con los conjuntos publicos COCO y DAM, y es compatible con cualquier dataset de pares region-mascara-caption en formato JSONL. Su propuesta es alinear texto con regiones arbitrarias de la imagen (no solo la imagen completa), lo que lo hace relevante para tareas de grounding, segmentacion guiada por texto y recuperacion fine-grained.
 
-El checkpoint se distribuye como un unico fichero `PixCLIP_B16.pth` de aproximadamente 1.4 GB en formato PyTorch `OrderedDict` estandar de 317 claves. La informacion publicada es muy escasa: no se detallan datos de entrenamiento, tamano exacto de parametros, contexto ni idiomas soportados.
+Se trata de un lanzamiento muy reciente (creado el 24 de diciembre de 2026) con cero descargas y cero likes en el momento de redactar esta ficha, por lo que la informacion tecnica disponible es limitada y proviene casi exclusivamente de la model card y del repositorio de GitHub asociado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EVA02-CLIP-B-16 (vision-language, transformer de dos torres con backbone EVA-02) |
-| Parametros totales | no disponible (el checkpoint ocupa 1.4 GB en precision completa; B/16 de EVA02-CLIP suele rondar los 150 M, dato no confirmado en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de representacion, no generativo) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Vision-language basada en `EVA02-CLIP-B/16` con canal de mask prompt (LLM2CLIP) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de embeddings, no generativo) |
+| Tipos de cuantizacion | no disponible (checkpoint en `.pth`, sin versiones GGUF/ONNX publicadas) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `OrderedDict` (`.pth`, 317 claves) |
+| Formato de pesos | PyTorch (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-PixCLIP-B/16 parte del backbone EVA02-CLIP-B-16, un modelo vision-language de dos torres (codificador de imagen y codificador de texto) en el que el codificador visual emplea la arquitectura EVA-02 con parches de 16x16. Sobre esta base, el autor introduce un marco contrastivo de tres ramas, que segun la model card es la innovacion principal del trabajo. No se especifica en la informacion disponible el detalle exacto de esas tres ramas, el dataset empleado, el numero de tokens o imagenes de entrenamiento, ni si hubo tecnicas adicionales como destilacion, RLHF o ajuste fino supervisado.
+El modelo parte de la arquitectura `EVA02-CLIP-B/16`, un CLIP basado en Vision Transformer EVA-02 con patch size 16, y le anade un canal de mask prompt para condicionar la representacion visual a una region concreta de la imagen. La resolucion de entrada es 224x224 y el espacio de embeddings resultante tiene 1280 dimensiones. La model card menciona el uso de LLM2CLIP, una tecnica que aprovecha un LLM para mejorar la torre de texto del CLIP, aunque no se detalla el procedimiento exacto ni los hiperparametros.
 
-La orientacion declarada del modelo es la comprension de regiones, lo que sugiere que el entrenamiento contrastivo incorpora supervision a nivel de region (posiblemente cajas o mascaras alineadas con descripciones textuales), aunque la model card no lo detalla. Tampoco se publican hiperparametros, tamano de lote, duracion del entrenamiento ni detalles del optimizador.
+El entrenamiento se realizo con los datasets publicos COCO y DAM. La model card indica que el pipeline es compatible con cualquier dataset open-world de region-mask-caption en formato JSONL, lo que sugiere un diseno orientado a entrenamiento o ajuste fino posterior con datos propios. No se especifica el numero de tokens, la composicion exacta del dataset, ni si hubo etapas de RLHF/DPO (poco habitual en modelos de embeddings como este).
 
 ## Capacidades
 
-- Representaciones conjuntas imagen-texto de tipo CLIP, utiles para similitud y recuperacion.
-- Comprension de regiones (region-understanding), segun los tags del repositorio.
-- Alineacion texto-imagen a nivel local, presumiblemente para tareas de grounding.
-- No es un modelo generativo: no produce texto ni imagenes.
-- Soporte de tool calling: no disponible (no aplica a un modelo de representacion).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision adicional o audio: no disponible.
+- Alineacion pixel-texto a cualquier granularidad: embedding de texto frente a regiones de imagen delimitadas por mascaras.
+- Comprension de regiones (region understanding) mediante el canal de mask prompt.
+- Recuperacion imagen-texto y region-texto (cross-modal retrieval) en espacio de 1280 dimensiones.
+- Compatibilidad con datasets open-world en formato JSONL para ajuste fino o evaluacion.
+- Soporte de grounding visual: localizar la region correspondiente a una descripcion textual.
+- No consta soporte de generacion de texto, tool calling, agentes ni razonamiento multi-paso, al ser un modelo de embeddings.
 
 ## Casos de uso
 
-- Recuperacion de imagenes por descripcion textual: usar los embeddings de imagen y texto de PixCLIP para indexar un catalogo visual y consultar con lenguaje natural, aprovechando su alineacion contrastiva.
-- Grounding de lenguaje en imagenes: localizar la region de una imagen que corresponde a una frase, gracias a la orientacion region-understanding del modelo.
-- Deteccion guiada por texto en pipelines de vision: filtrar objetos o zonas de interes en imagenes de inspeccion industrial describiendo el objetivo en texto.
-- Etiquetado automatico de regiones para datasets: generar descripciones o etiquetas por region que luego se revisan manualmente antes de entrenar otros modelos.
-- Moderacion de contenido visual por region: puntuar zonas concretas de una imagen frente a descripciones de contenido no permitido.
-- Sistemas de busqueda multimodal en comercio electronico: alinear descripciones de producto con recortes o regiones de la imagen del articulo.
-- Investigacion en vision-language: servir como baseline reproducible para experimentos de representacion a nivel de region, dado que el codigo de reproduccion esta publicado.
+- Recuperacion fine-grained de regiones: dado un texto descriptivo, recuperar la region concreta de la imagen que le corresponde, aprovechando el canal de mask prompt y el espacio de embeddings de 1280 dimensiones.
+- Grounding para anotacion automatica: generar propuestas de pares region-caption sobre imagenes nuevas y usarlos como preetiquetado en pipelines de anotacion humana.
+- Segmentacion guiada por texto como etapa previa: servir de encoder para sistemas de segmentacion abierta que necesitan alinear prompt textual con mascaras candidatas.
+- Busqueda visual en catalogos: indexar productos por region (no por imagen completa) para busquedas del tipo "el bolsillo del abrigo" o "la etiqueta de la botella".
+- Moderacion y analisis de contenido por zonas: evaluar regiones especificas de una imagen frente a descripciones de politicas, en lugar de clasificar la imagen entera.
+- Investigacion en vision-language: punto de partida reproducible (Apache 2.0) para experimentar con alineacion a cualquier granularidad sobre COCO y DAM, o sobre datasets propios en JSONL.
 
 ## Benchmarks y rendimiento
 
@@ -54,32 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 1.4 GB en precision completa (FP32); en FP16/BF16 rondaria los 0.7 GB, aunque no se confirma el tamano exacto de parametros.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia en FP16; para entrenamiento o lotes grandes se recomiendan A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores, dado el tamano reducido del checkpoint.
-- Opciones de despliegue: al ser un `.pth` de PyTorch con `OrderedDict` estandar, se carga con PyTorch y el codigo del repositorio de GitHub; no se mencionan exportaciones a ONNX, GGUF ni integraciones con vLLM, llama.cpp u Ollama (no aplicables a un modelo CLIP).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el checkpoint pesa aproximadamente 3,8 GB en `.pth` (precisión no especificada, presumiblemente FP16/FP32). En FP16 cabria en GPUs consumer con 8 GB o mas; en FP32 se requeririan en torno a 8-10 GB. No se publican cifras oficiales.
+- GPU recomendadas: no disponible. Por tamano del checkpoint, encaja en RTX 3090/4090 (24 GB) con holgura, y en GPUs de datacenter como A100 o H100 para procesamiento por lotes.
+- Cabe en GPU consumer: probablemente si, en tarjetas con 8 GB o mas de VRAM, aunque no hay confirmacion del autor.
+- Opciones de despliegue: no disponible. Solo se distribuye un `.pth` de PyTorch; no hay versiones GGUF, ONNX ni integracion con vLLM, llama.cpp, Ollama o TGI. El repositorio de GitHub (StuHude/PixCLIP) es la referencia para el codigo de carga e inferencia.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Enfoque | Licencia | Estado |
 |---|---|---|---|---|---|
-| PixCLIP-B/16 | no disponible (checkpoint 1.4 GB) | no aplica | no disponible | Apache 2.0 | Hugging Face (HudeKing/PixCLIP) |
-| EVA02-CLIP-B-16 (base) | no disponible en la informacion | no aplica | no disponible | no disponible en la informacion | no disponible en la informacion |
-| CLIP ViT-B/16 (OpenAI) | no disponible en la informacion | no aplica | no disponible | no disponible en la informacion | no disponible en la informacion |
+| PixCLIP (HudeKing) | no disponible | 224x224, embeddings 1280-d | Region-texto any-granularity (EVA02-CLIP-B/16 + mask prompt) | Apache 2.0 | Publicado 24-12-2026, 0 descargas |
+| CLIP estandar (OpenAI) | no disponible en esta ficha | 224x224 | Imagen-texto completo | Licencia propia | Ampliamente desplegado |
+| EVA02-CLIP (B/16) | no disponible en esta ficha | 224x224 | Imagen-texto completo | no disponible | Base de la arquitectura de PixCLIP |
+| Grounding DINO / SAM-like | no disponible en esta ficha | variable | Grounding y segmentacion abierta | variable | Modelos de referencia en tareas de grounding |
 
-La comparativa se limita a la categoria (modelos vision-language contrastivos de tamano B/16); no hay datos de rendimiento publicados para PixCLIP en la informacion disponible.
+La comparativa se ofrece a nivel cualitativo: PixCLIP aporta alineacion region-texto sobre una base CLIP estandar, pero no se dispone en la informacion proporcionada de datos cuantitativos para comparar rendimiento frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card es minima: no hay datos de entrenamiento, evaluacion ni sesgos conocidos.
-- Riesgo de alucinacion: al no ser generativo, no aplica en el sentido habitual, pero si puede producir alineaciones erroneas entre texto y region.
-- Limitaciones de contexto o idioma: no disponible; al ser un modelo CLIP, la cobertura linguistica dependera del dataset de entrenamiento, no documentado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; conviene revisar las condiciones del backbone EVA02-CLIP subyacente, no detalladas en la informacion.
-- Caveat para produccion: el repositorio tiene 0 descargas y 0 likes, y el checkpoint se publico sin pipeline declarado; se recomienda validar el modelo en el caso de uso concreto antes de integrarlo.
-- El formato `.pth` requiere cargar el `OrderedDict` con codigo propio; no hay integracion directa con librerias de inferencia estandar.
+- Modelo muy reciente (2 dias de antiguedad en el momento de la ficha) con cero descargas y cero likes: sin validacion por la comunidad.
+- No consta informacion sobre sesgos; al entrenarse con COCO y DAM, puede heredar los sesgos y limitaciones de cobertura de esos datasets.
+- Riesgo de alucinacion o de alineacion incorrecta en regiones ambiguas o de bajo contraste no evaluado ni documentado.
+- Idiomas soportados no disponibles: no se confirma el rendimiento de la torre de texto en castellano u otros idiomas.
+- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), el autor no documenta restricciones ni condiciones adicionales.
+- No hay benchmarks publicados: cualquier decision de produccion deberia pasar por una evaluacion propia sobre el dominio objetivo.
+- Depende de mascaras como entrada en el canal de mask prompt, por lo que la calidad del resultado esta condicionada a la calidad de las mascaras proporcionadas.
+- Solo se distribuye en `.pth`; no hay versiones cuantizadas ni formato optimizado para despliegue en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HudeKing/PixCLIP
-- Codigo y reproduccion: https://github.com/StuHude/PixCLIP
+- Modelo en Hugging Face: https://huggingface.co/HudeKing/PixCLIP
+- Repositorio GitHub: https://github.com/StuHude/PixCLIP
+- Descarga directa del checkpoint: `huggingface-cli download HudeKing/PixCLIP PixCLIP_B16.pth --local-dir checkpoints`
+- Paper: no disponible en la informacion proporcionada
+- Demo: no disponible en la informacion proporcionada

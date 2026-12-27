@@ -5,7 +5,7 @@
   "author": "AbrahamPJ",
   "url": "https://huggingface.co/AbrahamPJ/minimax-h3-image-q4_0-gguf",
   "created_at": "2026-11-18T22:32:49.000Z",
-  "updated_at": "2026-11-19T00:12:07.000Z",
+  "updated_at": "2026-12-26T09:24:53.000Z",
   "license": "minimax-h3-image-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-image",
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 6459,
+  "downloads_30d": 6504,
   "trending_score": 0,
   "parameters": 20113670232,
   "parameters_human": "20.11B",

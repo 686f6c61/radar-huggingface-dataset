@@ -2,117 +2,106 @@
 
 ## Resumen
 
-Granite Docling V2 2B es un modelo de visión-lenguaje compacto de IBM (equipo Docling) que convierte la imagen de una página en DocLang, un lenguaje de marcado que registra el tipo, la posición y el orden de lectura de cada elemento junto con su contenido. En una sola generación produce encabezados, párrafos, listas, tablas con celdas combinadas y de cabecera, fórmulas en LaTeX, código, imágenes con sus pies y el texto impreso dentro de ellas, además de cabeceras y pies de página. El resultado se puede exportar a Markdown, HTML o JSON mediante `docling-core`.
+Granite Docling V2 2B es un modelo compacto de vision y lenguaje (VLM) desarrollado por el equipo Docling de IBM, especializado en la conversion de imagenes de pagina en DocLang, un lenguaje de marcado que registra el tipo, la posicion y el orden de lectura de cada elemento junto con su contenido. Un unico paso de generacion produce titulos, parrafos, listas, tablas con celdas combinadas, formulas LaTeX, codigo, imagenes con sus pies y el texto impreso en ellas, ademas de cabeceras y pies de pagina. El resultado se puede exportar a Markdown, HTML o JSON mediante `docling-core`.
 
-Sucede a SmolDocling y Granite-Docling 258M, y mejora de forma sustancial la fidelidad de la extracción: según la documentación del proyecto, alcanza un 95,8 % de precisión de contenido (1 − NED agregado sobre 20.502 páginas de diez benchmarks), frente a un 23,3 % de distancia de edición en Granite-Docling 258M, que baja hasta el 4,2 %.
+La ficha que nos ocupa, `Xylolabs/granite-docling-v2-2b-MLX-6bit`, es una cuantizacion de 6 bits en formato MLX (2.35 GB) del modelo base `ibm-granite/granite-docling-v2-2b`, con el codificador visual y los conectores mantenidos en BF16. Se distribuye bajo licencia Apache 2.0 y esta pensada para inferencia en Apple Silicon con `mlx-vlm`.
 
-La ficha que nos ocupa es la cuantización de 6 bits en formato MLX publicada por Xylolabs, pensada para ejecutar el modelo en Apple Silicon. Mantiene el codificador visual y los conectores en BF16 y reduce los pesos a unos 2,35 GB, con licencia Apache-2.0 heredada del modelo base.
+Su relevancia actual radica en que sustituye a SmolDocling y Granite-Docling 258M con una mejora sustancial: segun el autor del modelo base, alcanza un 95.8% de contenido 1 - NED en 20.502 paginas de diez benchmarks, reduciendo la distancia de edicion del 23.3% al 4.2% respecto a la generacion anterior, y aun con cuantizacion de 6 bits mantiene una fidelidad alta (KL media de 0.0548 frente a BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language (image-text-to-text), base `granite_docling`; codificador visual y conectores en BF16 |
-| Parametros totales | No disponible (el repositorio indica recuento de parametros sin verificar; el modelo base se denomina 2B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 6 bits en MLX (variantes 4-bit y 8-bit publicadas por el mismo autor) |
-| Idiomas soportados | No disponibles en la ficha; la documentacion del modelo base cita un soporte multilingue mucho mayor que Granite-Docling 258M, en especial chino, japones, coreano, hindi, ruso y arabe |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX quantized), tamano del repo 2,4 GB |
-| Libreria | mlx, mlx-vlm |
-| Pipeline | image-text-to-text |
-| Tamano de pesos (6 bits) | 2,35 GB |
+| Arquitectura | Vision-language transformer (familia Granite, compatible con `mlx-vlm` mediante el tipo de modelo `granite_docling`) |
+| Parametros totales | 2B (segun el nombre del modelo base; el recuento de parametros no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 6 bits en MLX (codificador visual y conectores en BF16); la familia incluye variantes 4-bit (1.91 GB) y 8-bit (2.78 GB) |
+| Idiomas soportados | no disponibles de forma explicita; la model card del modelo base destaca mejoras en chino, japones, coreano, hindi, ruso, arabe y paginas mixtas chino-ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), tamano de repositorio 2.4 GB |
 
 ## Arquitectura y entrenamiento
 
-Granite Docling V2 2B es un modelo de visión-lenguaje que combina un codificador visual con un modelo de lenguaje generativo y emite directamente una representacion estructurada de la pagina en DocLang. Cada elemento de la salida incluye su tipo y su caja envolvente (bounding box), las tablas conservan la estructura completa de celdas y el modelo marca subindices, superindices y matematicas en linea dentro del texto. Existe un prompt especifico (`[<detailed>]`) para anadir descripciones a las imagenes.
+El modelo base Granite Docling V2 2B es un VLM compacto que procesa una imagen de pagina y genera directamente DocLang, un formato de marcado propio de Docling que codifica tipo de elemento, caja delimitadora, orden de lectura y contenido. El modelo cuantizado conserva el codificador visual y los conectores en BF16, de modo que el ahorro de memoria se concentra en la parte de lenguaje. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
-La documentacion del proyecto menciona decodificacion especulativa MTP para acelerar la inferencia: alrededor de 10 paginas por segundo en una H100 con vLLM y decodificacion especulativa MTP, y unas 7 sin ella. No se han publicado en la informacion disponible datos concretos sobre el numero de tokens de entrenamiento, la composicion del conjunto de datos ni el uso de RLHF o DPO.
-
-La cuantizacion MLX de 6 bits reduce los pesos del modelo base a 2,35 GB manteniendo el codificador visual y los conectores en BF16. El autor publica metricas de divergencia KL frente a BF16 (medidas en NVIDIA DGX Spark/GB10 y H200) que se recogen en la seccion de benchmarks.
+La model card del modelo base menciona el uso de decodificacion especulativa MTP (Multi-Token Prediction) en vLLM para acelerar la inferencia, alcanzando unas 10 paginas por segundo en una H100 (unas 7 sin decodificacion especulativa). La cuantizacion 6-bit se evaluo contra BF16 en WikiText-2, en chat con la plantilla de Granite y en texto reservado (held-out), midiendo divergencia KL y acuerdo Top-1 con el modelo sin cuantizar.
 
 ## Capacidades
 
-- Conversion de paginas a DocLang con tipos de elemento, posiciones, cajas envolventes y orden de lectura.
-- Extraccion de encabezados, parrafos, listas, tablas con celdas combinadas y de cabecera, formulas en LaTeX, codigo y cabeceras y pies de pagina.
-- Descripcion de imagenes: tipo, pie de imagen y texto impreso en su interior; el prompt `[<detailed>]` anade descripcion detallada.
-- Generacion selectiva: se puede pedir solo tablas, solo formulas o texto con cajas, y el modelo no decodifica nada mas.
-- Exportacion de la salida a Markdown, HTML o JSON con `docling-core`.
-- Soporte multilingue reforzado frente a Granite-Docling 258M, especialmente en chino, japones, coreano, hindi, ruso, arabe y paginas mixtas chino-ingles.
-- Reconocimiento de texto manuscrito, mejorado respecto al 258M aunque menos preciso que el texto impreso.
-- Ejecucion en Hugging Face Transformers, vLLM y MLX.
-- No se documenta soporte de tool calling, function calling ni agentes en la informacion disponible.
+- Conversion de imagenes de pagina a DocLang con estructura, cajas delimitadoras y orden de lectura.
+- Extraccion de texto, titulos, parrafos, listas, cabeceras y pies de pagina.
+- Extraccion de tablas conservando estructura de celdas, celdas combinadas y filas de cabecera.
+- Reconocimiento de formulas LaTeX, codigo, matematica en linea, subindices y superindices.
+- Descripcion de imagenes: tipo, pie, texto impreso en la imagen y descripcion detallada mediante la etiqueta de prompt `[<detailed>]`.
+- Prompts selectivos para generar solo tablas, solo formulas o texto con cajas.
+- Multilingue, con enfasis en paginas mixtas y alfabetos no latinos.
+- Reconocimiento de escritura manual (notas y formularios), con menor precision que el texto impreso.
+- Exportacion del resultado a Markdown, HTML o JSON mediante `docling-core`.
+- Inferencia conversacional compatible con `mlx-vlm` y la plantilla de chat de Granite.
 
 ## Casos de uso
 
-- Digitalizacion masiva de archivo: cada pagina escaneada se convierte en DocLang y se exporta a Markdown o JSON para indexar buscadores documentales; el modelo procesa unas 10 paginas por segundo en una H100 con vLLM y decodificacion especulativa.
-- Extraccion de tablas financieras o tecnicas: el modelo conserva celdas combinadas y de cabecera, de modo que los informes anuales o fichas tecnicas se pueden volcar a JSON estructurado sin postprocesado de tablas.
-- Conversion de articulos cientificos: formulas LaTeX, subindices y superindices se marcan en linea, lo que permite migrar PDF academicos a Markdown con matematicas intactas.
-- Pipeline de RAG documental: pedir solo el texto con cajas o solo las tablas reduce la latencia y el coste, y las cajas permiten enlazar cada fragmento con su posicion en la pagina original.
-- Procesado de formularios y notas manuscritas: el modelo lee texto impreso y manuscrito, util en documentos administrativos digitalizados donde la precision de impreso sigue siendo superior.
-- Ejecucion local en Apple Silicon: la variante MLX 6-bit ocupa 2,35 GB y se ejecuta con `mlx-vlm` en un Mac, lo que permite extraer paginas sin enviar documentos a un servicio externo.
-- Catalogacion de material editorial: el prompt `[<detailed>]` describe cada imagen y su pie, lo que sirve para generar metadatos de ilustraciones en libros o revistas.
+- Digitalizacion de archivos empresariales en macOS: ejecutar el modelo con `mlx-vlm` sobre lotes de PDF escaneados y obtener DocLang exportable a Markdown o JSON para alimentar un indice de busqueda o un ERP.
+- Extraccion de tablas financieras: solicitar unicamente el bloque de tablas para convertir estados de resultados y balances con celdas combinadas en hojas de calculo.
+- Conversion de articulos cientificos a publicacion web: extraer formulas en LaTeX, figuras descritas y referencias en un solo paso y renderizar el resultado a HTML.
+- Procesamiento de formularios manuscritos: digitalizar formularios cumplimentados a mano y volcarlos a JSON estructurado, aprovechando la mejora en escritura manual respecto a Granite-Docling 258M.
+- Construccion de RAG sobre documentos tecnicos: transformar manuales y patentes con diagramas descritos a Markdown limpio para trocearlo e indexarlo.
+- Etiquetado de datos de entrenamiento para vision por documento: generar DocLang anotado (tipos, cajas, orden de lectura) a partir de imagenes sin etiquetar.
+- Migracion de documentacion heredada en alfabetos no latinos: tratar paginas en chino, japones, coreano, hindi, ruso o arabe de forma mas fiable que la generacion anterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado en la ficha del autor resultados de MMLU, HumanEval o GSM8K; el autor publica, en cambio, divergencia KL frente a BF16 y coincidencia Top-1, ademas de la metrica de DocLang generada:
+El autor de la cuantizacion publica las siguientes metricas de fidelidad frente al modelo BF16 (medidas en NVIDIA DGX Spark GB10 para WikiText-2, chat y held-out; el prompt de pagina DocLang se ejecuto en una NVIDIA H200):
 
-| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Media KL | Top-1 | Tokens DocLang |
+| Cuantizacion | Tamano | KL WikiText-2 | KL chat | KL held-out | KL media | Top-1 | Tokens DocLang |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit | 1,91 GB | 0,333407 | 0,327831 | 0,274151 | 0,311796 | 71,94 % | 70/70 |
-| Xylolabs MLX 6-bit | 2,35 GB | 0,029347 | 0,067993 | 0,067129 | 0,054823 | 90,68 % | 70/70 |
-| Xylolabs MLX 8-bit | 2,78 GB | 0,011059 | 0,008086 | 0,001505 | 0,006883 | 97,28 % | 70/70 |
+| Xylolabs MLX 4-bit | 1.91 GB | 0.333407 | 0.327831 | 0.274151 | 0.311796 | 71.94% | 70/70 |
+| **Xylolabs MLX 6-bit** | 2.35 GB | 0.029347 | 0.067993 | 0.067129 | 0.054823 | 90.68% | 70/70 |
+| Xylolabs MLX 8-bit | 2.78 GB | 0.011059 | 0.008086 | 0.001505 | 0.006883 | 97.28% | 70/70 |
 
-Estas cifras se midieron contra BF16 en NVIDIA DGX Spark (GB10; PyTorch 2.14.0+cu130, transformers 5.27.0) sobre WikiText-2 (80 fragmentos), texto de chat en la plantilla de Granite y texto reservado; el prompt de pagina DocLang se ejecuto en NVIDIA H200. El autor indica que el 2026-12-22 se recalcularon las filas con 80 fragmentos de WikiText-2 en lugar de 40.
+La cuantizacion de 6 bits conserva la secuencia DocLang completa (70/70 tokens) con un acuerdo Top-1 del 90.68% y una KL media de 0.0548, frente a 0.3118 con 4 bits y 0.0069 con 8 bits.
 
-Del modelo base, la documentacion del proyecto cita un 95,8 % de contenido (1 − NED agregado sobre 20.502 paginas de diez benchmarks) y unas 10 paginas por segundo en una H100 con vLLM y decodificacion especulativa MTP (unas 7 sin ella).
+En cuanto al modelo base, la model card declara un 95.8% de contenido 1 - NED en 20.502 paginas de diez benchmarks, frente al 23.3% de distancia de edicion de Granite-Docling 258M, y unas 10 paginas por segundo en una H100 con vLLM y decodificacion especulativa MTP (unas 7 sin ella).
 
 ## Requisitos de hardware
 
-- VRAM/peso para la variante MLX 6-bit: 2,35 GB de pesos, con codificador visual y conectores en BF16; el repositorio completo ocupa 2,4 GB.
-- La variante 8-bit ocupa 2,78 GB y la 4-bit 1,91 GB, por lo que las tres caben con holgura en GPU de consumo (RTX 4090, RTX 3090, Apple Silicon con memoria unificada).
-- Entorno de referencia del autor: NVIDIA DGX Spark (GB10) para la medicion de KL y NVIDIA H200 para el prompt DocLang.
-- Opciones de despliegue: `mlx-vlm` en Apple Silicon (variante MLX); Hugging Face Transformers y vLLM para el modelo base en NVIDIA.
-- Rendimiento del modelo base: unas 10 paginas/s en una H100 con vLLM y decodificacion especulativa MTP, y unas 7 paginas/s sin ella; no se ha publicado el rendimiento de la variante MLX 6-bit.
-- Ejecucion local: `python -m mlx_vlm.generate --model Xylolabs/granite-docling-v2-2b-MLX-6bit --image page.png --prompt "<doclang>" --max-tokens 1024`.
+- VRAM o memoria unificada: el repositorio ocupa 2.4 GB y los pesos de 6 bits suman 2.35 GB; hay que anadir la memoria de activaciones y cache KV, de modo que se recomienda disponer de al menos 4-6 GB libres.
+- GPU recomendadas: las metricas del autor se midieron en NVIDIA DGX Spark (GB10) y NVIDIA H200; el modelo base logra unas 10 paginas por segundo en una H100 con vLLM y decodificacion especulativa.
+- Consumer GPU: al ser pesos MLX, la plataforma objetivo es Apple Silicon; no se proporciona informacion sobre GPU NVIDIA o AMD en formato MLX.
+- Opciones de despliegue: `mlx-vlm` con `python -m mlx_vlm.generate`; el modelo base es compatible con Transformers, vLLM y MLX.
+- Latencia y throughput: no disponibles para esta cuantizacion en MLX; para el modelo base, aproximadamente 10 paginas por segundo en H100 con MTP y 7 sin ela.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documental | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Granite Docling V2 2B (modelo base) | No disponible (denominado 2B) | No disponible | 95,8 % contenido (1 − NED) sobre 20.502 paginas | Apache-2.0 | Hugging Face, Transformers, vLLM, MLX |
-| Granite-Docling 258M | 258M | No disponible | 23,3 % de distancia de edicion en el benchmark citado | No disponible | Hugging Face |
-| SmolDocling-256M-preview | 256M | No disponible | Predecesor de la familia; sin cifras en la informacion disponible | No disponible | Hugging Face |
-| Granite Docling V2 500M | 500M | No disponible | 94,0 % a unas 18,5 paginas/s en H100; edicion Flash a unas 24 paginas/s | No disponible | Hugging Face |
-| Xylolabs MLX 6-bit (esta ficha) | No disponible | No disponible | 90,68 % Top-1 frente a BF16; 0,054823 de KL media | Apache-2.0 | Hugging Face, mlx-vlm |
-
-El modelo base se presenta, segun la documentacion del proyecto, como el sistema mas preciso frente a alternativas como dots.mocr, MinerU 2.5 Pro, Chandra y Nemotron 3.5 Parse para la tarea de analisis de documentos; no se dispone de resultados detallados de esas comparaciones en la informacion proporcionada.
+| Xylolabs MLX 6-bit (esta ficha) | 2B (sin verificar) | no disponible | Top-1 90.68%, KL media 0.0548 frente a BF16 | Apache 2.0 | Hugging Face, `mlx-vlm` |
+| Xylolabs MLX 8-bit | 2B (sin verificar) | no disponible | Top-1 97.28%, KL media 0.0069 frente a BF16 | Apache 2.0 | Hugging Face, `mlx-vlm` |
+| Xylolabs MLX 4-bit | 2B (sin verificar) | no disponible | Top-1 71.94%, KL media 0.3118 frente a BF16 | Apache 2.0 | Hugging Face, `mlx-vlm` |
+| Granite-Docling 258M | 258M | no disponible | 1 - NED de contenido 76.7% (23.3% de distancia de edicion) | Apache 2.0 segun licencia del modelo base | Hugging Face |
+| Granite Docling V2 500M | 500M | no disponible | 94.0% a unas 18.5 paginas por segundo | no disponible en la informacion disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 6 bits introduce una divergencia medible frente a BF16: 0,054823 de KL media y 90,68 % de acuerdo Top-1, frente al 0,006883 y 97,28 % de la variante de 8 bits. Para tareas con tolerancia baja al error conviene evaluar la de 8 bits.
-- La variante 4-bit del mismo autor baja a un 71,94 % de Top-1 y una KL media de 0,311796, por lo que no es equivalente al modelo original para extraccion precisa.
-- El reconocimiento de texto manuscrito mejora respecto a Granite-Docling 258M, pero el texto impreso sigue siendo mas preciso.
-- La generacion es autoregresiva y puede alucinar contenido en paginas de baja calidad, con degradados, sellos o escaneos deficientes; no hay datos publicados de tasa de alucinacion en la informacion disponible.
-- La licencia Apache-2.0 del modelo base y de esta cuantizacion permite uso comercial; debe conservarse el aviso de licencia y consultar `NOTICE` para la revision de origen y las modificaciones.
-- El recuento de parametros del repositorio esta marcado como no verificado y no debe usarse para inferir tamano de pesos o VRAM.
-- La longitud de contexto no esta publicada; el ejemplo del autor limita a 1024 tokens de generacion por pagina.
-- Esta variante esta pensada para MLX y Apple Silicon; para servir en produccion sobre NVIDIA conviene usar el modelo base en Transformers o vLLM.
+- Riesgo de alucinacion en imagenes complejas: el propio autor del modelo base reconoce que el texto impreso sigue siendo mas preciso que la escritura manual, lo que implica errores en documentos manuscritos.
+- La cuantizacion de 6 bits reduce el acuerdo Top-1 con BF16 al 90.68% (frente al 97.28% de la variante de 8 bits), por lo que en flujos sensibles a exactitud conviene preferir la version de 8 bits.
+- No se detallan sesgos conocidos, longitud de contexto ni lista de idiomas oficiales en la informacion disponible.
+- La ficha corresponde a una cuantizacion de terceros (Xylolabs) sobre el modelo de IBM; las garantias de licencia Apache 2.0 aplican al modelo base, pero los cambios introducidos se documentan en el archivo `NOTICE` del repositorio.
+- El modelo produce DocLang, no texto libre; su uso directo en tareas generativas fuera de la conversion de documentos no esta garantizado.
+- Requiere `mlx-vlm` con soporte para `granite_docling`; versiones anteriores pueden fallar al cargar el modelo.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/Xylolabs/granite-docling-v2-2b-MLX-6bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/granite-docling-v2-2b-MLX-6bit
 - Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b/tree/1188de9c73d1944d15bbd03ea8691fffe9d1ac09
-- Variante MLX 4-bit: https://huggingface.co/Xylolabs/granite-docling-v2-2b-MLX-4bit
-- Variante MLX 8-bit: https://huggingface.co/Xylolabs/granite-docling-v2-2b-MLX-8bit
+- Variante 4-bit: https://huggingface.co/Xylolabs/granite-docling-v2-2b-MLX-4bit
+- Variante 8-bit: https://huggingface.co/Xylolabs/granite-docling-v2-2b-MLX-8bit
 - Informe tecnico: https://arxiv.org/abs/2611.37727
-- Referencia adicional: https://arxiv.org/abs/2305.03393
-- Explorador de benchmarks: https://docling.ai/benchmarks
+- Benchmark Explorer: https://docling.ai/benchmarks
 - Demo: https://huggingface.co/spaces/ibm-granite/granite-docling-v2-playground
-- Docling (repositorio): https://github.com/docling-project/docling
+- Docling: https://github.com/docling-project/docling
 - docling-core: https://github.com/docling-project/docling-core
-- Hermano 500M: https://huggingface.co/ibm-granite/granite-docling-v2-500m
-- Predecesor SmolDocling: https://huggingface.co/docling-project/SmolDocling-256M-preview
-- Predecesor Granite-Docling 258M: https://huggingface.co/ibm-granite/granite-docling-258M
-- BENCHMARKS.md y accuracy-by-size.csv: referenciados desde la model card del repositorio
+- Modelo hermano 500M: https://huggingface.co/ibm-granite/granite-docling-v2-500m
+- SmolDocling: https://huggingface.co/docling-project/SmolDocling-256M-preview
+- Granite-Docling 258M: https://huggingface.co/ibm-granite/granite-docling-258M

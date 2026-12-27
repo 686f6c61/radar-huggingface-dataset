@@ -2,106 +2,117 @@
 
 ## Resumen
 
-Sage-NCP-Preview-9B-Base-Agentic es un modelo base de 8,90 mil millones de parametros desarrollado por InternLM (Shanghai AI Laboratory) con una arquitectura propia denominada Sage, que combina la prediccion clasica del siguiente token con una innovacion llamada Next Concept Prediction (NCP). En NCP, cada concepto agrupa bloques de cuatro tokens: un codificador resume los estados ocultos de tokens 1-4 y un predictor estima la representacion conceptual de los tokens 5-8, que el decodificador utiliza para generar esos cuatro tokens uno a uno.
+Sage-NCP-Preview-9B-Base-Agentic es un modelo de lenguaje base de 8,90 mil millones de parametros desarrollado por InternLM (Shanghai AI Laboratory), entrenado sobre una mezcla de trayectorias de agente y datos de conocimiento general. Su rasgo diferenciador es la arquitectura Next Concept Prediction (NCP): combina la prediccion clasica de siguiente token con la prediccion de conceptos, donde cada concepto agrupa bloques de cuatro tokens y se representa mediante 32 codebooks cuantizados.
 
-El checkpoint parte de Sage-NCP-Preview-9B-Base-Long (paso 3.000) y se entrena durante 19.000 pasos adicionales sobre una mezcla de trayectorias de agentes y conocimiento general, alcanzando el paso 22.000. Conserva la ventana de contexto de 262.144 tokens y la configuracion YaRN del modelo Base-Long, lo que lo hace adecuado para tareas de contexto largo y flujos agénticos de varios pasos.
+El modelo parte del checkpoint Base-Long de la familia Sage-NCP-Preview-9B y anade 19.000 pasos adicionales de entrenamiento (hasta el paso 22.000) sobre trazas de agente, conservando la ventana de contexto de 262.144 tokens y la configuracion YaRN. Esta orientado a escenarios agenticos donde la aplicacion anfitriona ejecuta las llamadas a herramientas y el modelo genera las acciones y razonamientos en formato de trayectoria.
 
-Su relevancia actual radica en ser una de las primeras implementaciones publicadas de prediccion multi-token por conceptos sobre una arquitectura hibrida de Gated DeltaNet y Multi-head Latent Attention (MLA), distribuida con licencia Apache 2.0. No obstante, el propio autor documenta una ligera degradacion en tareas de conocimiento (C-Eval y NQ-Open) respecto a Base-Long tras el entrenamiento con trayectorias de agentes.
+Es relevante ahora por dos motivos: la arquitectura hibrida de capas Gated DeltaNet (atencion lineal) y Multi-head Latent Attention (MLA), que hace viable un contexto de 256K en un modelo de menos de 9B, y su publicacion bajo licencia Apache 2.0, que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sage con Next Concept Prediction (NCP): encoder de 8 capas, predictor de conceptos de 16 capas y decoder de 8 capas; bloques de 3 capas Gated DeltaNet + 1 capa Multi-head Latent Attention (MLA) |
-| Parametros totales | 8,90 mil millones (8.896.602.394 segun metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens (YaRN con escalado 32x desde 8.192 tokens) |
-| Tipos de cuantizacion | No disponible (los pesos se almacenan en FP32; el ejemplo oficial usa BF16) |
-| Idiomas soportados | Ingles y chino |
+| Arquitectura | SageNCPForCausalLM (hibrida: Gated DeltaNet + MLA, con encoder, predictor de conceptos y decoder) |
+| Parametros totales | 8.896.602.394 (8,90B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens (extension por YaRN, factor 32x desde 8.192) |
+| Tipos de cuantizacion | no disponible (pesos almacenados en FP32; inferencia de referencia en BF16) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (repo de 35,6 GB), requiere `trust_remote_code` |
+| Formato de pesos | safetensors (con codigo personalizado, `trust_remote_code=True`) |
 
-Datos arquitectonicos adicionales: dimension oculta 4.096, dimension feed-forward 12.288, Gated DeltaNet con 16 cabezas de query/key, 32 cabezas de valor y 128 dimensiones por cabeza, MLA con 24 cabezas con rango de query 1.536 y rango de key/value 512, 248.320 filas en el embedding de tokens, y 32 codebooks de 128 vectores de 128 dimensiones para el predictor de conceptos. La clase de arquitectura es `SageNCPForCausalLM`.
+Dimensiones adicionales de arquitectura:
+
+| Propiedad | Valor |
+|---|---|
+| Dimension oculta / feed-forward | 4.096 / 12.288 |
+| Capas encoder de tokens | 8 |
+| Capas predictor de conceptos | 16 |
+| Capas decoder de tokens | 8 |
+| Gated DeltaNet | 16 cabeceras query/key, 32 cabeceras value, 128 dimensiones por cabecera |
+| MLA | 24 cabeceras, rango de query 1.536, rango key/value 512 |
+| Filas de embedding de tokens | 248.320 |
+| Codebooks del predictor | 32 codebooks x 128 vectores de 128 dimensiones (vector de concepto de 4.096 dimensiones) |
+| Bloque de capas | 3 capas Gated DeltaNet + 1 capa MLA por bloque de 4 |
 
 ## Arquitectura y entrenamiento
 
-Sage fusiona dos mecanismos de prediccion. Por un lado, la prediccion clasica del siguiente token; por otro, NCP, en la que el encoder promedia los estados ocultos de cada bloque de cuatro tokens para formar un concepto y el predictor estima la representacion del siguiente bloque. El predictor emplea 32 codebooks, cada uno con 128 vectores de 128 dimensiones, y una cabeza separada puntua los vectores de cada codebook para calcular una suma ponderada; la concatenacion de las 32 sumas produce un vector conceptual de 4.096 dimensiones. El decoder combina los estados de los tokens con las predicciones conceptuales alineadas causalmente.
+La arquitectura combina prediccion de siguiente token con Next Concept Prediction. Cada concepto representa un bloque de cuatro tokens: el encoder promedia los estados ocultos de los tokens 1-4 para formarlo y el predictor estima la representacion de concepto de los tokens 5-8; el decoder usa esa prediccion para generar esos cuatro tokens secuencialmente. El predictor emplea 32 codebooks, cada uno con 128 vectores de 128 dimensiones; una cabeza independiente puntua los vectores de cada codebook y calcula una suma ponderada, cuya concatenacion produce un vector de concepto de 4.096 dimensiones. Cada bloque de cuatro capas consta de tres capas Gated DeltaNet seguidas de una capa MLA, con conexiones residuales aprendidas que mezclan estados entre capas y transportan informacion del encoder y del predictor al decoder.
 
-La arquitectura hibrida intercala tres capas Gated DeltaNet (un modelo de espacio de estados con decaimiento) por cada capa MLA, con conexiones residuales aprendidas que mezclan estados entre capas y transportan informacion del encoder y el predictor al decoder. El modelo parte de un preentrenamiento de 20 billones de tokens, seguido de un ajuste con mayor proporcion de codigo, matematicas y preguntas cientificas, del que se promediaron tres checkpoints intermedios para obtener la version Base. Posteriormente se aplico YaRN para extender el contexto a 262.144 tokens y, finalmente, 19.000 pasos adicionales sobre trayectorias de agentes hasta el paso 22.000. El autor no indica si hubo RLHF o DPO en este checkpoint base; las etiquetas de la model card solo mencionan preentrenamiento continuado y contexto largo.
+El entrenamiento consta de un pretraining inicial de 20 billones de tokens, seguido de entrenamiento continuado con mayor proporcion de codigo, matematicas y preguntas de tipo cientifico. El modelo Base se produjo promediando tres checkpoints intermedios de mid-training. A partir de Base-Long en el paso 3.000 se entrenaron 19.000 pasos adicionales con una mezcla de trayectorias de agente y datos de conocimiento general, guardando el checkpoint final en el paso 22.000. La card no menciona RLHF ni DPO: el modelo es una variante Base, sin post-entrenamiento de alineacion conversacional. Para continuar una trayectoria de agente, el host incluye las acciones y observaciones previas en el prompt y ejecuta las llamadas a herramientas.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con ventana de contexto de 262.144 tokens.
-- Prediccion de conceptos por bloques de cuatro tokens mediante NCP, integrada en el proceso generativo.
-- Soporte de trayectorias agénticas: el prompt puede incluir acciones y observaciones previas para continuar un flujo, con la aplicacion anfitriona ejecutando las llamadas a herramientas y devolviendo los resultados.
-- Razonamiento de varios pasos orientado a agentes, dado su entrenamiento sobre trayectorias de agentes.
-- Capacidades multilingues limitadas a ingles y chino.
-- Conocimiento general, codigo, matematicas y preguntas cientificas reforzados en el ajuste intermedio (segun el autor).
-- No se documentan capacidades de vision, audio, modo thinking ni function calling nativo con formato especifico; el soporte de herramientas se plantea a nivel de prompt.
-- Descodificacion greedy soportada; el autor no menciona decodificacion especulativa ni modos de thinking.
+- Generacion de texto autoregresiva en ingles y chino.
+- Prediccion de conceptos (NCP) como mecanismo interno de modelado; no es una capacidad expuesta directamente al usuario.
+- Soporte de flujos agenticos: la card describe el procedimiento para continuar trayectorias incluyendo acciones y observaciones previas en el prompt, con la aplicacion anfitriona ejecutando las llamadas a herramientas.
+- Procesamiento de contexto largo: ventana de 262.144 tokens con YaRN.
+- Conocimiento general y preguntas de tipo cientifico: evaluado en C-Eval (52 asignaturas, 1.346 preguntas) y NQ-Open (3.610 preguntas sin pasajes recuperados).
+- Capacidad conversacional limitada: al ser un checkpoint Base orientado a agente, no incluye entrenamiento de instruct/chat alineado; para ello existe la variante Instruct de la familia.
+- Capacidades de vision, audio y thinking mode: no disponibles segun la informacion proporcionada.
 
 ## Casos de uso
 
-- Agentes autonomos de varios pasos en contexto largo: el modelo puede mantener una trayectoria con acciones y observaciones previas dentro de los 262.144 tokens de contexto y proponer la siguiente accion, con el anfitrion ejecutando la herramienta y realimentando el resultado.
-- Investigacion sobre prediccion multi-token: sirve como referencia reproducible en Apache 2.0 para experimentar con NCP y comparar frente a transformers clasicos en la misma tarea.
-- Analisis de documentos extensos en ingles o chino: la ventana de 262.144 tokens permite procesar contratos, informes o codigo fuente largo sin troceado agresivo.
-- Asistentes tecnicos bilingues EN/ZH: util para bases de conocimiento y atencion tecnica en chino e ingles en una misma sesion, limitado a esos dos idiomas.
-- Generacion de codigo y asistencia en matematicas: el ajuste intermedio incrementa la proporcion de codigo y matemáticas, por lo que es viable como base para tareas de programacion y calculo simbólico con prompts estructurados.
-- Punto de partida para ajuste fino (SFT/DPO): al ser un checkpoint base con licencia Apache 2.0 y `trust_remote_code`, un equipo puede derivar un modelo instruct o de agente propio sin coste de licencia.
-- Evaluacion de modelos hibridos DeltaNet/MLA en produccion: util para benchmarking de throughput y memoria frente a transformers densos en despliegues con peticiones de contexto muy largo.
+- Agentes de uso de herramientas en produccion: el modelo genera acciones y razonamientos en formato de trayectoria mientras el host ejecuta las herramientas y devuelve observaciones; los checkpoints Agentic estan entrenados especificamente con esta mezcla.
+- Analisis de repositorios y ficheros extensos: con 262.144 tokens de contexto, un agente puede mantener en el prompt un arbol de proyecto, varios ficheros fuente y el historial de acciones sin truncar, lo que funciona bien para tareas de refactorizacion multi-fichero.
+- Pipelines de revision de codigo automatizada: aprovechando la mezcla de entrenamiento con mayor proporcion de codigo y matematicas, el modelo puede generar parches o diagnosticos sobre diffs largos dentro de un flujo CI/CD donde el host aplica los cambios.
+- Sistemas de navegacion web agentica: trayectorias de varias decenas de pasos donde cada accion y cada observacion (HTML reducido, texto de pagina) se acumulan en el contexto; el modelo decide la siguiente accion y el host la ejecuta.
+- Punto de partida para fine-tuning especifico de agentes: al ser un Base con licencia Apache 2.0, se puede adaptar con SFT o LoRA a dominios concretos (soporte, operaciones, analisis financiero) sin restricciones de uso comercial.
+- Procesamiento de documentos largos en ingles y chino: clasificacion, extraccion o resumen de informes extensos y corpus bilingues donde la ventana de 256K evita estrategias de chunking complejas.
+- Investigacion en arquitecturas hibridas: la combinacion Gated DeltaNet + MLA + NCP es un caso de estudio reproducible para medir coste y calidad de atencion lineal frente a atencion completa en contextos muy largos.
 
 ## Benchmarks y rendimiento
 
-El autor publica dos resultados comparando Base-Long frente a Base-Agentic (ventana de 8.192 tokens, BF16, cinco ejemplos por prompt, escala 0-100):
+La model card publica unicamente una comparativa antes y despues del entrenamiento con trayectorias de agente. Ambas evaluaciones se realizaron con ventana de 8.192 tokens, en BF16 y con cinco ejemplos por prompt (few-shot), en escala 0-100.
 
 | Checkpoint | C-Eval (accuracy) | NQ-Open (F1) |
 |---|---:|---:|
 | Base-Long | 70,88 | 26,51 |
-| Base-Agentic | 69,02 | 23,39 |
+| Base-Agentic (este modelo) | 69,02 | 23,39 |
 
-C-Eval cubre las 1.346 preguntas de validacion de 52 asignaturas, eligiendo la letra mas probable y desempatando por orden de opcion. NQ-Open cubre 3.610 preguntas sin pasajes recuperados, con decodificacion greedy, limite de 256 tokens generados y F1 normalizado sobre la primera linea no vacia. El resultado muestra una caida de 1,86 puntos en C-Eval y 3,12 en NQ-Open tras el entrenamiento con trayectorias de agentes, lo que sugiere un compromiso entre capacidades agénticas y conocimiento. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Detalles de evaluacion segun la card: C-Eval cubre las 1.346 preguntas de validacion en 52 asignaturas, seleccionando la letra de respuesta mas probable (empates resueltos por orden de opcion). NQ-Open cubre 3.610 preguntas sin pasajes recuperados, con decodificacion voraz y limite de 256 tokens generados, puntuando la primera linea no vacia y tomando el mayor F1 normalizado por tokens entre las respuestas de referencia. El entrenamiento sobre trayectorias de agente produce una caida moderada de 1,86 puntos en C-Eval y 3,12 puntos en F1 en NQ-Open respecto a Base-Long: es el coste del ajuste a la distribucion agentica.
+
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: ~18 GB solo para pesos de un modelo de 8,9B (35,6 GB en el repo por estar almacenado en FP32); con cache y activaciones, un minimo realista de 24 GB para contextos cortos.
-- Contexto largo: con 262.144 tokens la memoria de la cache crece notablemente; no se publican cifras de memoria por token, por lo que el despliegue en contexto maximo puede requerir GPU de 80 GB o paralelismo de tensor.
-- GPU recomendadas: A100/H100 80 GB para contexto largo y produccion; RTX 4090 24 GB viable en BF16 con contexto moderado.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16/FP8; en tarjetas de 12-16 GB seria necesario cuantizar, aunque no se documentan checkpoints cuantizados oficiales.
-- Opciones de despliegue: Transformers 5.18.0 con Python 3.12, `torch 2.9.1`, `accelerate 1.12.0`, `flash-linear-attention 0.5.1` y `fla-core 0.5.1`, con `trust_remote_code=True`; el autor incluye instrucciones para LMDeploy. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. El autor advierte que la implementacion en Transformers espera entradas sin padding y recalcula el prefijo completo en cada paso de descodificacion, y el ejemplo usa `use_cache=False`, lo que reduce el rendimiento y dificulta el uso en tiempo real.
-- Variables de entorno relevantes: el autor recomienda desactivar `SAGE_NCP_TE_RMS`, `TE_MLA_PROJ`, `GDN_TE_OUT_NORM`, `TE_MLP_FC1`, `MLA_TE_INPUT_NORM`, `TE_FINAL_NORM`, `FA3` y `COMPILE_CROSS_ROUTER` para usar las rutas PyTorch incluidas.
+- VRAM estimada para inferencia: 8,90B parametros en BF16 equivalen aproximadamente a 17,8 GB de pesos; con overhead de estados de cache y activaciones, el minimo practico ronda 22-24 GB. El repo ocupa 35,6 GB, compatible con pesos en FP32.
+- GPU recomendadas: A100 40GB u 80GB, H100 80GB, o GPUs de consumo de 24 GB o mas (RTX 4090, RTX 5090 segun disponibilidad) para BF16 en una sola unidad.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con BF16 ajustado y contextos moderados; para contextos largos cercanos a los 262.144 tokens, la cache de estados hace recomendable hardware con mas memoria o esquemas de cuantizacion, aunque la card no documenta cuantizaciones disponibles.
+- Opciones de despliegue: la card documenta Transformers (torch 2.9.1, transformers 5.18.0, accelerate 1.12.0, flash-linear-attention 0.5.1, fla-core 0.5.1) y secciones dedicadas a LMDeploy y vLLM. La implementacion de Transformers espera entradas sin padding y recalcula el prefijo completo en cada paso de decodificacion (`use_cache=False` en el ejemplo), lo que implica latencia alta por token fuera de LMDeploy/vLLM.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Rendimiento publicado |
-|---|---:|---|---|---|---|
-| Sage-NCP-Preview-9B-Base-Agentic | 8,90B | 262.144 | Apache 2.0 | EN, ZH | C-Eval 69,02; NQ-Open 23,39 |
-| Sage-NCP-Preview-9B-Base-Long | 8,90B | 262.144 | Apache 2.0 | EN, ZH | C-Eval 70,88; NQ-Open 26,51 |
-| Sage-NCP-Preview-9B-Base | 8,90B | no disponible | Apache 2.0 | EN, ZH | no disponible |
-| Sage-NCP-Preview-9B-Instruct | 8,90B | no disponible | Apache 2.0 | EN, ZH | no disponible |
-| Sage-NCP-Preview-9B-Agent | 8,90B | no disponible | Apache 2.0 | EN, ZH | no disponible |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sage-NCP-Preview-9B-Base-Agentic | 8,90B | 262.144 | Hibrida Gated DeltaNet + MLA + NCP | Apache 2.0 | Hugging Face, transformers con codigo remoto |
+| Sage-NCP-Preview-9B-Base-Long | no disponible | 262.144 | Hibrida NCP | Apache 2.0 | Hugging Face |
+| Sage-NCP-Preview-9B-Instruct | no disponible | no disponible | Hibrida NCP | Apache 2.0 | Hugging Face |
+| Sage-NCP-Preview-9B-Agent | no disponible | no disponible | Hibrida NCP | Apache 2.0 | Hugging Face |
 
-Todas las variantes comparten autor (InternLM) y familia; no se han facilitado comparativas frente a modelos de otros desarrolladores. No disponible para comparar con alternativas externas.
+Los unicos comparables documentados en la informacion disponible pertenecen a la propia familia Sage-NCP-Preview-9B (Base, Base-Long, Instruct, Agent y Blender), todos anunciados en la coleccion del autor. No hay datos de rendimiento publicados que permitan comparar con modelos de otras familias de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Degradacion documentada de conocimiento general tras el entrenamiento con trayectorias de agentes: C-Eval cae de 70,88 a 69,02 y NQ-Open de 26,51 a 23,39 frente a Base-Long.
-- Cobertura lingüistica limitada a ingles y chino; no hay declaracion de soporte para castellano u otros idiomas.
-- Es un checkpoint base, no un modelo alineado para instrucciones: no se documenta RLHF/DPO ni filtros de seguridad, por lo que el riesgo de alucinacion en uso conversacional es alto.
-- La implementacion en Transformers recibe entradas sin padding y recalcula el prefijo en cada paso; sin cache de atencion, la latencia en contexto largo es elevada.
-- Requiere `trust_remote_code` y codigo personalizado (`SageNCPForCausalLM`), con dependencias especificas (`flash-linear-attention`, `fla-core`), lo que complica la portabilidad a otros runtimes.
-- Los pesos se almacenan en FP32 (35,6 GB), aunque el ejemplo oficial usa BF16; no hay cuantizaciones oficiales publicadas.
-- El repositorio tiene solo 2 descargas y 0 likes en el momento de la consulta: es una preview, con posible inestabilidad de API y cambios futuros.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar en el momento del despliegue si el codigo remoto (`trust_remote_code`) incorpora licencias adicionales.
+- Riesgo de alucinacion: es un checkpoint Base sin alineacion conversacional (no hay RLHF ni DPO documentados); en NQ-Open sin pasajes recuperados obtiene un F1 de 23,39, lo que indica una fiabilidad limitada para responder preguntas de conocimiento sin contexto de apoyo.
+- Trade-off del entrenamiento agentico: el ajuste con trayectorias de agente reduce el rendimiento en conocimiento general respecto a Base-Long (C-Eval 69,02 frente a 70,88; NQ-Open F1 23,39 frente a 26,51).
+- Idiomas: solo ingles y chino; no hay soporte documentado para espanol ni otros idiomas.
+- Licencia: Apache 2.0, sin restricciones de uso comercial conocidas; incluye obligaciones habituales de atribucion y aviso de cambios.
+- Codigo personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio del autor en el entorno de inferencia.
+- Implementacion de referencia lenta: la ruta de Transformers recalcula el prefijo completo en cada paso y desactiva la cache, por lo que no es adecuada para produccion sin LMDeploy o vLLM; los pesos se almacenan en FP32.
+- Dependencias delicadas: requiere versiones muy concretas (torch 2.9.1, transformers 5.18.0, flash-linear-attention 0.5.1) y variables de entorno `SAGE_NCP_*` para desactivar rutas optimizadas.
+- Rol del host en flujos agenticos: el modelo no ejecuta herramientas por si mismo; necesita una aplicacion anfitriona que ejecute las llamadas y devuelva las observaciones.
+- Sesgos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base-Agentic
-- Base: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base
-- Base-Long: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base-Long
-- Instruct: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Instruct
-- Agent: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Agent
-- Blender: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Blender
+- Modelo en Hugging Face: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base-Agentic
+- Variante Base: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base
+- Variante Base-Long: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base-Long
+- Variante Instruct: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Instruct
+- Variante Agent: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Agent
+- Variante Blender: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Blender
 - Coleccion de checkpoints: https://huggingface.co/collections/internlm/sage-ncp-preview-9b-6b2b82c737ef6b5d09c34811
-- Requisitos: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base-Agentic/blob/main/requirements.txt
-- Paper: arXiv:2609.10715 (referenciado en las etiquetas del Hub; no se ha incluido URL directa en la informacion proporcionada)
+- Fichero de requisitos: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Base-Agentic/blob/main/requirements.txt
+- Referencia arXiv indicada en los tags: arxiv:2609.10715

@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "enver/mawadi-tawaqquf-citation-lock",
+  "slug": "enver-mawadi-tawaqquf-citation-lock",
+  "author": "enver",
+  "url": "https://huggingface.co/enver/mawadi-tawaqquf-citation-lock",
+  "created_at": "2026-12-27T00:19:27.000Z",
+  "updated_at": "2026-12-27T00:19:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "python",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "python",
+    "arabic",
+    "rootformer",
+    "citation-verification",
+    "hallucination-mitigation",
+    "al-mustasfa",
+    "quran",
+    "turath",
+    "vllm",
+    "ar",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Enver Pacha — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Enver_Pacha",
+      "snippet": "Enver Pacha (turc : Enver Paşa), de son nom complet Ismail Enver (né le 22 novembre 1881 à Constantinople, mort le 4 août 1922), …Read more"
+    },
+    {
+      "title": "Enver Hoxha — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Enver_Hoxha",
+      "snippet": "Dès l' invasion italienne de l'Albanie en 1939, Enver Hoxha cherche à organiser la résistance. À l'époque, il s'oppose aux …Read more"
+    },
+    {
+      "title": "Enver Pasha - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Enver_Pasha",
+      "snippet": "Along with Ahmed Niyazi, Enver was hailed as \"hero of the revolution\". However, a series of crises in the empire, including the 31 …Read more"
+    },
+    {
+      "title": "Video Game Studio & Online Gaming Platform | ENVER",
+      "url": "https://www.enver.com/",
+      "snippet": "ENVER is a video game studio building viral, social gaming worlds. Discover an online gaming platform designed for creators, …Read more"
+    },
+    {
+      "title": "Enver Hoxha - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Enver_Hoxha",
+      "snippet": "Enver Halil Hoxha[a] (16 October 1908 – 11 April 1985) was an Albanian politician, revolutionary, and communist political theorist who …Read more"
+    }
+  ]
+}

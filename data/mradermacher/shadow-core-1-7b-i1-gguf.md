@@ -2,81 +2,92 @@
 
 ## Resumen
 
-Shadow-Core-1.7B-i1-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo Shadow-Core-1.7B, publicada por el usuario mradermacher en Hugging Face. El modelo base, alojado en el repositorio shadowtalkai/Shadow-Core-1.7B, tiene 1.728.801.600 parámetros (aproximadamente 1,7 mil millones) y está orientado a uso conversacional, segun los tags del repositorio.
+Shadow-Core-1.7B-i1-GGUF es la recopilación de cuantizaciones en formato GGUF del modelo Shadow-Core-1.7B, publicada por mradermacher utilizando el método i1 (imatrix) para mejorar la calidad de las cuantizaciones de baja precisión. El modelo original pertenece a shadowtalkai y cuenta con 1.728.801.600 parámetros (aproximadamente 1,7 mil millones), lo que lo sitúa en la categoría de modelos pequeños optimizados para ejecución local.
 
-La relevancia de esta publicación radica en que ofrece versiones cuantizadas con método imatrix (importance matrix), lo que permite ejecutar el modelo en hardware con recursos limitados, incluidas GPU de consumo y CPU mediante llama.cpp u otros motores compatibles con GGUF. El repositorio ocupa 21,3 GB en total, lo que refleja la inclusión de múltiples niveles de cuantización en un mismo paquete.
+El paquete incluye más de veinte variantes de cuantización que abarcan desde IQ1_S (0,6 GB) hasta Q6_K (1,5 GB), lo que permite ejecutar el modelo en hardware muy limitado, desde equipos de escritorio con GPU de gama baja hasta Raspberry Pi o CPUs sin aceleración. La disponibilidad de cuantizaciones de 1 bit a 6 bits con archivos imatrix ofrece un abanico de compromisos entre tamaño, velocidad y calidad de generación.
 
-No se dispone de información sobre la arquitectura interna del modelo base, su licencia, los idiomas soportados ni los datos de entrenamiento en la información proporcionada. La ficha se limita a documentar lo que consta en los metadatos del Hub y en la model card del repositorio.
+Su relevancia radica en la combinación de un modelo conversacional de tamaño reducido (1,7B) con empaquetado GGUF listo para usar en llama.cpp, Ollama y otros motores de inferencia local. El repositorio acumula 1804 descargas desde su creación el 23 de diciembre de 2026, lo que indica un interés activo por parte de la comunidad de inferencia en local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (detalles especificos no disponibles) |
+| Parametros totales | 1.728.801.600 (~1,7B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | imatrix (i1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de un modelo base en formato Hugging Face, segun el campo convert_type: hf) |
+| Formato de pesos | GGUF (imatrix) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base Shadow-Core-1.7B en la información disponible. Los metadatos del Hub indican un total de 1.728.801.600 parámetros, pero no especifican si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida u otra variante. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo base es shadowtalkai/Shadow-Core-1.7B, un transformer de aproximadamente 1,73 mil millones de parámetros orientado a conversación. No se dispone de información detallada sobre el número de capas, dimensiones internas, mecanismo de atención ni el proceso de entrenamiento (tokens empleados, composición del dataset o si se aplicó RLHF/DPO).
 
-Lo único documentado en la model card es el proceso de cuantización: las versiones GGUF se generaron con cuantización ponderada mediante imatrix (importance matrix), con quantize_version 2 y output_tensor_quantised 1. El campo convert_type indica que la conversión partió de un checkpoint en formato Hugging Face. El tag "nicoboss" aparece en los metadatos de la model card, pero no se explica su significado en la información proporcionada.
+La contribución específica de este repositorio es el proceso de cuantización con imatrix (importance matrix), una técnica que calcula la importancia de cada tensor a partir de una matriz derivada de la activación durante la inferencia, y la utiliza para asignar más bits a los pesos más sensibles y menos a los menos relevantes. Esto permite obtener variantes de baja precisión (IQ2, IQ3) con una degradación de perplejidad menor que las cuantizaciones estáticas tradicionales del mismo tamaño, a costa de un tiempo de cuantización mayor. El repositorio también incluye el archivo imatrix.gguf (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional, segun el tag "conversational" del repositorio.
-- Compatibilidad con endpoints, segun el tag "endpoints_compatible".
-- Ejecución local mediante motores compatibles con GGUF (llama.cpp y derivados).
-- No se documentan capacidades de razonamiento avanzado, código, matemáticas, visión, audio, tool calling ni agentes en la información disponible.
-- No se documenta soporte multilingüe ni modo de razonamiento explícito (etiquetas think u otras).
+- Generación de texto conversacional en inglés.
+- Conversación multi-turno (etiqueta `conversational` en los metadatos).
+- Razonamiento básico y generación de respuestas en dominios generales, condicionado por el tamaño del modelo.
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de código, matemáticas avanzadas, tool calling, agentes, visión ni audio en la información disponible.
+- Capacidades multilingües: solo inglés según los metadatos; no se confirma soporte de otros idiomas.
 
 ## Casos de uso
 
-- Chat conversacional local en equipos de sobremesa: con 1,7 mil millones de parámetros y cuantizaciones desde IQ1_S hasta Q6_K, el modelo puede ejecutarse en CPU o en GPU de consumo para asistentes conversacionales sin conexión, siempre que se acepte la pérdida de calidad asociada a las cuantizaciones más agresivas.
-- Prototipado rápido de aplicaciones de chat: al estar disponible en GGUF y ser compatible con endpoints, puede integrarse en entornos de desarrollo para probar flujos conversacionales antes de migrar a modelos mayores.
-- Inferencia en dispositivos con VRAM limitada: las variantes Q4_K_M, Q4_K_S o IQ4_XS permiten desplegar el modelo en GPU con 4-6 GB de VRAM, útil para entornos educativos o de investigación con presupuesto reducido.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 24 variantes de cuantización, lo que permite medir el impacto de la compresión en calidad y velocidad dentro de un mismo modelo base.
-- Despliegue en servidores sin GPU: las versiones de menor tamaño (Q2_K, IQ2, IQ1) pueden ejecutarse íntegramente en CPU mediante llama.cpp, adecuadas para tareas de generación de texto de baja latencia en infraestructura sin aceleradores.
-- Integración en pipelines de CI/CD para pruebas de regresión de modelos: un modelo de 1,7B en GGUF es ligero enough para incluir en tests automatizados que verifiquen el comportamiento de un pipeline de inferencia antes de desplegar modelos mayores.
+- Inferencia local en portátiles y equipos de escritorio sin GPU dedicada: las variantes Q4_K_M (1,2 GB) o IQ4_XS (1,1 GB) caben en memoria RAM y se ejecutan con llama.cpp o Ollama en CPU, ofreciendo un chatbot conversacional en inglés con requisitos mínimos.
+- Prototipado rápido de aplicaciones conversacionales: la variante Q4_K_M permite levantar un endpoint compatible con la API de OpenAI en minutos mediante llama.cpp server o Ollama, útil para pruebas de integración.
+- Despliegue en dispositivos de borde (edge): las variantes IQ2_XS o IQ3_XXS (0,7-0,8 GB) permiten ejecutar el modelo en placas como Raspberry Pi o dispositivos ARM con 2-4 GB de RAM, aunque con calidad reducida.
+- Aplicaciones con restricciones de memoria en servidores compartidos: las variantes Q3_K_M o IQ4_XS permiten atender múltiples instancias concurrentes en una sola GPU de 4-8 GB de VRAM.
+- Investigación sobre cuantización: la disponibilidad del archivo imatrix y de más de veinte variantes de precisión permite estudiar el impacto de la cuantización en la calidad de la generación y calibrar métodos propios.
+- Educación y demostraciones: el tamaño reducido y la variedad de cuantizaciones facilitan demostraciones de modelos de lenguaje en aulas o talleres con hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta, pero para un modelo de 1,7B en GGUF se puede estimar un rango orientativo de 1-2 GB para cuantizaciones IQ1/IQ2, 2-3 GB para Q3/Q4 y 4-6 GB para Q5/Q6, incluyendo overhead de contexto. Estas cifras son estimaciones basadas en el tamaño de parámetros y no proceden de la documentación del repositorio.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, el modelo es apto para GPU de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores, así como para GPU de datacenter (A100, H100) si se busca mayor throughput.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM para cuantizaciones Q4 en adelante; las cuantizaciones IQ1/IQ2 podrían caber en GPU con 2 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y otros motores compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con servidores de inferencia que exponen endpoints HTTP.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada en cuantización Q4_K_M (1,2 GB): entre 1,5 y 2,5 GB de VRAM o RAM total considerando el contexto y los buffers de llama.cpp.
+- VRAM estimada en cuantización Q6_K (1,5 GB): entre 2 y 3 GB.
+- VRAM estimada en cuantización IQ2_XS (0,7 GB): entre 1 y 1,5 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 1050 Ti 4 GB o superior, RTX 2060 6 GB, RTX 3060 12 GB) es suficiente para cargar las variantes Q4-Q6; también funciona en CPU sin GPU.
+- Cabe en GPU consumer: si, en todas las variantes; las de menor tamaño (IQ2/IQ3) caben incluso en iGPU con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp y cualquier motor compatible con GGUF. No se recomienda vLLM por el tamaño reducido y la ausencia de soporte GGUF en versiones estándar.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware y del tamaño de la cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Shadow-Core-1.7B-i1-GGUF | 1,73B | no disponible | no disponible | Hugging Face (GGUF) |
-| Modelos comparables de ~1,7B en GGUF | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Shadow-Core-1.7B-i1-GGUF | 1,73B | no disponible | no disponible | GGUF via Hugging Face | Conjunto de 24 cuantizaciones imatrix |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32K | Apache 2.0 | HF, GGUF, Ollama | Modelo generalista muy extendido con soporte multilingüe |
+| SmolLM2-1.7B-Instruct | 1,7B | 8K | Apache 2.0 | HF, GGUF, Ollama | Orientado a dispositivos de borde, entrenado con 11T tokens |
+| Llama-3.2-1B-Instruct | 1,2B | 128K | Llama 3.2 Community License | HF, GGUF, Ollama | Contexto largo y ecosistema amplio |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas. El modelo base pertenece a la categoría de modelos de ~1,7 mil millones de parámetros, un rango en el que existen numerosas alternativas open source, pero no se han proporcionado datos de benchmarks ni especificaciones que permitan comparar rendimiento, contexto o licencia con modelos concretos.
+Comparado con estos modelos, Shadow-Core-1.7B destaca por el número de variantes de cuantización disponibles (24, incluidas IQ1 e IQ2 de 0,6-0,8 GB), pero no se dispone de datos de rendimiento que permitan valorar su calidad frente a ellos. Qwen2.5 y SmolLM2 ofrecen licencias permisivas y benchmarks públicos; la licencia de Shadow-Core no está especificada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; como modelo de 1,7B, es previsible una mayor tasa de alucinación que en modelos de mayor tamaño, aunque no hay datos que lo confirmen.
-- Limitaciones de contexto o idioma: no disponibles; no se especifica la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia para uso comercial: la licencia no está indicada en el repositorio, por lo que no se puede confirmar si el uso comercial está permitido. Es necesario consultar el repositorio del modelo base (shadowtalkai/Shadow-Core-1.7B) antes de cualquier despliegue en producción.
-- Las cuantizaciones de muy baja precisión (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M) pueden degradar notablemente la calidad de las respuestas; se recomienda validar con evaluaciones propias antes de usarlas en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay evidencia pública de uso ni validación por parte de la comunidad.
-- La fecha de creación del repositorio (2026-12-23) es posterior a la fecha actual en el momento de redactar esta ficha, lo que sugiere que los metadatos pueden ser inconsistentes o que el repositorio es muy reciente; conviene verificar la integridad del contenido antes de confiar en él.
+- Licencia no disponible: no se puede confirmar si el modelo permite uso comercial; debe consultarse la ficha del modelo base (shadowtalkai/Shadow-Core-1.7B) antes de desplegarlo en producción.
+- Solo inglés: los metadatos indican `language: en`, por lo que no se espera buen rendimiento en castellano u otros idiomas.
+- Las cuantizaciones IQ1 e IQ2 (0,6-0,8 GB) tienen degradación significativa de calidad (el propio autor las etiqueta como "for the desperate", "mostly desperate", "very low quality" o "lower quality").
+- Riesgo de alucinación alto en modelos de 1,7B parámetros, especialmente en tareas de razonamiento complejo, matemáticas y hechos verificables.
+- No se documentan capacidades de tool calling, agentes, visión ni contexto largo.
+- No se ha publicado longitud de contexto soportada; conviene validar empíricamente antes de usarlo en conversaciones largas.
+- El autor de las cuantizaciones no es el autor del modelo; el rendimiento del modelo base no está verificado en esta ficha.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Shadow-Core-1.7B-i1-GGUF
 - Modelo base: https://huggingface.co/shadowtalkai/Shadow-Core-1.7B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Página de resumen del autor: https://hf.tst.eu/model#Shadow-Core-1.7B-i1-GGUF
+- Cuantizaciones estáticas (no imatrix): https://huggingface.co/mradermacher/Shadow-Core-1.7B-GGUF
+- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

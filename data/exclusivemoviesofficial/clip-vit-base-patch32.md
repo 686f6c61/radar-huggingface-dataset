@@ -2,96 +2,95 @@
 
 ## Resumen
 
-CLIP ViT-B/32 es un modelo de visión y lenguaje desarrollado originalmente por OpenAI (enero de 2021) que aprende representaciones conjuntas de imágenes y texto mediante entrenamiento contrastivo. Su propósito es habilitar clasificación de imágenes en modo zero-shot: dado un conjunto arbitrario de etiquetas en texto, el modelo asigna la más probable a una imagen sin necesidad de ajuste fino.
+CLIP ViT-B/32 es un modelo multimodal desarrollado originalmente por OpenAI en enero de 2021 que aprende representaciones conjuntas de imagen y texto mediante aprendizaje contrastivo. Combina un codificador de imagen Vision Transformer (ViT-B/32) con un codificador de texto basado en Transformer con auto-atención enmascarada, y se utiliza principalmente para clasificación de imágenes zero-shot y búsqueda multimodal.
 
-Arquitectónicamente combina un codificador de imagen Vision Transformer (ViT-B/32) con un codificador de texto Transformer de auto-atención enmascarada, ambos entrenados para maximizar la similitud de pares (imagen, texto) mediante una pérdida contrastiva.
+Este repositorio concreto, `ExclusiveMoviesOfficial/clip-vit-base-patch32`, es una copia sin modificaciones de los pesos de `openai/clip-vit-base-patch32` republicada por EXCLUSIVE MOVIES LTD. Según la propia model card, los 10 archivos compartidos con el repositorio original son idénticos byte a byte (verificado por sha256 el 9 de diciembre de 2026), y la organización no ha entrenado, ajustado, evaluado ni modificado el modelo.
 
-El repositorio analizado (`ExclusiveMoviesOfficial/clip-vit-base-patch32`) es una recopia no modificada de los pesos de `openai/clip-vit-base-patch32` publicada por EXCLUSIVE MOVIES LTD en diciembre de 2026. No aporta entrenamiento ni evaluación propios; su relevancia radica en ser un punto de descarga con licencia MIT declarada, aunque la model card original advierte de que el uso desplegado queda fuera de alcance.
+El interés de esta ficha radica en documentar una réplica de CLIP ViT-B/32 con fines de clasificación de imágenes sin entrenamiento específico, útil para desarrolladores que necesiten un codificador imagen-texto ligero con licencia `other` y compatibilidad con el ecosistema `transformers`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-B/32 (codificador de imagen) + Transformer de auto-atención enmascarada (codificador de texto), entrenados con pérdida contrastiva |
-| Parámetros totales | no disponible (la model card no lo indica; ~151M según la variante ViT-B/32 de la arquitectura) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 77 tokens para el codificador de texto (valor estándar de CLIP; no indicado explícitamente en la información disponible) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés únicamente (la model card indica que no fue entrenado ni evaluado en otros idiomas) |
-| Licencia | MIT en este repositorio; la model card original declara "other" porque el repositorio upstream no establece licencia |
-| Formato de pesos | PyTorch / TensorFlow / JAX (compatible con `transformers`, tamaño de repo 2,4 GB) |
+| Arquitectura | ViT-B/32 (codificador de imagen) + Transformer con auto-atención enmascarada (codificador de texto), aprendizaje contrastivo |
+| Parametros totales | no disponible en la informacion proporcionada |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 77 tokens para el codificador de texto (limite estandar de CLIP ViT-B/32) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | solo ingles (segun la model card de OpenAI) |
+| Licencia | other / proprietary-exclusive-movies-ltd |
+| Formato de pesos | PyTorch, TensorFlow y JAX (tags de la libreria: pytorch, tf, jax, safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseño CLIP original: un codificador de imágenes basado en Vision Transformer con parches de 32×32 (ViT-B/32) y un codificador de texto Transformer con auto-atención enmascarada. Los dos codificadores se entrenan de forma conjunta para maximizar la similitud coseno entre los pares imagen-texto correctos y minimizar la de los incorrectos (pérdida contrastiva). El repositorio contiene la variante con Vision Transformer, no la variante ResNet.
+CLIP utiliza dos codificadores entrenados de forma conjunta para maximizar la similitud coseno entre pares (imagen, texto) mediante una pérdida contrastiva. El codificador de imagen es un Vision Transformer ViT-B/32, y el codificador de texto es un Transformer con auto-atención enmascarada. Existen dos variantes oficiales (ResNet y ViT); este repositorio emplea la variante ViT.
 
-El entrenamiento se realizó sobre datos de imagen-caption públicos obtenidos mediante rastreo web y conjuntos preexistentes como YFCC100M. La model card no especifica número de tokens, composición detallada del dataset, ni si hubo etapas de RLHF o DPO; el entrenamiento fue auto-supervisado con pérdida contrastiva. La model card advierte que los datos están sesgados hacia poblaciones más conectadas a internet (naciones desarrolladas, usuarios jóvenes y masculinos). En este repositorio concreto no hay entrenamiento, fine-tuning ni evaluación por parte del publicador.
+El entrenamiento se realizó sobre datos públicos de imagen-texto recopilados mediante rastreo web combinado con datasets preexistentes como YFCC100M. La model card no especifica el número exacto de tokens, la composición detallada del dataset ni si se aplicó RLHF o DPO; OpenAI indica únicamente que el objetivo era evaluar la robustez y generalización en visión por computador. Este repositorio no ha modificado ni reentrenado el modelo.
 
 ## Capacidades
 
-- Clasificación de imágenes zero-shot: asignar etiquetas arbitrarias en lenguaje natural a imágenes sin reentrenamiento.
-- Similitud imagen-texto: puntuaciones de afinidad entre una imagen y múltiples descripciones.
-- Recuperación de imagen a partir de texto (text-to-image retrieval) y de texto a partir de imagen.
-- Extracción de embeddings visuales y textuales reutilizables en otros pipelines.
-- Integración nativa con la librería `transformers` (CLIPModel y CLIPProcessor) en PyTorch, TensorFlow y JAX.
-- Compatible con endpoints de inferencia; pipeline `zero-shot-image-classification`.
-- No soporta tool calling, razonamiento multi-paso, generación de código ni matemáticas.
-- Capacidades multilingües: no disponibles; uso recomendado solo en inglés.
+- Clasificación de imágenes zero-shot: empareja imágenes con etiquetas textuales sin entrenamiento adicional.
+- Búsqueda multimodal imagen-texto y texto-imagen mediante similitud en espacio latente compartido.
+- Extracción de embeddings de imagen y de texto por separado para tareas downstream.
+- Evaluación de robustez y generalización en taxonomías arbitrarias de clases.
+- Inferencia en PyTorch, TensorFlow y JAX a través de `transformers`.
+- Capacidad multilingüe: limitada al inglés según la model card.
+- No incluye tool calling, agentes, visión generativa ni modos de razonamiento explícito.
 
 ## Casos de uso
 
-- Clasificación de imágenes en catálogos de producto: definir etiquetas textuales por categoría y dejar que CLIP asigne la más probable sin etiquetado manual, reduciendo coste de anotación en dominios con taxonomía fija.
-- Búsqueda semántica de imágenes en una biblioteca interna: indexar embeddings visuales con el codificador de imagen y consultar por descripciones en texto mediante el codificador de texto; útil como rastreo en entorno controlado y con evaluación previa en dominio.
-- Moderación de contenido basada en categorías textuales: filtrar imágenes contra un conjunto fijo de etiquetas descriptivas; requiere validación específica por la variabilidad de rendimiento entre taxonomías.
-- Etiquetado asistido de datasets de investigación: generar etiquetas candidatas para grandes volúmenes de imágenes antes de revisión humana, acelerando la curación de datasets de visión.
-- Clasificación en pipelines de investigación sobre robustez y sesgo: reproducir análisis de generalización y sesgo en modelos de visión, dado que la model card lo declara como uso principal de investigación.
-- Filtrado de imágenes en flujos editoriales o de archivo: separar fotografías de ilustraciones, capturas o gráficos mediante etiquetas como "fotografía", "ilustración", "captura de pantalla"; solo con taxonomía fija y test en dominio.
-- Detección de contenido relevante en conjuntos audiovisuales: agrupar fotogramas por similitud a descripciones textuales para facilitar la revisión editorial, siempre fuera de casos de vigilancia o reconocimiento facial (explícitamente fuera de alcance).
+- Búsqueda semántica de imágenes en catálogos internos: usar los embeddings de imagen y texto para recuperar imágenes relevantes sin etiquetado manual previo.
+- Moderación de contenido en entornos controlados: clasificar imágenes frente a un conjunto fijo y bien probado de etiquetas.
+- Organización automática de archivos multimedia: agrupar imágenes por similitud semántica mediante embeddings.
+- Investigación en robustez de modelos de visión: replicar experimentos de zero-shot classification en taxonomías personalizadas.
+- Anotación asistida en pipelines de datos: filtrar imágenes candidatas a partir de descripciones textuales.
+- Selección de portadas o material visual en producción audiovisual: rankear imágenes frente a descripciones textuales, siempre con validación in-domain.
+- Detección de imágenes fuera de categoría en datasets de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card original de OpenAI no incluye métricas numéricas en el texto proporcionado, y el repositorio replicado no añade evaluación alguna. Cualquier comparación con otros modelos debe consultarse en la publicación original de CLIP (arXiv:2103.00020).
+No se han publicado resultados de benchmarks en la informacion disponible para este repositorio. La model card remite al repositorio original `openai/clip-vit-base-patch32` para las métricas de evaluación, que no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (FP32): aproximadamente 1,6-2 GB para los pesos; el repositorio ocupa 2,4 GB porque incluye múltiples formatos (PyTorch, TF, JAX).
-- VRAM estimada en FP16: aproximadamente 1 GB de pesos más memoria de activaciones, cómodamente en cualquier GPU con 4 GB o más.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; para procesamiento por lotes, NVIDIA A100, H100, L40S o RTX 4090.
-- Compatibilidad con GPU de consumo: sí, cabe en RTX 3060, RTX 4070, RTX 4090 y similares; también funciona en CPU, aunque con mayor latencia.
-- Opciones de despliegue: `transformers` (PyTorch/TF/JAX), servidores de inferencia de Hugging Face, ONNX Runtime; llama.cpp/Ollama no aplican (no es un modelo de lenguaje generativo).
-- Latencia y throughput: no disponibles en la información proporcionada; dependerá del hardware y del tamaño de lote.
+- Tamaño del repositorio: 2.4 GB, con pesos en varios formatos (PyTorch, TensorFlow, JAX).
+- VRAM estimada para inferencia en fp32: alrededor de 2-3 GB, incluyendo activaciones; en fp16/bf16 se reduce aproximadamente a la mitad.
+- Cabe en GPU de consumo como RTX 3060, RTX 4070, RTX 4090.
+- GPU recomendadas para lotes grandes: A100, H100, L40S.
+- Opciones de despliegue: `transformers` (PyTorch, TensorFlow, JAX), Hugging Face Inference Endpoints (tag `endpoints_compatible`), integración con `sentence-transformers` y exportación a ONNX.
+- Latencia y throughput no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto texto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CLIP ViT-B/32 (este repositorio) | ViT-B/32 + Transformer de texto | no disponible (~151M según arquitectura estándar) | 77 tokens (valor estándar) | MIT / "other" en upstream | Hugging Face (este repo y `openai/clip-vit-base-patch32`) |
-| CLIP ViT-B/16 (misma familia) | ViT-B/16 + Transformer de texto | no disponible | 77 tokens (valor estándar) | no establecida en upstream | Hugging Face |
-| CLIP ViT-L/14 (misma familia) | ViT-L/14 + Transformer de texto | no disponible | 77 tokens (valor estándar) | no establecida en upstream | Hugging Face |
+| Modelo | Arquitectura | Contexto texto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este repositorio (`ExclusiveMoviesOfficial/clip-vit-base-patch32`) | ViT-B/32 + Transformer | 77 tokens | other / proprietary-exclusive-movies-ltd | HF, 251 descargas |
+| `openai/clip-vit-base-patch32` | ViT-B/32 + Transformer | 77 tokens | Sin licencia establecida (repositorio original) | HF, ampliamente usado |
+| `openai/clip-vit-base-patch16` | ViT-B/16 + Transformer | 77 tokens | Sin licencia establecida | HF |
+| `laion/CLIP-ViT-B-32-laion2B-s34B-b79K` | ViT-B/32 + Transformer | 77 tokens | MIT | HF |
 
-Otros modelos comparables de la categoría (modelos de clasificación zero-shot imagen-texto como OpenCLIP o SigLIP) no se detallan en la información proporcionada. No hay datos de rendimiento en el repositorio para establecer comparaciones cuantitativas.
+Los pesos de este repositorio son idénticos byte a byte a los del original de OpenAI. La elección entre ambos debe basarse en la disponibilidad y las condiciones de uso, no en diferencias técnicas.
 
 ## Limitaciones y advertencias
 
-- Sesgos en los datos de entrenamiento: la model card advierte de sesgos hacia poblaciones más conectadas a internet (naciones desarrolladas, usuarios jóvenes y masculinos), lo que puede producir diferencias de rendimiento entre grupos demográficos y contextos culturales.
-- Riesgo de error en clasificación zero-shot: el rendimiento varía significativamente con la taxonomía de etiquetas; la model card recomienda pruebas exhaustivas en el dominio de aplicación antes de cualquier uso.
-- Uso desplegado fuera de alcance: la model card original declara que cualquier uso desplegado (comercial o no) queda fuera de alcance y que incluso el uso en entornos restringidos requiere validación con taxonomía fija.
-- Vigilancia y reconocimiento facial: usos explícitamente fuera de alcance independientemente del rendimiento.
-- Idioma: solo inglés; no debe usarse con textos en castellano ni otros idiomas.
-- Longitud de prompt limitada a 77 tokens en el codificador de texto, lo que restringe la complejidad de las descripciones.
-- Discrepancia de licencia: este repositorio declara MIT, pero la model card advierte de que el modelo upstream no establece licencia; conviene contrastar con el repositorio original antes de uso comercial y asumir que no hay garantía legal clara.
-- Repositorio replicado: este publicador no ha entrenado ni evaluado el modelo; los resultados y afirmaciones son de los autores originales y deben verificarse en `openai/clip-vit-base-patch32`.
-- Alucinación en contexto de clasificación: CLIP no genera texto, por lo que el riesgo de alucinación se manifiesta como asignación de etiquetas incorrectas cuando la taxonomía no cubre bien el contenido de la imagen.
+- La model card de OpenAI indica que cualquier caso de uso desplegado, comercial o no, está fuera del alcance previsto del modelo.
+- Uso prohibido o desaconsejado en vigilancia y reconocimiento facial.
+- Rendimiento variable según la taxonomía de clases; requiere pruebas in-domain antes de producción.
+- Sesgos derivados del rastreo web: sobre-representación de países desarrollados y usuarios jóvenes varones.
+- Solo evaluado en inglés; uso en otros idiomas no está respaldado.
+- Riesgo de alucinación no aplica estrictamente al no ser generativo, pero la clasificación zero-shot puede asignar etiquetas erróneas con confianza.
+- Licencia `other` sin condiciones claras: el propio repositorio declara que no existe licencia establecida por el origen, lo que genera incertidumbre legal para uso comercial.
+- No es un modelo generativo: no produce texto ni imágenes.
+- El repositorio no aporta evaluación propia ni garantías de calidad más allá de la copia verificada de los pesos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/clip-vit-base-patch32
 - Repositorio original: https://huggingface.co/openai/clip-vit-base-patch32
-- Paper de CLIP: https://arxiv.org/abs/2103.00020
-- Repositorio GitHub de OpenAI CLIP: https://github.com/openai/CLIP
-- Model card oficial: https://github.com/openai/CLIP/blob/main/model-card.md
+- Paper CLIP: https://arxiv.org/abs/2103.00020
 - Blog de OpenAI: https://openai.com/blog/clip/
+- Repositorio GitHub de CLIP: https://github.com/openai/CLIP
+- Model card oficial de CLIP: https://github.com/openai/CLIP/blob/main/model-card.md
+- Paper adicional (tag arxiv:1908.04913): https://arxiv.org/abs/1908.04913
+- Dataset de ejemplo (widget): https://huggingface.co/datasets/mishig/sample_images
 - Dataset YFCC100M: http://projects.dfki.uni-kl.de/yfcc100m/
-- Paper CITATION (referencia arxiv:1908.04913, presente en los tags): https://arxiv.org/abs/1908.04913

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "MMohamedAlZawqari/arabic-hotel-sentiment-bigru",
+  "slug": "mmohamedalzawqari-arabic-hotel-sentiment-bigru",
+  "author": "MMohamedAlZawqari",
+  "url": "https://huggingface.co/MMohamedAlZawqari/arabic-hotel-sentiment-bigru",
+  "created_at": "2026-12-27T00:37:08.000Z",
+  "updated_at": "2026-12-27T00:54:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "pytorch",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "sentiment-analysis",
+    "arabic",
+    "rnn",
+    "gru",
+    "text-classification",
+    "ar",
+    "dataset:MMohamedAlZawqari/arabic-hotel-reviews-clean",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2614433,
+  "parameters_human": "2.6M",
+  "storage_bytes": 20916416,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

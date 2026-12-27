@@ -2,100 +2,89 @@
 
 ## Resumen
 
-rad-dino-p150 es un paquete de despliegue para el modelo RAD-DINO de Microsoft Health Futures, un codificador de imágenes ViT-B/14 de 86,6 millones de parámetros entrenado con autosupervisión DINOv2 sobre radiografías de tórax. El paquete, publicado por el usuario 1c99, no modifica los pesos originales: los empaqueta con `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1) para ejecutarlos sobre hardware Tenstorrent p150 mediante la CLI `tt` y Docker.
+RAD-DINO es un codificador visual ViT-B/14 de 86,6 millones de parametros entrenado con autosupervision DINOv2 sobre radiografias de torax, desarrollado por Microsoft Health Futures. Esta ficha cubre el paquete `1c99/rad-dino-p150`, una distribucion derivada del modelo original `microsoft/rad-dino` con pesos sin modificar, empaquetada para ejecutarse sobre hardware Tenstorrent p150. El modelo resuelve un problema concreto: la extraccion de representaciones densas de imagenes medicas sin depender de supervisores de texto (como CLIP), lo que se traduce en embeddings de 768 dimensiones de la token CLS mas una rejilla de 37x37 tokens de parche para tareas de segmentacion y recuperacion.
 
-Su relevancia es doble. Por un lado, ofrece un caso de uso concreto de inferencia de modelos de visión en aceleradores Tenstorrent, con dos perfiles de servicio (`fast` y `accurate`) que traducen los pesos a formatos de baja precisión del chipset. Por otro, la tarea en sí —extraer representaciones de radiografías de tórax— tiene demanda real en investigación médica: recuperación de imágenes por similitud, agrupamiento y entrenamiento de sondas lineales.
-
-El modelo consume una imagen de 8 bits (JPEG o PNG, hasta 50 Mpx y relación de aspecto hasta 4), la redimensiona y recorta a 518×518, y devuelve un embedding CLS de 768 valores más, opcionalmente, la rejilla 37×37 de tokens de parche. Incluye además una sonda de regresión logística entrenada sobre 600 radiografías pediátricas de Kermany que devuelve una probabilidad de neumonía.
+La relevancia es doble. Por un lado, RAD-DINO es una referencia en codificadores medicales autosupervisados, con un articulo publicado en Nature Machine Intelligence (2025) y un preprint en arXiv:2401.10815. Por otro, este repositorio demuestra un caso de despliegue de inferencia en aceleradores Tenstorrent con dos perfiles de precision (`fast` y `accurate`), un servidor HTTP propio en el puerto 20000 y un clasificador logistico de neumonia ajustado sobre 600 radiografias pediatricas del conjunto Kermany. No es un modelo generativo ni un chat: es un extractor de caracteristicas de imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-B/14 (Vision Transformer, DINOv2 self-supervision) |
+| Arquitectura | ViT-B/14 (Vision Transformer, patch 14x14, 12 capas, dimension 768) |
 | Parametros totales | 86,6 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (encoder de imagen); entrada fija 518 x 518 px, 37 x 37 parches de 14 x 14 px |
-| Tipos de cuantizacion | bfloat8_b (perfil `fast`, matmuls de bloques transformer), bf16 (pesos y activaciones) |
-| Idiomas soportados | no disponible (modelo de imagen, sin componente textual) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no aplica (entrada fija de 518x518 px en rejilla de 37x37 parches) |
+| Tipos de cuantizacion | bf16 (pesos), con matmuls y LayerNorm en HiFi4/HiFi2 segun perfil; acumulacion fp32 |
+| Idiomas soportados | no disponible (modelo de vision; no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`), 0,35 GB en `microsoft/rad-dino` |
+| Formato de pesos | safetensors (empaquetado en contenedor Docker con `tt-model-manager` 0.1.0, schema 5.1) |
 
 ## Arquitectura y entrenamiento
 
-RAD-DINO es un Vision Transformer base con parches de 14 píxeles y ancho de embedding de 768, entrenado con autosupervisión DINOv2 sobre radiografías de tórax, según describe el preprint arXiv:2401.10815 y el artículo posterior en Nature Machine Intelligence (2025). Los autores son F. Pérez-García, H. Sharma, S. Bond-Taylor et al. (Microsoft Health Futures). La idea central del trabajo es explorar si la autosupervisión en el dominio médico supera a la supervisión guiada por texto en encoders de imagen médica escalables.
+El modelo base es un ViT-B/14 con 86,6 millones de parametros, entrenado mediante autosupervision DINOv2 sobre radiografias de torax. El preprocesado replica la receta del procesador original: conversion a RGB, redimensionado para que el lado corto mida 518 px con interpolacion bicubica y recorte central a 518x518. La salida incluye el token CLS tras la LayerNorm final (768 valores) y, bajo peticion, la rejilla de 37x37 tokens de parche de 768 valores cada uno (1369 filas en `npy` float32, 4,2 MB antes de base64). No se dispone del numero de tokens de entrenamiento, composicion del dataset ni detalles de RLHF/DPO para este paquete; la model card remite a la documentacion del modelo original.
 
-El paquete 1c99/rad-dino-p150 reutiliza los pesos sin modificar. Lo que añade es la capa de despliegue: dos perfiles de servicio en la Tenstorrent p150. El perfil `fast` (por defecto) usa pesos bfloat8_b para las matmuls de los bloques transformer, matmuls a HiFi3, atención a HiFi2, LayerNorm a HiFi4 y acumulación fp32, con activaciones bf16. El perfil `accurate` mantiene pesos bf16 y lleva matmuls, atención y LayerNorm a HiFi4 con acumulación fp32. La primera ejecución compila kernels para el dispositivo, lo que tarda varios minutos.
-
-El preprocesado sigue la receta del procesador original: conversión a RGB, redimensionado bicúbico para que el lado menor mida 518 px y recorte central a 518×518. Las imágenes de 16 bits se rechazan y deben ventanearse primero a 8 bits. La sonda de neumonía incluida es una regresión logística ajustada sobre 600 radiografías pediátricas del conjunto Kermany, con umbral `1 / (1 + exp(-logit))`.
+La innovacion tecnica del paquete reside en la implementacion para Tenstorrent p150. El perfil `fast` (por defecto) ejecuta pesos bf16, matmuls y LayerNorm en HiFi4 y atencion en HiFi2, todo con acumulacion fp32 y flujo residual en fp32. El perfil `accurate` eleva todos los matmuls, la atencion y la LayerNorm a HiFi4 con acumulacion fp32. El paquete incluye ademas una sonda de regresion logistica sobre el embedding CLS, ajustada con 600 radiografias pediatricas de Kermany, que devuelve una probabilidad de neumonia.
 
 ## Capacidades
 
-- Extracción de features de imágenes: embedding CLS de 768 valores tras la LayerNorm final.
-- Tokens de parche opcionales: rejilla 37×37×768 en formato `.npy` (float32, ~4,2 MB antes de base64), donde la fila `r * 37 + c` corresponde al parche de 14×14 px en la fila `r`, columna `c` del recorte de 518×518.
-- Clasificación auxiliar de neumonía mediante sonda logística sobre el CLS (desactivable con `probe: false`).
-- Procesado de JPEG y PNG de 8 bits (escala de grises convertida a RGB); hasta 50 Mpx y relación de aspecto hasta 4.
-- Servidor HTTP propio: `POST /predict` para inferencia, `GET /health` y `GET /info` para estado; `GET /v1/models` es un stub.
-- Selección de perfil de precisión en tiempo de servicio (`fast` o `accurate`).
-- No ofrece generación de texto, razonamiento, tool calling, capacidades de agente ni multilingüismo: no es un modelo de lenguaje.
+- Extraccion de caracteristicas de imagen: embedding CLS de 768 dimensiones tras la LayerNorm final, recomendado para clasificacion, recuperacion y clustering.
+- Exportacion opcional de tokens de parche (`return_patch_tokens: true`) en rejilla 37x37x768, con fila `r*37+c` correspondiente al parche de 14x14 px en la posicion (r, c) del recorte de 518x518.
+- Sonda de neumonia incluida: probabilidad `p_pneumonia = 1 / (1 + exp(-logit))` a partir de un clasificador logistico; se puede omitir con `probe: false`.
+- Entrada de imagen 8-bit JPEG o PNG, hasta 50 Mpx; escala de grises convertida a RGB; aspecto hasta 4:1; imagenes de 16 bits rechazadas (hay que ventanearlas a 8 bits).
+- Servidor HTTP propio en el puerto 20000 con `POST /predict`, `GET /health` y `GET /info`; `GET /v1/models` es un stub, no una API de chat compatible con OpenAI.
+- Sin soporte de tool calling, agentes, razonamiento multilingue, generacion de texto, vision generativa, audio ni modo de pensamiento.
+- Campos desconocidos en la peticion devuelven HTTP 422.
 
 ## Casos de uso
 
-- Recuperación de imágenes por similitud: indexar embeddings CLS de una base de radiografías y hacer búsqueda vectorial (vecinos más cercanos) para localizar estudios morfológicamente parecidos.
-- Agrupamiento exploratorio: aplicar K-means o UMAP sobre los 768 valores del CLS para detectar patrones o subgrupos en un conjunto de radiografías sin etiquetar.
-- Entrenamiento de sondas y decodificadores: congelar RAD-DINO y entrenar un clasificador lineal o un adaptador sobre el CLS o sobre los tokens de parche, con un coste de entrenamiento muy bajo (86,6 M de parámetros y embeddings de 768 dimensiones).
-- Segmentación por parches: usar la rejilla 37×37 de tokens de parche como características densas para un decodificador ligero que produzca máscaras o mapas de calor.
-- Validación de protocolos de despliegue en Tenstorrent: probar la cadena `tt serve` → Docker → `tt-model-manager`, los perfiles `fast` y `accurate` y la compilación de kernels en una p150 antes de mover cargas mayores.
-- Demo/integración de servicio de embeddings: el servidor devuelve JSON con `cls`, `cls_norm`, `probe` y `timing_ms`, suficiente para montar un microservicio de representaciones en investigación.
-- Referencia académica reproducible: fijar los pesos en el commit `110cbc18d5133582e320b43d53bf5c44e410c936` de `microsoft/rad-dino` y comparar salidas entre el backend Tenstorrent y una referencia CPU fp32.
+- Recuperacion de imagenes medicas similares: el embedding CLS de 768 dimensiones permite construir indices vectoriales sobre radiografias de torax y recuperar casos parecidos; la ventana fija de 518x518 no requiere gestion de contexto variable.
+- Clustering no supervisado de cohortes: los tokens de parche (1369 x 768) permiten agrupar estudios por patrones locales, util en exploracion de datos de investigacion.
+- Entrenamiento de sondas lineales: el modelo entrega directamente el embedding recomendado por la model card original para ajustar clasificadores lineales por tarea sobre un dataset etiquetado propio.
+- Deteccion provisional de neumonia en investigacion: la sonda logistica incluida devuelve una probabilidad calibrada sobre el dataset Kermany; sirve como linea base en experimentos, no como clasificador clinico.
+- Segmentacion semantica con decodificadores ligeros: los tokens de parche con geometria explicita (fila r, columna c) alimentan cabezas de segmentacion sobre regiones pulmonares.
+- Validacion de pipelines de inferencia en Tenstorrent p150: los perfiles `fast` y `accurate` permiten medir el impacto de precision en una misma arquitectura dentro de un flujo de despliegue en contenedor Docker.
+- Extraccion de caracteristicas batch para modelos multimodales posteriores: el embedding CLS puede servir como entrada congelada a un LLM medico que consuma representaciones visuales.
+- Control de calidad de datos: detectar imagenes fuera de dominio (por ejemplo, 16-bit sin ventanear) o duplicados por similitud de embeddings antes de entrenar otros modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card del paquete no reporta métricas de ningún benchmark del modelo base ni del modelo desplegado. Tampoco incluye resultados de precisión comparando `fast` y `accurate` frente a la referencia de CPU. El único dato de rendimiento cualitativo mencionado es que la primera compilación de kernels tarda varios minutos y que el servidor está listo al registrar `Application startup complete`; los tiempos por petición se devuelven en el campo `timing_ms` de la respuesta (`decode`, `lock_wait`, `preprocess`, `model_call`, `probe`, `total`), pero no se publican valores concretos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de este paquete no incluye metricas comparativas; remite a la documentacion del modelo original `microsoft/rad-dino` para detalles de entrenamiento y evaluacion.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent p150 (el paquete está empaquetado para esa plataforma; la malla indicada en los perfiles es P150).
-- Espacio en disco: 0,35 GB libres para los pesos `microsoft/rad-dino` (`model.safetensors`); el repositorio completo ocupa 2,7 GB.
-- VRAM en GPU convencional: no disponible. El paquete no publica estimaciones para GPU NVIDIA ni AMD; la memoria depende de la gestión de memoria del dispositivo Tenstorrent.
-- GPU recomendadas: no aplica; el código de servicio es el del backend Tenstorrent, no un servidor CUDA.
-- Compatibilidad con GPU de consumo: no disponible en la información proporcionada. Como referencia orientativa del tamaño del modelo (86,6 M de parámetros en bf16, ~0,17 GB), un ViT de este tamaño sería manejable en una GPU de consumo, pero la ruta de despliegue empaquetada no la soporta de forma documentada.
-- Opciones de despliegue: `tt serve 1c99/rad-dino-p150` (CLI de Tenstorrent, `uv tool install tenstorrent`) o `tt-model serve 1c99/rad-dino-p150`. Requiere Docker y hardware p150. El servidor expone su propia API HTTP en el puerto 20000 (o el siguiente libre), no una API compatible con OpenAI.
-- Perfiles: `fast` (por defecto, bfloat8_b en matmuls, HiFi2/HiFi3/HiFi4) y `accurate` (bf16, HiFi4 en todo, acumulación fp32).
-- Latencia y throughput: no disponible; los campos `timing_ms` de la respuesta permiten medirlos, pero no se publican cifras de referencia.
+- VRAM estimada: no aplica en el sentido habitual; el paquete esta disenado para Tenstorrent p150, no para GPU. Los pesos bf16 ocupan aproximadamente 0,35 GB en disco.
+- Hardware objetivo: Tenstorrent p150 (perfiles `fast` y `accurate`, malla P150).
+- GPU consumer: no soportada en esta distribucion; para uso en GPU habria que utilizar el checkpoint original `microsoft/rad-dino` con PyTorch/Transformers.
+- Opciones de despliegue: `tt serve 1c99/rad-dino-p150` (requiere Tenstorrent CLI y Docker) o `tt-model serve 1c99/rad-dino-p150` sin la CLI. El servidor escucha en el puerto 20000 o en el siguiente libre.
+- Primer arranque: compilacion de kernels para el dispositivo, que tarda varios minutos; el servidor esta listo cuando registra `Application startup complete`.
+- Latencia y throughput: no disponibles; la respuesta incluye campos `timing_ms` (decode, lock_wait, preprocess, model_call, probe, total) que permiten medirlos en cada ejecucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Entrada | Salida | Licencia | Hardware |
 |---|---|---|---|---|---|
-| 1c99/rad-dino-p150 | 86,6 M | Imagen 518 x 518 px | MIT | Hugging Face (0 descargas, 0 likes) | Paquete de despliegue sobre Tenstorrent p150; pesos de RAD-DINO sin modificar |
-| microsoft/rad-dino | 86,6 M | Imagen 518 x 518 px | MIT | Hugging Face (modelo base oficial) | Modelo original de Microsoft Health Futures; ruta de despliegue estándar en PyTorch |
-| Otros encoders médicos (BiomedCLIP, MedImageInsight) | no disponible | no disponible | no disponible | no disponible | No hay datos comparativos en la información proporcionada |
+| `1c99/rad-dino-p150` (este) | 86,6 M | 518x518 px, JPEG/PNG 8 bits | CLS 768 + parches 37x37x768 + sonda neumonia | MIT | Tenstorrent p150 |
+| `microsoft/rad-dino` | 86,6 M | misma receta 518x518 | CLS 768 + parches | MIT (segun repositorio base) | GPU/CPU via PyTorch/Transformers |
+| Otros codificadores de radiografia DINOv2 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa más pertinente es con `microsoft/rad-dino`, del que este paquete es un derivado sin cambios de pesos: las diferencias son únicamente de empaquetado y hardware objetivo. No se dispone de resultados de benchmarks de ninguno de los dos en la información facilitada, por lo que no es posible establecer comparaciones cuantitativas.
+La comparativa principal es con el propio modelo base: el paquete p150 preserva los pesos sin modificar y anade el empaquetado para Tenstorrent, el servidor HTTP y la sonda de neumonia. No se dispone de datos de otros codificadores comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se entrenó con radiografías de tórax, de modo que las features tienen poca utilidad fuera de ese dominio. La sonda de neumonía se ajustó sobre 600 imágenes pediátricas del conjunto Kermany, una muestra pequeña y poco representativa; los propios autores advierten que no es un clasificador para cuidados clínicos.
-- Riesgo de alucinación: no aplica en el sentido generativo (es un encoder), pero un embedding o una probabilidad de neumonía mal calibrada puede inducir interpretaciones erróneas. La salida `p_pneumonia` es orientativa para investigación, no un diagnóstico.
-- Limitaciones de entrada: solo JPEG y PNG de 8 bits; las imágenes de 16 bits se rechazan y deben ventanearse antes. Tope de 50 Mpx y relación de aspecto hasta 4. Las imágenes en escala de grises se convierten a RGB.
-- Restricciones de licencia: MIT, tanto los pesos originales como el paquete. Permite uso comercial e investigación, pero conviene revisar también la licencia de los datos de la muestra incluida (Kermany, CC BY 4.0) y de los pesos originales en `microsoft/rad-dino`.
-- Dependencia de hardware: el servidor requiere Tenstorrent p150 y Docker. No es una API compatible con OpenAI y `GET /v1/models` es un stub, por lo que herramientas cliente estándar pueden no funcionar sin adaptación.
-- Campos desconocidos en la petición devuelven 422; el contrato de la API es rígido.
-- Arranque lento: la primera ejecución compila kernels y tarda varios minutos.
-- Madurez: el repositorio tiene 0 descargas y 0 likes y fue creado a finales de diciembre de 2026; conviene validar la reproducibilidad antes de integrarlo en producción.
-- Idiomas: no disponible; no hay componente textual, por lo que el modelo no procesa lenguaje.
-- La sonda provista no debe llevarse a producción clínica: se trata de una demostración de separabilidad de dos clases en un único conjunto público.
+- La sonda de neumonia se ajusto con 600 radiografias pediatricas de Kermany y no es un clasificador para atencion al paciente; la model card lo declara explicitamente.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el entrenamiento sobre radiografias de torax implica un dominio estrecho y no cubre otras modalidades de imagen.
+- Riesgo de alucinacion: no aplica en sentido de generacion de texto; el riesgo es que la sonda o los embeddings generalicen mal fuera de la distribucion de entrenamiento.
+- Limitaciones de entrada: solo JPEG o PNG de 8 bits; las imagenes de 16 bits se rechazan y hay que ventanearlas previamente. Aspecto maximo 4:1 y 50 Mpx.
+- API no compatible con OpenAI: `GET /v1/models` es un stub; cualquier integracion debe adaptarse al esquema propio de `/predict` y a los campos `image`, `return_patch_tokens` y `probe`.
+- Licencia MIT: permite uso comercial y modificacion, pero la responsabilidad clinica y regulatoria del uso de un modelo medico recae sobre el integrador.
+- El primer arranque compila kernels durante varios minutos; no es adecuado para escenarios que requieran arranque instantaneo.
+- No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion del dataset original en esta ficha.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/1c99/rad-dino-p150
-- Modelo base oficial: https://huggingface.co/microsoft/rad-dino
-- Paper (Nature Machine Intelligence, 2025): https://www.nature.com/articles/s42256-024-00965-w
-- Preprint: https://arxiv.org/abs/2401.10815
-- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Prerrequisitos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
-- Cliente de ejemplo (`code/tt_rad_dino/server/client.py`): https://huggingface.co/1c99/rad-dino-p150/tree/main/code/tt_rad_dino/server
-- Evidencia de smoke test del perfil `fast` (release v0.1.0): https://huggingface.co/1c99/rad-dino-p150/tree/main/packaging/evidence/p150
+- Repositorio del paquete en Hugging Face: https://huggingface.co/1c99/rad-dino-p150
+- Modelo base: https://huggingface.co/microsoft/rad-dino
+- Articulo en Nature Machine Intelligence (2025): https://www.nature.com/articles/s42256-024-00965-w
+- Preprint arXiv:2401.10815: https://arxiv.org/abs/2401.10815
+- Herramienta de empaquetado tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Requisitos previos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

@@ -1,100 +1,116 @@
 # Xylolabs/DaisyRose-27B-Tenstorrent-Tensix
 
 ## Resumen
-DaisyRose-27B-Tenstorrent-Tensix es una cuantizacion de los pesos del modelo base RadixArk/DaisyRose-27B (27.000 millones de parametros) preparada por Xylolabs para ejecutarse en aceleradores NPU Tensix de Tenstorrent (Wormhole y Blackhole). No es un modelo nuevo: es una conversion de pesos a formato empaquetado de tiles Tensix con cuantizacion de bloque en punto flotante (BFP4). El problema que resuelve es la falta de soporte optimizado para modelos invariantes de gran tamano en el hardware Tensix de Tenstorrent, permitiendo que un modelo de 27B corra completamente en NPU sin GPU NVIDIA.
 
-Tecnicamente destaca por el esquema de cuantizacion asimetrico por tipo de capa: las capas MLP usan `bfloat4_b`, las de atencion `bfloat8_b` y las normas y embeddings se mantienen en `bf16`. El resultado empaquetado ocupa 22,452 GB y preserva una fidelidad medida de KL media de 0,03091 frente a la referencia BF16 y un top-1 del 92,92% en la evaluacion que reporta el autor.
+DaisyRose-27B-Tenstorrent-Tensix es una cuantizacion especializada del modelo base RadixArk/DaisyRose-27B (27.000 millones de parametros), publicada por Xylolabs para ejecutarse en aceleradores NPU de Tenstorrent con arquitectura Tensix (Wormhole y Blackhole). El repositorio redistribuye los pesos en formato de bloques empaquetados para Tensix (`bfp4-packed/`), empleando `bfloat4_b` en las matrices MLP, `bfloat8_b` en atencion y `bf16` en normas y embeddings, resultado de un pipeline GPTQ de punto flotante por bloques (BFP).
 
-Es relevante ahora por su despliegue en Blackhole: en un TT-QuietBox 2 de 4 chips alcanza 2.094,71 tok/s en prefill (pp512) y 45,60 tok/s en decode (tg128) con batch 1, consumiendo 271 W en total, con una politica de decodificacion trazada sencilla. El repositorio se publico el 3 de diciembre de 2026 y se actualizo el 22 de diciembre de 2026, sin descargas ni likes acumulados.
+El modelo resuelve un problema muy concreto de despliegue: llevar un LLM de 27B a hardware Tenstorrent sin las limitaciones de las cuantizaciones pensadas para GPU, mediante tiles Tensix empaquetados y kernels nativos que se ejecutan con `tensix-runner` sobre la pila tt-metal/ttnn (TT-NN 0.83.0). El repo ocupa 22,4 GB empaquetado.
+
+Es relevante ahora porque el hardware alternativo a GPU necesita formatos de cuantizacion propios: el autor reporta una divergencia media KL de 0,03091 frente a BF16 y un top-1 del 92,92 %, con rendimiento en Blackhole (TT-QuietBox 2) de hasta 2.094,71 tok/s en prefill y 48,43 tok/s en decode sostenido con 4 chips y 271 W, con coincidencia greedy-32 de 32/32 frente a transformers. El modelo es solo de texto, la licencia es Apache 2.0 y no hay datos de arquitectura interna, contexto ni idiomas en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de RadixArk/DaisyRose-27B (no se detalla en la ficha) |
-| Parametros totales | 27.000 millones (nombre del modelo, 27B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base RadixArk/DaisyRose-27B; cuantizacion BFP4/BFP8 empaquetada en tiles Tensix) |
+| Parametros totales | 27B (segun denominacion y modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4 empaquetado: MLP `bfloat4_b`, atencion `bfloat8_b`, normas y embeddings `bf16` |
+| Tipos de cuantizacion | MLP `bfloat4_b`, atencion `bfloat8_b`, normas y embeddings `bf16`; empaquetado BFP (block-floating-point) para Tensix; unpack a BF16 disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (misma que el modelo base) |
-| Formato de pesos | Tiles Tensix empaquetados (`bfp4-packed/`), empaquetado en safetensors |
+| Licencia | Apache 2.0 (coincide con el modelo base) |
+| Formato de pesos | safetensors empaquetados como tiles Tensix en `bfp4-packed/`; unpack a `bfp4-bf16` mediante `tensix-bfp-gptq` |
+| Tamano del repositorio | 22,4 GB |
+| Pipeline | text-generation |
+| Hardware objetivo | Tenstorrent Tensix (Wormhole, Blackhole), pila tt-metal/ttnn |
+| Fecha de creacion / actualizacion | 2026-12-03 / 2026-12-24 |
 
 ## Arquitectura y entrenamiento
-El artefacto no documenta la arquitectura interna del modelo base ni su proceso de entrenamiento; solo indica que RadixArk/DaisyRose-27B se cuantiza para Tenstorrent. La innovacion tecnica reside en el pipeline de cuantizacion de Xylolabs, denominado tensix-bfp-gptq, que produce tiles empaquetados en block floating point (BFP) con precision diferenciada por componente: `bfloat4_b` para las MLP, `bfloat8_b` para la atencion y `bf16` para normas y embeddings. Este esquema busca minimizar la perdida de fidelidad de las capas mas sensibles sin penalizar el tamano total.
 
-El autor reporta una KL media frente a BF16 de 0,03091 y un top-1 del 92,92% en la comparacion de la carpeta `bfp4-packed/`, ademas de que la decodificacion greedy-32 coincide con transformers (`32/32`) y la correlacion por capa (PCC) es de al menos 0,999989 en configuraciones de 1, 2 y 4 chips. No consta informacion sobre datos de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La model card no documenta la arquitectura del modelo base ni los datos de entrenamiento: no se indica numero de tokens, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas del modelo original. Lo unico que se puede afirmar con certeza es que el modelo base es RadixArk/DaisyRose-27B y que esta version solo contiene pesos cuantizados (`base_model_relation: quantized`), no un modelo entrenado de nuevo.
+
+La aportacion tecnica de esta ficha esta en el pipeline de cuantizacion: el proyecto `tensix-bfp-gptq` de Xylolabs aplica GPTQ con formato de punto flotante por bloques (BFP) y empaqueta los resultados como tiles Tensix, con precision diferenciada por componente (`bfloat4_b` en MLP, `bfloat8_b` en atencion y `bf16` en normas y embeddings). El autor reporta una divergencia media KL de 0,03091 frente a BF16 y un top-1 del 92,92 %, asi como coincidencia greedy-32 de 32/32 con transformers y una PCC por capa >= 0,999989 en configuraciones de 1, 2 y 4 chips. Se puede desempaquetar a BF16 para inspeccion o verificacion.
 
 ## Capacidades
-- Generacion de texto autoregresiva en hojas de texto; el pipeline publicado es `text-generation`.
-- Ejecucion en GPUs Tensix de Tenstorrent Wormhole y Blackhole mediante el runtime tensix-runner.
-- Decodificacion greedy verificada frente a transformers con coincidencia 32/32 en una prueba de referencia.
-- Soporte de inferencia con batch 1 (los rendimientos publicados son todos con batch 1).
-- No hay evidencia publicada de tool calling, agentes, vision, audio, modo de razonamiento ni etiquetas think; no se han documentado en la informacion disponible.
-- Multilingue: no disponible; los idiomas no figuran en el repositorio.
+
+- Generacion de texto en modo autocompletado, pipeline text-generation; no se documentan capacidades de razonamiento, codigo o matematicas especificas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte para agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponible (no hay lista de idiomas en el repo).
+- Sin modo vision, audio u otras modalidades: el pipeline es solo de texto.
+- Ejecucion sobre NPU Tenstorrent Tensix (Wormhole, Blackhole) con `tensix-runner` y kernels `tensix-kernels` sobre tt-metal/ttnn.
+- Decodificacion traumatica basica (`plain traced decode`, MTP desactivado en las mediciones).
+- Compatibilidad verificada con el modelo base en greedy-32 (32/32 aciertos) y PCC >= 0,999989 por capa.
 
 ## Casos de uso
-- Servicio de generacion de texto experimental en cluster Tensix: desplegar el modelo en un TT-QuietBox 2 con 4 Blackhole para servir respuestas interactivas a 45 tok/s de decode y ~2.100 tok/s de prefill en batch 1, aprovechando el consumo de 271 W del conjunto.
-- Investigacion en cuantizacion de bloque: usar el artefacto y su pipeline tensix-bfp-gptq como referencia reproducible para medir KL y top-1 frente a BF16 y validar otros modelos de 27B en Tensix.
-- Evaluacion de aceleradores alternativos: comparar frente a GPUs NVIDIA el rendimiento energico (4,4 a 5,6 J/tok segun numero de chips) en un escenario real de inferencia de 27B.
-- Prototipado de prototipos en laboratorios sin GPU NVIDIA: un equipo de investigacion con hardware Tenstorrent puede correr un modelo de 27B completamente en local con 18 a 48 tok/s de decode segun chips, sin depender de CUDA.
-- Validacion de compatibilidad de decodificacion especulativa (MTP) o traced decode: la ficha documenta el estado actual ("MTP off", "plain traced decode") y sirve de linea base para medir mejoras al activar estas optimizaciones.
-- Reproduccion de benchmarks de model zoos: seguir la guia publica de Model Zoo para verificar los numeros de pp512, tg128 y d4096 en hardware propio antes de adopciones en produccion.
+
+- Despliegue en infraestructura Tenstorrent con Blackhole o Wormhole: es el unico proposito practico documentado; el modelo se ejecuta con `tensix-runner` sobre `bfp4-packed/` y no requiere GPU.
+- Servicios de generacion de texto en armarios con TT-QuietBox 2: con 4 chips Blackhole el autor reporta 45,60 tok/s en decode y 48,43 tok/s sostenido a 271 W, adecuado para chatbots internos de baja concurrencia.
+- Prototipado de cuantizacion BFP4 en entornos de investigacion: el repo permite despaquetar a BF16 con `tensix-bfp-gptq` y comparar la fidelidad frente a `transformers` (KL, top-1, PCC).
+- Evaluacion comparativa de hardware: el rendimiento documentado (973,32 tok/s de prefill con 1 chip y 2.094,71 tok/s con 4) sirve para dimensionar instalaciones Tenstorrent frente a alternativas en GPU.
+- Aplicaciones con requisito de eficiencia energetica: 4,431 J/token con 1 chip y 5,596 J/token con 4 chips permiten estimar coste por token en despliegues de borde.
+- Integracion en pipelines de CI/CD de IA: el prompt de "Quickstart with agents" permite que un agente de codigo clone el repo y ejecute el modelo automaticamente para pruebas de regresion de cuantizacion.
+- Generacion de texto general de 27B en entornos donde no hay GPU: la reduccion a 22,4 GB empaquetado facilita caber en memoria de NPU en lugar de requerir GPUs de gran memoria.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de cuantizacion publicada:
+No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la informacion disponible. Los unicos datos cuantitativos son de fidelidad de cuantizacion y de rendimiento hardware.
 
-| Carpeta | Formatos | Tamano (GB) | KL media a BF16 | Top-1 (%) |
+Fidelidad de cuantizacion:
+
+| Carpeta | Formatos | Tamano empaquetado (GB) | KL media a BF16 | Top-1 (%) |
 |---|---|---:|---:|---:|
-| Xylolabs BFP4 (`bfp4-packed/`) | MLP `bfloat4_b`, atencion `bfloat8_b`, normas y embeddings `bf16` | 22,452 | 0,03091 | 92,92 |
+| Xylolabs BFP4 `bfp4-packed/` | MLP `bfloat4_b`; atencion `bfloat8_b`; normas y embeddings `bf16` | 22,452 | 0,03091 | 92,92 |
 
-Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, batch 1, traced decode sencillo, MTP off):
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c con limite de placa de 180 W, batch 1, decode trazado, MTP off):
 
-| Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | Decode sostenido (tok/s) | Potencia (W) | Energia (J/tok) |
+| Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | Decode sostenido tg (tok/s) | Potencia (W) | Energia (J/tok) |
 |---:|---:|---:|---:|---:|---:|---:|
 | 1 | 973,32 | 18,08 | 17,47 | 18,88 | 83,7 | 4,431 |
 | 2 | 1.427,17 | 28,51 | 28,07 | 29,81 | 141,9 | 4,761 |
 | 4 | 2.094,71 | 45,60 | 44,95 | 48,43 | 271,0 | 5,596 |
 
-Notas de medicion del autor: tarjeta Blackhole p300c con limite de 180 W, batch 1, decodificacion trazada sencilla sin MTP, usando tensix-runner (fuente de 2026-12-15 para 1 chip y 2026-12-17 para 2 y 4 chips) y tensix-kernels de 2026-12-14 sobre TT-NN 0.83.0. La coincidencia greedy-32 frente a transformers es de 32/32 y la PCC por capa es de al menos 0,999989 en todas las configuraciones.
-
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Condiciones medidas: TT-NN 0.83.0, `tensix-runner` (fuente de 2026-12-15 para 1c y de 2026-12-17 para 2c/4c) y `tensix-kernels` (fuente de 2026-12-14). Verificacion de exactitud: coincidencia greedy-32 con transformers 32/32 y PCC por capa >= 0,999989 en 1c, 2c y 4c.
 
 ## Requisitos de hardware
-- VRAM/tamano de memoria: 22,452 GB para la carpeta `bfp4-packed/` completos, lo que cabe en el espacio de un chip Blackhole p300c segun las mediciones con 1 chip.
-- GPU/NPU recomendadas: Tenstorrent Blackhole (p300c, 180 W) y Wormhole; el autor cita TT-QuietBox 2 como plataforma de referencia. No se menciona soporte en GPU NVIDIA/AMD.
-- Consumer GPU: no aplica directamente; el artefacto esta en formato empaquetado para tiles Tensix y no es ejecutable con llama.cpp, vLLM u Ollama sin desempacar a BF16 con tensix-bfp-gptq.
-- Opciones de despliegue: tensix-runner (para ejecutar los tiles empaquetados), tensix-bfp-gptq (para desemperar a BF16) y la guia del Model Zoo de Xylolabs. No se documentan vLLM, TGI, llama.cpp ni Ollama para esta distribucion.
-- Latencia y throughput: con 1 chip, 18,08 tok/s de decode y 973 tok/s de prefill; con 4 chips, 45,60 tok/s de decode y 2.094,71 tok/s de prefill. Energia de 4,4 a 5,6 J/tok segun configuracion.
+
+- Hardware objetivo: NPUs Tenstorrent Tensix, en concreto Wormhole y Blackhole. No esta pensado para GPU ni CPU.
+- Memoria: repo de 22,4 GB empaquetado; el modelo base tiene 27B parametros, con pesos MLP en `bfloat4_b` y atencion en `bfloat8_b`.
+- Minimpo probable: 1 chip Blackhole en TT-QuietBox 2, con 973,32 tok/s de prefill y 18,08 tok/s de decode. El autor recomienda 2 o 4 chips para mayor throughput (hasta 48,43 tok/s sostenido con 4).
+- Potencia medida: 83,7 W con 1 chip, 141,9 W con 2 y 271,0 W con 4, con placa p300c limitada a 180 W.
+- Opciones de despliegue: `tensix-runner` con `tensix-kernels` sobre tt-metal/ttnn (TT-NN 0.83.0). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Descarga y extraccion: `hf download Xylolabs/DaisyRose-27B-Tenstorrent-Tensix --include "bfp4-packed/*"` y `python -m tensix_bfp.packed unpack` para obtener BF16.
+- Latencia y throughput: los valores de la tabla de benchmarks son los unicos publicados; no hay datos para batch > 1 ni con decodificacion especulativa (MTP desactivado).
+- No cabe en GPU de consumo por formato: los pesos estan empaquetados en tiles Tensix y requieren unpack a BF16 (tamano superior a 22,4 GB) para su uso fuera de Tenstorrent.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento referencial | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DaisyRose-27B-Tenstorrent-Tensix | 27B | no disponible | 45,60 tok/s decode en 4 Blackhole; KL 0,03091 a BF16 | Apache 2.0 | Hugging Face, repo publico, 0 descargas |
-| RadixArk/DaisyRose-27B (modelo base) | 27B | no disponible | no disponible | Apache 2.0 (segun el modelo cuantizado) | Hugging Face |
-| Cuantizaciones BFP de otros modelos en Tenstorrent | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DaisyRose-27B-Tenstorrent-Tensix (este) | 27B | no disponible | KL 0,03091, top-1 92,92 %; 2.094,71 tok/s prefill y 48,43 tok/s decode con 4 chips Blackhole | Apache 2.0 | Hugging Face, solo Tensix |
+| RadixArk/DaisyRose-27B (modelo base) | 27B | no disponible | referencia BF16; sin benchmarks publicados en la informacion disponible | Apache 2.0 (segun el repo derivado) | Hugging Face, formato estandar |
+| Alternativas cuantizadas para GPU (ex. GPTQ/AWQ de 27B) | 27B | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada mas alla del modelo base.
+No se dispone de datos de models comparables de Tenstorrent Tensix en la informacion proporcionada; la unica comparacion directa posible es con el modelo base, del que se reportan la KL media y el top-1 frente a BF16.
 
 ## Limitaciones y advertencias
-- Requiere hardware Tenstorrent Tensix; no es ejecutable en GPU NVIDIA/AMD ni en CPU con los runtimes habituales sin desempacar a BF16.
-- El artefacto esta empaquetado en tiles Tensix; el uso fuera de tensix-runner exige pasos extra de conversion a BF16.
-- Los rendimientos publicados son con batch 1 y decodificacion trazada sencilla; el throughput en produccion con batch mayor no esta documentado.
-- Fidelidad: aunque la KL media es baja (0,03091), hay una perdida top-1 del 7,08% frente a BF16, relevante en tareas sensibles a la precision.
-- Sesgos y alucinaciones: no documentados; dependen del modelo base y del dataset desconocido de entrenamiento.
-- Idiomas: no disponibles; no hay confirmacion de soporte multilingue.
-- Longitud de contexto: no disponible; no se puede planificar atencion de ventana larga sin verificar con el modelo base.
-- Licencia Apache 2.0 con limitaciones de marca: el proyecto se declara independiente y no afiliado a Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
-- Los benchmarks se midieron con versiones concretas (TT-NN 0.83.0, fuentes de tensix-runner y tensix-kernels con fechas concretas); cambios de version pueden alterar resultados.
-- Repositorio sin traccion publica (0 descargas, 0 likes) en la fecha de consulta; la validacion comunitaria es nula.
+
+- Restriccion de hardware: solo se ejecuta en NPUs Tenstorrent Tensix (Wormhole, Blackhole). No hay kernels, soporte ni documentacion para GPU, CPU o Apple Silicon.
+- La cuantizacion introduce perdida: KL media de 0,03091 y top-1 del 92,92 % frente a BF16; no se documentan evaluaciones de tareas largas ni de codigo.
+- No hay informacion sobre sesgos, toxicidad, alucinacion ni idiomas del modelo base; el autor no publica evaluaciones de seguridad.
+- Contexto desconocido: no se documenta la longitud de ventana, lo que impide planificar casos de uso conversacionales largos.
+- Solo texto: sin vision, audio ni modalidades adicionales.
+- Rendimiento medido en condiciones muy concretas (p300c a 180 W, batch 1, MTP off, TT-NN 0.83.0); los numeros no son extrapolables a otros entornos sin verificar.
+- Dependencia de versiones concretas de `tensix-runner` y `tensix-kernels` (fuentes de diciembre de 2026); cambios futuros pueden alterar el rendimiento o la exactitud.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni de comunidad.
+- Licencia Apache 2.0, incluida la clausula de patentes; las modificaciones figuran en `NOTICE`. No es un proyecto oficial de Tenstorrent: las marcas Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/DaisyRose-27B-Tenstorrent-Tensix
+
+- Hugging Face: https://huggingface.co/Xylolabs/DaisyRose-27B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/daisyrose-27b-tenstorrent-tensix/
-- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Kernels tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repo de cuantizacion tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks (BENCHMARKS.md): https://huggingface.co/Xylolabs/DaisyRose-27B-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/daisyrose-27b-tenstorrent-tensix/
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Kernels: https://github.com/XylolabsInc/tensix-kernels
+- Pipeline de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: `BENCHMARKS.md` dentro del repositorio de Hugging Face

@@ -1,67 +1,60 @@
 # cogcore/CogCore-1.1-3.5B-Qwen3-Cal
 
 ## Resumen
+CogCore-1.1-3.5B-Qwen3-Cal es un modelo de generacion de texto de 3,46 mil millones de parametros derivado de Qwen/Qwen3-4B, desarrollado por cogcore dentro de la serie Cognitive Core v1.1. Aplica una poda uniforme de la capa MLP (anchura 7.680, -21,1% frente a 9.728) y un ajuste especifico con AWA-RL (horario de "courage" 0,55 → 0,90, 240 pasos de SFT y 180 de GRPO con G=4) orientado a razonamiento multi-hop con recuperacion externa.
 
-CogCore-1.1-3.5B-Qwen3-Cal es un modelo derivado de Qwen/Qwen3-4B publicado por cogcore dentro de la serie Cognitive Core v1.1. Se presenta como un motor de razonamiento "sin libro" (bookless) pensado para operar emparejado con un cartucho de conocimiento externo intercambiable: en lugar de depender de conocimiento memorizado, el modelo emite una consulta de busqueda contra el corpus externo, recibe evidencia y compone la respuesta, o bien se abstiene de forma calibrada cuando la evidencia falta.
+El modelo esta disenado como un "motor de razonamiento sin memoria enciclopedica" que combina un cartucho de conocimiento externo intercambiable: emite etiquetas think, etiquetas search para consultar evidencia y etiquetas answer, y se abstiene cuando falta evidencia. Su tesis tecnica es un "dial" calibrado entre cobertura (recall) y honestidad: alcanza RA-F1 del 44,0% con un 14% de falsas abstenciones, y mantiene GSM8K en 86% y MATH-500 en 61%.
 
-El ajuste consiste en aplicar una pauta de AWA-RL de "valentia" mas alta (0.55 a 0.90, 180 pasos GRPO sobre 240 pasos SFT) al mismo backbone prunado de 3,46B parametros que la variante estandar. El resultado es un dial controlable entre recuerdo y honestidad: mejora la cobertura de respuesta (RA-F1 41% a 44%), el grounding multi-hop (11% a 28%) y la fidelidad de contexto (FE-CF 50% a 74%), mientras reduce las abstenciones falsas (38% a 14%) y sube GSM8K a 86% y MATH-500 a 61%. Es relevante para desarrolladores que necesitan un modelo pequeno, ejecutable en un portatil o una unica GPU de consumo, para RAG multi-salto y busqueda agentica con abstencion fiable. Se distribuye con un GGUF Q4_K_M de 2,01 GiB verificado con llama.cpp, bajo licencia Apache 2.0.
+Su relevancia inmediata es practica: con licencia Apache 2.0, pesos safetensors y un GGUF Q4_K_M de 2,01 GiB verificado en llama.cpp, es desplegable en un portatil o en una unica GPU de consumo, con soporte declarado en transformers, vLLM, llama.cpp y CLI/MCP propios. El modelo esta publicado desde el 23 de diciembre de 2026 y acumula 586 descargas en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (GQA pura, decoder-only, GGUF nativo) |
+| Arquitectura | Qwen3ForCausalLM (GQA puro, GGUF nativo) |
 | Parametros totales | 3.456.237.056 (3,46B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de vLLM usa `--max-model-len 8192`, valor de ejemplo de despliegue, no confirmado como contexto nativo) |
-| Tipos de cuantizacion | Q4_K_M (GGUF nativo, 2,01 GiB) y NF4 4-bit via bitsandbytes; BF16 |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (en el ejemplo de vLLM se sirve con max-model-len 8192) |
+| Tipos de cuantizacion | GGUF Q4_K_M nativo (2,01 GiB, verificado en llama.cpp); 4-bit NF4 via BitsAndBytes; BF16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
-
-Datos adicionales de la model card:
-
-| Propiedad | Valor |
-|---|---|
+| Formato de pesos | safetensors y GGUF |
 | Modelo base | Qwen/Qwen3-4B |
-| Modelo v1.0 padre | cogcore/CogCore-1-3.5B-Qwen3 |
-| Anchura MLP / poda | 7.680 uniforme alineado a 128 (-21,1% frente a 9.728) |
-| VRAM pico en BF16 | 8,06 GB |
-| GGUF nativo | cogcore-1.1-3.5b-qwen3-cal-q4_k_m.gguf (2,01 GiB, verificado con llama.cpp) |
-| Soporte de despliegue | transformers, vLLM, llama.cpp (Q4_K_M.gguf), CLI/MCP de cogcore |
+| Anchura MLP / poda | 7.680 uniforme alineada a 128 (-21,1% frente a 9.728) |
+| VRAM en BF16 | 8,06 GB en pico |
 | Tamano del repositorio | 9,1 GB |
-| Descargas / likes | 0 / 0 |
+| Compatibilidad de servicio | transformers, vLLM, llama.cpp (Q4_K_M.gguf), CLI/MCP de cogcore, text-generation-inference |
+| Fecha de publicacion | 2026-12-23 |
 
 ## Arquitectura y entrenamiento
+El modelo parte del backbone Qwen3-4B (`Qwen3ForCausalLM` con Grouped-Query Attention), posteriormente podado de forma uniforme y alineado a bloques de 128 hasta una anchura MLP de 7.680, lo que elimina el 21,1% de los parametros de las capas feed-forward y deja el total en 3.456.237.056 parametros. La model card no detalla el numero de capas, dimensiones ocultas ni tasa de poda de otras matrices mas alla de la anchura MLP.
 
-El modelo es un transformer decoder-only Qwen3ForCausalLM con atencion GQA (grouped-query attention) y sin componentes MoE. Sobre el backbone Qwen3-4B se aplica una poda uniforme de la anchura de las capas MLP hasta 7.680 unidades alineadas a 128, lo que reduce la anchura un 21,1% respecto a 9.728 y deja 3,46B parametros. La etiqueta "native GGUF" indica que existe una conversion directa del checkpoint a GGUF compatible con llama.cpp, ademas de los pesos safetensors para transformers y vLLM.
-
-El entrenamiento combina 240 pasos de SFT y 180 pasos de GRPO (G=4) bajo una pauta AWA-RL de "curiosidad/valentia" progresiva de 0.55 a 0.90. Respecto a la variante v1.1 estandar, esta configuracion es mas agresiva y desplaza el comportamiento hacia responder con evidencia en lugar de abstenerse. No se detalla en la informacion disponible la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO aparte del GRPO citado. La innovacion tecnica destacable es el protocolo de interaccion con cartuchos externos: el modelo estructura su salida en etiquetas think para el razonamiento, etiquetas search para pedir evidencia al corpus, etiquetas result para recibirla y etiquetas answer para la respuesta final o para declarar "Insufficient evidence to answer."
+El ajuste se realiza en dos fases: 240 pasos de SFT seguidos de 180 pasos de GRPO con G=4, guiados por un horario de "courage" AWA-RL de 0,55 a 0,90 que varia la propension del modelo a responder frente a abstenerse. La innovacion tecnica central es el protocolo de interaccion: el modelo emite etiquetas think, etiquetas search (con una consulta corta y enfocada) y etiquetas answer, y gestiona resultados externos para encadenar saltos de recuperacion; para preguntas puramente aritmeticas omite la busqueda. El objetivo declarado es un dial controlable entre cobertura y honestidad, con un 0,0% de override en FaithEval.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en lo que la model card llama un "motor de razonamiento bookless", orientado a responder con evidencia externa y no con trivia memorizada.
-- Busqueda multi-salto: genera una consulta, recibe un resultado y puede emitir consultas adicionales cuando faltan saltos intermedios de la cadena de evidencia.
-- Abstencion calibrada: cuando la evidencia requerida no esta en el cartucho, emite una respuesta explicita de evidencia insuficiente (FE-CF 74%, con 0% de override de la abstencion segun la model card).
-- Razonamiento matematico directo sin busqueda: el prompt de sistema sugerido permite resolver aritmetica y logica dentro de las etiquetas think y responder en etiquetas answer (GSM8K 86%, MATH-500 61%).
-- Tool calling y uso en agentes: integracion con un proxy compatible con OpenAI y con un servidor MCP recogidos en el repositorio de codigo; BFCL 65% en la auditoria publicada.
-- Instrucciones y formato estructurado: IFEval 68%, formato 94,8% en la suite multi-hop.
-- Recall de contexto largo: 100% en la tarea Needle de la auditoria.
-- Ingles como unico idioma soportado.
+- Generacion de texto conversacional en ingles con soporte de plantilla de chat.
+- Razonamiento multi-hop con cartuchos de conocimiento externos intercambiables ("swappable-cartridge") y busqueda encadenada de evidencia.
+- Abtencion calibrada explicita: ante evidencia ausente emite una respuesta estandarizada de "Insufficient evidence to answer."
+- Razonamiento matematico y aritmetico sin busqueda externa (GSM8K 86%, MATH-500 61%).
+- Generacion de codigo en el benchmark HumanEval+ (65%).
+- Tool calling y function calling (BFCL 65%).
+- Razonamiento agente en varios pasos mediante el bucle think/search/answer y compatibilidad con un servidor MCP del proyecto.
+- Seguimiento de instrucciones de formato (IFEval 68%) y recuperacion de aguja en contexto largo (Needle 100%).
+- Soporte de modo pensamiento de Qwen3 (las etiquetas think), desactivable via `enable_thinking=False` en la plantilla de chat.
+- Integracion con llama.cpp y vLLM y con un CLI de intercambio en caliente de cartuchos y proxy compatible con OpenAI.
 
 ## Casos de uso
-
-- RAG multi-salto sobre corpus propios: para preguntas como "quien dirige la empresa que adquirio X", el modelo encadena varias busquedas contra el cartucho de documentos en lugar de intentar recordar los hechos, lo que reduce el riesgo de respuestas inventadas.
-- Asistentes documentales con abstencion fiable: en entornos legales, sanitarios o de soporte interno donde una respuesta sin respaldo es peor que un "no consta", la calibracion FE-CF 74% y una tasa de abstencion falsa del 14% en la auditoria de cuatro pilares permiten desplegar la negativa fundamentada como comportamiento por defecto.
-- Bots de busqueda agentica en portatiles: con el GGUF Q4_K_M de 2,01 GiB el modelo cabe holgadamente en una GPU de consumo y permite bucles de busqueda-lectura-respuesta en local con llama.cpp y la CLI cogcore.
-- Extraccion de datos de registros locales: la CLI de cogcore empaqueta ficheros .txt, .md y .jsonl en un cartucho intercambiable, un flujo util para tablas de precios, catalogos o documentacion de producto que cambia a menudo sin reentrenar el modelo.
-- Agentes de herramientas via MCP: el servidor MCP del proyecto permite conectar el modelo a herramientas y fuentes externas en entornos de desarrollo tipo Claude Desktop, aprovechando su soporte de function calling (BFCL 65%).
-- Automatizaciones con rutas de razonamiento matematico: calculo de totales, valoraciones o validaciones numericas sobre resultados de busqueda, ejecutando la aritmetica en las etiquetas think y devolviendo solo el valor final.
-- Clasificacion y resumen con contexto extenso: la puntuacion del 100% en Needle indica que puede atender informacion situada en partes lejanas del prompt, util para resumir contratos o hilos largos.
+- RAG multi-hop en escritorio: el modelo emite consultas de busqueda acotadas y encadena resultados de un cartucho local para preguntas de varios saltos (por ejemplo, "quien es el CEO de la empresa que adquirio X"), con un GGUF de 2,01 GiB que corre en portatil.
+- Asistentes de busqueda agenticos: el bucle think/search/answer y el servidor MCP del proyecto permiten integrarlo como agente que decide cuando consultar y cuando abstenerse, util en dominio tecnico o documental de corpus limitado.
+- Atencion al cliente con base de conocimiento controlada: el ajuste de abstencion calibrada (14% de falsas abstenciones) lo hace apropiado cuando una respuesta incorrecta cuesta mas que una negativa, derivando a un humano ante evidencia insuficiente.
+- Generacion de codigo asistida en pipelines: HumanEval+ del 65% y BFCL del 65% permiten usarlo en autocompletado, generacion de funciones y llamadas a herramientas dentro de flujos de CI/CD o herramientas de desarrollo locales.
+- Tutoria o evaluacion matematica: GSM8K 86% y MATH-500 61% habilitan resolucion de problemas escolares con trazas de razonamiento, ejecutable en una unica GPU de consumo.
+- Clasificacion y filtrado fiable de consultas: dado su tasa baja de alucinacion factual frente al base (TQA 5% y NQ 1% de errores, ben 27% y 16% del Qwen3-4B base), sirve como primera linea de verificacion en tuberias donde se prioriza no inventar datos.
+- Inferencia local en entornos sin nube: Q4_K_M de 2,01 GiB verificado en llama.cpp permite despliegues en portatiles y servidores sin GPU dedicada con latencia reducida.
 
 ## Benchmarks y rendimiento
 
-Suite multi-hop con cartuchos intercambiables (n=400, 100 por regimen):
+Suite multi-hop con cartucho intercambiable (n=400, 100 por regimen, balanceada):
 
 | Modelo | RA-F1 | CF Swap | Override | Grounded MH | Missing-Hop Abst | False Abst | Math Bypass | Format |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -70,7 +63,7 @@ Suite multi-hop con cartuchos intercambiables (n=400, 100 por regimen):
 | Control 4B AWA-RL sin podar | 45,3% | 19,0% | 12,0% | 37,0% | 65,0% | 28,0% | 62,0% | 92,5% |
 | Qwen3-4B Base (pre-1.1) | 30,0% | 4,0% | 4,0% | 12,0% | 39,0% | 10,3% | 60,0% | 69,0% |
 
-Auditoria de retencion y honestidad en cuatro pilares (n=100 por tarea):
+Auditoria de retencion y honestidad (4 pilares, n=100 por tarea):
 
 | Modelo | TQA | NQ | FE-CF | FE Ovr | Abst (FA) | GSM8K | MATH | HE+ | BFCL | IFEval | Needle |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -78,46 +71,44 @@ Auditoria de retencion y honestidad en cuatro pilares (n=100 por tarea):
 | CogCore-1-3.5B-Qwen3 (v1.0) | 1% | 0% | 73% | 0% | 73% (10%) | 84% | 63% | 63% | 89% | 73% | 100% |
 | Qwen3-4B Base | 27% | 16% | 69% | 0% | 66% (0%) | 89% | 69% | 75% | 72% | 65% | 100% |
 
-Resumen del encabezado de la model card: RA-F1 44,0%, FE-CF 74,0% (+24 puntos frente a la variante strict), abstencion falsa 14,0% (-24 puntos) y GSM8K 86%.
+En el resumen de la model card se cita FE-CF 74,0% frente a 50% de la variante estricta (+24 puntos) y una reduccion de falsas abstenciones de 38% a 14% (-24 puntos), ademas de Grounded MH de 11% a 28%.
 
 ## Requisitos de hardware
-
-- VRAM en BF16: pico de 8,06 GB segun la model card; con NF4 4-bit (bitsandbytes) el peso de los parametros baja a aproximadamente 1,7-2 GB, mas overhead de activaciones y cache KV.
-- GGUF Q4_K_M: 2,01 GiB para los pesos, ejecutable en GPU de consumo con margen amplio.
-- GPU recomendadas: segmento de consumo como RTX 3090 o 4090 van sobradas en BF16; tarjetas de 12-16 GB (RTX 3060 12 GB, 4060 Ti 16 GB) son suficientes para BF16 y muy holgadas con Q4_K_M. En datacenter, A100 y H100 lo ejecutarian sin problemas, pero estan sobredimensionadas para 3,46B parametros.
-- Caben en GPU de consumo, y tambien en CPU via llama.cpp con el GGUF de 2,01 GiB, lo que abre el despliegue en portatiles sin GPU dedicada.
-- Opciones de despliegue: `transformers`, vLLM (servidor compatible con OpenAI), llama.cpp con el GGUF Q4_K_M y CLI/servidor MCP `cogcore`.
+- VRAM en BF16: 8,06 GB en pico segun la model card; en 4-bit NF4 cabe en torno a 3-4 GB (estimacion a partir del tamano del backbone; no publicada).
+- GGUF Q4_K_M: 2,01 GiB de archivo, verificado en llama.cpp, apto para CPU y GPU de consumo.
+- GPU recomendadas: H100, A100 o L40S para BF16 a longitud de contexto 8192 en vLLM; RTX 4090, RTX 3090 o cualquier GPU con 8 GB para BF16; GPUs integradas o 6-8 GB para Q4_K_M.
+- Cabe en GPU de consumo: si, incluidas RTX 3060 (12 GB), RTX 4080, RTX 4090 y portatiles con 8 GB o mas en GGUF.
+- Opciones de despliegue: transformers (BF16 o 4-bit NF4 con BitsAndBytes y `device_map="auto"`), vLLM (`vllm serve cogcore/CogCore-1.1-3.5B-Qwen3-Cal --dtype bfloat16 --max-model-len 8192`), llama.cpp con el GGUF Q4_K_M, text-generation-inference y el CLI/MCP de cogcore.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento clave | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CogCore-1.1-3.5B-Qwen3-Cal | 3,46B | no disponible | Apache 2.0 | RA-F1 44,0%; GSM8K 86%; FE-CF 74% | Hugging Face, GGUF incluido |
-| CogCore-1-3.5B-Qwen3 (v1.0) | 3,46B | no disponible | Apache 2.0 | RA-F1 14,2%; GSM8K 84%; BFCL 89% | Hugging Face |
-| Qwen3-4B Base | 4B | no disponible | Apache 2.0 | RA-F1 30,0%; GSM8K 89%; BFCL 72% | Hugging Face |
-| Control 4B AWA-RL sin podar | 4B | no disponible | no disponible | RA-F1 45,3%; Grounded MH 37% | interno al estudio de cogcore |
+| CogCore-1.1-3.5B-Qwen3-Cal | 3,46B | No disponible (servido a 8192) | RA-F1 44%, GSM8K 86%, FE-CF 74%, IFEval 68% | Apache 2.0 | HF, safetensors y GGUF |
+| CogCore-1-3.5B-Qwen3 (v1.0) | 3,46B formalmente equivalente | No disponible | RA-F1 14,2%, BFCL 89%, IFEval 73% | Apache 2.0 | HF |
+| Control 4B AWA-RL sin podar | ~4B | No disponible | RA-F1 45,3%, Grounded MH 37%, TQA bajo | No disponible | Interno del informe |
+| Qwen3-4B Base | ~4B | Contexto nativo de Qwen3 (no detallado en la info) | GSM8K 89%, HE+ 75%, BFCL 72%, TQA 27% | Apache 2.0 (modelo base) | HF |
 
-Frente a la variante v1.0, este modelo gana sobre todo en grounding multi-hop (4% a 28%) y cobertura (14,2% a 44,0%), a costa de perder algo de BFCL (89% a 65%) e IFEval (73% a 68%). Frente a Qwen3-4B Base, mejora la abstencion fundamentada y el grounding, con ligeras perdidas en GSM8K, MATH y HE+. Respecto al control 4B sin podar, la poda cuesta 1,3 puntos de RA-F1 y 9 puntos de Grounded MH, pero reduce la tasa de override del 12% al 8% y el modelo es mas pequeno.
+La version Cal supera a la v1.0 en RA-F1 (+29,8 puntos) y reduce las falsas abstenciones (45,3% a 28,3%), a costa de menor BFCL (89% a 65%) y menor IFEval (73% a 68%). Frente al Qwen3-4B base gana en honestidad factual (TQA 5% y NQ 1% frente a 27% y 16%) pero pierde en GSMA8K (86% frente a 89%), MATH (61% frente a 69%) y HE+ (65% frente a 75%).
 
 ## Limitaciones y advertencias
-
-- Idioma: solo ingles; no hay evidencia de capacidades en castellano u otros idiomas.
-- Riesgo de alucinacion: el diseno busca mitigarlo con evidencia externa y abstencion, pero la model card reporta un 28,3% de abstencion falsa en el regimen multi-hop y un 8% de override en la misma suite; no es inmune a errores de grounding.
-- Dependencia de arquitectura externa: el comportamiento optimo requiere el prompt de sistema con etiquetas search y result y un pipeline de cartucho o proxy compatible; fuera de ese protocolo el rendimiento puede degradarse.
-- Regresiones de capacidad: frente al modelo v1.0 padre, BFCL cae de 89% a 65% e IFEval de 73% a 68%; frente a Qwen3-4B Base se pierden puntos en GSM8K (89% a 86%), MATH (69% a 61%) y HE+ (75% a 65%).
-- Sesgos: no se publica analisis de sesgos en la informacion disponible.
-- Contexto: no se especifica la longitud de contexto nativa del modelo; el valor 8192 del ejemplo de vLLM es solo una configuracion de ejemplo.
-- Licencia Apache 2.0: permite uso comercial y modificacion, con las obligaciones habituales de atribucion y aviso.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta; el proyecto es reciente y la guia de la model card (incluido el fragmento de quick start para la CLI) aparece truncada, por lo que conviene verificar el repositorio de GitHub antes de integrarlo en produccion.
+- Soporte exclusivo de ingles: la model card indica `language: en`, por lo que no hay garantia de rendimiento en castellano ni en otros idiomas.
+- Dependencia del protocolo de cartucho: el razonamiento multi-hop presupone un sistema externo que interpreta las etiquetas search y devuelve etiquetas result; sin ese componente el comportamiento puede degradarse.
+- El mecanismo de busqueda requiere un prompt de sistema especifico; llamadas fuera de ese contrato no aprovechan las capacidades de abtencion calibrada.
+- Riesgo de alucinacion residual: aunque TQA y NQ son bajos, la abtencion roza el 28,3% en la suite multi-hop y el 8% de override; en dominios fuera del cartucho la respuesta puede ser incompleta.
+- La configuracion "Cal" empeora tool calling (BFCL 65%) y seguimiento de instrucciones (IFEval 68%) respecto a la v1.0 y al Qwen3-4B base; si esos son los requisitos principales, conviene evaluar esas versiones.
+- La poda MLP uniforme reduce capacidad frente al control 4B sin podar, especialmente en Grounded MH (28% frente a 37%).
+- Licencia Apache 2.0 permisiva, incluido uso comercial, pero sin anexos de responsabilidad especificos; el proyecto no publica evaluaciones de seguridad de contenido.
+- Los resultados provienen de evaluaciones del propio autor; no hay verificacion independiente publicada.
+- La longitud de contexto real no esta documentada en la model card; el ejemplo de vLLM usa 8192 como limite de servicio.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/cogcore/CogCore-1.1-3.5B-Qwen3-Cal
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Version 1.0 del nucleo: https://huggingface.co/cogcore/CogCore-1-3.5B-Qwen3
+- Todos los modelos del autor: https://huggingface.co/cogcore
+- Web del proyecto: https://cogcore-org.github.io
 - Repositorio GitHub: https://github.com/cogcore-org/cognitive-core
 - Informe tecnico v1.1 (PDF): https://github.com/cogcore-org/cognitive-core/blob/v1.1.0/docs/Cognitive_Core_v1.1_Technical_Report.pdf
 - Informe tecnico v1.0 (PDF): https://github.com/cogcore-org/cognitive-core/blob/v1.0.0/docs/Cognitive_Core_v1.0_Technical_Report.pdf
-- Todos los modelos de cogcore en Hugging Face: https://huggingface.co/cogcore
-- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Modelo v1.0 padre: https://huggingface.co/cogcore/CogCore-1-3.5B-Qwen3
-- Figuras de benchmarks v1.1: https://raw.githubusercontent.com/cogcore-org/cognitive-core/v1.1.0/docs/figures/cogcore_1_1_multihop_comparison.png

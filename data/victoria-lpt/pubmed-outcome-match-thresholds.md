@@ -2,95 +2,105 @@
 
 ## Resumen
 
-`victoria-lpt/pubmed-outcome-match-thresholds` no es un modelo con pesos, sino un pequeno fichero de calibracion (`outcome_thresholds.json`) publicado por Victoria Lopatynska como parte del proyecto `pubmed-appraiser`. Contiene dos umbrales de similitud coseno que deciden si el objetivo primario que un ensayo clinico declara en su articulo de PubMed equivale al objetivo primario que registro en ClinicalTrials.gov.
+`victoria-lpt/pubmed-outcome-match-thresholds` no es un modelo con pesos, sino un fichero de calibración (`outcome_thresholds.json`) asociado a `NeuML/pubmedbert-base-embeddings-8M`, un modelo estático Model2Vec obtenido al destilar PubMedBERT (unos 30 MB, ejecutable en CPU). El repositorio define dos umbrales de similitud coseno (`match` = 0,247 y `switch` = 0,058) que permiten decidir si el desenlace primario reportado en el artículo de un ensayo clínico coincide con el registrado en ClinicalTrials.gov.
 
-El fichero esta pensado para usarse junto al modelo de embeddings congelado `NeuML/pubmedbert-base-embeddings-8M`, un PubMedBERT destilado a un modelo estatico Model2Vec de unos 30 MB que se ejecuta solo en CPU. La relevancia practica esta en el nicho: aporta un baseline reutilizable para emparejamiento de textos biomedicos cortos y un componente concreto dentro de flujos de evaluacion de integridad cientifica, con umbrales derivados empiricamente en lugar de elegidos a mano.
+El desarrollo corresponde a Victoria Lopatynska y forma parte de `pubmed-appraiser`, una herramienta que evalúa si un estudio de PubMed tiene evidencia suficiente para respaldar su propia conclusión. Su relevancia práctica reside en que ofrece una señal reproducible y ligera (sin GPU) para auditorías de integridad científica y revisiones de evidencia basadas en ensayos aleatorizados recientes (2015-2025).
 
-Los umbrales se obtuvieron sobre 242 ensayos controlados aleatorizados recientes, separando el objetivo declarado en el abstract del objetivo registrado por el propio ensayo. El autor documenta con bastante honestidad que esta senal discrimina bien pares propios frente a pares aleatorios, pero no detecta cambios reales de objetivo por si sola.
+El alcance es limitado y específico: idioma inglés, 242 ensayos aleatorizados usados para calibrar, y una advertencia explícita de que un umbral bajo no constituye prueba de *outcome switching*. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica al repositorio: fichero JSON de calibracion para un modelo de embeddings estatico Model2Vec derivado de PubMedBERT |
-| Parametros totales | No disponible (el repositorio no contiene pesos; el modelo base NeuML/pubmedbert-base-embeddings-8M ronda los 30 MB) |
-| Parametros activos | No es un modelo MoE |
+| Arquitectura | Fichero de calibración de umbrales para un modelo estático Model2Vec (destilación de PubMedBERT); el repositorio no contiene pesos de red |
+| Modelo base | `NeuML/pubmedbert-base-embeddings-8M` (cerca de 30 MB, solo CPU) |
+| Parametros totales | No disponible (el repositorio no almacena pesos) |
+| Parametros activos | No disponible (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los embeddings son vectores estaticos; no hay versiones GGUF ni AWQ) |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | No disponible; el modelo base es estático y se distribuye en formato compacto Model2Vec |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | JSON (`outcome_thresholds.json`), sin tensores |
+| Formato de pesos | No aplica: fichero JSON (`outcome_thresholds.json`); el modelo base subyacente es Model2Vec |
+| Pipeline | `sentence-similarity` |
+| Librería | `model2vec` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio se limita a dos escalares de calibracion sobre similitud coseno. El procedimiento documentado es: expansion de siglas mediante el algoritmo de Schwartz-Hearst usando las definiciones del propio articulo, eliminacion de palabras genericas ("change from baseline", "score", "week 12"), embedding de ambos textos con PubMedBERT-8M y comparacion con los umbrales aprendidos. Los valores son `match = 0.247`, que se corresponde con el percentil 95 de similitud entre objetivos no relacionados, y `switch = 0.058`, que coincide con la mediana de los pares no relacionados.
+El fichero contiene dos umbrales de similitud coseno (`match` = 0,247, percentil 95 de similitud entre desenlaces no relacionados; `switch` = 0,058, mediana de pares no relacionados) calibrados sobre `NeuML/pubmedbert-base-embeddings-8M`. El modelo subyacente es estático: convierte texto en embeddings mediante una única proyección, sin atención por token. El proceso de inferencia aplica tres pasos previos: expansión de acrónimos mediante el algoritmo de Schwartz–Hearst usando las definiciones del propio artículo, eliminación de términos genéricos («change from baseline», «score», «week 12», etc.) y comparación de similitud coseno. Los umbrales se aprendieron tras ese preprocesado.
 
-Las etiquetas no se anotaron a mano: se extrajeron de los propios ensayos. Se seleccionaron registros de PubMed etiquetados como *Randomized Controlled Trial* con enlace a ClinicalTrials.gov entre 2015 y 2025, y se conservaron 242 ensayos cuyo abstract declaraba un objetivo primario y cuya ficha de registro listaba uno. Los pares positivos comparan el objetivo del articulo con el registrado por el mismo ensayo; los pares aleatorios lo emparejan con el objetivo registrado de otro ensayo elegido al azar. Los cortes son, por tanto, cuantiles de la distribucion de similitudes entre pares no relacionados, y estan calibrados despues del preprocesado, por lo que solo son comparables si se aplica el mismo tratamiento previo.
+No hubo etiquetado manual. Las etiquetas se obtuvieron de los propios ensayos: 242 registros de PubMed etiquetados *Randomized Controlled Trial* con enlace a ClinicalTrials.gov (2015-2025), cuyo abstract indica un desenlace primario y cuyo registro también lo lista. Los pares positivos comparan el desenlace reportado con el registrado por el mismo ensayo; los pares aleatorios comparan el desenlace reportado con el desenlace registrado de otro ensayo elegido al azar. Los umbrales son cuantiles de las similitudes de esos pares aleatorios.
 
 ## Capacidades
 
-- Emparejamiento de objetivos primarios entre un abstract de PubMed y un registro de ClinicalTrials.gov.
-- Clasificacion en dos niveles: coincidencia plena (similitud por encima de `match`) o coincidencia parcial.
-- Expansion de siglas biomedicas explicitas en el articulo mediante Schwartz-Hearst.
-- Normalizacion superficial de vocabulario generico (puntuaciones, ventanas temporales, "change from baseline").
-- Similitud semantica de textos cortos en ingles biomedico con un modelo estatico ejecutable en CPU.
-- Integrable como una senal mas dentro de un pipeline de evaluacion de evidencia, no como decision autonoma.
+- Decidir si dos desenlaces clínicos en inglés se consideran equivalentes mediante comparación de embeddings y umbrales calibrados.
+- Expansión de acrónimos biomédicos a partir de las definiciones del artículo (implementada en la herramienta, no en el fichero).
+- Eliminación de términos genéricos y variaciones de redacción antes de la comparación.
+- Etiquetado en tres niveles implícito: coincidencia (`>= match`), coincidencia parcial (entre `switch` y `match`) y sin relación aparente (`< switch`).
+- Integración como señal en flujos de auditoría de integridad científica y revisión de evidencia.
+- Ejecución en CPU sin GPU, con huella de memoria muy reducida (modelo base de ~30 MB).
+- No incluye generación de texto, razonamiento, visión, audio, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Deteccion asistida de discrepancias de registro: dado un articulo de PubMed y su ficha de ClinicalTrials.gov, calcular la similitud del objetivo primario y revisar manualmente los casos por debajo del umbral de coincidencia.
-- Auditoria de integridad cientifica a escala: prefiltrar miles de ensayos aleatorizados para priorizar por revisiones humanas los que muestran una coincidencia debil.
-- Construccion de un sistema de evaluacion de evidencia: combinar esta senal con la comprobacion estructural de `pubmed-appraiser` (el objetivo declarado se parece mas a un secundario registrado que a un primario) para aumentar la cobertura de deteccion.
-- Baseline de investigacion en NLP biomedico: punto de partida CPU-only y reproducible para tareas de emparejamiento de frases cortas antes de invertir en modelos de embeddings densos.
-- Revision de protocolos antes del envio: comprobar que el objetivo primario del manuscrito coincide con el registrado en el ensayo antes de publicar.
-- Integracion en una extension de navegador: la documentacion menciona una extension de Chrome que consume esta senal mientras el usuario consulta articulos en PubMed.
+- Auditoría de integridad de ensayos clínicos: comparar el desenlace primario del abstract con el registro de ClinicalTrials.gov y obtener una señal cuantitativa de coincidencia; idóneo por su coste nulo en GPU y su reproducibilidad.
+- Filtrado previo en revisiones sistemáticas: descartar artículos donde la descripción del desenlace diverge claramente del registro antes del cribado humano, reduciendo carga manual en corpus grandes.
+- Extensión de navegador (`pubmed-appraiser`): mostrar al lector de PubMed una puntuación de coincidencia en tiempo real con inferencia local en CPU.
+- Evaluación de calidad de extracción automática de desenlaces: servir como línea base para comparar extractores de desenlaces primarios en pipelines de minería biomédica.
+- Control de calidad en registros de investigación: señalizar para revisión humana los ensayos con similitud baja entre desenlace reportado y registrado, que pueden indicar cambios posteriores o simplemente redacción distinta.
+- Referencia para modelos ligeros de similitud de texto corto biomédico: reproducir el pipeline (expansión de acrónimos, limpieza y umbrales calibrados) en conjuntos propios.
+- Estudios de evolución de desenlaces en cohortes históricas: aplicar los umbrales como criterio reproducible en análisis retrospectivos del mismo corpus de ClinicalTrials.gov.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos sobre los mismos 242 ensayos utilizados para elegir los umbrales:
+Evaluación sobre los mismos 242 ensayos usados en la calibración:
 
 | Metrica | Valor |
 |---|---|
-| AUC, pares verdaderos frente a pares aleatorios | 0.974 (0.97) |
-| Pares verdaderos en o por encima de `match` | 89% |
-| Pares aleatorios en o por encima de `match` | 5.4% |
-| Pares verdaderos por debajo de `switch` | 1.2% |
+| AUC, pares verdaderos frente a pares aleatorios | 0,974 (0,97) |
+| Pares verdaderos en o por encima de `match` | 89 % |
+| Pares aleatorios en o por encima de `match` | 5,4 % |
+| Pares verdaderos por debajo de `switch` | 1,2 % |
 
-Las tres ultimas cifras son in-sample: se miden sobre los mismos pares con los que se seleccionaron los cortes. El propio autor advierte que separar objetivos propios de objetivos de otro ensayo es mucho mas facil que detectar un cambio real de objetivo, donde el nuevo suele estar relacionado con el antiguo. Sobre 59 cambios de objetivo reales confirmados por expertos, la regla de "similitud baja" no detecto ninguno; la deteccion recae en una comprobacion estructural que, sobre 218 ensayos revisados por expertos, captura el 79% de esos cambios con una precision del 46%.
+Nota: el AUC es independiente de los umbrales; las tres tasas restantes se miden sobre los mismos pares usados para elegirlos, por lo que son *in-sample*. El propio autor advierte que distinguir el desenlace de un ensayo del de otro al azar es mucho más sencillo que detectar un *outcome switch* real: sobre 59 conmutaciones confirmadas por expertos, la regla basada solo en similitud baja no acertó ninguna. Las conmutaciones se marcan mediante una comprobación estructural distinta (el desenlace reportado se parece más a un desenlace secundario registrado que a cualquier primario registrado), que acierta el 79 % de los casos con una precisión del 46 % sobre 218 ensayos verificados por expertos.
+
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo base NeuML/pubmedbert-base-embeddings-8M pesa aproximadamente 30 MB y funciona en procesador sin GPU.
-- VRAM: no disponible; el flujo documentado no la requiere.
-- GPU recomendadas: ninguna en particular; el modelo no necesita aceleracion.
-- Despliegue: libreria `model2vec` con el modelo de embeddings y descarga del JSON mediante `huggingface_hub`. El repositorio de `pubmed-appraiser` ofrece los comandos `download-models` y `calibrate-outcomes`.
-- Latencia y throughput: no disponibles.
+- Inferencia en CPU: el modelo base ocupa aproximadamente 30 MB y no requiere GPU.
+- VRAM: no aplica; consumo en CPU del orden de cientos de MB incluyendo Python y dependencias.
+- GPU recomendadas: ninguna necesaria.
+- Compatible con hardware doméstico y con ejecución en entornos sin acelerador.
+- Opciones de despliegue: `model2vec` (`StaticModel.from_pretrained`), `huggingface_hub` para descargar el JSON, y las utilidades del repositorio `pubmed-appraiser` (`uv sync`, `uv run pubmed-appraiser download-models`).
+- Latencia: la codificación de pares de frases cortas y la similitud coseno son operaciones triviales en CPU; no se publican cifras concretas de latencia ni throughput.
+- No dispone de integración directa con vLLM, TGI, llama.cpp ni Ollama por tratarse de un fichero de calibración y un modelo estático.
 
 ## Comparativa con modelos similares
 
-No se documentan comparativas con otras librerias de umbrales; el equivalente funcional es el propio paquete `pubmed-appraiser`.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `victoria-lpt/pubmed-outcome-match-thresholds` | Umbrales calibrados sobre modelo estático | N/A (30 MB base) | No disponible | AUC 0,974 en 242 ensayos | MIT | Hugging Face |
+| `NeuML/pubmedbert-base-embeddings-8M` | Embedding estático Model2Vec (8M) | ~8M | No disponible | No disponible en la información | No disponible en la información | Hugging Face (base) |
+| PubMedBERT embebido estándar | Embedding contextual | ~110M | No disponible | No disponible | No disponible en la información | Hugging Face |
 
-| Solucion | Tipo | Preparacion | Coste de inferencia | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| victoria-lpt/pubmed-outcome-match-thresholds | Umbrales JSON para embedding estatico | Preprocesado de siglas y palabras genericas | CPU, modelos de ~30 MB | MIT | Hugging Face, extension de Chrome y GitHub |
-| pubmed-appraiser (completo) | Pipepline con dos clasificadores mas esta calibracion | Extraccion del objetivo y comprobacion estructural | CPU | MIT | GitHub y Space de demo |
-| Uso manual de PubMedBERT-8M sin umbrales | Similitud coseno sin calibracion | Ninguno | CPU | MIT | Hugging Face |
+Alternativa comparable en tarea: cualquier codificador de similitud biomédica de dominio público puede usarse como sustituto, pero los umbrales solo son válidos para el modelo para el que se calibraron. No se proporcionan resultados de benchmarks de los modelos de comparación en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Calibrado sobre 242 ensayos aleatorizados recientes que declaran objetivo primario en el abstract y enlazan ClinicalTrials.gov; no se probaron otros registros, ensayos antiguos ni estudios no aleatorizados.
-- El objetivo del articulo se extrae automaticamente del abstract y puede corresponder a la oracion equivocada.
-- ClinicalTrials.gov no ofrece historial publico de versiones, por lo que solo se ve el estado actual de la ficha.
-- Solo ingles.
-- Los umbrales pertenecen a este modelo de embeddings; si se cambia de modelo hay que recalibrar con `calibrate-outcomes`.
-- Una coincidencia "parcial" suele indicar redaccion distinta, objetivo compuesto o punto temporal diferente, no un cambio de objetivo.
-- No debe usarse para decisiones clinicas ni como prueba de mala praxis; exige revision humana.
-- Los estadisticos de tasas por encima o por debajo de los umbrales son in-sample.
+- Calibrado únicamente con 242 ensayos aleatorizados recientes con desenlace primario en el abstract y enlace a ClinicalTrials.gov; no se probaron otros registros, ensayos antiguos ni estudios no aleatorizados.
+- El desenlace reportado se extrae automáticamente del abstract y puede corresponder a una frase incorrecta.
+- ClinicalTrials.gov no ofrece historial de versiones, de modo que solo se usa el registro actual y no se detectan cambios posteriores al inicio del ensayo.
+- El umbral bajo de similitud no demuestra un *outcome switch*: un «partial match» puede reflejar redacción distinta, un desenlace compuesto o un punto temporal diferente.
+- No apto para decisiones clínicas ni como prueba de notificación errónea.
+- Solo inglés.
+- Los umbrales están vinculados al modelo `NeuML/pubmedbert-base-embeddings-8M`; si se cambia el modelo, hay que recalibrar (`pubmed-appraiser calibrate-outcomes`).
+- Riesgo de sesgo por la composición del corpus de calibración: estudios aleatorizados recientes con registro público pueden no representar otros contextos.
+- El repositorio no contiene pesos; sin el modelo base no hay inferencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/victoria-lpt/pubmed-outcome-match-thresholds
-- Modelo base: https://huggingface.co/NeuML/pubmedbert-base-embeddings-8M
-- Codigo fuente: https://github.com/victoria-lpt/pubmed-appraiser
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/victoria-lpt/pubmed-appraiser
-- Extension de Chrome: https://chromewebstore.google.com/detail/pubmed-appraiser/pknfbbcojkoknmnpmkmapdonjdnkflcl
+- [Ficha en Hugging Face](https://huggingface.co/victoria-lpt/pubmed-outcome-match-thresholds)
+- [Modelo base NeuML/pubmedbert-base-embeddings-8M](https://huggingface.co/NeuML/pubmedbert-base-embeddings-8M)
+- [Demo Space en Hugging Face](https://huggingface.co/spaces/victoria-lpt/pubmed-appraiser)
+- [Repositorio GitHub: pubmed-appraiser](https://github.com/victoria-lpt/pubmed-appraiser)
+- [Extensión Chrome: pubmed-appraiser](https://chromewebstore.google.com/detail/pubmed-appraiser/pknfbbcojkoknmnpmkmapdonjdnkflcl)

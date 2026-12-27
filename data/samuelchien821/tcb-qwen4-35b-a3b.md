@@ -2,97 +2,113 @@
 
 ## Resumen
 
-TCB-Qwen4-35B-A3B es un adaptador LoRA de PEFT (rango 16, alpha 32) entrenado sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parametros totales con unos 3.000 millones activos. Lo publica el usuario SamuelChien821 en Hugging Face y su objetivo es especializar el modelo en tareas de obra publica y construccion del benchmark Taiwan Construction Bench (TCB).
+TCB-Qwen4-35B-A3B es un adaptador LoRA de post-entrenamiento publicado por SamuelChien821 sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE de 35 000 millones de parametros totales y 3000 millones activos. El adaptador esta especializado en Taiwan Construction Bench (TCB), un banco de pruebas de ingenieria estatutaria de obra publica en Taiwan: verificacion de presupuestos (BOQ) y hojas de calculo, y auditoria de cumplimiento normativo sobre multiples documentos.
 
-El entrenamiento combina un SFT de arranque en frio sobre el split privado de 450 tareas de TCB y una fase posterior de RLVR online con GSPO/GRPO (DAPO Clip-Higher, ventajas centradas de Dr. GRPO y KL contra una referencia SFT congelada). El adaptador solo modifica las 24 capas superiores, abarcando atencion dispersa, Gated DeltaNet y el MLP de expertos compartidos.
+El modelo resuelve el problema de que los LLM genericos fallan al aplicar normativa tecnica cerrada (closed-book) y al verificar cálculos deterministas en documentacion de obra publica. Para ello se ha entrenado con un pipeline de tres etapas: LoRA sobre 36 capas con LoRA adicional en 256 expertos enrutados, drills de razonamiento estatutario autogenerados y refinamiento con RL outerloop (LUFFY-GSPO/CISPO) mas DPO-RPO contrastivo. El resultado reportado es una mejora de +34,0 puntos porcentuales en Pass@1 estricto frente al modelo base en el conjunto Public 50.
 
-Su relevancia radica en que documenta una mejora medible sobre el modelo base en el split publico retenido (N=80): la validez de JSON pasa del 41,2% al 100% y la puntuacion determinista media del 13,5% al 53,2%, con un coste de computo de una sola GPU H200 durante 62,2 minutos. No obstante, el Strict Pass@1 sigue siendo muy bajo (3,8%), lo que lo convierte en un caso de estudio de RLVR en un dominio muy especifico mas que en un modelo listo para produccion.
+Es relevante ahora porque demuestra que un adaptador de ~1,27 GB puede llevar a un MoE abierto de 35B a un rendimiento cercano al de modelos frontera (46,0% frente a 50,6-56,5% de Gemini 4, Gemini Claude Opus 5.5 y GPT-6.3 Astra) en una tarea vertical regulada, con pesos materializables en BF16 y despliegue con vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida con atencion dispersa + Gated DeltaNet + MLP de expertos compartidos (heredada de Qwen4-35B-A3B); adaptador PEFT LoRA en las 24 capas superiores |
-| Parametros totales | 35.000 millones (modelo base) |
-| Parametros activos | Aproximadamente 3.000 millones (modelo base, segun el sufijo A3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el adaptador; el modelo base es compatible con cuantizaciones estandar (no especificadas en la informacion) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (formato PEFT) |
-
-Detalles adicionales del adaptador: rango LoRA r=16, alpha=32; capas objetivo: 24 capas superiores (atencion dispersa + Gated DeltaNet + MLP de expertos compartidos); libreria: `peft`. Tamano del repositorio: 0,0 GB (pesos del adaptador). El modelo base declarado es `Qwen/Qwen4-35B-A3B`.
+| Arquitectura | MoE transformer (modelo base Qwen/Qwen4-35B-A3B) con adaptador PEFT LoRA de 3 etapas |
+| Parametros totales | 35B (modelo base); adaptador ~1,27 GB |
+| Parametros activos | 3B (MoE) |
+| Longitud de contexto | 131 072 tokens (segun el ejemplo de despliegue con `--max-model-len 131072`) |
+| Tipos de cuantizacion | No disponible (el repositorio distribuye adaptadores; el merge produce BF16) |
+| Idiomas soportados | zh, en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT LoRA por etapas; script de merge a BF16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo de mezcla de expertos con arquitectura hibrida que combina atencion dispersa, Gated DeltaNet (mecanismo de estado lineal) y un MLP de expertos compartidos. El LoRA tiene rango 16 y alpha 32 y actua exclusivamente sobre las 24 capas superiores, modificando los tres componentes citados.
+El modelo base es Qwen/Qwen4-35B-A3B, un MoE con 35B de parametros totales y 3B activos, fijado a la revision `c93e56b88723044caa5fb44d752795e41f7a0cc8`. El adaptador se compone en tres etapas estrictas: Stage 1A con LoRA de 36 capas (r=64, alpha=128) mas LoRA en 256 expertos enrutados de las 24 capas superiores (r=4); Stage 1B con 1357 drills de razonamiento estatutario generados por el propio Qwen4 (r=64, alpha=128, 36 capas mas router MoE); y Stage 3, el checkpoint ganador `arm2-anchored-cispo-dpo`, inicializado desde Stage 2 y refinado con RL outerloop regularizado por ancla (LUFFY-GSPO / CISPO) mas DPO-RPO contrastivo de casi-aciertos. Se incluye tambien Stage 2 (`arm0-sft-v10-genuine-harbor`) solo para reproducibilidad de la ablacion, y Stage 3 sustituye a Stage 2, de modo que la composicion debe ser Base -> stage1a_256moe -> stage1b_genuine_drills -> stage3_arm2_anchored_cispo_dpo.
 
-El proceso de entrenamiento tiene dos fases: primero un SFT privado de arranque en frio (600 filas) sobre el split privado SHA-disjoint de 450 tareas de Taiwan Construction Bench, sin solapamiento con el split publico; despues un RLVR online con GSPO/GRPO de 300 prompts, usando DAPO Clip-Higher con rango [0.20, 0.28], ventajas centradas de Dr. GRPO y KL contra una LoRA `sft_ref` congelada con coste cero de VRAM. Todo el computo se ejecuto en una NVIDIA H200 en RunPod (5,48 USD, 62,2 minutos). El autor publica un certificado de contaminacion cero: cero tareas o prompts publicos en el SFT y en el GSPO online.
+El entrenamiento se evalua en el entorno Harbor 1.0 `TCBDatedWorld v4` con recalculo de formulas en LibreOffice headless, citas bilingues literales y cero discrepancias de replay. El conjunto de evaluacion Public 50 (`XD-01-01..XD-50-01`) no tiene solapamiento de tareas ni de SHA-256 con el entrenamiento. La seleccion de checkpoint se hizo sobre un split privado DEV-20: Arm 0 50,0% (10/20) Pass@1, Arm 1 55,0% (11/20) y Arm 2 60,0% (12/20) con 92,2% MeanDet y 100,0% Grounding.
 
 ## Capacidades
 
-- Generacion de texto estructurado en JSON para tareas de construccion y obra publica, segun el dominio de TCB.
-- Razonamiento especializado en normativa y calculos de obra publica taiwanesa, evaluado en el benchmark Taiwan Construction Bench.
-- Razonamiento de varios pasos mediante RLVR con verificacion por recompensa (GSPO/GRPO).
-- Hereda las capacidades del modelo base Qwen4-35B-A3B (generacion de texto, codigo, matematicas, tool calling y agentes segun las especificaciones del base), aunque no se documentan en la model card.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Capacidades adicionales del adaptador: no disponibles.
+- Generacion de texto tecnico en chino y ingles con terminologia de obra publica de Taiwan.
+- Razonamiento estatutario cerrado (closed-book) sobre normativa de obras publicas.
+- Verificacion de presupuestos (BOQ) y hojas de calculo con recalculo determinista de formulas.
+- Auditoria de cumplimiento normativo sobre multiples documentos.
+- Integracion con vLLM mediante `--enable-auto-tool-choice`, parser de tool calling `qwen4` y parser de razonamiento `qwen4`.
+- Modo de razonamiento controlable con `reasoning_effort` (la evaluacion se hizo con `"low"` y `preserve_thinking: true`).
+- Soporte de plantilla de chat con etiquetas think preservadas en el historial.
 
 ## Casos de uso
 
-- Extraccion estructurada de datos de licitaciones y pliegos: el adaptador eleva la validez de JSON del 41,2% del base al 100% en el split publico de TCB, lo que lo hace adecuado para pipelines que necesitan respuestas parseables en automatizacion de documentacion de obra publica.
-- Asistencia en redaccion tecnica de construccion: el modelo se entrena sobre tareas de TCB, por lo que puede usarse como asistente de consulta sobre textos tecnicos y normativa taiwanesa antes de pasar a revision humana.
-- Investigacion en RLVR y post-entrenamiento: sirve como referencia reproducible para estudiar GSPO/GRPO con LoRA en modelos MoE, dado que el autor detalla hiperparametros, costes y certificado de contaminacion.
-- Ajuste de modelo base para dominios regulatorios: la misma receta (SFT privado + GSPO online con LoRA en capas superiores) se puede trasladar a otros dominios con verificacion programatica de respuestas.
-- Evaluacion de benchmarks sectoriales en construccion: se puede usar para comparar soluciones basadas en Qwen4 frente a alternativas en tareas de obra publica, con metricas de validez JSON y puntuacion determinista.
-- Filtrado y clasificacion previa de consultas: el alto porcentaje de JSON valido permite integrarlo en etapas de preprocesado que requieran salida estructurada antes de un revisor humano.
-- Prototipado en entornos con GPU consumer: al ser un adaptador LoRA de 0,0 GB, el despliegue del adaptador sobre el base cuantizado permite pruebas rapidas; la produccion real, no obstante, queda limitada por el Strict Pass@1 del 3,8%.
+- Auditoria de cumplimiento de expedientes de obra publica: el modelo revisa un paquete documental contra la normativa estatutaria aplicable y emite citas literales bilingues, aprovechando los 131 072 tokens de contexto para mantener varios documentos simultaneamente.
+- Verificacion de presupuestos (BOQ) y hojas de calculo: recalcula formulas de forma determinista en LibreOffice headless y contrasta los totales contra las partidas declaradas, tarea en la que el modelo base obtiene un 14,0% de Workpaper OK frente al 54,0% del adaptador.
+- Control de calidad previo a licitacion: revisa pliegos y ofertas para detectar incumplimientos formales antes de la presentacion, con un 94,0% de Grounding reportado en Public 50.
+- Asistencia a ingenieros municipales: responde consultas sobre normativa de obra publica en chino o ingles sin acceso a fuentes externas, usando el modo `reasoning_effort="low"` para latencia reducida.
+- Generacion de memorias y actas tecnicas: redacta informes de verificacion a partir de los documentos de entrada, con soporte de tool calling para consultar calculos o tablas.
+- Integracion en pipelines de revision documental: desplegado con vLLM y parser `qwen4`, puede exponerse como servicio interno que procesa lotes de expedientes y devuelve resultados estructurados.
+- Evaluacion comparativa de modelos en dominio regulado: sirve como referencia open-weight en el leaderboard publico de TCB para medir la brecha frente a modelos frontera.
 
 ## Benchmarks y rendimiento
 
-Resultados del split publico retenido (N=80, 40 View A + 40 View B, las 8 alas del benchmark):
+Evaluacion cerrada sobre Sealed Public 50 (`reasoning_effort="low"`, k=1, temp=0.0, grader_version=4.1.0, strict_v4=True):
 
-| Brazo del modelo | JSON valido | Puntuacion determinista media | Strict Pass@1 | View A Strict | View B contrafactual |
+| Modelo / checkpoint | Pass@1 | Substantive Pass | Mean Deterministic | Grounding | Workpaper OK |
 |---|---:|---:|---:|---:|---:|
-| Qwen/Qwen4-35B-A3B base | 41,2% | 13,5% | 0,0% (0/80) | 0,0% | 0,0% |
-| TCB-Qwen4-35B-A3B-SFT (LoRA SFT privada) | 100,0% | 46,2% | 0,0% (0/80) | 0,0% | 0,0% |
-| TCB-Qwen4-35B-A3B-GSPO (GSPO/RLVR online) | 100,0% | 53,2% | 3,8% (3/80) | 7,5% | 0,0% |
+| TCB-Qwen4-35B-A3B v10 (`arm2-anchored-cispo-dpo`) | 46,0% (23/50) | 48,0% | 83,1% | 94,0% | 54,0% |
+| TCB-Qwen4-35B-A3B v10 Arm 0 SFT (`arm0-sft-v10-genuine-harbor`) | 46,0% (23/50) | 48,0% | 85,8% | 94,0% | 52,0% |
+| Qwen/Qwen4-35B-A3B Base (sin entrenar) | 12,0% (6/50) | 12,0% | 56,3% | 80,0% | 14,0% |
 
-- Elevacion base a GSPO: +3,8 pp en Strict Pass@1 y +39,8 pp en puntuacion determinista media; test de signos emparejado exacto p = 0,250000.
-- Computo: 1x NVIDIA H200 en RunPod, 5,48 USD, 62,2 minutos.
-- No se publican benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Mejora neta Base -> v10: +34,0 pp en Pass@1 estricto, +26,8 pp en MeanDet, +40,0 pp en Workpaper OK y +14,0 pp en Grounding.
+
+Cohorte de referencia frontera en el mismo arnes Public 50 (a fecha 2026-12-25T17:17:00Z):
+
+| Modelo frontera | Pass@1 (ejecuciones) | Mean Deterministic | Tareas unicas |
+|---|---:|---:|---:|
+| gemini-4-neon-xhigh (xhigh) | 56,5% (156/276) | 86,2% | 50/50 |
+| claude-opus-5-5 (xhigh) | 56,2% (45/80) | 84,3% | 50/50 |
+| gpt-6.3-astra (max) | 50,6% (40/79) | 83,6% | 50/50 |
+| grok-4.7 (xhigh) | 30,0% (30/100) | 70,6% | 50/50 |
+
+Split privado DEV-20 (seleccion de checkpoint): Arm 0 50,0% (10/20) y 88,0% MeanDet; Arm 1 55,0% (11/20) y 87,4% MeanDet; Arm 2 60,0% (12/20), 70,0% Substantive, 92,2% MeanDet y 100,0% Grounding.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador LoRA ocupa 0,0 GB en el repositorio; el modelo base Qwen4-35B-A3B de 35.000 millones de parametros totales requiere cuantizacion o decodificacion en multiples GPU para inferencia completa. No se publica estimacion de VRAM concreta.
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA H200; para el modelo base de 35B se recomiendan soluciones multi-GPU (H100, H200, A100 80 GB) si se ejecuta sin cuantizar.
-- GPU consumer: no se especifica compatibilidad; con cuantizacion agresiva de un MoE de 35B (3B activos) puede ser viable en tarjetas de 24 GB como la RTX 4090, pero no hay datos confirmados en la informacion.
-- Opciones de despliegue: el adaptador se distribuye en formato PEFT (`peft`); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- El repositorio distribuye solo adaptadores (~1,3 GB), no pesos completos; el merge produce un modelo BF16 de 35B.
+- VRAM estimada para inferencia BF16 del modelo fusionado: aproximadamente 70 GB de pesos, es decir, 80 GB o mas con cache KV para 131 072 tokens; no se han publicado mediciones de VRAM en la informacion disponible.
+- GPU recomendadas para BF16: A100 80GB, H100 80GB, H200 o configuraciones multi-GPU; no disponible confirmacion de despliegue en consumer GPU para el modelo fusionado completo.
+- El adaptador por si solo (~1,3 GB) si cabe en cualquier GPU consumer, pero requiere el modelo base Qwen4-35B-A3B para inferencia.
+- Despliegue indicado por el autor: vLLM (`vllm serve`) con `--language-model-only`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4`, `--reasoning-parser qwen4` y `--max-model-len 131072`.
+- El merge bit-exacto a BF16 tarda aproximadamente 60 segundos en GPU segun la model card.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en TCB (Strict Pass@1) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Qwen/Qwen4-35B-A3B base | 35B (3B activos) | No disponible | 0,0% | No disponible | Hugging Face |
-| TCB-Qwen4-35B-A3B-SFT | 35B (adaptador LoRA) | No disponible | 0,0% | MIT | Hugging Face |
-| TCB-Qwen4-35B-A3B-GSPO | 35B (adaptador LoRA) | No disponible | 3,8% | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Pass@1 TCB Public 50 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TCB-Qwen4-35B-A3B v10 | 35B totales / 3B activos | 131 072 | 46,0% | Apache 2.0 | Open weights (adaptador + base Qwen4) |
+| Qwen/Qwen4-35B-A3B Base | 35B totales / 3B activos | 131 072 | 12,0% | No disponible en la informacion | Open weights |
+| gemini-4-neon-xhigh | No disponible | No disponible | 56,5% | Propietaria | API |
+| claude-opus-5-5 | No disponible | No disponible | 56,2% | Propietaria | API |
+| gpt-6.3-astra | No disponible | No disponible | 50,6% | Propietaria | API |
+| grok-4.7 | No disponible | No disponible | 30,0% | Propietaria | API |
 
-No se dispone de comparativas con modelos de terceros en el dominio de TCB ni datos de contexto en la informacion proporcionada.
+No se dispone de datos de contexto ni de parametros de los modelos frontera en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El rendimiento estricto sigue siendo bajo: Strict Pass@1 del 3,8% (3/80), con 0,0% en la View B contrafactual y p = 0,250000 en el test de signos, por lo que la mejora no es estadisticamente significativa y el modelo no es apto para produccion sin revision humana.
-- La puntuacion determinista media del 53,2% indica que casi la mitad de las respuestas no supera la evaluacion determinista.
-- Especializacion muy estrecha: el adaptador solo ha visto el dominio de Taiwan Construction Bench (split privado de 450 tareas de obra publica taiwanesa); fuera de ese dominio su comportamiento degradado no esta documentado.
-- Riesgo de alucinacion en respuestas tecnicas y normativas: al ser un adaptador de dominio pequeno, no se garantiza la fidelidad de las cifras y referencias regulatorias.
-- Sesgo de idioma y region: los idiomas no se declaran; el benchmark es local a Taiwan, lo que puede introducir sesgo regional en las respuestas.
-- Licencia MIT segun los tags, aunque la model card no detalla restricciones adicionales ni obligaciones de atribucion; verificar el repositorio antes de uso comercial.
-- El repositorio es un adaptador PEFT: requiere cargar Qwen/Qwen4-35B-A3B como base, con el coste de hardware y almacenamiento que implica.
-- Descargas y likes en 0 y repositorio de 0,0 GB: el modelo no tiene aun uso comunitario documentado ni validacion independiente.
+- Dominio muy restringido: el ajuste esta especializado en normativa de obra publica de Taiwan; el rendimiento fuera de ese dominio no esta evaluado.
+- Pass@1 del 46,0% implica que mas de la mitad de las tareas del conjunto Public 50 no se superan en modo estricto, por lo que no es apto para decisiones sin revision humana.
+- Riesgo de alucinacion en citas normativas: aunque el Grounding reportado es del 94,0%, el 6% restante indica posibles referencias incorrectas o no verificadas.
+- Idiomas limitados a zh y en; no hay evaluacion en castellano ni en otras lenguas.
+- El repositorio contiene adaptadores, no pesos completos: es obligatorio descargar Qwen/Qwen4-35B-A3B en la revision fijada y ejecutar el merge; usar otra revision puede romper la composicion bit-exacta.
+- La composicion de etapas es estricta (Base -> stage1a -> stage1b -> stage3) y Stage 3 sustituye a Stage 2; mezclar etapas de forma incorrecta invalida el resultado.
+- Los benchmarks provienen del propio autor y del arnes Harbor 1.0 de su entorno; no hay evaluacion independiente.
+- La licencia Apache 2.0 del adaptador no exime de revisar la licencia y condiciones del modelo base Qwen4-35B-A3B.
+- El repositorio tiene 50 descargas y 0 likes, por lo que la validacion comunitaria es practicamente inexistente.
+- El despliegue requiere `--language-model-only` en vLLM; otras rutas de inferencia (llama.cpp, Ollama, TGI) no estan documentadas en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SamuelChien821/tcb-qwen4-35b-a3b
-- Portal y informe tecnico (27 paginas): https://blobfish.ai/tcb
-- Repositorio del benchmark (Harbor 1.0): https://github.com/blobfishai/taiwan-construction-bench
+- Portal y leaderboard interactivo: https://blobfish.ai/tcb
+- Informe tecnico (PDF): https://blobfish.ai/tcb/media/blobfish-tcb-paper.pdf
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

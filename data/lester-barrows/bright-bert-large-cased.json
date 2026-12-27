@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "lester-barrows/bright-bert-large-cased",
+  "slug": "lester-barrows-bright-bert-large-cased",
+  "author": "lester-barrows",
+  "url": "https://huggingface.co/lester-barrows/bright-bert-large-cased",
+  "created_at": "2026-12-27T01:11:09.000Z",
+  "updated_at": "2026-12-27T01:11:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "tf",
+    "jax",
+    "safetensors",
+    "bert",
+    "base_model:google-bert/bert-large-cased",
+    "base_model:finetune:google-bert/bert-large-cased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 334661958,
+  "parameters_human": "334.7M",
+  "storage_bytes": 6715272451,
+  "storage_human": "6.7 GB",
+  "context_length": null,
+  "base_model": "google-bert/bert-large-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "lester - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/lester",
+      "snippet": "lester : définition, synonymes, orthographe et exemples. Garnir, charger de lest (s'oppose à délester)…Read more"
+    }
+  ]
+}

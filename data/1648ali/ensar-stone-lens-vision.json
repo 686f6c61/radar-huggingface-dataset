@@ -5,13 +5,14 @@
   "author": "1648Ali",
   "url": "https://huggingface.co/1648Ali/ensar-stone-lens-vision",
   "created_at": "2026-12-26T07:09:30.000Z",
-  "updated_at": "2026-12-26T07:09:30.000Z",
+  "updated_at": "2026-12-26T07:29:44.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "onnx",
     "license:mit",
     "region:us"
   ],
@@ -20,11 +21,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 238576283,
+  "storage_human": "239 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

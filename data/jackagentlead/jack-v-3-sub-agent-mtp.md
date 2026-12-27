@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Jack-v.3-Sub-Agent-MTP es un ajuste fino publicado por JackAgentLead (JML) sobre el modelo cuantizado prism-ml/Ternary-Bonsai-2.5-27B-GGUF. Se distribuye como un unico archivo GGUF de 7,37 GiB para llama.cpp, con soporte declarado de tool calling, razonamiento agentico y entrada multimodal imagen-texto. Su objetivo no es mejorar las capacidades brutas del modelo base, sino estabilizar el comportamiento en bucles agenticos de multiples turnos y en el protocolo de llamadas a herramientas, un punto donde los modelos ternarios o de 2 bits suelen degradarse.
+Jack-v.3-Sub-Agent-MTP es un modelo derivado (fine-tune y reempaquetado en GGUF) del modelo base prism-ml/Ternary-Bonsai-2.5-27B-GGUF, publicado por el desarrollador independiente Jonathan Michael Langford (usuario JackAgentLead) dentro del proyecto Jack Kernel. Se trata de un modelo multimodal de tipo imagen-texto-a-texto, orientado a flujos agénticos con soporte de tool calling y a la integración con llama.cpp, LM Studio y Jan.ai.
 
-El autor reporta que el ajuste consiste en cambios in-place sobre la plantilla de chat (8.952 bytes, sin etiquetas think) y en la reescala de bloques de 14 filas de output.weight en FP16 (de 248.320 filas, un 0,0056%). Segun la model card, esta intervencion elimina bucles regresivos de autodaudo y fugas de texto en el protocolo de herramientas que aparecen en el modelo base cuantizado. No se aportan datos verificables de entrenamiento, parametros ni evaluaciones independientes.
+El interés principal del artefacto es su enfoque de calibración: según el autor, el modelo base está cuantizado de forma agresiva (2,25 bits por peso en la proyección de salida) y, aunque iguala las predicciones del modelo en precisión completa en más del 95 % de los casos en evaluación con teacher forcing, falla en bucles agénticos cerrados (auto-revisión circular, rupturas del protocolo de herramientas). Jack v.3 introduce un chat template sin etiquetas literales de razonamiento y ajusta a FP16 las escalas de bloque de 14 de las 248.320 filas (0,0056 %) de output.weight en el GGUF.
 
-El repositorio es muy reciente (creado y actualizado el 23 de diciembre de 2026) y no registra descargas ni reacciones. Su relevancia es tecnica: documenta una hipotesis concreta sobre tokens de bifurcacion de flujo de control en modelos de razonamiento cuantizados de forma agresiva y propone una mitigacion local, reproducible y de bajo coste computacional.
+El modelo se apoya en una arquitectura de tipo transformer con una capa MTP (multi-token prediction) y un proyector multimodal separado, con 27 B de parámetros nominales según el nombre del modelo base. La ventana de contexto de 256.000 posiciones aparece de forma indirecta en el whitepaper del autor, que habla de 20 concurrencias a 256.000 de contexto en 16 GB de VRAM con caché KV Q4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capa MTP (multi-token prediction) y codificador de vision multimodal; derivado de prism-ml/Ternary-Bonsai-2.5-27B-GGUF |
-| Parametros totales | no disponible (el identificador del modelo base indica 27B, sin verificar) |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | 256.000 en las pruebas locales citadas por el autor; no se especifica en metadatos como valor oficial |
-| Tipos de cuantizacion | GGUF cuantizado (el artefacto citado se describe como 2,25 bits por peso en la proyeccion de salida); soporte de KV cache Q4 segun el autor |
+| Arquitectura | Transformer con capa MTP (multi-token prediction) y proyector multimodal; 49 pares KV, 866 tensores segun el whitepaper del autor |
+| Parametros totales | no disponible (el nombre del modelo base indica 27B, dato no verificado en el modelo final) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como especificacion oficial; el whitepaper menciona ejecuciones exitosas a 256.000 posiciones |
+| Tipos de cuantizacion | GGUF cuantizado (se cita Q2_0 del modelo base y 2,25 bits/peso en output.weight); no se enumeran cuantizaciones del modelo final |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), 7,37 GiB, 866 tensores, 49 pares KV, 1 capa MTP |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (tamano del repo: 8,8 GB; el whitepaper cita 7,37 GiB y 866 tensores) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal con una capa de multi-token prediction (MTP) adicional, propio de los modelos con cabeza de borrador para decodificacion especulativa en llama.cpp. Segun el autor, el modelo cuenta con 866 tensores, 49 pares de capas KV y 1 capa MTP, y comparte output.weight con blk.64.nextn.shared_head_norm.weight, lo que confirma la alineacion de la cabeza de borrador. Del modelo base se hereda la cuantizacion ternaria o de 2 bits. No se detalla la composicion del dataset, el numero de tokens de entrenamiento, ni si hubo RLHF o DPO.
+El modelo hereda la arquitectura del base prism-ml/Ternary-Bonsai-2.5-27B, un transformer multimodal con un proyector de visión que debe cargarse junto al modelo para habilitar la modalidad VL completa. Incluye una capa MTP adicional (el whitepaper menciona que output.weight se comparte con blk.64.nextn.shared_head_norm.weight), lo que permite decodificación especulativa con el draft head de la MTP; el autor recomienda MTP Max 2 y MTP Min 0.
 
-El trabajo del autor, publicado como whitepaper under el titulo "Trace-Driven Anchor Calibration", no es un reentrenamiento sino una calibracion sobre el binario: una plantilla de chat sin etiquetas think (8.952 bytes) y reescala de bloques en FP16 sobre 14 de 248.320 filas de output.weight (0,0056%). La hipotesis tecnica es que, en modelos de razonamiento cuantizados de forma agresiva, menos del 1% del vocabulario (tokens de bifurcacion como Wait, Actually, Let, Hmm o delimitadores estructurales) concentra el control del flujo de razonamiento y que una perturbacion de cuantizacion puede convertir una autoverificacion sana en un estancamiento de miles de tokens. La metodologia reportada usa 5 brazos 2x2 con 3 semillas (6, 523 y 911), 15 ejecuciones por brazo, top_k = 20 y max_tokens = 32.768.
+No se ofrecen detalles del dataset de entrenamiento del base ni datos de pre-entrenamiento (tokens, composición, RLHF/DPO). El trabajo diferencial de Jack v.3 es una calibración denominada Trace-Driven Anchor Calibration: eliminar las etiquetas literales de razonamiento del chat template y reescalar a FP16 las escalas de bloque de 14 filas de output.weight (SHA-256 del template: 3103d9d3f834b75a) para corregir bucles regresivos de auto-duda y fugas de texto antes de las llamadas a herramientas, sin alterar offsets de los 866 tensores ni la alineación del draft head MTP.
+
+La validación reportada por el autor se hizo sobre un protocolo de 5 brazos y semillas (6, 523, 911), top_k = 20 y max_tokens = 32.768: 15/15 (100 %) de éxito con 49.972 tokens de razonamiento, 0 fugas de prosa en turnos de herramienta, 0 stub calls y 0 timeouts, frente a 14/15 y 10 fugas del base bloqueado y 13/15 y 79.572 tokens de razonamiento del template ligero sin filas ajustadas. Todos estos números provienen exclusivamente del whitepaper del autor y no están verificados de forma independiente.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con ventanas de contexto muy largas (hasta 256.000 segun las pruebas del autor).
-- Razonamiento con modo de pensar activable o desactivable (thinking on/off), aunque por defecto usa una plantilla sin etiquetas think.
-- Llamada a herramientas (tool calling) y function calling, con el protocolo estabilizado segun el autor para evitar fugas de prosa y llamadas mal formadas.
-- Ejecucion agentica secuencial y multi-paso, incluido el uso como subagente dentro de una orquestacion.
-- Entrada multimodal imagen-texto mediante un proyector de vision que debe cargarse aparte.
-- Decodificacion especulativa mediante la capa MTP (configuracion sugerida: MTP Max 2, MTP Min 0).
-- Razonamiento con concurrencia alta: el autor reporta 20 peticiones concurrentes a 256.000 de contexto en 16 GB de VRAM con KV cache en Q4.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Razonamiento con modo pensamiento ("thinking") y con etiquetas think gestionadas por el chat template sin etiquetas literales.
+- Tool calling / function calling orientado a flujos agénticos y sesiones de tipo MCP.
+- Capacidades de agente y razonamiento multi-paso, con énfasis en estabilidad de bucles y protocolo de llamadas.
+- Multimodalidad imagen-texto-a-texto (visión) siempre que se cargue el proyector multimodal incluido.
+- Decodificación especulativa mediante la capa MTP incluida.
+- Compatibilidad declarada con endpoints y librería llama.cpp (LM Studio, llama.cpp, Jan.ai).
+- Idiomas específicos: no disponibles en la información.
 
 ## Casos de uso
 
-- Orquestacion de subagentes con tool calling en local: el ajuste busca eliminar reauditorias repetidas y llamadas en paralelo dependientes, por lo que encaja como subagente con protocolos de herramientas estrictos en un pipeline multi-turno.
-- Analisis de capturas y documentos con texto: al aceptar entrada imagen-texto, permite extraer informacion de pantallas o paginas y encadenarla con llamadas a herramientas de consulta o escritura.
-- Automatizacion de escritorio o agentes informaticos: la combinacion de vision y tool calling permite operar sobre interfaces graficas y ejecutar acciones mediante herramientas, con mitigacion de fugas de narracion previas a la llamada.
-- Procesamiento de contextos largos en maquina de desarrollador: con 256.000 tokens y KV cache Q4 reportado, viable para analisis de repositorios, registros extensos o transcripciones largas en una sola GPU de 16 GB.
-- Revisión de codigo y depuracion asistida: el razonamiento amplio con estabilidad de bucle evita los estancamientos de autodaudo que penalizan tareas donde el modelo ya ha encontrado la solucion.
-- Servicios de atencion tecnica multi-turno con herramientas: el modelo mantiene el protocolo de llamadas tras recibir resultados, lo que reduce descuadres en flujos de confirmacion y recuperacion de datos.
-- Generacion de borradores especulativos: la capa MTP permite una decodificacion mas rapida sin cambiar la interfaz, util en despliegues llama.cpp con requisitos de latencia.
+- Orquestación de subagentes: el perfil del modelo está diseñado para tareas de sub-agente con múltiples turnos de herramienta; según el autor es ejecutable con 20 concurrencias a 256.000 de contexto con caché KV Q4 en 16 GB de VRAM.
+- Automatización de desarrollo con tool calling: integrar el modelo en un agente de código que invoque linters, compiladores o APIs mediante function calling, evitando las fugas de prosa antes de la llamada que el autor corrige con el template y la calibración.
+- Análisis de imágenes en escritorio local: usando el proyector multimodal, clasificar o resumir capturas, diagramas o documentos escaneados sin salir del equipo.
+- Asistente local en LM Studio o Jan.ai: cargar el GGUF junto al proyector de visión para conversaciones con razonamiento activado y ajustes recomendados (Repeat Penalty 1,1; Top K 20; MTP 0-2).
+- Prototipado de agentes MCP: servidores de herramientas locales con protocolo MCP donde el autor reporta cero stub calls en el protocolo de validación del whitepaper.
+- Inferencia especulativa en llama.cpp: aprovechar la capa MTP para reducir latencia en generación larga sobre hardware consumer.
+- Evaluación comparativa de cuantizaciones extremas: servir como referencia de estudio de cómo el ajuste de salida aclimata modelos ternarios o de 2 bits para uso agéntico.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados presentes en la model card son del whitepaper, en un protocolo propio y con semillas fijas, no comparables con benchmarks publicos estandar. Se reproducen tal cual:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El único resultado reportado es el experimento propio del autor sobre su tarea de subagente/MCP:
 
-| Configuracion (5 brazos 2x2x3 semillas) | Tasa de exito | Tokens de razonamiento | Fugas en turnos de herramienta |
-|---|---|---|---|
-| Plantilla reducida + 14 filas ajustadas de output.weight | 15/15 (100,0%) | 49.972 | 0 |
-| Modelo base con plantilla xhigh fija | 14/15 (93,3%) | 50.944 | 10 |
-| Plantilla reducida sin filas ajustadas | 13/15 (86,7%) | 79.572 | 0 |
+| Brazo experimental | Exito | Tokens de razonamiento | Fugas de prosa | Stub calls | Timeouts |
+|---|---|---|---|---|---|
+| Jack-LeanTemplate + 14 filas FP16 | 15/15 (100 %) | 49.972 | 0 | 0 | 0 |
+| Base bloqueado xhigh | 14/15 | 50.944 | 10 | no disponible | no disponible |
+| Template ligero sin filas ajustadas | 13/15 | 79.572 | 0 | no disponible | no disponible |
 
-La model card incluye ademas la linea "Trust Me, Bro: 110%", que es una broma del autor y no un resultado. No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni similares.
+El autor además incluye una "Benchmark Results: Trust Me, Bro: 110 %" que no debe interpretarse como métrica técnica real. Las condiciones del protocolo (3 semillas, 15 ejecuciones por brazo, top_k = 20, max_tokens = 32.768) son las declaradas en el whitepaper y no han sido replicadas de forma independiente.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio: 8,8 GB; artefacto GGUF citado: 7,37 GiB (866 tensores, 49 pares KV, 1 capa MTP).
-- VRAM: el autor reporta ejecucion exitosa con 20 concurrencias, 256.000 de contexto y KV cache Q4 en 16 GB de VRAM. Para uso de un solo usuario la huella deberia ser menor, aunque no se aporta medicion.
-- GPU de consumo: por el dato anterior, compatible con tarjetas de 16 GB como RTX 4080, RTX 4090 o RTX 5080, siempre con KV cache cuantizada.
-- GPU de servidor: no se detallan pruebas en A100, H100 o similares.
-- Despliegue: llama.cpp, LM Studio y Jan.ai se citan explicitamente. El tag endpoints_compatible sugiere compatibilidad con la API de endpoints tipo OpenAI.
-- Latencia y throughput: no disponible.
-- Configuracion recomendada por el autor: repeat_penalty 1,1; top_k 20; MTP Max 2; MTP Min 0; cargar el proyector de vision si se usa el modo multimodal.
+- El whitepaper reporta 20 concurrencias a 256.000 de contexto con caché KV Q4 en 16 GB de VRAM, en una mezcla de razonamiento activado y desactivado. No es una medición independiente.
+- Tamaño del repo: 8,8 GB (el GGUF citado en el whitepaper: 7,37 GiB). Ese peso determina el presupuesto mínimo de VRAM o RAM; la caché KV a 256.000 posiciones dominará el consumo.
+- GPU recomendadas: no disponibles en la información, mas allá de la referencia a un equipo de 16 GB VRAM usado por el autor. GPUs consumer de 16 GB o más (por ejemplo, clase RTX 4080/4090) serían el rango mínimo declarado, sin datos de throughput.
+- Cabe en GPU consumer según el autor; no hay mediciones para GPUs de datacenter (A100, H100).
+- Opciones de despliegue: llama.cpp (librería declarada), LM Studio, Jan.ai y, por compatibilidad GGUF, vLLM con backend llama.cpp; no confirmado para TGI ni Ollama.
+- Latencia y throughput: no disponibles; la capa MTP está pensada para decodificación especulativa, pero no se publican cifras.
+- Ajustes recomendados por el autor: Repeat Penalty 1,1; Top K 20; MTP Max 2; MTP Min 0; caché KV Q4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Notas |
 |---|---|---|---|---|---|
-| Jack-v.3-Sub-Agent-MTP | no disponible (base de 27B) | 256.000 reportado en pruebas | 15/15 en el protocolo propio del autor | apache-2.0 | GGUF en Hugging Face |
-| prism-ml/Ternary-Bonsai-2.5-27B-GGUF (modelo base) | 27B segun nombre | no disponible | 14/15 con plantilla xhigh en el mismo protocolo | no disponible en esta ficha | GGUF en Hugging Face |
-| Modelos 27B cuantizados a 2-3 bits con soporte MTP (familia Qwen 3.x) | 27B en adelante | no disponible | no disponible | no disponible | GGUF en Hugging Face |
+| Jack-v.3-Sub-Agent-MTP | 27B nominales (no verificado) | 256.000 reportado | Agéntico multimodal + MTP | Apache 2.0 | GGUF; calibración de salida FP16 en 14 filas |
+| prism-ml/Ternary-Bonsai-2.5-27B-GGUF | 27B nominales (no verificado) | no disponible | Base cuantizado ternario/Q2 | no disponible | Modelo base; el autor reporta 14/15 con xhigh bloqueado |
+| Modelos agénticos GGUF de tamaño similar (por ejemplo, familias Qwen 27B/32B) | no disponible | no disponible | Agéntico/tool calling | no disponible | Comparativas reales no disponibles en la información |
 
-La comparativa se limita al modelo base y a la familia de referencia; no se dispone de evaluaciones independientes que permitan ordenar estas variantes frente a otros modelos de 27B.
+No hay comparaciones independientes con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todos los datos de rendimiento provienen del propio autor, con protocolo propio, sin revision externa y con un numero reducido de semillas (3). La tasa del 100,0% corresponde a 15 ejecuciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha: no hay evidencia de uso independiente.
-- La model card mezcla especificacion tecnica con contenido promocional ("Jack Kernel — Version 1 Open Source Coming Soon"); conviene tratar las afirmaciones como no verificadas.
-- El proyecto declara que el proyector de vision debe cargarse por separado; sin el, las capacidades de imagen-texto no estan disponibles.
-- El artefacto citado (7,37 GiB) no coincide con el tamano del repositorio (8,8 GB), lo que sugiere que hay archivos adicionales; no se detalla su contenido.
-- El ajuste llama a los tokens de control (Wait, Actually, Hmm y similares) como puntos criticos; modificaciones locales de este tipo pueden no transferirse a otras plantillas, contextos o motores.
-- No hay informacion sobre sesgos, cobertura idiomatica ni riesgos de alucinacion especificos.
-- Licencia apache-2.0 declarada en el modelo, pero no se confirma la licencia efectiva del modelo base ni sus condiciones de redistribucion.
-- Riesgo de alucinacion propio de modelos de razonamiento cuantizados de forma agresiva: el propio autor documenta que las metricas teacher-forced no detectan las derivas en ejecucion libre.
+- Todos los resultados de rendimiento provienen del whitepaper del autor; no hay replicación independiente ni benchmarks públicos.
+- Las métricas de calidad por cuantización (2,25 bits/peso en la proyección de salida) implican un riesgo real de degradación que el ajuste de 14 filas no corrige en general; el propio autor describe el fallo del base en bucles agénticos.
+- La calibración depende del chat template concreto (SHA-256 3103d9d3f834b75a); usar otro template o ignorar los ajustes de muestreo recomendados puede reproducir los bucles y las fugas de prosa.
+- El proyector multimodal debe cargarse aparte; sin él, las capacidades de visión no están disponibles.
+- Idiomas soportados no disponibles; la evaluación reportada es en inglés.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base del que deriva puede imponer condiciones adicionales que no figuran en la información disponible.
+- No se han publicado datos de sesgos, alucinación o comportamiento fuera del dominio agéntico evaluado.
+- Los parámetros totales y la ventana de contexto no están verificados en este repositorio: el tamaño de pesos no debe inferirse del recuento de parámetros.
+- Publicación reciente (23 de diciembre de 2026) con 517 descargas y 1 like: comunidad mínima y poca evidencia externa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JackAgentLead/Jack-v.3-Sub-Agent-MTP
+- Hugging Face: https://huggingface.co/JackAgentLead/Jack-v.3-Sub-Agent-MTP
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Repositorio GitHub del proyecto Jack Kernel: https://github.com/mlangford75-lgtm/Jack-Kernel
-- Contacto del autor: mlangford75@protonmail.com
+- Repositorio del proyecto: https://github.com/mlangford75-lgtm/Jack-Kernel

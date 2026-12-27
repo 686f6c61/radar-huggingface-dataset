@@ -1,0 +1,121 @@
+{
+  "schema": 2,
+  "id": "greenerdalii/shuo-tts",
+  "slug": "greenerdalii-shuo-tts",
+  "author": "greenerdalii",
+  "url": "https://huggingface.co/greenerdalii/shuo-tts",
+  "created_at": "2026-12-27T01:50:18.000Z",
+  "updated_at": "2026-12-27T01:51:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "paradee",
+    "text-to-speech",
+    "tts",
+    "shuotts",
+    "flow-matching",
+    "vocos",
+    "neural-g2p",
+    "single-file",
+    "rust",
+    "native",
+    "zero-dependency",
+    "no-gpl",
+    "streaming",
+    "int8",
+    "quantized",
+    "distillation",
+    "code-switching",
+    "bilingual",
+    "mandarin",
+    "chinese",
+    "english",
+    "edge",
+    "cpu",
+    "zh",
+    "en",
+    "base_model:Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "base_model:quantized:Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 44042919,
+  "storage_human": "44 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base, charactr/vocos-mel-24khz, hexgrad/Kokoro-82M-v1.1-zh, sahilmahendrakar/Paradee-8M-v1.3",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text-to-Speech",
+      "dataset": "ShuoTTS Public-400 (200 Mandarin / 100 English / 100 code-switch)",
+      "metric": "Mandarin CER ↓ (ShuoTTS v3.0.0, Paraformer-zh)",
+      "value": 0.99
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "ShuoTTS Public-400 (200 Mandarin / 100 English / 100 code-switch)",
+      "metric": "English WER ↓ (ShuoTTS v3.0.0, Whisper large-v3)",
+      "value": 0.78
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "ShuoTTS Public-400 (200 Mandarin / 100 English / 100 code-switch)",
+      "metric": "Code-switch CER ↓ (ShuoTTS v3.0.0, Whisper large-v3)",
+      "value": 2.71
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Legacy v1.2 / v2.0 held-out set (200 Mandarin / 200 English / 200 code-switch)",
+      "metric": "Legacy 8M Mandarin CER ↓ (Paraformer-zh)",
+      "value": 8.49
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Legacy v1.2 / v2.0 held-out set (200 Mandarin / 200 English / 200 code-switch)",
+      "metric": "Legacy 8M English WER ↓ (Whisper large-v3)",
+      "value": 3.31
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Legacy v1.2 / v2.0 held-out set (200 Mandarin / 200 English / 200 code-switch)",
+      "metric": "Legacy 8M Code-switch CER ↓ (Whisper large-v3)",
+      "value": 3.79
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Legacy v1.2 / v2.0 held-out set (200 Mandarin / 200 English / 200 code-switch)",
+      "metric": "Legacy 8M Speaker similarity vs Kokoro teacher ↑ (CAM++)",
+      "value": 0.9445
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Legacy v1.2 / v2.0 held-out set (200 Mandarin / 200 English / 200 code-switch)",
+      "metric": "Legacy 8M UTMOS22 zh ↑ (relative only)",
+      "value": 3.57
+    }
+  ],
+  "sources": []
+}

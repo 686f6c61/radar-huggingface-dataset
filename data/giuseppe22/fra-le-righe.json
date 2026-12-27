@@ -5,7 +5,7 @@
   "author": "Giuseppe22",
   "url": "https://huggingface.co/Giuseppe22/fra-le-righe",
   "created_at": "2026-12-24T00:59:49.000Z",
-  "updated_at": "2026-12-24T01:01:48.000Z",
+  "updated_at": "2026-12-26T14:13:42.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Giuseppe22/customer-feedback-analyzer",
+  "renamed_at": "2026-12-27T03:33:13.688Z",
   "benchmarks": [],
   "sources": []
 }

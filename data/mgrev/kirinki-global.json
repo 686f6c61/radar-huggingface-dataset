@@ -89,45 +89,39 @@
   "benchmarks": [
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "FLEURS test core12 (auto_lid)",
-      "metric": "Macro Error Rate (WER/CER, auto_lid, 8,897 clips)",
-      "value": 6.12
+      "dataset": "FLEURS 12-language average",
+      "metric": "FLEURS 12-language average",
+      "value": 5.39
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "FLEURS test core12 (explicit_lang)",
-      "metric": "Macro Error Rate (WER/CER, explicit_lang, 8,897 clips)",
-      "value": 6.09
+      "dataset": "Open ASR English average (with LibriSpeech)",
+      "metric": "Open ASR English average (with LibriSpeech)",
+      "value": 4.96
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Official Open ASR v1.18.0 7-Set Avg",
-      "metric": "7-Dataset Macro WER (<|verbatim|>, 69,884 clips)",
+      "dataset": "Open ASR Leaderboard v1.18 English average",
+      "metric": "Open ASR Leaderboard v1.18 English average",
       "value": 6.27
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "LibriSpeech (clean)",
-      "metric": "Test-Clean WER (2,620 clips)",
-      "value": 1.96
-    },
-    {
-      "task": "Automatic Speech Recognition",
-      "dataset": "LibriSpeech (other)",
-      "metric": "Test-Other WER (2,939 clips)",
-      "value": 4.03
-    },
-    {
-      "task": "Automatic Speech Recognition",
-      "dataset": "DisfluencySpeech test (<|verbatim|>, filler-preserving)",
-      "metric": "Verbatim WER vs transcript_a (250 clips, Filler F1 0.945)",
-      "value": 2.82
-    },
-    {
-      "task": "Automatic Speech Recognition",
-      "dataset": "DisfluencySpeech test (<|clean|>, filler-preserving)",
-      "metric": "Clean WER vs transcript_c (250 clips, 93.3% filler removal)",
+      "dataset": "DisfluencySpeech (Clean mode)",
+      "metric": "DisfluencySpeech (Clean mode)",
       "value": 9.1
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoiceArena Dictation (with number formatter)",
+      "metric": "VoiceArena Dictation (with number formatter)",
+      "value": 8.5
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoiceArena Entity ASR",
+      "metric": "VoiceArena Entity ASR",
+      "value": 14.56
     }
   ],
   "sources": []

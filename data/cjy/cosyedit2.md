@@ -2,50 +2,46 @@
 
 ## Resumen
 
-CosyEdit2 es un modelo de edicion de voz y sintesis de voz (TTS) de tipo zero-shot construido sobre CosyVoice2-0.5B, desarrollado por CJY (Junyang Chen y colaboradores) y aceptado en AAAI 2027. El modelo resuelve dos tareas con un unico sistema: edicion de segmentos de audio ya existentes y sintesis de voz zero-shot a partir de una muestra de referencia, ampliando el trabajo previo CosyEdit.
+CosyEdit2 es un modelo de edicion y sintesis de voz (text-to-speech) desarrollado por CJY (Junyang Chen y colaboradores), construido sobre FunAudioLLM/CosyVoice2-0.5B. Su propuesta central es aplicar aprendizaje por refuerzo orientado a la edicion de habla (GRPO con recompensas a nivel de forma de onda) sobre datos que no requieren el audio objetivo, lo que permite unificar en un solo modelo dos capacidades: edicion de voz zero-shot y sintesis TTS zero-shot. El trabajo ha sido aceptado en AAAI 2027.
 
-Su aportacion tecnica principal es un post-entrenamiento con GRPO orientado a edicion, que sustituye la supervision SFT a nivel de token por una recompensa a nivel de forma de onda evaluada por un reward model, sobre datos sin habla objetivo (target-speech-free). Ademas, incorpora un vocoder BigVGAN entrenado especificamente para edicion, intercambiable con el HiFT-GAN nativo de CosyVoice2.
-
-El modelo se distribuye con licencia Apache 2.0 en un repositorio de 4,4 GB con pesos en safetensors y ONNX, y soporta chino, ingles, japones y coreano. Su relevancia actual radica en que demuestra que el RL orientado a edicion no solo habilita la edicion de voz, sino que tambien mejora el rendimiento del TTS zero-shot.
+El modelo se apoya en la arquitectura de CosyVoice2 (LLM + flujo Matcha-TTS + vocoder) y anade un vocoder BigVGAN entrenado especificamente para edicion, intercambiable con el HiFT-GAN nativo de CosyVoice2. Soporta chino, ingles, japones y coreano, y se distribuye bajo licencia Apache 2.0 con pesos en safetensors y componentes ONNX. Es relevante porque demuestra que el post-entrenamiento con RL a nivel de waveform mejora tanto la edicion como el TTS zero-shot, un enfoque poco explorado en modelos de voz open source.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en CosyVoice2 (LLM + flujo Matcha-TTS + vocoder), con vocoder BigVGAN o HiFT-GAN |
-| Parametros totales | 0,5B (heredados de CosyVoice2-0.5B; no se detalla el desglose por componente) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo incluye pesos ONNX y safetensors) |
-| Idiomas soportados | Chino (zh), ingles (en), japones (ja), coreano (ko) |
+| Arquitectura | CosyVoice2 (LLM + flujo Matcha-TTS + vocoder BigVGAN/HiFT-GAN) |
+| Parametros totales | 0.5B (modelo base CosyVoice2-0.5B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo incluye componentes ONNX y safetensors) |
+| Idiomas soportados | zh, en, ja, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors y ONNX |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-CosyEdit2 se construye sobre la arquitectura de CosyVoice2-0.5B, que combina un modelo de lenguaje para la generacion de tokens de habla, un modelo de flujo basado en Matcha-TTS y un vocoder neuronal. Sobre esa base, el trabajo introduce un post-entrenamiento con GRPO (Group Relative Policy Optimization) cuyo objetivo es la edicion de voz: en lugar de supervisar token a token con SFT, se optimiza el modelo mediante una recompensa a nivel de forma de onda juzgada por un reward model, entrenando sobre datos sin habla objetivo.
+CosyEdit2 hereda la arquitectura de CosyVoice2, que combina un modelo de lenguaje para la generacion de tokens de habla con un flujo Matcha-TTS y un vocoder neuronal. Sobre esta base, el trabajo introduce un post-entrenamiento con GRPO (Group Relative Policy Optimization) orientado a edicion: en lugar de supervision SFT a nivel de token, se optimiza mediante recompensas a nivel de forma de onda evaluadas por un reward model, y sin necesidad de disponer del audio objetivo durante el entrenamiento. Esto desplaza la optimizacion del LLM hacia juicios del reward model sobre la senal generada.
 
-El modelo soporta dos vocoders de forma intercambiable: un BigVGAN entrenado para edicion (mas fiel en escenarios in-the-wild) y el HiFT-GAN nativo de CosyVoice2, pensado para TTS zero-shot limpio. El dataset asociado es CJY/GigaEdit-S. Segun la model card, el BigVGAN liberado se entreno durante 460k pasos y permanece subentrenado. El modelo es compatible con el codigo base de CosyVoice.
+El modelo incorpora un vocoder BigVGAN entrenado para edicion fiel en condiciones in-the-wild, que puede combinarse de forma plug-and-play con el HiFT-GAN nativo para TTS zero-shot limpio. Segun el autor, el vocoder BigVGAN liberado se entreno solo 460k pasos y permanece subentrenado. El dataset asociado es CJY/GigaEdit-S. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF/DPO.
 
 ## Capacidades
 
-- Edicion de voz: modificacion de segmentos concretos de un audio existente manteniendo el resto intacto.
-- Sintesis de voz zero-shot (TTS): generacion de habla a partir de una muestra de referencia del hablante.
-- Capacidad unificada: un mismo modelo cubre edicion y sintesis, y el RL orientado a edicion mejora tambien el TTS zero-shot.
-- Soporte multilingue en chino, ingles, japones y coreano.
-- Composicion flexible de vocoder: BigVGAN para edicion fiel y HiFT-GAN para TTS zero-shot.
-- Compatibilidad con el ecosistema CosyVoice (misma base de codigo).
-- No se documentan capacidades de tool calling, agentes ni vision.
+- Sintesis de voz zero-shot (TTS) en zh, en, ja y ko.
+- Edicion de habla end-to-end: modificacion de segmentos de audio preservando el resto.
+- Modelo unificado: una sola red cubre TTS y edicion.
+- Vocoder intercambiable (BigVGAN para edicion, HiFT-GAN para TTS limpio).
+- Compatibilidad total con el codebase de CosyVoice, incluyendo modelos TTS originales.
+- No se documentan tool calling, agentes, vision ni modo thinking.
 
 ## Casos de uso
 
-- Edicion de locuciones para doblaje y postproduccion: corregir una palabra o frase en una grabacion sin regrabar toda la pista, aprovechando la capacidad de edicion de segmentos del modelo.
-- Correccion de errores en audiolibros y podcasts: sustituir frases mal pronunciadas o con ruido manteniendo la voz y prosodia del hablante original.
-- Localizacion de contenido audiovisual: adaptar fragmentos de voz a otro idioma o corregir traducciones en chino, ingles, japones o coreano.
-- Clonacion de voz para sintesis zero-shot: generar nuevas locuciones con la voz de una muestra de referencia para prototipos, demos o asistencia.
-- Generacion de datos sinteticos de habla: producir audios editados y sinteticos para entrenar o evaluar otros sistemas de ASR o TTS.
-- Investigacion en RL aplicado a audio: usar el pipeline GRPO y el reward model como referencia para experimentos de post-entrenamiento a nivel de forma de onda.
-- Prototipado de asistentes de voz multilingues: integrar el TTS zero-shot en entornos de investigacion con soporte para cuatro idiomas.
+- Edicion de locuciones para doblaje y postproduccion: sustituir palabras o frases concretas de una grabacion manteniendo timbre y prosodia, gracias a la edicion zero-shot sin audio objetivo.
+- Correccion de errores en audiolibros y podcasts: regenerar fragmentos mal pronunciados sin regrabar toda la pista.
+- Localizacion multilingue: generar versiones en zh, en, ja y ko a partir de una referencia de voz usando la capacidad TTS zero-shot.
+- Prototipado de asistentes de voz: integrar el modelo en pipelines de sintesis para pruebas rapidas con la libreria cosyvoice.
+- Investigacion en RL para audio: usar el pipeline GRPO con reward model a nivel de waveform como referencia reproducible.
+- Generacion de datos sinteticos de voz: producir muestras controladas para entrenar o evaluar otros sistemas de ASR/TTS.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +49,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo base es de 0,5B y el repositorio pesa 4,4 GB, por lo que cabria en GPU consumer, aunque no se confirma cifra exacta.
-- GPU recomendadas: no disponible.
-- Encaje en GPU consumer: previsiblemente si, dado el tamano de 0,5B, pero no se especifica.
-- Opciones de despliegue: el repositorio se usa mediante la libreria `cosyvoice` y el script `example.py`; se descarga con `huggingface_hub` o `modelscope`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 4.4 GB y el modelo base es de 0.5B, por lo que cabe en GPUs consumer con holgura.
+- GPU recomendadas: no disponible; por tamano, una RTX 3090/4090 o superior es suficiente, aunque no se confirma.
+- Cabe en GPU consumer: previsiblemente si (modelo de 0.5B), sin cifras oficiales.
+- Opciones de despliegue: libreria cosyvoice (repositorio oficial), con componentes ONNX y safetensors; no se documentan vLLM, llama.cpp ni Ollama.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CosyEdit2 | 0,5B | No disponible | Edicion de voz + TTS zero-shot | Apache 2.0 | Hugging Face / ModelScope |
-| CosyVoice2-0.5B | 0,5B | No disponible | TTS zero-shot | Apache 2.0 | Hugging Face (FunAudioLLM) |
-| CosyEdit (v1) | No disponible | No disponible | Edicion de voz | No disponible | GitHub |
-| BigVGAN v2 22kHz | No disponible | No disponible | Vocoder | No disponible | Hugging Face (NVIDIA) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CosyEdit2 | 0.5B | no disponible | Apache 2.0 | Hugging Face / ModelScope |
+| CosyVoice2-0.5B | 0.5B | no disponible | Apache 2.0 | Hugging Face (base) |
+| CosyEdit (v1) | no disponible | no disponible | no disponible | GitHub |
 
-CosyEdit2 amplia CosyVoice2-0.5B anadiendo edicion de voz y RL con GRPO, y mejora sobre CosyEdit v1 al unificar edicion y TTS. El BigVGAN de NVIDIA se cita como inicializacion del vocoder, no como modelo comparable de tarea completa.
+CosyEdit2 extiende CosyVoice2-0.5B anadiendo edicion de habla y RL orientado a edicion; frente a CosyEdit (v1) incorpora GRPO y vocoder BigVGAN. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El vocoder BigVGAN liberado se entreno solo 460k pasos y permanece subentrenado; el audio generado puede presentar discontinuidades abruptas o artefactos metalicos y roboticos.
-- Descargar un modelo CosyVoice sin modificar no habilita la edicion de voz: es necesario usar la configuracion y los recursos compatibles de la release de CosyEdit2.
-- El modelo esta orientado a investigacion academica; la model card indica que el contenido es solo para fines academicos.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible.
-- Cobertura idiomatica limitada a chino, ingles, japones y coreano.
-- No se documentan restricciones adicionales de licencia para uso comercial mas alla de Apache 2.0, pero conviene revisar el aviso de uso academico del autor.
+- El vocoder BigVGAN liberado se entreno solo 460k pasos y esta subentrenado: puede producir discontinuidades abruptas o artefactos metalicos/roboticos.
+- Descargar solo un modelo CosyVoice sin modificar no habilita la edicion: es necesario usar la configuracion y recursos de CosyEdit2.
+- Riesgo de alucinacion y artefactos en audio generado, especialmente en condiciones in-the-wild.
+- Idiomas limitados a zh, en, ja y ko.
+- Licencia Apache 2.0 permite uso comercial, pero el autor declara que el contenido es solo para fines academicos y de demostracion.
+- No se documentan sesgos especificos ni metricas de robustez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CJY/CosyEdit2
-- Repositorio de codigo: https://github.com/CJY1018/CosyEdit2
-- Demo page: https://cjy1018.github.io/CosyEdit2DemoPage/
-- Paper CosyEdit2 (arXiv 2605.25930): https://arxiv.org/abs/2605.25930
-- Paper CosyEdit (arXiv 2601.05329): https://arxiv.org/abs/2601.05329
-- CosyEdit v1: https://github.com/CJY1018/CosyEdit
-- CosyVoice: https://github.com/FunAudioLLM/CosyVoice
-- BigVGAN (NVIDIA): https://github.com/NVIDIA/BigVGAN
-- BigVGAN v2 22kHz: https://huggingface.co/nvidia/bigvgan_v2_22khz_80band_256x
-- Dataset: CJY/GigaEdit-S
+- Hugging Face: https://huggingface.co/CJY/CosyEdit2
+- Paper CosyEdit2: https://arxiv.org/abs/2605.25930
+- Paper CosyEdit: https://arxiv.org/abs/2601.05329
+- Codigo: https://github.com/CJY1018/CosyEdit2
+- Demo: https://cjy1018.github.io/CosyEdit2DemoPage/
 - Modelo base: https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B
+- CosyVoice: https://github.com/QwenAudio/CosyVoice
+- BigVGAN: https://github.com/NVIDIA/BigVGAN
+- BigVGAN v2 checkpoint: https://huggingface.co/nvidia/bigvgan_v2_22khz_80band_256x

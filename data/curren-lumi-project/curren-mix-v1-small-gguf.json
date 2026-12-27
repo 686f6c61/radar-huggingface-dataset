@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "Curren-Lumi-Project/curren-mix-v1-small-gguf",
+  "slug": "curren-lumi-project-curren-mix-v1-small-gguf",
+  "author": "Curren-Lumi-Project",
+  "url": "https://huggingface.co/Curren-Lumi-Project/curren-mix-v1-small-gguf",
+  "created_at": "2026-12-27T02:22:04.000Z",
+  "updated_at": "2026-12-27T02:22:36.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "japanese",
+    "kana-kanji-conversion",
+    "input-method",
+    "typo-correction",
+    "ja",
+    "dataset:Miwa-Keita/zenz-v2.5-dataset",
+    "base_model:Miwa-Keita/zenz-v3.2-small",
+    "base_model:quantized:Miwa-Keita/zenz-v3.2-small",
+    "license:cc-by-sa-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 95058432,
+  "parameters_human": "95.1M",
+  "storage_bytes": 72461856,
+  "storage_human": "72 MB",
+  "context_length": 1024,
+  "base_model": "Miwa-Keita/zenz-v3.2-small",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Top 13 Cryptocurrency Data Aggregators | Cryptopolitan",
+      "url": "https://www.cryptopolitan.com/top-15-cryptocurrency-data-aggregators/",
+      "snippet": "Mar 18, 2023 · Check out these top 15 cryptocurrency data aggregators that help you make informed cryptocurrency trading and …"
+    }
+  ]
+}

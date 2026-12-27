@@ -2,52 +2,52 @@
 
 ## Resumen
 
-BSCCM (Jetzu77/BSCCM) es un modelo publicado en Hugging Face por el usuario Jetzu77, orientado a microscopia de celulas individuales sin marcaje (label-free single-cell microscopy) y a tareas de regresion sobre celulas sanguineas. Los tags del repositorio indican que el modelo trabaja con imagenes de microscopia y que su salida es de tipo regresion, lo que sugiere un uso como extractor o predictor de propiedades celulares a partir de imagenes, mas que un modelo generativo de texto.
+BSCCM (siglas no desarrolladas en la informacion disponible) es un modelo de aprendizaje profundo auto-supervisado orientado a microscopia de celulas individuales y hematologia *label-free*, publicado por el usuario Jetzu77 en Hugging Face el 24 de noviembre de 2026. El modelo se distribuye en formato PyTorch con pesos safetensors y un repositorio de 44,3 GB, lo que sugiere una arquitectura de gran tamano, aunque no se especifica el numero exacto de parametros. Su proposito es representar celulas individuales captadas mediante microscopia sin marcado para tareas de biologia celular y hematologia, con enfasis declarado en la generalizacion entre instrumentos de captura (*cross-instrument*).
 
-El repositorio tiene un tamano de 30,9 GB, lo que indica pesos de gran volumen, y su acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face para poder descargarlo. La licencia declarada es "other", sin que se detallen los terminos concretos en la informacion disponible. El modelo no declara idiomas ni pipeline, lo que es coherente con un modelo de vision cientifica y no con un modelo linguistico.
-
-Su relevancia actual radica en el creciente interes por la caracterizacion de celulas sanguineas sin tincion ni marcaje fluorescente, un ambito donde los modelos de vision permiten reducir costes de preparacion de muestras y acelerar flujos de analisis en hematologia e investigacion biomedica. No obstante, la ausencia de model card detallada, benchmarks publicados y metricas de rendimiento limita seriamente su evaluacion objetiva.
+La relevancia del modelo radica en la combinacion de auto-supervision (no requiere etiquetas manuales, costosas en microscopia clinica) y transferencia entre distintos equipos de imagen, un problema habitual cuando un modelo entrenado en un microscopio concreto se degrada al aplicarse sobre datos de otro laboratorio. Sin embargo, la ficha tecnica disponible es minima: el modelo esta en acceso restringido (gated), no declara idiomas ni licencia estandar (figura como "other"), no tiene descargas ni interacciones registradas y no se han publicado benchmarks en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el repo ocupa 30,9 GB, sin desglose de pesos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de vision, no aplica ventana de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | other (terminos no detallados) |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otro) |
-| Tarea declarada | regresion sobre imagenes de microscopia de celulas sanguineas |
-| Acceso | restringido (gated), requiere aceptar condiciones |
+| Arquitectura | No disponible (se infiere red neuronal profunda auto-supervisada; familia concreta no especificada) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | other (licencia personalizada; terminos no detallados en la informacion) |
+| Formato de pesos | safetensors (repositorio PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en los datos disponibles. Los tags indican microscopia, celulas individuales, label-free, regresion y celulas sanguineas, lo que apunta a un modelo de vision (probablemente una red convolucional o un transformer de vision) entrenado para predecir variables continuas a partir de imagenes celulares. No obstante, no se especifica si se trata de un ViT, un CNN, un modelo hibrido ni que tipo de cabecera de regresion utiliza.
+La informacion disponible no detalla la arquitectura interna del modelo. Los tags indican que se trata de un modelo PyTorch con pesos safetensors entrenado mediante aprendizaje auto-supervisado (*self-supervised*) sobre datos de microscopia de celulas individuales. El etiquetado incluye *biology*, *microscopy*, *hematology*, *single-cell*, *label-free* y *cross-instrument*, lo que indica que el entrenamiento usa imagenes de celulas sin marcaje fluorescente o quimico y que el modelo esta disenado para mantener rendimiento cuando cambia el instrumento de adquisicion.
 
-Tampoco hay datos sobre el conjunto de entrenamiento: numero de imagenes, composicion del dataset, tecnicas de aumento de datos, funcion de perdida empleada, ni si hubo ajuste fino supervisado, aprendizaje autosupervisado previo o validacion cruzada. El tamano de 30,9 GB del repositorio sugiere pesos de gran volumen, posiblemente con multiples checkpoints o artefactos auxiliares, pero no permite inferir el numero de parametros.
+No se proporcionan datos sobre el numero de imagenes o tokens de entrenamiento, la composicion del dataset, si hubo ajuste fino supervisado posterior, ni innovaciones tecnicas como atencion lineal, decodificacion especulativa u objetivo de entrenamiento concreto (por ejemplo, enmascaramiento contrastivo o prediccion de particulas). Toda esta informacion debe consultarse en la model card una vez aceptado el acceso restringido.
 
 ## Capacidades
 
-- Prediccion por regresion sobre imagenes de microscopia de celulas sanguineas sin marcaje.
-- Procesamiento de imagenes de celulas individuales (single-cell).
-- Aplicacion en contextos de analisis hematologico y citometria de imagen.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- No se declara capacidad multilingue (el modelo no es linguistico).
-- No se declaran capacidades de generacion de texto, codigo, matematicas, vision general, audio ni modo de razonamiento extendido.
+- Extraccion de representaciones de celulas individuales a partir de imagenes de microscopia *label-free*.
+- Aprendizaje auto-supervisado: capacidad declarada de entrenar sin etiquetas manuales.
+- Generalizacion entre instrumentos de microscopia (*cross-instrument*).
+- Aplicabilidad a hematologia, segun los tags declarados.
+- Generacion de texto: no disponible.
+- Razonamiento matematico o de codigo: no disponible.
+- Soporte de tool calling y function calling: no disponible.
+- Capacidades agenticas y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades de vision general (VQA, descripcion de imagenes): no disponibles; el dominio es microscopia celular.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Analisis hematologico sin tincion: el modelo puede estimar propiedades celulares continuas a partir de imagenes de celulas sanguineas adquiridas sin marcaje, reduciendo el coste y el tiempo de preparacion de muestras frente a tecnicas citoquimicas tradicionales.
-- Control de calidad en laboratorios de citometria de imagen: uso como predictor auxiliar para detectar muestras anomalas o fuera de rango comparando la salida de regresion con rangos de referencia establecidos.
-- Investigacion en biologia celular: extraccion de variables morfologicas o biofisicas cuantitativas de celulas individuales para estudios poblacionales, siempre que se valide la correlacion con mediciones de referencia.
-- Triaje preliminar en entornos de alto volumen: preclasificacion o priorizacion de imagenes celulares antes de un analisis manual o de una tecnica confirmatoria mas costosa.
-- Integracion en pipelines de microscopia automatizada: conexion del modelo a un flujo de adquisicion de imagenes para generar predicciones en linea sobre cada celula capturada.
-- Desarrollo de herramientas de analisis de imagen biomedica: uso como componente de regresion dentro de una aplicacion mayor de segmentacion y caracterizacion celular, siempre que la licencia "other" lo permita.
-- Validacion cruzada con tecnicas de referencia: comparacion de las predicciones del modelo con mediciones de laboratorio para evaluar su utilidad como sustituto parcial o complemento en estudios piloto.
+- Analisis de frotis sanguineos sin tincion: BSCCM podria extraer representaciones de celulas sanguineas a partir de imagenes de microscopia *label-free*, evitando el coste y el tiempo de la tincion clasica. Es adecuado por sus tags de hematologia y *label-free*, aunque el rendimiento real no esta documentado.
+- Clasificacion y agrupamiento no supervisado de poblaciones celulares: las representaciones auto-supervisadas pueden usarse para agrupar tipos celulares en estudios exploratorios sin etiquetas, algo coherente con su enfasis en auto-supervision.
+- Transferencia entre equipos de laboratorio: en un entorno donde un microscopio nuevo produce imagenes con distribucion distinta, el modelo *cross-instrument* evitria reentrenar desde cero. Es su caracteristica diferencial declarada, si bien no hay benchmarks que la cuantifiquen.
+- Control de calidad de imagenes de microscopia: deteccion de lotes o imagenes atipicos mediante la comparacion de representaciones embedidas, util en pipelines de adquisicion de alto rendimiento.
+- Investigacion en biologia computacional: generacion de *embeddings* de celulas individuales para analisis posteriores (clustering, reduccion de dimensionalidad) en estudios de biologia celular.
+- Desarrollo de modelos derivados: uso como inicializacion (*pretraining checkpoint*) para ajuste fino en tareas especificas de microscopia, aprovechando la naturaleza auto-supervisada del entrenamiento base.
+- Procesamiento en pipelines de cribado de farmacos: analisis automatico de imagenes de celulas tratadas, aunque la falta de informacion sobre latencia y precisión impide estimar su viabilidad en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -55,27 +55,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 30,9 GB, por lo que se requiere espacio en disco equivalente y, previsiblemente, una GPU con memoria suficiente para cargar los pesos; no se especifica el desglose por checkpoint ni el formato.
-- GPU recomendadas: no disponible. Dado el volumen del repositorio, es probable que se necesite una GPU de gama alta (A100, H100 o similar) para cargar el modelo completo en memoria, pero no hay confirmacion en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible. No se puede confirmar si cabe en RTX 4090, RTX 3090 u otras GPU de consumo sin conocer el numero de parametros y el formato de pesos.
-- Opciones de despliegue: no disponible. No se indica soporte para vLLM, llama.cpp, Ollama, TGI ni frameworks de vision como PyTorch, ONNX o TensorRT.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. El repositorio pesa 44,3 GB, pero se desconoce si incluye un unico checkpoint, varios pesos o datos auxiliares; sin numero de parametros no puede estimarse la VRAM necesaria.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible; no puede confirmarse si cabe en RTX 4090 (24 GB) o inferiores.
+- Opciones de despliegue: no se indican herramientas compatibles. El uso de PyTorch y safetensors permite en principio cargar los pesos con frameworks estandar, pero no hay documentacion sobre vLLM, llama.cpp, Ollama o TGI (ademas, estos ultimos orientados a modelos de lenguaje y probablemente no aplicables a un modelo de vision).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (regresion label-free sobre celulas sanguineas) con datos verificables de parametros, contexto, rendimiento o licencia.
+No disponible. La informacion proporcionada no incluye benchmarks ni referencias a modelos comparables de microscopia auto-supervisada.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Jetzu77/BSCCM | No disponible | No disponible | No disponible | other | Acceso restringido (gated) |
+| Alternativas de microscopia auto-supervisada | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card detallada: no hay informacion sobre arquitectura, datos de entrenamiento, metricas ni validacion, lo que impide evaluar su fiabilidad.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en entornos automatizados o de investigacion compartida.
-- Licencia "other": los terminos concretos no estan detallados, por lo que el uso comercial y la redistribucion deben verificarse antes de adoptar el modelo en produccion.
-- Sin benchmarks publicados: no es posible comparar su rendimiento con alternativas ni establecer expectativas cuantitativas de precision.
-- Riesgo de alucinacion o predicciones fuera de rango: al ser un modelo de regresion, no se descartan salidas erroneas ante imagenes fuera de distribucion (calidad de imagen baja, tipos celulares no representados en el entrenamiento).
-- Sesgos desconocidos: no se informa sobre la composicion demografica, tipos de muestras ni condiciones de adquisicion del dataset de entrenamiento, lo que puede introducir sesgos en la prediccion.
-- Ambito limitado: el modelo esta especializado en microscopia de celulas sanguineas sin marcaje; no es un modelo de proposito general ni linguistico.
-- Sin garantias de soporte ni mantenimiento: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un proyecto poco contrastado por la comunidad.
+- Acceso restringido: el repositorio es *gated* y exige aceptar condiciones antes de descargarlo; esto limita la evaluacion y reproducibilidad inmediata.
+- Licencia "other": la licencia personalizada puede incluir restricciones de uso comercial, redistribucion o atribucion no detalladas en la informacion disponible; debe revisarse antes de cualquier despliegue.
+- Ausencia de benchmarks y de model card publica: no hay evidencia cuantitativa del rendimiento en clasificacion celular, generalizacion entre instrumentos ni robustez.
+- Sin descargas ni interacciones registradas, el modelo no cuenta con validacion por parte de la comunidad.
+- Riesgo de sesgo: no se han documentado las condiciones de adquisicion (tipos de microscopio, magnitudes de aumento, quimicas de preparacion), lo que puede provocar sesgos hacia los instrumentos y poblaciones celulares representados en los datos de entrenamiento.
+- Sin informacion sobre idiomas, por lo que no aplica a tareas textuales.
+- En produccion: no existen datos de latencia, estabilidad ni comportamiento ante imagenes fuera de dominio; no debe usarse en entornos clinicos sin validacion externa.
+- Riesgo de alucinacion en tareas de clasificacion: al tratarse de un modelo de vision auto-supervisado, cualquier afirmacion sobre rendimiento diagnostico exige evaluacion independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jetzu77/BSCCM
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

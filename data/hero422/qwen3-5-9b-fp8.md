@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Qwen3.5-9B FP8 es una conversión del checkpoint base Qwen/Qwen3.5-9B al formato propietario `.rad` del motor de inferencia radiance, orientado a GPUs AMD con arquitectura RDNA4 y ROCm. No se trata de un modelo nuevo ni de un fine-tuning: es el mismo modelo de Qwen cuantizado a FP8 (E4M3) con escala por bloque de 128×128, empaquetado junto con su torre de visión y su cabeza MTP (multi-token prediction) para decodificación especulativa. El autor es el usuario Hero422, no el equipo de Qwen.
+Qwen3.5-9B FP8 es una conversión comunitaria del modelo multimodal Qwen/Qwen3.5-9B a un contenedor único `.rad` (10,67 GiB) para el motor de inferencia **radiance**, orientado a GPUs AMD de arquitectura RDNA4 con la pila ROCm. El modelo base lo desarrolla Alibaba Qwen y combina un *trunk* híbrido de 32 capas con atención y SSM (delta-net), una torre de visión de 27 bloques y una cabeza MTP (multi-token prediction) para decodificación especulativa.
 
-El interés de esta ficha es doble. Por un lado, documenta una ruta de despliegue poco habitual: inferencia de un modelo multimodal de 9B parámetros en una única tarjeta de 32 GB (o incluso 16 GB con el embedding fijado en memoria de host), usando el motor radiance en lugar de las pilas habituales (vLLM, llama.cpp, TGI). Por otro lado, sirve como referencia de las capacidades del checkpoint subyacente Qwen3.5-9B, que combina atención con proyecciones delta-net, capas SSM y una ventana de contexto entrenada de 262.144 tokens.
+El problema que resuelve esta conversión es práctico: permitir servir un modelo de 9B con contexto de 262.144 tokens, visión y decodificación especulativa en una única tarjeta de 16 o 32 GB dentro del ecosistema AMD, algo que los checkpoints bf16 originales no permiten sin repartir pesos entre dispositivos. La cuantización FP8 E4M3 con bloques de 128×128 reduce los pesos lineales a ~9 GB, mientras que el *embedding* (2,03 GiB) se fija en memoria del host y se lee sobre el enlace.
 
-El contexto temporal del repositorio (creado en noviembre de 2026) y la ausencia de descargas y likes indican que es un artefacto reciente y sin validación comunitaria. Cualquier uso en producción debería ir precedido de una verificación propia con `--debug-graph` en la GPU objetivo, tal como recomienda el propio autor.
+Es relevante ahora porque el soporte FP8 en ROCm y RDNA4 está madurando y este contenedor demuestra un flujo completo (conversión, cuantización, decodificación especulativa con MTP y servidor compatible con la API de OpenAI) sobre hardware AMD de consumo y profesional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención (proyecciones qg/k/v/output), capas SSM (ssm_inz, ssm_out) y proyecciones delta-net a/b; torre de visión de 27 bloques |
-| Parametros totales | 9B (según el nombre del modelo base; no se detalla el desglose exacto) |
+| Arquitectura | Transformer híbrido con capas de atención y SSM (delta-net), más torre de visión y cabeza MTP |
+| Parametros totales | 9B (denominación del modelo base; desglose exacto no disponible) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens entrenados (el ejemplo de servicio usa 200.000) |
-| Tipos de cuantizacion | FP8 E4M3 con escala por bloque 128×128 (lineales del tronco y lm_head); embedding, proyecciones delta-net a/b, normas, fc y pre-norms del MTP y torre de visión en bf16; cabeza de borrador MTP en 2 bits (u2, grupo 128, escala f16) |
+| Longitud de contexto | 262.144 tokens entrenados |
+| Tipos de cuantizacion | FP8 E4M3 con escala por bloque 128×128 (bf16 para escalas); lm_head en FP8 por bloques; draft head MTP en 2 bits (u2, grupo 128, escala f16); embedding, proyecciones a/b del delta-net, normas, fc y pre-normas del MTP y torre de visión en bf16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor `.rad` propietario del motor radiance (10,67 GiB); no es safetensors ni GGUF |
+| Formato de pesos | Contenedor `.rad` (radiance); checkpoint base en bf16 (safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base Qwen3.5-9B emplea una arquitectura híbrida que combina bloques de atención con proyecciones qg, k, v y output, capas de espacio de estados (SSM) con `ssm_inz` y `ssm_out`, y proyecciones delta-net a/b. El tronco tiene 32 capas, a las que se suma una capa adicional del cabezal MTP declarada como `blk.32`. La torre de visión consta de 27 bloques y procesa imágenes y vídeo dentro de las peticiones de chat.
+El *trunk* consta de 32 capas (`blk.0` a `blk.31`) con un diseño híbrido: capas de atención con proyecciones `attn_qg`, `attn_k`, `attn_v` y `attn_output`, y capas SSM con proyecciones `ssm_inz` y `ssm_out` (delta-net). Los FFN usan `ffn_gate_up` y `ffn_down`. La cabeza MTP se declara como capa 32 (`blk.32`) y aporta un `mtp.draft_head` en 2 bits que se usa como borrador en decodificación especulativa, sustituyendo al lm_head completo durante las rondas de *draft*. La torre de visión tiene 27 bloques en bf16 para procesar imágenes y vídeo en peticiones de chat.
 
-La conversión aplicada por el autor usa cuantización RTN (round-to-nearest) a FP8 E4M3 con escala bf16 por bloque de 128×128 sobre atención, SSM, FFN y `output.weight`. El embedding de tokens (2,03 GiB) y la torre de visión permanecen en bf16. La cabeza de borrador del MTP se comprime a 2 bits, lo que permite decodificación especulativa con muy poco coste de memoria. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base; esos datos corresponden a la model card de Qwen, no a este repositorio.
-
-La innovación técnica destacable es el uso del cabezal MTP nativo como speculator: el motor elige automáticamente la profundidad de especulación y puede desactivarse con `--num-speculative-tokens 0`. El KV cache se puede almacenar en FP8 (`--kv-cache-dtype fp8`), lo que reduce el pool necesario para conversaciones largas.
+La cuantización se realizó con el backend de host de la imagen `stilldeadcode/radiance` mediante `rad-convert` y la receta `q35-9b-fp8.recipe`, que aplica RTN (round-to-nearest) con códigos E4M3 y bloques de 128×128 a las proyecciones lineales del *trunk* y a `output.weight`, dejando en bf16 todo lo que la receta no nombra. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO; esa información pertenece a la model card del modelo base Qwen/Qwen3.5-9B, no incluida en la información disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventanas de hasta 262.144 tokens.
-- Procesamiento de imagen y vídeo en peticiones de chat mediante partes `image_url` y `video_url` (pipeline image-text-to-text).
-- Tool calling y function calling a través de la API compatible con OpenAI que expone el servidor radiance.
-- Salida estructurada (structured output) para integración en pipelines que requieren JSON validado.
-- Decodificación especulativa con el cabezal MTP, con profundidad ajustable automáticamente.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan modos de pensamiento explícitos (thinking mode) ni capacidades de audio.
+- Generación de texto y razonamiento multi-turno con contexto largo (hasta 262.144 tokens).
+- Comprensión de imágenes y vídeo en peticiones de chat (partes `image_url` y `video_url`), gracias a la torre de visión de 27 bloques.
+- Decodificación especulativa con la cabeza MTP integrada; profundidad automática o ajustable con `--num-speculative-tokens N` (0 la desactiva).
+- Servidor compatible con la API de OpenAI: `/v1/chat/completions` y `/v1/completions`.
+- Soporte de *tool calls* y salida estructurada (structured output).
+- Ejecución en una única GPU AMD RDNA4 con ROCm, con el *embedding* (2,03 GiB) fijado en RAM del host y leído sobre el enlace por defecto.
+- Caché KV en FP8 (`--kv-cache-dtype fp8`).
 
 ## Casos de uso
 
-- Asistente multimodal sobre documentos escaneados: el modelo recibe imágenes de páginas y texto en la misma conversación, con contexto suficiente para mantener decenas de páginas en memoria y responder preguntas cruzadas.
-- Análisis de vídeo corto en local: la torre de visión de 27 bloques procesa fotogramas dentro de la petición de chat, útil para resumir o etiquetar clips sin enviar datos a la nube.
-- Automatización de atención al cliente con contexto largo: los 262.144 tokens permiten arrastrar historiales extensos o bases de conocimiento inyectadas, y el tool calling habilita consultas a sistemas internos.
-- Generación de código asistida en estaciones de trabajo AMD: al caber en una tarjeta de 16-32 GB con ROCm, se puede desplegar en un equipo de desarrollo con GPU RDNA4 sin depender de CUDA.
-- Extracción de datos estructurados de facturas o formularios: la salida estructurada del servidor OpenAI-compatible permite obtener JSON validado directamente desde imágenes.
-- Prototipado de agentes multi-paso: la combinación de tool calling, contexto largo y decodificación especulativa reduce la latencia en cadenas de razonamiento con varias llamadas a herramientas.
-- Evaluación de modelos en hardware AMD: sirve como banco de pruebas para medir el rendimiento de radiance frente a otras pilas en la misma GPU.
+- Atención al cliente con conversaciones multi-turno largas: el modelo mantiene hasta 262.144 tokens de contexto, lo que permite conservar historial extenso, documentación asociada y adjuntos de imagen o vídeo en una sola sesión sin truncar.
+- Análisis de imágenes y vídeo en procesos de inspección: la torre de visión de 27 bloques procesa partes `image_url` y `video_url` dentro de las peticiones de chat, útil para revisión de capturas, tickets con foto o vídeos cortos.
+- Despliegue en hardware AMD de consumo: con una tarjeta de 16 GB y el *embedding* en RAM del host, se puede servir una conversación de 200K o 262K tokens simultáneamente (el pool KV ronda los 6,4 GB), lo que faculta asistentes locales con contexto amplio.
+- Pipelines de generación de código con salida estructurada: el servidor emite respuestas JSON o formato definido y soporta *tool calls*, lo que permite integrarlo en flujos de CI/CD o en agentes que invocan herramientas.
+- Aplicaciones agenticas multi-paso en servidor propio: la API compatible con OpenAI y la decodificación especulativa MTP reducen la latencia por token en tareas con muchas llamadas consecutivas.
+- Investigación y evaluación en ROCm: el contenedor `.rad` con su receta de cuantización permite reproducir flujos FP8 E4M3 con bloques 128×128 y comparar frente a bf16 en la misma tarjeta.
+- Inferencia de alto volumen por lotes con `--max-num-seqs 8`: la configuración de ejemplo permite hasta 8 secuencias concurrentes en tarjetas de 32 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el contenedor ocupa 10,67 GiB en disco; en ejecución, la tarjeta aloja unos 9 GB de lineales más el pool de KV cache. Con embedding en RAM de host (`--embedding-placement ram`, valor por defecto), cabe en una tarjeta de 16 GB con un pool de KV de aproximadamente 6,4 GB.
-- GPU recomendadas: tarjetas AMD RDNA4 con ROCm; el autor indica que el modelo completo cabe en una tarjeta de 32 GB. No se mencionan GPUs NVIDIA ni CUDA.
-- GPU de consumo: sí, en el rango de 16 GB de VRAM de arquitectura RDNA4, con la limitación de una sola conversación de 200K-262K tokens a la vez; dos conversaciones concurrentes de longitud completa requieren el pool de una tarjeta de 32 GB.
-- Opciones de despliegue: exclusivamente el motor radiance (`radiance --model qwen3.5-9b-fp8.rad ...`), que expone endpoints `/v1/chat/completions` y `/v1/completions`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este formato.
-- Latencia y throughput: no disponibles. El autor recomienda ejecutar `radiance --model qwen3.5-9b-fp8.rad --debug-graph` antes de servir para verificar el grafo en la tarjeta concreta.
+- VRAM estimada: ~9 GB de pesos lineales en FP8 E4M3 más pool KV; el *embedding* de 2,03 GiB se fija por defecto en RAM del host (`--embedding-placement ram`).
+- GPUs recomendadas: una tarjeta de 32 GB de arquitectura AMD RDNA4 con ROCm cubre el modelo completo y pool KV amplio; una de 16 GB funciona con ~6,4 GB de pool KV y una conversación de 200K o 262K tokens en un momento dado.
+- Cabe en GPU de consumo: sí, en RDNA4 con 16 GB o 32 GB; no hay datos de soporte en GPUs NVIDIA en la información proporcionada.
+- Despliegue: motor **radiance** (`radiance --model qwen3.5-9b-fp8.rad --max-model-len 200000 --kv-cache-dtype fp8 --max-num-seqs 8 --host 0.0.0.0 --port 8000`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en cifras; la decodificación especulativa con la cabeza MTP se activa automáticamente y su profundidad se ajusta con `--num-speculative-tokens`.
+- Antes de servir, el autor recomienda verificar el grafo de ejecución en la tarjeta con `radiance --model qwen3.5-9b-fp8.rad --debug-graph`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Visión | Licencia | Motor / hardware |
 |---|---|---|---|---|---|
-| Hero422/qwen3.5-9b-fp8 | 9B | 262.144 | `.rad` (radiance, AMD RDNA4) | Apache 2.0 | Hugging Face, 0 descargas |
-| Hyper-AI/Qwen3.5-9B-fp8 | 9B (base) | No disponible | No disponible | No disponible | Hugging Face |
-| Qwen/Qwen3.5-9B (base) | 9B | 262.144 (según esta conversión) | bf16 (safetensors, presumiblemente) | Apache 2.0 | Hugging Face |
+| Hero422/qwen3.5-9b-fp8 (`.rad`) | 9B | 262.144 | Sí (27 bloques) | Apache 2.0 | radiance / AMD RDNA4 + ROCm |
+| Qwen/Qwen3.5-9B (bf16) | 9B | 262.144 | Sí | Apache 2.0 | Safetensors / múltiples backends |
+| Qwen FP8 oficial (formato de pesos) | 9B | 262.144 | Sí | Apache 2.0 | No disponible para RDNA4 en la información dada |
 
-La comparación con otros modelos de 9B de la misma categoría (por ejemplo, familias Llama o Gemma) no está disponible en la información proporcionada; no se dispone de datos de rendimiento que permitan situar este checkpoint frente a alternativas.
+La comparación se limita al modelo base y a las referencias mencionadas en la model card. No se dispone de modelos alternativos de terceros ni de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor radiance: el formato `.rad` no es portable a otras pilas de inferencia, lo que limita la portabilidad y crea un riesgo de dependencia de un proyecto con poca tracción (0 descargas, 0 likes).
-- Compatibilidad restringida a AMD RDNA4 con ROCm; no hay soporte documentado para NVIDIA, Apple Silicon ni CPU.
-- Sin validación comunitaria: el repositorio es reciente, sin descargas ni likes, y no se han publicado benchmarks ni evaluaciones independientes de esta conversión concreta.
-- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas en esta conversión.
-- Idiomas soportados no disponibles: no se puede confirmar el comportamiento multilingüe del checkpoint base a partir de la información proporcionada.
-- La cuantización FP8 con escala por bloque puede introducir degradación en tareas sensibles a la precisión numérica; no se aportan mediciones de la pérdida respecto al bf16 original.
-- La cabeza de borrador MTP a 2 bits puede reducir la tasa de aceptación de la decodificación especulativa en dominios alejados de la distribución de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del motor radiance, que no se detallan en la model card.
-- El embedding reside en RAM de host por defecto; en sistemas con enlaces lentos (PCIe limitado) esto puede penalizar la latencia de forma notable.
+- Es una conversión comunitaria con 36 descargas y 0 *likes* en el momento de la consulta: no hay validación externa publicada ni benchmarks que respalden la calidad frente al base en bf16.
+- Los datos sobre sesgos, riesgo de alucinación, idiomas soportados y calidad multilengüe no están en la información proporcionada; deben consultarse en la model card de Qwen/Qwen3.5-9B.
+- La cuantización FP8 E4M3 con RTN y bloques 128×128 introduce pérdida frente a bf16; no hay mediciones publicadas del impacto de calidad.
+- El *draft head* MTP está en 2 bits (u2, grupo 128, escala f16), por lo que las rondas de borrador son aproximadas: conviene validar la tasa de aceptación y desactivar la especulación (`--num-speculative-tokens 0`) si degrada la calidad.
+- Contexto largo con una tarjeta de 16 GB: solo cabe una conversación de 200K o 262K token a la vez; dos concurrentes requieren el pool KV de la tarjeta de 32 GB.
+- Dependencia estricta del motor radiance y de la pila ROCm en RDNA4; no es directamente portable a vLLM, llama.cpp u otros motores.
+- El *embedding* en RAM del host añade tráfico por el enlace PCIe; su impacto en latencia no está medido en la información disponible.
+- Licencia Apache 2.0 (como el modelo base) permite uso comercial, con la obligación de conservar avisos y la declaración de cambios.
+- El autor recomienda comprobar el grafo (`--debug-graph`) antes de servir; no existe garantía de estabilidad en producción.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Hero422/qwen3.5-9b-fp8
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Conversión alternativa del mismo base: https://huggingface.co/Hyper-AI/Qwen3.5-9B-fp8
-- Árbol de ficheros de la conversión alternativa: https://huggingface.co/Hyper-AI/Qwen3.5-9B-fp8/tree/main
-- Imagen de conversión citada por el autor: `stilldeadcode/radiance` (referencia textual en la model card; no se proporciona URL directa)
+- Modelo en Hugging Face: https://huggingface.co/Hero422/qwen3.5-9b-fp8
+- Modelo base Qwen/Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Imagen de conversión: `stilldeadcode/radiance`
+- Repositorio del contenedor: incluye la receta `q35-9b-fp8.recipe` y el archivo `LICENSE` (no se proporcionan URL directas en la información disponible).

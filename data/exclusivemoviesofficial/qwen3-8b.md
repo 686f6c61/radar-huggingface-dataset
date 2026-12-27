@@ -1,91 +1,98 @@
 # ExclusiveMoviesOfficial/Qwen3-8B
 
 ## Resumen
-Qwen3-8B es un modelo de lenguaje causal denso de 8.190.735.360 parametros (6,95B sin contar embeddings) desarrollado por QwenLM a partir de la base Qwen/Qwen3-8B-Base. La ficha aqui descrita corresponde a la replicacion ExclusiveMoviesOfficial/Qwen3-8B, publicada en Hugging Face el 9 de diciembre de 2026 con licencia Apache 2.0 y 61 descargas. Esta pensado para generacion de texto, razonamiento y conversacion multi-turno, e incorpora un interruptor `enable_thinking` que permite alternar entre modo de razonamiento profundo y modo de respuesta directa dentro de un mismo modelo.
 
-La arquitectura es un transformer causal de 36 capas con atencion por grupos (GQA) de 32 cabezas de consulta y 8 de clave/valor. La longitud de contexto nativa es de 32.768 tokens, ampliable a 131.072 mediante YaRN. Frente a modelos de su mismo tamano, destaca por el soporte de 100 o mas idiomas y dialects, capacidades de uso de herramientas (tool calling) y alineacion orientada a instrucciones.
+Qwen3-8B es un modelo de lenguaje causal denso de 8.190.735.360 parámetros (8,2 B en total, 6,95 B sin contar embeddings) desarrollado por el equipo Qwen (Alibaba). Esta ficha corresponde a la réplica publicada en Hugging Face por el usuario ExclusiveMoviesOfficial, que se declara como un fine-tuning sobre Qwen/Qwen3-8B-Base y que redistribuye el modelo bajo una licencia propia denominada `proprietary-exclusive-movies-ltd`, distinta de la licencia original de Qwen. La arquitectura es un transformer decoder-only de 36 capas con atención agrupada por consultas (GQA, 32 cabezas para Q y 8 para KV).
 
-Su relevancia actual radica en que ocupa el segmento de 8B, donde la inferencia local es viable en GPUs de consumo, manteniendo buenas prestaciones en matematicas, codigo y razonamiento segun la documentacion del autor. No obstante, al tratarse de una publicacion de un tercero y no del repositorio oficial, conviene verificar la integridad de los pesos y el comportamiento antes de un uso en produccion.
+El modelo está diseñado para generación de texto conversacional e instrucciones, con soporte nativo de modo razonamiento (etiquetas think) y modo directo conmutables dentro del mismo modelo. Su ventana de contexto nativa es de 32.768 tokens, ampliable a 131.072 tokens mediante RoPE escalado con YaRN. Es relevante ahora porque la familia Qwen3 cubre desde modelos densos pequeños hasta MoE de gran tamaño y compite en tareas de razonamiento, código y uso de herramientas con modelos abiertos de su categoría.
 
-## Especificaciones tecnicas
-| Parametro | Valor |
+Conviene señalar de entrada una advertencia importante: aunque el repositorio se presenta como "Qwen3-8B", no es la publicación oficial del equipo Qwen sino una réplica de terceros con licencia propietaria, 209 descargas y 0 likes en el momento de la consulta, y sin documentación propia sobre el fine-tuning realizado. Para uso en producción se recomienda contrastar con el repositorio oficial Qwen/Qwen3-8B.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso (Qwen3) |
-| Parametros totales | 8.190.735.360 (8,2B; 6,95B sin embeddings) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens nativos; 131.072 con YaRN |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos safetensors originales; cuantizaciones GGUF/AWQ disponibles en repositorios comunitarios no citados aqui) |
-| Idiomas soportados | 100 o mas idiomas y dialects, segun la model card |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers) |
-| Capas | 36 |
-| Cabezas de atencion (GQA) | 32 de consulta (Q) / 8 de clave-valor (KV) |
-| Tamano del repositorio | 16,4 GB |
-| Pipeline | text-generation |
+| Arquitectura | Transformer causal decoder-only denso (Qwen3), GQA con 32 cabezas Q y 8 cabezas KV, 36 capas |
+| Parámetros totales | 8.190.735.360 (8,2 B); 6,95 B no-embedding |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens nativos; 131.072 tokens con YaRN |
+| Tipos de cuantización | No disponible en la información del repositorio (el ecosistema llama.cpp/Ollama soporta GGUF; pesos publicados en safetensors) |
+| Idiomas soportados | No disponibles en los metadatos del repositorio; la model card de la familia Qwen3 declara soporte de más de 100 idiomas y dialectos |
+| Licencia | `proprietary-exclusive-movies-ltd` (etiqueta `other`); la model card enlaza a la licencia del repositorio oficial Qwen/Qwen3-8B |
+| Formato de pesos | safetensors (repo de 16,4 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer causal denso con 36 capas y atencion query-grouped (GQA) de 32 cabezas Q y 8 KV, lo que reduce la memoria de la cache KV frente a atencion multi-cabeza completa. Con 8,2B de parametros totales y 6,95B no-embedding, se situa en el tramo medio de la familia Qwen3, que incluye variantes densas y de mezcla de expertos (MoE). El contexto nativo de 32.768 tokens puede extenderse a 131.072 aplicando YaRN (escalado de las posiciones rotacionales), segun indica la model card.
 
-El entrenamiento combina dos fases explicitas: preentrenamiento (pretraining) y post-entrenamiento, sobre los pesos base de Qwen/Qwen3-8B-Base. La model card menciona mejoras en alineacion de preferencias humanas orientadas a escritura creativa, role-playing, dialogos multi-turno y seguimiento de instrucciones; no se detallan el numero de tokens de entrenamiento, la composicion del dataset ni el uso concreto de RLHF frente a DPO. La innovacion tecnica destacada es el cambio transparente entre modo de razonamiento, con etiquetas think que envuelven el contenido de razonamiento, y modo sin razonamiento, controlado mediante `enable_thinking` en `apply_chat_template`, tambien disponible en las APIs de SGLang y vLLM.
+Qwen3-8B es un transformer causal denso con 36 capas, 32 cabezas de consulta y 8 de clave/valor (GQA), y 8,2 B de parámetros totales de los cuales 6,95 B son no-embedding. Las etiquetas del repositorio apuntan al artículo arXiv:2505.09388 (Qwen3 Technical Report) y a arXiv:2309.00071, y el modelo base declarado es Qwen/Qwen3-8B-Base. La arquitectura integra las dos innovaciones principales de la familia Qwen3: la conmutación entre modo razonamiento (etiquetas think) y modo no razonamiento dentro del mismo modelo, y el escalado de contexto mediante YaRN, que lleva la ventana de 32.768 a 131.072 tokens.
+
+No se dispone de información específica sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si este repositorio concreto aplicó RLHF, DPO u otra etapa de post-entrenamiento tras partir de Qwen3-8B-Base. La model card replicada describe las etapas genéricas de pretraining y post-training de la familia Qwen3, pero no detalla el proceso de este fine-tuning de ExclusiveMoviesOfficial. Tampoco se documenta la variación de pesos respecto al modelo oficial.
 
 ## Capacidades
-- Generacion de texto y razonamiento en modo thinking, con etiquetas think para separar el proceso interno de la respuesta final.
-- Modo sin razonamiento para dialogo general de baja latencia.
-- Generacion de codigo y resolucion de problemas de matematicas.
-- Uso de herramientas (tool calling / function calling) en ambos modos, orientado a tareas de agente.
-- Razonamiento multi-paso y flujos de agente complejos.
-- Seguimiento de instrucciones, multi-turno, escritura creativa y role-playing.
-- Capacidad multilingue en 100 o mas idiomas y dialects, con traduccion y seguimiento de instrucciones en varios idiomas.
-- Extensibilidad de contexto hasta 131.072 tokens con YaRN.
-- Compatibilidad con endpoints OpenAI mediante vLLM y SGLang, y con motores locales (Ollama, LMStudio, MLX-LM, llama.cpp).
+
+- Generación de texto conversacional multi-turno con plantilla de chat compatible con `apply_chat_template`.
+- Modo razonamiento con etiquetas think activable mediante `enable_thinking=True` (por defecto) y desactivable para diálogo directo.
+- Razonamiento matemático y lógico, según las mejoras declaradas de la familia Qwen3 frente a QwQ y Qwen2.5-Instruct.
+- Generación de código y tareas de programación.
+- Soporte de agentes y uso de herramientas externas (tool calling) en ambos modos, según la documentación de la familia Qwen3.
+- Alineación de preferencias humanas orientada a escritura creativa, role-playing y seguimiento de instrucciones.
+- Capacidades multilingües declaradas para la familia Qwen3: más de 100 idiomas y dialectos, con seguimiento de instrucciones y traducción.
+- Compatibilidad con endpoints compatibles con OpenAI vía vLLM y SGLang (parsers de razonamiento `qwen3` y `deepseek_r1`).
+- No se documentan capacidades de visión, audio ni modalidad distinta de texto.
 
 ## Casos de uso
-- Atencion al cliente automatizada: gestion de conversaciones multi-turno con contexto de hasta 32.768 tokens nativos, suficiente para historiales largos y documentos de politicas adjuntos, en modo sin razonamiento para reducir latencia.
-- Generacion de codigo asistida: el soporte de tool calling permite integrarlo en pipelines que consultan documentacion, ejecutan tests o llaman a APIs, con modo thinking para problemas de dificultad media.
-- Agentes autonomos de varios pasos: planificacion y uso de herramientas encadenadas, aprovechando el razonamiento multi-paso y la API compatible con OpenAI en vLLM o SGLang.
-- Analisis de documentos largos: con la extension YaRN a 131.072 tokens se pueden procesar informes extensos, resumenes de contratos o transcripciones en una sola pasada.
-- Traduccion y localizacion multilingue: cobertura de mas de 100 idiomas para traduccion y reescritura de contenido, con ajuste de instrucciones por idioma.
-- Asistencia en matematicas y sobre problemas: activando modo thinking con las recomendaciones de muestreo del autor (temperatura 0,6, top-p 0,95, top-k 20, min-p 0) para tareas que requieren derivaciones.
-- Prototipado academico y evaluacion local: su tamano de 8B permite pruebas en GPU de consumo o servidores de gama media, con despliegue mediante llama.cpp u Ollama.
+
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 32.768 tokens de contexto nativo (131.072 con YaRN), suficiente para integrar historial de cliente, políticas y documentación en una sola ventana.
+- Asistente de código en IDE o CI/CD: soporta tool calling y modo razonamiento para depuración de errores, generación de tests y revisión de parches; puede servirse con vLLM exponiendo una API compatible con OpenAI.
+- Agentes de automatización de tareas: la familia Qwen3 declara integración con herramientas externas en ambos modos, lo que permite orquestar llamadas a APIs y razonamiento multi-paso en pipelines internos.
+- Generación de documentación técnica multilingüe: con soporte declarado de más de 100 idiomas, puede traducir y adaptar documentación manteniendo terminología técnica dentro de un mismo prompt.
+- Sistemas RAG de contexto largo: la extensión a 131.072 tokens con YaRN permite incluir grandes bloques de documentación o varios documentos completos sin trocear en exceso.
+- Chatbot de escritura creativa y role-playing: la alineación de preferencias declarada para la familia Qwen3 y la posibilidad de desactivar el modo razonamiento permiten respuestas más naturales y con menor latencia.
+- Análisis de contratos o informes extensos: extracción de cláusulas y resúmenes estructurados aprovechando la ventana ampliada, con salida en formato JSON si se instruye adecuadamente.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la documentacion oficial del autor (blog, GitHub y documentacion de Qwen) para evaluaciones detalladas, pero no incluye cifras numericas especificas de MMLU, HumanEval, GSM8K u otras.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card replicada remite al blog, GitHub y documentación de Qwen para evaluación detallada, pero no incluye tablas numéricas en el repositorio de ExclusiveMoviesOfficial, y no hay evidencia de que este fine-tuning reproduzca los resultados del modelo oficial.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia (aproximada, no confirmada por la model card): unos 16-17 GB en precision bf16/fp16 para los 8,2B de parametros, mas la cache KV; alrededor de 9-10 GB en cuantizacion de 8 bits; aproximadamente 5-6 GB en cuantizacion de 4 bits.
-- GPU recomendadas: para bf16, GPUs de 24 GB o mas (A100 40/80 GB, H100, RTX 4090 de 24 GB con margen limitado); para cuantizacion 4-8 bits, GPUs de 8-16 GB (RTX 4080, RTX 3090, L40S).
-- Compatible con GPU de consumo: si, en cuantizaciones de 4 a 8 bits cabe en RTX 3090/4090 de 24 GB e incluso en GPUs de 12-16 GB en 4 bits.
-- Opciones de despliegue: vLLM (>=0.8.5) con `--enable-reasoning`, SGLang (>=0.4.6.post1) con `--reasoning-parser qwen3`, transformers, llama.cpp, Ollama, LMStudio, MLX-LM y KTransformers, segun la model card.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Nota practica: para el modo thinking el autor recomienda temperatura 0,6, top-p 0,95, top-k 20, min-p 0 y advierte de no usar decodificacion greedy.
+
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 16,4 GB de pesos, por lo que se necesita al menos 18-20 GB de VRAM considerando caché KV y overhad de runtime.
+- Con cuantización de 8 bits: entorno a 9-10 GB de VRAM; en 4 bits (GGUF Q4) aproximadamente 5-6 GB, suficiente para GPUs consumer de 8 GB en la práctica con ventanas moderadas.
+- GPU recomendadas para FP16 completo: A100 40/80 GB, H100, L40S o dos GPUs consumer de 24 GB (RTX 3090/4090) con tensor parallel.
+- GPU consumer: cabe en RTX 4090/3090 (24 GB) en BF16 con contexto moderado, y en GPUs de 8-12 GB usando cuantización de 4-8 bits vía llama.cpp u Ollama.
+- Opciones de despliegue documentadas: vLLM >= 0.8.5 y SGLang >= 0.4.6.post1 con parsers de razonamiento; también Ollama, LM Studio, MLX-LM, llama.cpp y KTransformers para uso local.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ExclusiveMoviesOfficial/Qwen3-8B (esta ficha) | 8,2B (6,95B sin embeddings) | 32.768 nativo / 131.072 con YaRN | 100+ segun model card | Apache 2.0 | Repositorio de tercero en Hugging Face, 61 descargas |
-| Qwen/Qwen3-8B (oficial) | 8,2B | 32.768 nativo / 131.072 con YaRN | 100+ | Apache 2.0 | Repositorio oficial, alto numero de descargas |
-| Gemma-2-9B / Gemma-3-9B | ~9B | no disponible en esta ficha | no disponible | Licencia Gemma | Amplia distribucion |
-| Llama-3.1-8B Instruct | 8,03B | 131.072 | 8+ idiomas | Llama 3.1 Community License | Amplia distribucion |
 
-No se dispone de cifras de benchmark comparativas en la informacion proporcionada para contrastar rendimiento entre estos modelos. La comparacion se limita a parametros, contexto, licencia y disponibilidad.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ExclusiveMoviesOfficial/Qwen3-8B | 8,2 B (denso) | 32.768 nativos / 131.072 con YaRN | `proprietary-exclusive-movies-ltd` | Hugging Face, 209 descargas |
+| Qwen/Qwen3-8B (oficial) | 8,2 B (denso) | 32.768 nativos / 131.072 con YaRN | Licencia Qwen3 (enlazada en el repo oficial) | Hugging Face, publicación oficial |
+| QwQ-32B | 32 B (denso) | 32.768 nativos, ampliable | Licencia Qwen | Hugging Face |
+| Qwen2.5-7B-Instruct | 7,6 B (denso) | 128.000 nativos | Apache 2.0 | Hugging Face |
+
+La comparativa se limita a los modelos de la propia familia citados en la documentación. No se dispone de datos de rendimiento para ordenar estos modelos en benchmarks dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
-- Repositorio de terceros: el modelo esta publicado por ExclusiveMoviesOfficial, no por QwenLM; conviene verificar checksums, procedencia y posibles modificaciones de los pesos antes de usarlo en produccion. Los enlaces de licencia de la model card apuntan al repositorio oficial Qwen/Qwen3-8B.
-- Riesgo de alucinacion: como cualquier LLM de 8B, puede generar afirmaciones incorrectas; no se han publicado evaluaciones de fidelidad en esta informacion.
-- Decodificacion greedy: el autor advierte explicitamente de que puede provocar degradacion de rendimiento y repeticiones infinitas en modo thinking.
-- Contexto: los 131.072 tokens solo se alcanzan aplicando YaRN; no se describe en la informacion proporcionada el impacto de precisión en esa longitud.
-- Idiomas: aunque se declaran 100 o mas, la distribucion real y la calidad por idioma no estan detalladas.
-- Alineacion y sesgos: no se publican datos sobre sesgos demograficos, culturales o de seguridad en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial y modificacion, con las obligaciones de atribucion de la licencia; sin embargo, la responsabilidad del autor del repositorio y las condiciones exactas deben consultarse en el archivo LICENSE oficial.
-- Uso en agentes: las capacidades de tool calling dependen de la correcta integracion del motor (vLLM/SGLang) y de los parsers de razonamiento; en modo thinking la salida incluye etiquetas think que deben gestionarse.
+
+- Licencia propietaria de terceros (`proprietary-exclusive-movies-ltd`): no es la licencia original de Qwen; el uso comercial, la redistribución y las obligaciones legales dependen de los términos de ExclusiveMoviesOfficial, que no se detallan en el repositorio.
+- El repositorio no es la publicación oficial y no documenta el proceso de fine-tuning ni la magnitud de los cambios respecto a Qwen3-8B-Base, por lo que los benchmarks y comportamiento del modelo oficial no son extrapolables sin verificación.
+- Riesgo de alucinación inherente a los modelos generativos, agravado por la ausencia de evaluación publicada en este repositorio.
+- La model card replicada advierte de no usar decodificación greedy en modo razonamiento (se recomienda Temperature=0.6, TopP=0.95, TopK=20, MinP=0); respetarlo es necesario para evitar degradación.
+- La model card replicada está truncada en el momento de la consulta, por lo que pueden faltar instrucciones de uso relevantes.
+- Los idiomas soportados no están declarados en los metadatos del repositorio (solo en la documentación de la familia).
+- La ventana de 131.072 tokens requiere configuración YaRN explícita; sin ella el modelo opera con 32.768 tokens.
+- Requiere `transformers>=4.51.0`; versiones anteriores fallan con `KeyError: 'qwen3'`.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
-- Repositorio Hugging Face (esta publicacion): https://huggingface.co/ExclusiveMoviesOfficial/Qwen3-8B
-- Repositorio oficial Qwen/Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Licencia (modelo oficial): https://huggingface.co/Qwen/Qwen3-8B/blob/main/LICENSE
-- Blog Qwen3: https://qwenlm.github.io/blog/qwen3/
-- GitHub de Qwen3: https://github.com/QwenLM/Qwen3
-- Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
-- Qwen Chat: https://chat.qwen.ai/
-- Paper citado (arxiv:2309.00071): https://arxiv.org/abs/2309.00071
-- Paper citado (arxiv:2505.09388): https://arxiv.org/abs/2505.09388
+
+- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Qwen3-8B
+- Modelo base declarado: https://huggingface.co/Qwen/Qwen3-8B-Base
+- Licencia enlazada por la model card: https://huggingface.co/Qwen/Qwen3-8B/blob/main/LICENSE
+- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
+- Repositorio GitHub de Qwen3: https://github.com/QwenLM/Qwen3
+- Documentación de Qwen: https://qwen.readthedocs.io/en/latest/
+- Demo de chat: https://chat.qwen.ai/
+- Artículo Qwen3 Technical Report: https://arxiv.org/abs/2505.09388
+- Artículo referenciado en etiquetas: https://arxiv.org/abs/2309.00071

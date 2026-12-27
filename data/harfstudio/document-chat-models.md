@@ -2,50 +2,58 @@
 
 ## Resumen
 
-HarfStudio document-chat-models es un paquete de tres ficheros GGUF cuantizados publicados por HarfStudio para su aplicacion de escritorio HarfStudio (OCR y editor de PDF sin conexion para macOS y Windows). El paquete no contiene un unico modelo entrenado por el autor, sino la conversion a formato llama.cpp de pesos oficiales de terceros: Qwen3.5-9B (Alibaba Cloud) para generar la respuesta y EmbeddingGemma 2 (Google DeepMind) para recuperar fragmentos relevantes del documento abierto.
+HarfStudio/document-chat-models es un repositorio de archivos GGUF publicado por HarfStudio, desarrollador de la aplicación HarfStudio (OCR y editor de PDF sin conexión para macOS y Windows), que agrupa los pesos cuantizados que su función de chat sobre documentos utiliza en local. El repositorio no contiene un modelo único, sino tres ficheros: un modelo de lenguaje generativo derivado de Qwen/Qwen3.5-9B en cuantización Q4_K_M, un modelo de embeddings de texto derivado de Google EmbeddingGemma 2 en Q8_0 y un codificador de visión de EmbeddingGemma 2 en Q8_0 para localizar imágenes, gráficos y escaneos.
 
-El conjunto resuelve el caso de uso de preguntas y respuestas sobre un documento local (document-question-answering) combinando un modelo de lenguaje de 9B en cuantizacion Q4_K_M con dos modelos de embeddings en Q8_0: uno de texto para localizar pasajes y otro de vision para localizar imagenes, graficos y escaneos. Todo se ejecuta en el equipo del usuario con llama.cpp, sin llamadas a servicios externos.
+El propósito es la recuperación aumentada sobre documentos (RAG) completamente offline: el embedding de texto y el de visión localizan el fragmento o la página relevante y el modelo de lenguaje redacta la respuesta citando la página. Los archivos se publican para que cualquiera pueda verificar qué ejecuta la aplicación, que comprueba tamaño y SHA-256 antes de usarlos. Todo corre con llama.cpp en el equipo del usuario, sin llamadas a servicios externos.
 
-Su relevancia es practica: sirve como ejemplo reproducible de un stack RAG completamente offline y empaquetado, publicado con tamanos y hashes SHA-256 verificables para que cualquiera pueda auditar exactamente que ejecuta la aplicacion. El repositorio ocupa 6,3 GB y la model card indica que el chat de documentos esta en preparacion.
+El interés práctico radica en que es un ejemplo reproducible de una arquitectura RAG documental empaquetada en GGUF con licencias permisivas (Apache 2.0 en los tres ficheros, con las restricciones de uso de Google para los derivados de EmbeddingGemma 2) y con pesos Y cuantizaciones verificables por hash.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (pesos derivados de Qwen3.5-9B y EmbeddingGemma 2; la model card no describe la arquitectura) |
-| Parametros totales | No disponible (la model card no indica cifras de parametros; el identificador del modelo base es Qwen3.5-9B) |
+| Arquitectura | No disponible de forma explícita en la model card; los ficheros derivan de Qwen3.5-9B (modelo de lenguaje transformer) y de EmbeddingGemma 2 (codificador de embeddings de texto y de visión) |
+| Parametros totales | No disponible (la model card no indica el recuento; los ficheros pesan 6,3 GB en conjunto) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (modelo de lenguaje), Q8_0 (embeddings de texto y de vision), BF16 intermedio en la conversion de EmbeddingGemma 2 |
+| Tipos de cuantizacion | Q4_K_M (modelo de lenguaje), Q8_0 (embeddings de texto y de visión) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (con la restriccion adicional de la Gemma Prohibited Use Policy para los ficheros derivados de EmbeddingGemma 2) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | Apache 2.0 (sujeta a la Gemma Prohibited Use Policy para los dos ficheros derivados de EmbeddingGemma 2) |
+| Formato de pesos | GGUF compatible con llama.cpp (commit `5f490d7bfe78844e6390c869454c149fd7e003a8`) |
+
+Desglose de ficheros del repositorio (6,3 GB en total):
+
+| Fichero | Funcion | Tamano | Cuantizacion | SHA-256 |
+|---|---|---|---|---|
+| `qwen3.5-9b-q4_k_m.gguf` | Redaccion de la respuesta | 5.780.090.816 bytes | Q4_K_M | `b0db479b...2117324a4` |
+| `embeddinggemma-2-q8_0.gguf` | Recuperacion de texto | 309.855.520 bytes | Q8_0 | `6f1bd4ac...143aed8bc` |
+| `embeddinggemma-2-vision-q8_0.gguf` | Recuperacion de imagenes, graficos y escaneos | 226.342.592 bytes | Q8_0 | `8010bd21...4b8efb50` |
 
 ## Arquitectura y entrenamiento
 
-HarfStudio no ha entrenado ningun modelo: la model card indica explicitamente que los ficheros se han hecho a partir de los pesos oficiales de los publicadores y que solo se ha cambiado el formato y la precision. El fichero `qwen3.5-9b-q4_k_m.gguf` procede de Qwen/Qwen3.5-9B (revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`): la parte de lenguaje se convirtio a GGUF, se cuantizo a Q8_0 y desde ahi a Q4_K_M, descartando la parte de vision.
+No se dispone de detalles de preentrenamiento ni de ajuste en la model card: HarfStudio declara explícitamente que elaboró estos ficheros a partir de los pesos oficiales de los editores originales y que solo cambió el formato de archivo y la precisión, sin modificaciones en los pesos. El modelo de lenguaje se obtiene convirtiendo la parte textual de Qwen3.5-9B (revisión `c202236235762e1c871ad0ccb60c8ee5ba337b9a`, del equipo Qwen de Alibaba Cloud) a GGUF, cuantizando primero a Q8_0 y desde ahí a Q4_K_M, y descartando la parte de visión.
 
-Los dos ficheros restantes derivan de google/embeddinggemma-2 (revision `f9972ac22e696a105c482202646979e33e4b5a1e`). `embeddinggemma-2-q8_0.gguf` contiene la parte de texto convertida a GGUF en BF16 y cuantizada a Q8_0; `embeddinggemma-2-vision-q8_0.gguf` contiene solo la parte de imagen (sin la parte de audio), tambien en Q8_0. No se publican datos sobre arquitectura interna, volumen de tokens de entrenamiento, composicion del dataset ni si los modelos base usaron RLHF o DPO. La ejecucion se valida con la version de llama.cpp correspondiente al commit `5f490d7bfe78844e6390c869454c149fd7e003a8`.
+Los dos ficheros de EmbeddingGemma 2 (Google DeepMind, revisión `f9972ac22e696a105c482202646979e33e4b5a1e`) se generan convirtiendo a GGUF la parte de texto (en BF16) y cuantizando a Q8_0, y por separado la parte de visión sola (sin la parte de audio), también a GGUF en Q8_0. El comportamiento de recuperación se apoya en similitud semántica entre la consulta y los fragmentos del documento indexados previamente.
 
 ## Capacidades
 
-- Generacion de texto: el fichero Qwen3.5-9B en Q4_K_M redacta la respuesta a partir del contexto recuperado del documento.
-- Recuperacion semantica de texto: `embeddinggemma-2-q8_0.gguf` produce embeddings para localizar el pasaje relevante dentro del documento (pipeline sentence-similarity y feature-extraction).
-- Recuperacion visual: `embeddinggemma-2-vision-q8_0.gguf` procesa la parte de imagen para localizar fotos, graficos y escaneos no legibles por OCR.
-- Document question answering: el conjunto esta disenado para responder preguntas sobre un documento abierto en la aplicacion.
-- Ejecucion totalmente local: inferencia con llama.cpp en macOS y Windows, sin conexion a red.
-- Verificacion de integridad: HarfStudio comprueba tamano y SHA-256 antes de usar cada fichero.
-- No disponible: soporte de tool calling, function calling, agentes, modo thinking, audio, contexto multimodal completo en un solo fichero (la parte de vision de Qwen se descarto en la conversion) y capacidades multilingues declaradas.
+- Generacion de texto y respuesta a preguntas sobre documentos abiertos en la aplicacion HarfStudio.
+- Recuperacion semantica de texto mediante embeddings (pipeline sentence-similarity, tag feature-extraction).
+- Localizacion de contenido visual no extraible por OCR: fotografias, graficos y escaneos sin texto reconocible, mediante el encoder de vision de EmbeddingGemma 2.
+- Modo document-question-answering, con respuestas que citan la pagina de origen.
+- Ejecucion completamente offline: no requiere conexion tras la descarga de los ficheros.
+- Verificacion de integridad: la aplicacion comprueba tamano y SHA-256 antes de cargar cada GGUF.
+- No consta soporte de tool calling, modo razonamiento explicito, capacidades de audio ni de agentes multi-paso.
 
 ## Casos de uso
 
-- Preguntas y respuestas sobre PDF en escritorio: el usuario abre un PDF en HarfStudio, formula una pregunta y el sistema recupera pasajes con `embeddinggemma-2-q8_0.gguf` y genera la respuesta con Qwen3.5-9B en Q4_K_M; encaja porque todo el pipeline corre offline y los ficheros suman unos 6,3 GB.
-- Revision de contratos y documentacion legal: al ser un stack local, permite procesar documentos confidenciales sin enviar texto a servicios externos, requisito habitual en despachos y administraciones publicas.
-- Extraccion de informacion de escaneos: `embeddinggemma-2-vision-q8_0.gguf` localiza paginas escaneadas o graficos que el OCR no resuelve bien, y el modelo de lenguaje responde sobre ellos.
-- Busqueda semantica dentro de un documento largo: los embeddings de texto permiten construir un indice vectorial local y recuperar los fragmentos mas cercanos a la consulta antes de generar la respuesta.
-- Asistente de estudio o investigacion sobre articulos cientificos: un investigador carga un paper con figuras y tablas y consulta secciones concretas sin salir del equipo.
-- Auditoria de cadena de suministro de modelos: al publicarse los hashes SHA-256 y las revisiones exactas de los pesos originales, el repositorio sirve para verificar que modelo ejecuta realmente una aplicacion de terceros.
-- Prototipado de RAG offline: desarrolladores que necesiten un stack minimo de recuperacion mas generacion con llama.cpp pueden reutilizar la combinacion de un modelo de 9B en Q4_K_M y embeddings en Q8_0 como referencia.
+- Consulta sobre un PDF abierto: el editor indexa el documento con `embeddinggemma-2-q8_0.gguf`, recupera los fragmentos mas similares a la pregunta y `qwen3.5-9b-q4_k_m.gguf` redacta la respuesta indicando la pagina.
+- Deteccion de informacion en escaneos sin texto: el encoder de vision permite recuperar paginas con tablas, graficos o fotografias que el OCR no pudo extraer.
+- Extraccion de datos en entornos sin conexion: en despachos legales, clinicas o administraciones con material sensible, todo el proceso ocurre en el equipo local sin enviar el documento a terceros.
+- Busqueda conceptual dentro de un expediente extenso: el modelo de embeddings permite preguntas formuladas con sinonimos distintos a los del texto original.
+- Asistencia en revision documental para desarrollo: integrable en scripts con llama.cpp para consultar manuales tecnicos o especificaciones almacenados localmente.
+- Auditoria de la propia aplicacion: los hashes y tamanos publicados permiten comprobar que los binarios que carga HarfStudio son los declarados.
+- Prototipado de RAG documental: sirve como base reproducible para experimentar con la combinacion de un modelo de lenguaje cuantizado a 4 bits y un codificador de embeddings a 8 bits.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +61,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo de lenguaje: el fichero Q4_K_M ocupa 5.780.090.816 bytes (unos 5,4 GiB), por lo que la inferencia requiere aproximadamente 5,5-6 GB de memoria si se carga completo en GPU.
-- VRAM adicional para los embeddings: 309.855.520 bytes (unos 296 MiB) para el de texto y 226.342.592 bytes (unos 216 MiB) para el de vision en Q8_0.
-- Total del conjunto en disco: 6,3 GB segun el tamano del repositorio.
-- GPU recomendadas: no disponibles en la model card. Por tamano, el modelo de lenguaje cabe en GPUs consumer con 8 GB o mas de VRAM, aunque no se especifican modelos concretos.
-- Opciones de despliegue: llama.cpp, en el commit `5f490d7bfe78844e6390c869454c149fd7e003a8`; no se mencionan vLLM, Ollama ni TGI.
+- Peso en disco de los tres ficheros: aproximadamente 6,3 GB en conjunto; el modelo de lenguaje ocupa 5,78 GB.
+- VRAM estimada para el modelo de lenguaje en Q4_K_M: en torno a 6-7 GB incluyendo la ventana de contexto; los dos ficheros de embeddings suman menos de 600 MB.
+- Cabe en GPU de consumo con 8 GB de VRAM o mas (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090), en funcion de la longitud de contexto configurada.
+- GPU de gama profesional (A100, H100) no son necesarias para este tamanio, aunque se puede usar llama.cpp sobre ellas.
+- Despliegue: llama.cpp (commit indicado por el autor); no figuran configuraciones para vLLM, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Formato | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HarfStudio document-chat-models | No disponible (base Qwen3.5-9B + EmbeddingGemma 2) | No disponible | GGUF (Q4_K_M, Q8_0) | Apache 2.0 + Gemma Prohibited Use Policy | Paquete RAG offline de tres ficheros para una app de escritorio |
-| Qwen/Qwen3.5-9B | No disponible en la informacion | No disponible | Pesos originales (no GGUF) | Apache 2.0 | Modelo base del generador; incluye parte de vision que aqui se descarta |
-| google/embeddinggemma-2 | No disponible en la informacion | No disponible | Pesos originales | Apache 2.0 con Gemma Prohibited Use Policy | Modelo base de los dos embeddings (texto y vision) |
+| HarfStudio/document-chat-models | no disponible | GGUF (Q4_K_M y Q8_0) | RAG documental completo (LLM + embeddings texto y vision) | Apache 2.0 (con politica Gemma para los embeddings) | Hugging Face, 722 descargas |
+| Qwen/Qwen3.5-9B | no disponible en esta ficha | safetensors | LLM generalista de origen | Apache 2.0 | Hugging Face (modelo oficial) |
+| google/embeddinggemma-2 | no disponible en esta ficha | safetensors | Embeddings de texto y vision | Gemma (sujeta a Gemma Prohibited Use Policy) | Hugging Face (modelo oficial) |
+| Otras combinaciones RAG (LLM + embedder genericos) | variable | GGUF, safetensors | RAG documental | variable | disponible en comunidades de llama.cpp |
 
-No se dispone de datos de benchmarks ni de contexto para comparar rendimiento con alternativas de la misma categoria.
+La diferencia principal frente a los modelos oficiales es que este repositorio empaqueta en un solo lugar las tres piezas cuantizadas necesarias para RAG documental offline y documenta los hashes; los modelos base no incluyen configuracion ni empaquetado de embeddings.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que las respuestas pueden ser erroneas, sobre todo sumas y numeros extraidos de tablas, y recomienda comprobar la pagina citada.
-- El chat de documentos de HarfStudio esta en preparacion, por lo que el paquete no debe considerarse una version estable de producto.
-- La parte de vision de Qwen3.5-9B se ha eliminado en la conversion: el modelo de lenguaje no procesa imagenes directamente; la vision depende de `embeddinggemma-2-vision-q8_0.gguf` para recuperacion.
-- La parte de audio de EmbeddingGemma 2 no esta incluida.
-- Los ficheros derivados de EmbeddingGemma 2 estan sujetos a la Gemma Prohibited Use Policy de Google, ademas de la licencia Apache 2.0.
-- HarfStudio no esta afiliado ni respaldado por los publicadores de los modelos base.
-- No se declaran idiomas soportados ni longitud de contexto; no hay datos publicados de sesgos.
-- La cuantizacion Q4_K_M introduce perdida de precision frente a los pesos originales, relevante en tareas numericas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia publica de uso en produccion.
+- La propia model card advierte de que las respuestas pueden ser incorrectas, especialmente en sumas y numeros extraidos de tablas, y recomienda revisar la pagina citada.
+- El modelo de lenguaje es una cuantizacion Q4_K_M de Qwen3.5-9B sin la parte de vision: no puede interpretar imagenes directamente, solo texto recuperado por embedding.
+- Los idiomas soportados no se indican; no hay garantia de calidad en castellano ni en otros idiomas.
+- Los dos ficheros derivados de EmbeddingGemma 2 estan sujetos a la Gemma Prohibited Use Policy de Google ademas de la licencia Apache 2.0.
+- Los parametros totales, la longitud de contexto y el rendimiento no se declaran; deben medirse antes de usarlo en produccion.
+- El repositorio esta pensado para HarfStudio y puede cambiar sin aviso: la aplicacion verifica tamanos y SHA-256, por lo que descargas desactualizadas provocaran fallos.
+- La cuantizacion a 4 bits introduce degradacion frente a los pesos oficiales en tareas numericas y de razonamiento largo.
+- El estado del modelo es base (no afinado para chat): no dispone necesariamente de plantilla de conversacion ni de seguimiento de instrucciones ajustado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/HarfStudio/document-chat-models
-- Texto de licencias: https://huggingface.co/HarfStudio/document-chat-models/blob/main/LICENSES.txt
-- Modelo base del generador: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base de los embeddings: https://huggingface.co/google/embeddinggemma-2
-- Proyecto HarfStudio: https://github.com/dbugom/harfstudio
+- Modelo base de lenguaje: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base de embeddings: https://huggingface.co/google/embeddinggemma-2
+- Texto de licencias y avisos del repositorio: https://huggingface.co/HarfStudio/document-chat-models/blob/main/LICENSES.txt
+- Sitio de HarfStudio: https://harf.one
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

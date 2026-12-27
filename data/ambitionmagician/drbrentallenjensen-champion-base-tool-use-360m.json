@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sign in · Tilda",
-      "url": "https://tilda.net/dashboard/settings/credentials/",
-      "snippet": "Your agent workbench for code, tools, and resumable work. Tilda reads your Google profile: name, email, and picture. Nothing is …"
-    }
-  ]
+  "sources": []
 }

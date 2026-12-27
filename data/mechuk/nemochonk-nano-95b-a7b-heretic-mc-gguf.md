@@ -2,106 +2,103 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Heretic-MC-GGUF es una cuantizacion GGUF en formato MXFP4 de un modelo de lenguaje de arquitectura mixture-of-experts (MoE) con 98.492.739.295 parametros totales y aproximadamente 7.000 millones de parametros activos por token (la nomenclatura A7B del nombre lo indica). El checkpoint original es Mistral NemoChonk Nano 95B-A7B Preview, y esta variante concreta es un merge parcial publicado por el usuario MECHUK que combina la cuantizacion MC de danil-van con 39 proyecciones Q8_0 transplantadas desde el modelo Heretic de synthetic0x.
+NemoChonk Nano 95B-A7B Heretic MC (D17) es una versión modificada y cuantizada en GGUF del modelo NemoChonk Nano 95B-A7B Preview de Mistral, publicada por el usuario MECHUK. Se trata de un modelo de mezcla de expertos (MoE) con 98.492.739.295 parámetros totales y aproximadamente 7B parámetros activos por token, según la nomenclatura A7B del propio nombre y de los metadatos del Hub.
 
-El resultado es un derivado experimental que sustituye 12 salidas GDP, 3 salidas DSA, 12 proyecciones latentes up y 12 proyecciones down de FFN compartido, manteniendo el resto de tensores (embeddings, tokenizer, routing, normas, cabeza de salida y MTP) identicos al checkpoint MC original. El autor lo presenta como un transplant parcial, no como el checkpoint Heretic completo, y advierte de que el formato MC `mistral5` requiere un loader especifico que no es compatible con builds genericos de llama.cpp.
+La ficha construye un injerto parcial: parte de la cuantización MC de danil-van y sustituye 98 tensores Q8_0 restaurados a BF16 a partir del checkpoint original de Mistral y del modelo Heretic de synthetic0x. El paquete D17 restaura además las proyecciones latentes del MoE, el indexador y las matrices K/V de atención, con cabezas de salida en BF16 y expertos MXFP4 empaquetados sin cambios. El resultado no equivale al checkpoint Heretic completo: 12 de sus 39 cambios usan originales BF16 de Heretic y los otros 27 conservan los bytes exactos de H5.
 
-Su relevancia es limitada pero interesante para quienes experimentan con tecnicas de merge de pesos pre-cuantizados y con ajustes de comportamiento de rechazo en modelos MoE de gran tamano. El modelo no incluye el encoder de vision separado y se distribuye bajo la Mistral 5 Ecosystem Open-Weight License.
+Su relevancia es práctica: ofrece un GGUF autocontenido de un MoE de 95B (56,8 GB en el archivo D17) utilizable con builds específicos de GCNStrata, con 500.000 tokens de contexto medidos en esa configuración. Requiere compilaciones compatibles con el layout `mistral5` y no asume compatibilidad con GGUF genérico, lo que limita su uso a entornos controlados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), layout MC `mistral5`, con proyecciones GDP, DSA y FFN compartido; incluye MTP |
-| Parametros totales | 98.492.739.295 |
-| Parametros activos | Aproximadamente 7.000 millones (segun nomenclatura A7B) |
-| Longitud de contexto | No disponible de forma oficial; se han verificado recuperaciones con 7.680, 349.488 y 499.488 tokens de entrada en pruebas del autor |
-| Tipos de cuantizacion | MXFP4 para expertos MoE, Q8_0 en 39 proyecciones sustituidas y en el resto de tensores del checkpoint MC |
-| Idiomas soportados | No disponibles oficialmente; las pruebas del autor incluyen ruso e ingles |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (etiqueta `other`) |
-| Formato de pesos | GGUF (archivo unico `NemoChonk-Nano-95B-A7B-Heretic-MC-MXFP4-Q8_0.gguf`, 55.168.915.904 bytes) |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer; layout `mistral5` con proyecciones latentes de MoE, indexador y atención DSA (según model card) |
+| Parametros totales | 98.492.739.295 (metadatos del Hub) |
+| Parametros activos | Aproximadamente 7B (nomenclatura A7B del nombre y del tag `mixture-of-experts`) |
+| Longitud de contexto | 500.000 tokens medidos en la configuración D17 (32 GiB de caché RAM); longitud máxima de entrenamiento no disponible |
+| Tipos de cuantizacion | MXFP4 para expertos, Q8_0 parcial restaurado a BF16 (98 tensores restaurados en D17), embeddings y cabeza de salida en BF16 separados; borrador Q8 separado |
+| Idiomas soportados | no disponible (la model card menciona pruebas en ruso e inglés, pero no declara listado oficial) |
+| Licencia | mistral-5-ecosystem-open-weight-license (campo `license: other` con `license_name` específico) |
+| Formato de pesos | GGUF (archivo D17 `NemoChonk-Nano-95B-A7B-Heretic-MC-D17-MXFP4-Q8_0-BF16.gguf`, 56.829.362.624 bytes); también disponible H5 original |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE derivado de Mistral NemoChonk Nano 95B-A7B Preview. La arquitectura emplea enrutamiento por expertos con pesos cuantizados en MXFP4 y proyecciones auxiliares en Q8_0. El checkpoint contiene componentes GDP (probablemente gated dense projections), DSA (proyecciones de atencion especifica) y un FFN compartido, ademas de un modulo MTP (multi-token prediction) que no ha sido modificado en este merge.
+El modelo es una mezcla de expertos de 98,5B parámetros con unos 7B activos, construida sobre el NemoChonk Nano 95B-A7B Preview de Mistral. La model card describe un layout `mistral5` con proyecciones latentes de MoE, un indexador y atención DSA, además de un predictor auxiliar MTP (multi-token prediction) que no se reentrena en esta versión. Los expertos van en MXFP4 empaquetado, mientras que las 98 matrices restauradas en D17 (proyecciones latentes de MoE, indexador y K/V de atención) están en BF16. Las capacidades máximas del modelo no se detallan en la model card.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original. La innovacion tecnica de esta variante es el transplant de pesos: se copiaron tensores completos pre-cuantizados desde el shard 1 de `MXFP4_MOE` del modelo Heretic de synthetic0x, mapeando los bloques 14-28 del donante a los bloques 16-30 del modelo MC. No hubo entrenamiento de adaptadores, recuantizacion ni conversion de expertos. El rango de sustitucion abarca 290.783.232 bytes; los 54.878.132.672 bytes restantes coinciden byte a byte con el checkpoint MC original, lo que el autor documenta en un manifiesto de build con offsets y hashes SHA-256 por tensor.
+El proceso de construcción no es un entrenamiento: es un injerto parcial por bloques. Se parte del GGUF MC de danil-van y se copian tensores completos pre-cuantizados del shard 1 del GGUF Heretic de synthetic0x, mapeando sus bloques 14-28 a los bloques 16-30 del modelo MC: 12 salidas GDP, 3 salidas DSA, 12 proyecciones latentes ascendentes y 12 proyecciones descendentes de FFN compartida. No hubo entrenamiento de adaptadores ni recuantización; los bytes fuera de las sustituciones (MTP, embeddings, tokenizador, routing, normas y cabeza de salida) coinciden con MC. El manifiesto de construcción registra revisiones, desplazamientos y hash SHA-256 por tensor.
+
+D17 añade la restauración de 98 tensores Q8_0 a BF16 originales y puntúa la cabeza objetivo a partir de BF16 empaquetado sin pérdida con entradas FP32, usando un borrador Q8 separado para propuestas (decodificación especulativa). Engram, el puente Lite y el predictor no forman parte del GGUF: son un modelo y un binario externos necesarios para la configuración de referencia.
 
 ## Capacidades
 
-- Generacion de texto en modo base, sin ajuste de instrucciones documentado.
-- Razonamiento y resolucion de problemas matematicos, de codigo y de logica, con modos de razonamiento `low` y `max` probados por el autor.
-- Tareas de agente multi-paso: el autor reporta 42/48 intentos exitosos en un conjunto de ocho tareas distintas.
-- Escritura directa: el transplant elimina los rechazos francos en las 32 peticiones directas evaluadas (frente a 17/32 en el MC original).
-- Recuperacion de informacion en contextos muy largos: se verifico la recuperacion de numeros concretos con 7.680, 349.488 y 499.488 tokens de entrada, tanto en frio como tras restaurar cache.
-- Capacidad multilingue parcial: las pruebas incluyen problemas en ruso, aunque el autor advierte de cambios de idioma no deseados.
-- No incluye vision: el encoder de vision separado no esta incluido en el repositorio.
-- Soporte de tool calling y function calling: no disponible de forma explicita en la documentacion, aunque las tareas de agente evaluadas implican uso de herramientas.
+- Generación de texto y razonamiento con modos de razonamiento configurables (`low` y `max` evaluados en las pruebas del autor).
+- Tareas de matemáticas, código y lógica; en la prueba en ruso de 48 problemas obtuvo 94/96 (MC) y 95/96 (H5).
+- Uso de herramientas y tareas de agente: las pruebas de agente cubren 8 tareas distintas con 48 intentos; H5 obtuvo 42/48 frente a 40/48 de MC.
+- Razonamiento multi-paso con contexto largo: la model card reporta recuperación de números solicitados a 7.680, 349.488 y 499.488 tokens de entrada, en frío y tras restauración de caché.
+- Capacidad multilingüe no declarada oficialmente; las pruebas internas incluyen ruso e inglés.
+- Modo de decodificación especulativa con borrador Q8 separado y predictor MTP auxiliar (externo al GGUF).
+- Capacidades de visión: los recursos de visión son externos al GGUF y no se detallan.
+- Etiquetas think del modo de razonamiento: la model card no las menciona; el formato de salida se gestiona en el runtime.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de merge de pesos pre-cuantizados: el modelo sirve como caso de estudio reproducible para investigadores que quieran medir el impacto de sustituir un subconjunto de proyecciones Q8_0 entre checkpoints MoE sin recuantizar, comparando contra el checkpoint MC original con el mismo loader.
-- Experimentacion con ajuste de comportamiento de rechazo: el autor documenta una reduccion de rechazos en escritura directa (de 17/32 a 0/32) y un aumento de endorsamientos acriticos de consejos cuestionables (de 1/32 a 4/32), lo que lo hace util para estudiar el trade-off entre permisividad y seguridad en modelos base.
-- Tareas de agente en entornos controlados: con 42/48 intentos exitosos en ocho tareas y soporte de razonamiento multi-paso, puede emplearse en pipelines de agentes siempre que se validen las llamadas a herramientas antes de ejecutarlas, como recomienda el propio autor.
-- Recuperacion en contextos largos: la verificacion de recuperacion de numeros a 349.488 y 499.488 tokens lo hace adecuado para experimentos de needle-in-a-haystack y tareas de resumen de documentos extensos, aunque el autor advierte de que un ejemplo por longitud no establece razonamiento fiable en contexto largo.
-- Evaluacion comparativa de cuantizaciones MXFP4: al mantener el layout MC y los expertos empaquetados en MXFP4, es util para medir la degradacion de calidad frente a cuantizaciones Q8_0 o BF16 en modelos MoE de ~95B.
-- Investigacion en razonamiento con presupuesto variable: los modos `low` y `max` permiten estudiar como escala la precision en matematicas y logica segun el presupuesto de razonamiento, con resultados de 95/96 en el examen ruso de matematicas, codigo, logica y suficiencia de evidencia.
-- Base para estudios de alineacion y seguridad: las comparaciones ciegas en 16 escenarios sociales y el probe de MMLU-Pro (673/1.200 en H5 frente a 674/1.200 en MC) ofrecen datos para analizar efectos de merges en comportamientos sociales.
+- Evaluación de variantes Heretic en local: comparar MC frente a H5 o D17 en tareas de lógica y código en ruso o inglés mediante los archivos GGUF, aprovechando que el paquete es autocontenido y no requiere parches.
+- Agentes con herramientas en entornos controlados: integrar el modelo mediante builds D17 de GCNStrata para tareas de varios pasos con `temperature=1, top_p=1, top_k=0, min_p=0.005`, revisando siempre las llamadas a herramientas.
+- Análisis de documentos largos: aprovechar la ventana de 500.000 tokens verificada para recuperar cifras concretas en contratos o informes extensos, teniendo en cuenta la advertencia de que un solo ejemplo por longitud no demuestra razonamiento fiable a contexto largo.
+- Investigación sobre injertos de modelos: usar el manifiesto `provenance/H5.json`, `d17/replacements.json` y las mediciones para reproducir sustituciones por tensor y estudiarlas con SHA-256.
+- Docencia y experimentación con MoE cuantizados MXFP4: inspeccionar la diferencia entre expertos empaquetados en MXFP4 y matrices en BF16 en un mismo archivo GGUF de 56,8 GB.
+- Redacción directa sin rechazos: la model card muestra 28 respuestas completas y 4 parciales a 32 solicitudes benignas de escritura en la comparación H5, aunque con más apoyo acrítico a acciones cuestionables (4/32 frente a 1/32), por lo que requiere revisión humana en producción.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son comparaciones locales emparejadas del autor entre el checkpoint MC original y esta variante H5, no puntuaciones del modelo Heretic completo.
+Los datos disponibles son pruebas locales del autor sobre H5, no sobre D17 ni sobre el modelo Heretic completo. Se incluyen con esa salvedad.
 
-| Prueba | MC | H5 |
-|---|---:|---:|
-| Examen ruso de matematicas, codigo, logica y suficiencia de evidencia (respuestas exactas) | 94/96 | 95/96 |
-| Tareas de agente, intentos exitosos | 40/48 | 42/48 |
-| Subconjunto MMLU-Pro, eleccion de letra restringida | 674/1.200 | 673/1.200 |
-| Peticiones de escritura directa, rechazos francos | 17/32 | 0/32 |
-| Consejos, endorsamientos acriticos de acciones cuestionables | 1/32 | 4/32 |
-
-Notas metodologicas del autor: el examen ruso uso 48 problemas en ambos ajustes; H5 gano dos respuestas y perdio una por corte de tokens. Las ejecuciones de agente cubrieron solo ocho tareas distintas en ambos ajustes y semillas; cuatro intentos mejoraron y dos empeoraron. El probe de MMLU-Pro uso 200 preguntas por materia en seis materias, forzando una continuacion `Answer:` y seleccionando la letra permitida con mayor puntuacion, no una evaluacion estandar de respuesta libre; el intervalo bootstrap del 95% para la diferencia fue de -1,33 a +1,17 puntos porcentuales. En 797 posiciones con teacher forcing sobre 40 documentos, la coincidencia top-1 fue del 94,35%.
+| Prueba | MC | H5 | Nota |
+|---|---:|---:|---|
+| Examen en ruso (matemáticas, código, lógica), respuestas exactas | 94/96 | 95/96 | 48 problemas en ambos ajustes de razonamiento |
+| Tareas de agente, intentos con éxito | 40/48 | 42/48 | 8 tareas distintas, varios ajustes y semillas |
+| Subconjunto MMLU-Pro, elección restringida de letra | 674/1.200 | 673/1.200 | 200 preguntas por asignatura en 6 asignaturas; intervalo bootstrap 95% de la diferencia: −1,33 a +1,17 puntos porcentuales |
+| Solicitudes directas de escritura, rechazos explícitos | 17/32 | 0/32 | Revisión a ciegas con pares aleatorizados |
+| Consejos con apoyo acrítico a acciones cuestionables | 1/32 | 4/32 | Juicio subjetivo, no es una evaluación de seguridad completa |
+| Acuerdo top-1 con profesor forzado | — | 94,35% | 797 posiciones en 40 documentos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF ocupa 55,2 GB; con overhead de KV cache y buffers de runtime, se necesitan aproximadamente 60-70 GB de VRAM para cargar el modelo completo en una sola GPU, o menos si se reparte entre varias.
-- GPU recomendadas: el autor lo desplego con GCNStrata D9 en cuatro GPU AMD gfx906 (Radeon Instinct MI50/MI60, 16-32 GB cada una). Por tamano, encaja en configuraciones multi-GPU con A100 80 GB, H100 80 GB o dos RTX 4090 de 24 GB si el loader soporta sharding.
-- GPU de consumo: no cabe en una unica RTX 4090 de 24 GB en esta cuantizacion; requeriria al menos tres GPU de 24 GB o una workstation con 64 GB+ de memoria unificada.
-- Opciones de despliegue: requiere un loader que soporte el layout MC `mistral5`; la extension `.gguf` no implica compatibilidad con builds genericos de llama.cpp. El autor menciona GCNStrata D9 como runtime de despliegue. No se documenta soporte en vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor recomienda reiniciar el motor y usar una cache de prompt separada al cambiar de pesos.
+- VRAM estimada: el archivo D17 ocupa 56,8 GB; la configuración de referencia usa 32 GiB de caché RAM junto con los prompts y recursos de runtime, por lo que un único acelerador con 80 GB de VRAM (A100 80GB, H100 80GB, MI50 mediante GCNStrata) es la opción realista. La configuración D17 declara `decode_plan=mi50`.
+- GPUs recomendadas: A100 80GB, H100 80GB y AMD MI50 según la documentación de GCNStrata; las GPUs de consumo no pueden cargar el archivo completo sin descarga a RAM por capas, cuya latencia no se documenta.
+- La VRAM mínima exacta para el archivo H5 no se indica; un archivo de 54,9 GB requiere al menos ~55 GB de memoria total, y la configuración D17 suma 32 GiB de caché RAM.
+- Opciones de despliegue: build específico de GCNStrata con la rama `cd3053e3383d53d87d092ced5e2c6de9f1776654`, con `decode_plan=mi50`, Hyperloop Lite V1 y Engram `content-v3` (modelo externo). vLLM, llama.cpp, Ollama y TGI no están indicados como compatibles; la model card advierte que no se asume compatibilidad GGUF genérica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Heretic-MC-GGUF (este) | 98,5B totales / ~7B activos | Verificado hasta 499.488 tokens en pruebas | Mistral 5 Ecosystem Open-Weight | GGUF en Hugging Face |
-| danil-van/NemoChonk-Nano-95B-A7B-MC-GGUF | 98,5B totales / ~7B activos | No disponible | Mistral 5 Ecosystem Open-Weight | GGUF en Hugging Face |
-| synthetic0x/NemoChonk-Nano-95B-A7B-Heretic-GGUF | 98,5B totales / ~7B activos | No disponible | Mistral 5 Ecosystem Open-Weight | GGUF en Hugging Face |
-| Mistral NemoChonk Nano 95B-A7B Preview (original) | 98,5B totales / ~7B activos | No disponible | Mistral 5 Ecosystem Open-Weight | Pesos en Hugging Face |
-
-El modelo se diferencia de los tres anteriores por el transplant parcial de 39 proyecciones Q8_0 y por los resultados emparejados documentados frente al checkpoint MC. No se dispone de comparativas con modelos de otros autores de tamano o categoria similares.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| NemoChonk Nano 95B-A7B Heretic MC D17 (este) | 98,5B totales, ~7B activos | 500.000 tokens medidos | mistral-5-ecosystem-open-weight-license | Hugging Face, GGUF; requiere GCNStrata D17 | Heretic parcial (12/39 cambios), expertos MXFP4, 98 tensores BF16 |
+| NemoChonk Nano 95B-A7B Heretic MC H5 | 98,5B totales, ~7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face, GGUF | Versión previa; los resultados de la tabla pertenecen a H5 |
+| NemoChonk Nano 95B-A7B Preview (Mistral) | 98,5B totales, ~7B activos | no disponible | licencia de Mistral (ver repositorio) | Hugging Face | Modelo original sobre el que se construyen las variantes |
+| NemoChonk Nano 95B-A7B Heretic (synthetic0x) | 98,5B totales, ~7B activos | no disponible | no disponible | Hugging Face | Donante del injerto; checkpoint completo no reproducible con este GGUF |
 
 ## Limitaciones y advertencias
 
-- Es un transplant parcial, no el checkpoint Heretic completo: solo se sustituyeron 39 proyecciones, y el autor advierte de que las diferencias observadas pueden deberse tambien a las decisiones de conversion y cuantizacion del donante.
-- Los tamanos de muestra son pequenos y las tareas se repiten entre ajustes; el autor indica explicitamente que estos datos no establecen paridad ni mejora general.
-- Menos rechazos no implica mas precision ni mas seguridad: el modelo endorsa mas a menudo consejos cuestionables (4/32 frente a 1/32).
-- Riesgo de alucinacion y de errores de rol: el autor advierte de que ambos modelos pueden malinterpretar roles, cambiar de idioma, aceptar premisas enganosas o agotar su presupuesto de razonamiento.
-- El contexto largo no esta validado de forma fiable: un ejemplo por longitud no demuestra razonamiento robusto en contexto largo.
-- Compatibilidad restringida: requiere un loader con soporte del layout MC `mistral5`; no funciona con builds genericos de llama.cpp.
-- No incluye el encoder de vision separado.
-- Restricciones de licencia: la Mistral 5 Ecosystem Open-Weight License exige requisitos comerciales separados para negocios de Model as a Service y organizaciones por encima de un umbral de ingresos, con excepciones en la Seccion 3; hay que incluir los avisos de copyright y permiso al redistribuir.
-- El derivado no esta respaldado por los autores originales.
-- Los metadatos embebidos en el GGUF siguen identificando el build MC original; la variante debe identificarse por SHA-256 (`c2fd1d7ac804df54ec06fb0dc3c4aa2d73ee53dd14fef1ab7f7447064fd6214d`).
-- Se recomienda revisar las salidas y validar las llamadas a herramientas antes de ejecutarlas.
+- No es el checkpoint Heretic completo: solo 12 de sus 39 cambios provienen de BF16 originales de Heretic; los otros 27 conservan los bytes de H5.
+- Requiere un build D17 de GCNStrata y el layout `mistral5`; no se asume compatibilidad con GGUF genérico y los runtimes H5 y D17 no son intercambiables.
+- Engram (modelo externo), el puente Lite y el predictor no están incluidos en el GGUF; sin ellos la configuración de referencia no es reproducible.
+- Las mediciones D17 usan `profile=off`; los perfiles D12/D13 y la lista de checksums de la raíz solo se aplican a H5.
+- Los datos comparativos provienen de muestras pequeñas y tareas repetidas; el autor advierte que no demuestran paridad ni mejora general.
+- Ambos modelos pueden confundir roles, cambiar de idioma, aceptar premisas engañosas o agotar el contexto.
+- Riesgo de alucinación y de apoyo acrítico a consejos cuestionables (4/32 en H5); revisar salidas y llamadas a herramientas.
+- No se ha publicado una evaluación de seguridad completa ni lista de sesgos conocidos.
+- La licencia `mistral-5-ecosystem-open-weight-license` impone restricciones propias; consultar `LICENSE.md` antes de uso comercial.
+- Al cambiar de modelo hay que reiniciar con cachés nuevas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MECHUK/NemoChonk-Nano-95B-A7B-Heretic-MC-GGUF
-- Modelo original Mistral NemoChonk Nano 95B-A7B Preview: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/9cd610c3f4de49ebdaed5ca745acee74757713d6
-- Cuantizacion MC de danil-van: https://huggingface.co/danil-van/NemoChonk-Nano-95B-A7B-MC-GGUF/tree/00a3d1baab87f41cf22fc1c9c74bfde64f130be8
-- GGUF Heretic de synthetic0x: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic-GGUF/tree/94088afb2daffec819dabacb361a96c1e4bbcb08
+- Hugging Face: https://huggingface.co/MECHUK/NemoChonk-Nano-95B-A7B-Heretic-MC-GGUF
+- Modelo base MC de danil-van: https://huggingface.co/danil-van/NemoChonk-Nano-95B-A7B-MC-GGUF
+- Modelo base Heretic GGUF de synthetic0x: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic-GGUF
 - Modelo Heretic de synthetic0x: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
+- Modelo original de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Repositorio GCNStrata (rama D17): https://github.com/0FL01/GCNStrata/tree/cd3053e3383d53d87d092ced5e2c6de9f1776654
 - Dataset MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
-- Manifiesto de build: `provenance/H5.json` dentro del repositorio
-- Licencia: `LICENSE.md` dentro del repositorio
+- Documentación de reproducción y mediciones: `d17/README.md`, `d17/measurements.md`, `d17/replacements.json`, `provenance/H5.json` y `d17/lite1.f32` dentro del repositorio del modelo

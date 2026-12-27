@@ -2,97 +2,99 @@
 
 ## Resumen
 
-K2-Horizon-0.9B es un modelo de generacion de texto de 0,9B parametros desarrollado por el Institute of Foundation Models (IFM), distribuido en formato LiteRT-LM cuantizado a int8 por la comunidad litert-community. LiteRT-LM es el runtime de Google para modelos de lenguaje en dispositivos, orientado a ejecucion local en GPU y CPU de movil, portatil y escritorio. El archivo ocupa 1,1 GB y se ejecuta con la libreria `litert-lm` (version 0.19.0 o superior).
+K2-Horizon-0.9B es un modelo de lenguaje de 0,9 mil millones de parámetros desarrollado por el Institute of Foundation Models (IFM) y redistribuido por la comunidad litert-community en formato LiteRT-LM. Se trata de una cuantización int8 del modelo original IFM/K2-Horizon-0.9B, empaquetada específicamente para ejecutarse con LiteRT-LM, el runtime de inferencia en dispositivo de Google AI Edge, orientado a móviles, portátiles y CPU sin aceleración dedicada.
 
-El modelo esta pensado para inferencia en el borde (edge): la model card reporta ejecucion en la GPU de un Apple M4 Max con 128 GB, en la CPU de un x86-64 (Intel Core Ultra 9 386H) con 2,7 GB de memoria, y en las GPU de un Galaxy S26 y un Pixel 9 Pro. En una prueba de velocidad en Apple M5 Max con prompt de 1.024 tokens, respuesta de 256 y contexto de 2.048, alcanzo 327 tokens por segundo en modo greedy.
+El modelo está diseñado para generación de texto con modo de razonamiento declarado (etiquetas think), y su relevancia principal radica en la combinación de tamaño reducido y despliegue en hardware cotidiano: el archivo pesa 1,1 GB, ocupa unos 2,0 GB de memoria en GPU de Apple M4 Max y alcanza 327 tokens por segundo en pruebas de velocidad sobre M5 Max. Su ventana de contexto es de 4.096 tokens compartidos entre entrada, razonamiento y respuesta, lo que lo limita a interacciones cortas.
 
-Es relevante porque demuestra la viabilidad de modelos con modo de razonamiento (thinking) en un tamano sub-1B ejecutable en telefonos, aunque con una limitacion importante: el contexto total es de 4.096 tokens compartidos entre entrada, pensamiento y respuesta, mientras que IFM recomienda al menos 32.768 tokens de salida para el modelo original.
+Ligado al modelo original de IFM, mantiene licencia Apache 2.0 y soporte declarado para inglés y chino. La versión publicada por litert-community es la más pequeña de una familia que también incluye una variante de 7B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base IFM/K2-Horizon-0.9B) |
-| Parametros totales | 0,9B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4.096 tokens (entrada + pensamiento + respuesta) |
-| Tipos de cuantizacion | int8 |
+| Arquitectura | Transformer (arquitectura detallada no disponible) |
+| Parametros totales | 0,9B (según nombre del modelo) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | 4.096 tokens (entrada, pensamiento y respuesta combinados) |
+| Tipos de cuantizacion | int8 (única variante publicada) |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | litertlm (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base IFM/K2-Horizon-0.9B en la informacion proporcionada. Se trata de un modelo de generacion de texto con modo de razonamiento explicito: la model card menciona que el modelo produce un "thought" (pensamiento) antes de la respuesta, con un presupuesto de tokens configurable mediante `ThinkingConfig(thinking_token_budget=...)` y un parametro `reasoning_effort` con valores `high`, `medium` y `low`. No existe un interruptor para desactivar el razonamiento.
+No se dispone de información detallada sobre la arquitectura interna del modelo más allá de ser un transformer de aproximadamente 0,9 mil millones de parámetros. La model card de esta redistribución no documenta el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. El modelo declara capacidad de razonamiento con etiquetas think y soporta un parámetro de esfuerzo de razonamiento (high, medium, low) en el runtime.
 
-El archivo distribuido es una cuantizacion int8 del modelo base, generada para el runtime LiteRT-LM de Google. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas mas alla del propio runtime LiteRT-LM y el mecanismo de razonamiento con presupuesto de tokens.
+La innovación relevante en esta publicación no está en el entrenamiento, sino en el empaquetado: cuantización int8 del modelo base IFM/K2-Horizon-0.9B en el formato litertlm, ejecutable en GPU y CPU mediante LiteRT-LM 0.21.0. El runtime permite rebajar el presupuesto de pensamiento (por defecto 1.024 tokens en el script de ejemplo) y usa decodificación por streaming con canales separados para el pensamiento y la respuesta.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Razonamiento explicito con modo thinking: el modelo emite un pensamiento antes de la respuesta, con presupuesto de tokens configurable (por defecto 1.024 tokens en el script de ejemplo) y nivel de esfuerzo (`high`, `medium`, `low`).
-- Aritmetica basica y problemas de logica sencillos (el ejemplo de la model card resuelve un calculo de duracion de trayecto).
-- Ejecucion local en GPU y CPU mediante LiteRT-LM, incluyendo GPU de moviles Android (Snapdragon SM8850, Pixel 9 Pro) y GPU de Apple Silicon.
-- Muestreo configurable: temperatura, top-p, top-k y semilla fija para reproducibilidad.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni capacidades multimodales.
+- Generación de texto general con soporte de razonamiento paso a paso mediante etiquetas think.
+- Selector de esfuerzo de razonamiento (high, medium, low) expuesto por el runtime.
+- Conversation multi-turno gestionada a través de la API de LiteRT-LM (Engine y create_conversation).
+- Soporte multilingüe en inglés y chino.
+- Ejecución en dispositivo (on-device) en GPU y CPU, incluyendo móviles Android, macOS y Linux x86-64.
+- Sin capacidades de visión ni audio (declaradas como false en el manifiesto).
+- Sin soporte verificado de tool calling o function calling en la información disponible.
+- Sin capacidad demostrada de agentes multi-paso; el límite de 4.096 tokens compartidos lo hace inviable para cadenas largas.
 
 ## Casos de uso
 
-- Asistentes locales en movil: el modelo cabe en 1,1 GB y se ejecuta en la GPU de telefonos Android (Galaxy S26, Pixel 9 Pro) con contexto de 4.096 tokens, adecuado para preguntas cortas y respuestas rapidas sin conexion a red.
-- Aplicaciones de escritorio en Apple Silicon: con 2,0 GB de memoria en la GPU de un M4 Max y 327 tokens/s en M5 Max, sirve para autocompletado, resumenes breves y Q&A local en herramientas de productividad.
-- Clasificacion y extraccion de informacion en edge: para tareas de una sola pregunta y respuesta corta (etiquetado, extraccion de campos, normalizacion de texto) donde no se necesita contexto largo.
-- Educacion y calculo basico: el modelo resuelve problemas aritmeticos sencillos con razonamiento visible, util en apps de apoyo escolar que muestran el paso a paso.
-- Prototipado de pipelines LiteRT-LM: sirve como modelo de referencia para validar integraciones con `litert-lm` antes de escalar al modelo de 7B de la misma familia.
-- Inferencia en CPU x86-64 sin GPU: con 2,7 GB de memoria en CPU, es viable para entornos de servidor ligeros o contenedores sin acelerador, siempre que las consultas sean cortas.
-- Evaluacion de modelos con thinking en dispositivos: util para investigar el comportamiento del razonamiento con presupuesto de tokens limitado y comparar niveles de esfuerzo (`high`/`medium`/`low`).
+- Asistente de razonamiento corto en móvil Android: integrado vía LiteRT-LM en un dispositivo Galaxy S26 o Pixel 9 Pro, el modelo responde preguntas de aritmética, lógica simple o resumen breve con un contexto de 4.096 tokens, funcionando íntegramente en la GPU del teléfono sin conexión.
+- Autocompletado y ayuda a la redacción en aplicaciones de escritorio macOS: con 327 tokens por segundo en Apple M5 Max y 2,0 GB de memoria, sirve para sugerencias inline y reescritura de frases cortas en un editor.
+- Clasificación y extracción de información estructurada sobre textos breves: tareas de clasificación de hasta unas pocas páginas que no requieren razonamiento largo, aprovechando la ventana de 4.096 tokens.
+- Chatbot ligero en entornos Linux x86-64 sin GPU: al ejecutarse en CPU con 2,7 GB de memoria (Intel Core Ultra 9 386H), es viable para herramientas de línea de comandos, bots de terminal o asistentes de documentación local.
+- Prototipado de pipelines LiteRT-LM: los desarrolladores pueden usar esta variante para validar integraciones con la API de LiteRT-LM (streaming, thinking_config, extra_context) antes de escalar a la variante de 7B.
+- Educación y demo interactiva: para mostrar el funcionamiento del modo de razonamiento (canal de pensamiento separado y budget configurable), útil en talleres y pruebas de concepto sobre modelos on-device.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de velocidad y memoria en pruebas propias:
 
-Los unicos datos de rendimiento reportados son de velocidad de inferencia:
-
-| Prueba | Hardware | Resultado |
+| Metrica | Valor | Entorno |
 |---|---|---|
-| Velocidad (prompt 1.024, respuesta 256, contexto 2.048, greedy) | Apple M5 Max (GPU) | 327 tokens/s |
-| Memoria en ejecucion | Apple M4 Max (GPU) | 2,0 GB |
-| Memoria en ejecucion | CPU x86-64 (Intel Core Ultra 9 386H) | 2,7 GB |
-| Correccion en preguntas cortas (contexto 4.096) | Galaxy S26 (GPU), Pixel 9 Pro (GPU) | 2 preguntas correctas en cada dispositivo |
+| Tamaño del archivo | 1,1 GB | Variante int8 |
+| Memoria usada en inferencia | 2,0 GB | GPU de Apple M4 Max (128 GB) |
+| Memoria usada en inferencia | 2,7 GB | CPU Intel Core Ultra 9 386H |
+| Velocidad de generación | 327 tokens/s | GPU de Apple M5 Max, prompt 1.024 tokens, respuesta 256, contexto 2.048, decodificación greedy |
+| Contexto máximo verificado | 4.096 tokens | Galaxy S26 y Pixel 9 Pro, respuestas correctas en preguntas cortas |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 2,0 GB en GPU de Apple M4 Max; 2,7 GB en CPU x86-64; archivo de 1,1 GB en disco.
-- GPU recomendadas: Apple M4 Max y M5 Max (probado); GPU de Galaxy S26 (Snapdragon SM8850) y Pixel 9 Pro (probado). No se probo GPU en Linux, CPU de Mac, Windows fuera de WSL, iPhone ni CPU de telefono.
-- Cabe en GPU consumer y en moviles de gama alta; no se especifican requisitos minimos para GPUs NVIDIA o AMD.
-- Opciones de despliegue: LiteRT-LM 0.19.0 o superior (probado con 0.21.0) via Python 3.11+; backend GPU o CPU (`lm.Backend.GPU()` / `lm.Backend.CPU()`).
-- Latencia y throughput: 327 tokens/s en Apple M5 Max con GPU y configuracion indicada; no se reportan latencias para el resto de dispositivos.
+- VRAM/RAM estimada: 2,0 GB de memoria en GPU Apple M4 Max; 2,7 GB de memoria en CPU x86-64 (Intel Core Ultra 9 386H).
+- GPU verificadas: Apple M4 Max, Apple M5 Max, Galaxy S26 (Snapdragon SM8850), Pixel 9 Pro (GPU del dispositivo).
+- CPU verificadas: Intel Core Ultra 9 386H sobre Ubuntu 24.04 en WSL 2.
+- No probado según el autor: GPU en Linux, CPU de Mac, Windows fuera de WSL, iPhones, CPU de teléfono.
+- Opciones de despliegue: LiteRT-LM 0.21.0 (runtime oficial), con backend GPU o CPU; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 327 tokens/s en Apple M5 Max (GPU); sin mediciones en el resto de plataformas.
+- Entorno de instalación: Python 3.11 o superior, `pip install litert-lm==0.21.0 huggingface_hub`, descarga del archivo con `hf download`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Runtime/Formato | Notas |
 |---|---|---|---|---|---|
-| K2-Horizon-0.9B (este) | 0,9B | 4.096 | Apache 2.0 | LiteRT-LM int8 | Hugging Face (litert-community) |
-| K2-Horizon-7B | 7B | no disponible | no disponible | LiteRT-LM (6,66 GB) | Hugging Face (litert-community) |
-| IFM/K2-Horizon-0.9B (base) | 0,9B | no disponible (recomienda 32.768 de salida) | no disponible | no disponible | Hugging Face (IFM) |
+| K2-Horizon-0.9B (esta versión LiteRT-LM int8) | 0,9B | 4.096 | apache-2.0 | litertlm, LiteRT-LM | Cuantizado int8, on-device |
+| K2-Horizon-0.9B (IFM, modelo base) | 0,9B | No disponible | No disponible en la información | No disponible | Modelo original sin cuantizar |
+| K2-Horizon-7B (litert-community) | 7B | No disponible | apache-2.0 (según repo) | litertlm | Variante grande de la misma familia, 6,66 GB |
 
-La comparativa con modelos de otras familias no esta disponible en la informacion proporcionada.
+No se dispone de comparativa con modelos de otras familias (por ejemplo, Qwen, Gemma o Llama de tamaño similar) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: 4.096 tokens compartidos entre entrada, pensamiento y respuesta, frente a los 32.768 tokens de salida que recomienda IFM para el modelo original. La model card desaconseja usarlo para problemas largos.
-- Sin interruptor para desactivar el razonamiento: el pensamiento consume parte del presupuesto de contexto y, en esfuerzo `high`, LiteRT-LM corta el pensamiento a 1.024 tokens para dejar espacio a la respuesta.
-- Modo greedy problematico: con decodificacion greedy el modelo puede repetir una frase hasta agotar el pensamiento; se recomienda muestreo con temperatura 0,6 y top-p 0,95 (top-k 64 en el ejemplo). Si se define un `SamplerConfig` propio sin `top_k`, LiteRT-LM usa greedy.
-- No se ha medido si las respuestas del archivo cuantizado son peores que las del modelo original.
-- Solo soporta ingles y chino; no hay datos sobre otros idiomas.
-- No se documentan capacidades de tool calling, agentes, vision ni audio.
-- Riesgo de alucinacion no evaluado en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base IFM/K2-Horizon-0.9B tiene licencia no disponible en la informacion proporcionada, lo que conviene verificar antes de produccion.
-- Compatibilidad de plataformas limitada: no se probo en GPU Linux, CPU de Mac, Windows nativo, iPhone ni CPU de telefono.
-- El script de ejemplo recarga el archivo en cada pregunta; para uso en produccion habria que mantener el motor cargado.
+- Contexto de 4.096 tokens compartido entre entrada, razonamiento y respuesta: el propio autor avisa de que IFM recomienda espacio para al menos 32.768 tokens de salida, por lo que este archivo debe usarse para preguntas cortas y no para problemas largos.
+- El modo de razonamiento no se puede desactivar en esta versión; siempre consume parte del presupuesto de tokens de contexto.
+- LiteRT-LM trunca thoughts largos cuando se alcanza el presupuesto sin notificarlo explícitamente; el script de ejemplo incluye una heurística para detectarlo.
+- No se ha medido si la calidad de respuesta es inferior a la del modelo original IFM/K2-Horizon-0.9B tras la cuantización int8.
+- Riesgo de sesgos y alucinaciones: no se documenta evaluación de sesgos ni de robustez en la información disponible.
+- Idioma: soporte declarado en inglés y chino; el rendimiento en castellano no está verificado.
+- Sin visión ni audio; sin tool calling documentado, lo que limita su integración en agentes.
+- Se requiere LiteRT-LM 0.21.0 (el manifiesto indica min_runtime_version "0.21.0", aunque el texto menciona 0.19.0 como mínimo); versiones anteriores podrían fallar.
+- Plataformas no verificadas: GPU Linux, CPU de Mac, Windows fuera de WSL, iPhone y CPU de teléfono quedan sin garantías de funcionamiento.
+- Advertencia de rendimiento: la velocidad "sigue afinándose" según el autor, con updates previstos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/K2-Horizon-0.9B
-- Modelo base IFM/K2-Horizon-0.9B: https://huggingface.co/IFM/K2-Horizon-0.9B
-- Version 7B de la familia: https://huggingface.co/litert-community/K2-Horizon-7B
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Hugging Face (esta versión): https://huggingface.co/litert-community/K2-Horizon-0.9B
+- Modelo base original (IFM): https://huggingface.co/IFM/K2-Horizon-0.9B
+- Variante 7B de la familia: https://huggingface.co/litert-community/K2-Horizon-7B
+- Repositorio LiteRT-LM (Google AI Edge): https://github.com/google-ai-edge/LiteRT-LM

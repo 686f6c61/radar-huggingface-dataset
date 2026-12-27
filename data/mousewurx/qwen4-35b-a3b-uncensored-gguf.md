@@ -2,88 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-GGUF es una compilación de cuantizaciones GGUF del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez es una versión con el mecanismo de rechazo ablacionado (refusal-ablated) del Qwen/Qwen4-35B-A3B del equipo Qwen. El autor de esta conversión es MouseWurX, que publica los pesos en formato GGUF listos para motores basados en llama.cpp. La relevancia de este repositorio es práctica: permite ejecutar un modelo de arquitectura Mixture-of-Experts con nombre en clave `qwen4exp` en hardware de consumo mediante cuantizaciones de 3 a 8 bits.
+Qwen4-35B-A3B-Uncensored-GGUF es una coleccion de cuantizaciones GGUF preparadas por el usuario MouseWurX a partir de OpenUncensored/Qwen4-35B-A3B-Uncensored (revision `5b438b3`), que a su vez es una version con los mecanismos de rechazo eliminados ("abliterated") de Qwen/Qwen4-35B-A3B. El modelo subyacente es un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que lo situa en la categoria de modelos de alta capacidad con coste de inferencia reducido.
 
-El modelo subyacente es un MoE de 35B de parámetros nominales con aproximadamente 3B de parámetros activos por token (de ahí el sufijo A3B), lo que busca un equilibrio entre calidad de razonamiento y coste de inferencia. Según los metadatos reales de safetensors, el recuento total de parámetros es de 56.376.690.560, cifra que no coincide con los 35B del nombre comercial y que conviene tener en cuenta al planificar memoria. La ventana de contexto, los idiomas y los datos de entrenamiento no están documentados en la información disponible.
+Su relevancia practica radica en dos factores: por un lado, la arquitectura MoE permite ejecutar un modelo de 35B con el coste computacional de uno de 3B activos; por otro, las cuantizaciones GGUF (Q4_K_M, Q5_K_M, Q6_K, Q8_0, IQ4_XS, Q3_K_M y BF16) lo hacen desplegable en hardware local con llama.cpp y derivados. La variante "uncensored" busca eliminar los filtros de rechazo del modelo original, algo demandado en entornos de investigacion y generacion creativa, aunque con implicaciones relevantes de seguridad.
 
-El interés técnico añadido está en el proceso de conversión: los ficheros se generaron con un fork de llama.cpp llamado Lamplight (commit `8465b72`), que introduce soporte para la arquitectura `qwen4exp`, una tabla n-gram y una cabeza MTP (multi-token prediction) embebidas en cada fichero. Esto implica que los GGUF no funcionan en versiones estándar de llama.cpp hasta que dicho soporte se integre upstream.
+No obstante, los artefactos emplean una arquitectura `qwen4exp` que requiere un fork especifico de llama.cpp (Lamplight, commit `8465b72`) hasta que el soporte de Qwen 4 se integre en el repositorio principal. El repo ocupa 397,2 GB y acumula 171.097 descargas y 12 "likes". Se trata de una cuantizacion, no de un modelo entrenado desde cero: todo el merito del modelo base corresponde a OpenUncensored y al equipo de Qwen.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | transformer MoE (arquitectura GGUF `qwen4exp`, derivada de Qwen4) |
-| Parámetros totales | 56.376.690.560 según safetensors; nombre comercial 35B |
-| Parámetros activos | aproximadamente 3B (sufijo A3B) |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 32768`) |
-| Tipos de cuantización | BF16 (partido en varios ficheros), Q8_0, Q6_K, Q5_K_M, IQ4_XS, Q4_K_M, Q3_K_M |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de mezcla de expertos (MoE); arquitectura GGUF `qwen4exp` |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); la nomenclatura del modelo indica 35B-A3B |
+| Parametros activos | 3.000 millones (segun la nomenclatura 35B-A3B) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de ejecucion usa `-c 32768` |
+| Tipos de cuantizacion | BF16 (dividido en partes), Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con tabla n-gram y cabeza MTP embebidas) |
+| Formato de pesos | GGUF (BF16 y cuantizados); archivos divididos en partes para BF16 y Q8_0 |
+| Tamano del repositorio | 397,2 GB |
+| Tabla de n-gramas | Incluida en cada archivo; requiere `-ot per_layer_token_embd=CPU` para mantenerla en RAM |
+| Cabecera MTP | Incluida en cada archivo |
+| Vision | No (solo texto; sin proyector de vision) |
+| Revision del modelo base | `5b438b3` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con capas de mezcla de expertos (MoE) de la familia Qwen4, en el que solo una fracción de los expertos se activa por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño total. La variante Uncensored se obtuvo mediante ablación de la dirección de rechazo (abliteration) sobre los pesos del modelo original, técnica que elimina o atenúa el comportamiento de negativa a responder sin reentrenar. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) de la familia Qwen 4, identificada en los archivos GGUF como `qwen4exp`. Con 35.000 millones de parametros totales y 3.000 millones activos por token segun su denominacion (35B-A3B), activa solo una fraccion de los expertos en cada paso, lo que reduce el coste de inferencia respecto a un modelo denso equivalente. Los archivos incluyen ademas una tabla de n-gramas y una cabecera MTP (multi-token prediction), detalles de la arquitectura Qwen 4 que el autor del repo no documenta en detalle.
 
-La conversión a GGUF se realizó con el conversor Lamplight (fork de llama.cpp, commit `8465b72`, arquitectura `qwen4exp`) e incluye una tabla n-gram y una cabeza MTP dentro de cada fichero. La tabla n-gram debe mantenerse en RAM del sistema mediante `-ot per_layer_token_embd=CPU`, y la cuantización Q4_K_M emplea la imatrix de Unsloth (`imatrix_unsloth.gguf_file`, revisión `baa46a4`). Los ficheros BF16 y Q8_0 están divididos en partes y deben cargarse apuntando a la parte `-00001-of-0000N.gguf`.
+Los detalles de entrenamiento —numero de tokens, composicion del dataset, uso de RLHF o DPO— no estan disponibles en la informacion proporcionada. Se sabe que el modelo base Qwen4-35B-A3B fue entrenado por el equipo de Qwen y que la variante `OpenUncensored/Qwen4-35B-A3B-Uncensored` aplica abliteration (eliminacion de la direccion de rechazo) sobre ese modelo. La cuantizacion se realizo con el conversor Lamplight (fork de llama.cpp, commit `8465b72`) y, para Q4_K_M y otras cuantizaciones del mismo lote, se utilizo la matriz de importancia imatrix de Unsloth (`unsloth/Qwen4-35B-A3B-GGUF`, revision `baa46a4`). No se aportan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (etiqueta `conversational` en el repositorio).
-- Razonamiento y generación de código heredados del modelo Qwen4 base, aunque no verificados en esta ficha.
-- Comportamiento sin rechazo: la ablación elimina las negativas automáticas del modelo original, lo que amplía el rango de respuestas pero también el riesgo de contenido dañino.
-- Soporte de decodificación con cabeza MTP y tabla n-gram para acelerar la generación en motores compatibles.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags) en infraestructura de despliegue.
-- Solo texto: no incluye proyector de visión en estos ficheros.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto conversacional en modo texto, con finalidad de chat multi-turno (etiqueta `conversational`).
+- Razonamiento y generacion de codigo presumiblemente heredados del modelo base Qwen4, aunque la model card no detalla estas capacidades.
+- Capacidad de multiples pasos y agentes: no documentada explicitamente en la informacion disponible.
+- Soporte de tool calling / function calling: no documentado en la informacion proporcionada.
+- Multilingue: no disponible (los idiomas no se especifican; Qwen suele soportar varios, pero no se confirma aqui).
+- Variante "uncensored/abliterated": el comportamiento de rechazo ante contenido sensible esta atenuado por diseño.
+- Sin capacidades de vision ni audio: el autor indica explicitamente "solo texto".
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: comparar las respuestas del modelo ablacionado con las del Qwen4 original para estudiar cómo se distribuye la dirección de rechazo en el espacio de activaciones.
-- Generación creativa sin restricciones editoriales: escritura de ficción, guiones o narrativa con temáticas sensibles donde las negativas automáticas resultan un obstáculo, ejecutando la cuantización Q4_K_M en una GPU de consumo.
-- Evaluación de cuantizaciones: el repositorio ofrece la misma matriz de pesos en Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 y BF16, lo que permite medir la degradación de calidad por nivel de compresión con un pipeline idéntico.
-- Pruebas de motores de inferencia: sirve como banco de pruebas para validar el soporte de la arquitectura `qwen4exp`, la tabla n-gram y la cabeza MTP en forks de llama.cpp antes de que lleguen a upstream.
-- Despliegue local de un MoE de gran tamaño: con aproximadamente 3B de parámetros activos, la cuantización Q3_K_M o IQ4_XS permite servir el modelo en una sola GPU consumer con contexto moderado, útil para prototipos de asistentes conversacionales.
-- Análisis de contenido sensible en entornos controlados: generación de escenarios adversarios para entrenar clasificadores de seguridad o sistemas de moderación, aprovechando que el modelo no rechaza las peticiones.
+- Investigacion sobre seguridad y alineacion: la variante abliterated permite estudiar el comportamiento de un modelo sin filtros de rechazo, comparandolo con el original Qwen4-35B-A3B en tareas de evaluacion de seguridad, red-teaming u observacion de sesgos.
+- Generacion creativa y escritura sin filtrado excesivo: en entornos de ficcion, guiones o narrativa que el modelo orientado a politicas podria rechazar, la variante uncensored reduce las respuestas de negativa, manteniendo la capacidad del modelo base.
+- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M o Q5_K_M y al coste reducido del MoE (3B activos), el modelo puede ejecutarse con llama.cpp/Lamplight en GPUs de consumo con suficiente VRAM, sin depender de APIs en la nube.
+- Analisis y extraccion de informacion sobre corpus tecnicos o sensibles: el modelo puede procesar documentos sin que los filtros interrumpan tareas de resumen o clasificacion sobre contenido delicado (por ejemplo, notas forenses o estudios clinicos), siempre bajo control del operador.
+- Prototipado de asistentes conversacionales de dominio: para pruebas internas de bots con contexto de 32.768 tokens (segun el ejemplo del autor), la combinacion MoE + GGUF permite iterar rapidamente en local antes de escalar a un modelo de produccion.
+- Evaluacion de cuantizaciones e imatrix: al ser un repo con varias cuantizaciones (Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16) y usar la imatrix de Unsloth, sirve como banco de pruebas para medir la perdida de calidad frente al BF16 en distintos planes de cuantizacion.
+- Base para fine-tuning posterior: el fichero BF16 dividido en partes puede servir de punto de partida para ajustes supervisados o LoRA en tareas especializadas, si bien el repo es solo de inferencia cuantizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio de OpenUncensored/Qwen4-35B-A3B-Uncensored para "cómo se hizo y cómo puntua", pero no incluye cifras concretas de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: BF16 requiere del orden de 110-115 GB (los 56.376 millones de parámetros a 2 bytes por peso); Q8_0 en torno a 60 GB; Q4_K_M alrededor de 32-35 GB; Q3_K_M e IQ4_XS por debajo de 30 GB. Son estimaciones a partir del recuento de parámetros, no cifras publicadas.
-- GPU recomendadas: H100 o A100 de 80 GB para BF16 y Q8_0; dos RTX 4090 (24 GB cada una) o una RTX 5090 para Q4_K_M; RTX 4090 única para Q3_K_M e IQ4_XS con contexto reducido.
-- Cabe en GPU consumer: sí, en las cuantizaciones Q3_K_M, IQ4_XS y Q4_K_M, siempre que se reserve RAM del sistema para la tabla n-gram.
-- Despliegue: exclusivamente con el fork Lamplight en el commit `8465b72` (objetivo `llama-server`) o con cualquier motor que incorpore el soporte `qwen4exp` de ese commit. Las versiones estándar de llama.cpp, Ollama, vLLM o TGI rechazarán los ficheros con "unknown model architecture".
-- Comando de referencia: `./build/bin/llama-server -m Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf -ot per_layer_token_embd=CPU -c 32768 -ngl 99`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible un dato exacto en la model card. Como referencia orientativa basada en el tamano del modelo y la cuantizacion, Q4_K_M se situa en torno a los 20-22 GB de pesos, Q5_K_M en ~24-26 GB, Q6_K en ~29-31 GB, Q8_0 en ~36-38 GB y BF16 en ~70-112 GB (el repo completo ocupa 397,2 GB por incluir todas las variantes). Con contexto de 32.768 tokens hay que sumar el cache KV.
+- GPU recomendadas: BF16 y Q8_0 requieren GPU de datacenter (A100 80 GB, H100, H200) o configuraciones multi-GPU. Q6_K y Q5_K_M encajan en RTX 4090 (24 GB) Solo en cuantizaciones mas bajas o con contextos reducidos.
+- Compatibilidad con GPU de consumo: Q4_K_M o Q3_K_M caben en RTX 4090/5090 (24-32 GB) y, con contextos cortos, en tarjetas de 16 GB aproximadas; Q3_K_M o IQ4_XS son las opciones mas conservadoras.
+- Opciones de despliegue: el autor exige el fork Lamplight de llama.cpp (commit `8465b72`) con soporte `qwen4exp` y `llama-server`; el ejemplo del README compila con `-DGGML_CUDA=ON`. Hasta que el soporte Qwen 4 se integre en llama.cpp upstream, otros motores (Ollama, vLLM, TGI) no pueden cargar estos archivos.
+- Parametro obligatorio: `-ot per_layer_token_embd=CPU` para mantener la tabla de n-gramas en RAM en lugar de VRAM; usar `-ngl 99` para volcar todas las capas a GPU.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| MouseWurX/Qwen4-35B-A3B-Uncensored-GGUF | 56,4B (safetensors) | ~3B | no disponible | Apache 2.0 | GGUF | Requiere fork Lamplight |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | ~3B | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar |
-| Qwen/Qwen4-35B-A3B | no disponible | ~3B | no disponible | no disponible | no disponible | Modelo original con rechazo |
-
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Notas |
+|---|---|---|---|---|---|
+| MouseWurX/Qwen4-35B-A3B-Uncensored-GGUF (este) | 35B totales / 3B activos (metadatos Hub: 56,4B) | No disponible (ejemplo con 32.768) | Apache 2.0 | GGUF (varias cuantizaciones) | Requiere fork Lamplight; uncensored |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B / 3B activos | No disponible | Apache 2.0 | Pesos originales (fuente del GGUF) | Modelo base abliterated, sin cuantizar |
+| Qwen/Qwen4-35B-A3B | 35B / 3B activos | No disponible | Apache 2.0 | Pesos originales | Modelo oficial, con politicas de rechazo |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B / 3B activos | No disponible | Apache 2.0 | GGUF (provee la imatrix usada) | Cuantizaciones de referencia de Unsloth sobre el modelo oficial |
 
 ## Limitaciones y advertencias
 
-- La ablación de rechazo elimina las negativas automáticas, pero no garantiza la eliminación de sesgos ni de conocimiento dañino; el modelo puede producir contenido ilegal, peligroso u ofensivo sin filtro.
-- Riesgo elevado de alucinación, como en cualquier modelo de lenguaje, agravado por la falta de benchmarks publicados que permitan calibrar su fiabilidad.
-- La arquitectura `qwen4exp` no está integrada en llama.cpp upstream: los ficheros solo funcionan con el fork Lamplight en el commit exacto `8465b72`, lo que complica el mantenimiento y la portabilidad a producción.
-- La tabla n-gram debe residir en RAM del sistema; ignorar `-ot per_layer_token_embd=CPU` puede provocar fallos de memoria o degradación severa del rendimiento.
-- El recuento real de parámetros (56,4B) difiere del nombre comercial (35B), lo que puede llevar a subestimar los requisitos de VRAM en cuantizaciones altas.
-- Sin soporte de visión en estos ficheros y sin información sobre idiomas, por lo que no se puede garantizar un comportamiento multilingüe adecuado.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el contenido generado ni sobre la idoneidad del modelo ablacionado para productos dirigidos al público.
-- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, sin validación comunitaria de la calidad de las cuantizaciones.
+- La variante "uncensored" ha eliminado los filtros de rechazo mediante abliteration: en produccion puede generar contenido sensible, peligroso o inapropiado, y no esta recomendada como asistente publico sin moderacion adicional.
+- Riesgo de alucinacion propio de un LLM de su tamano, sin datos de evaluacion que lo cuantifiquen en esta ficha.
+- Compatibilidad restringida: los archivos usan la arquitectura `qwen4exp` y solo se cargan en el fork Lamplight de llama.cpp en el commit indicado. Otros motores (Ollama, vLLM, TGI, llama.cpp upstream) fallaran con "unknown model architecture" hasta que se integre el soporte.
+- El repositorio ocupa 397,2 GB, por lo que descargar el conjunto completo es costoso; conviene seleccionar una unica cuantizacion.
+- No se documentan idiomas soportados ni resultados de benchmark; la informacion para decidir el despliegue en produccion es insuficiente.
+- Solo texto: no hay proyector de vision ni capacidades multimodales en este repo.
+- Requisito de la tabla de n-gramas: sin `-ot per_layer_token_embd=CPU` el modelo puede consumir mas VRAM de la prevista.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros traslada al operador toda la responsabilidad sobre el contenido generado.
+- La model card no garantiza soporte ni actualizaciones; el soporte para Qwen 4 en motores estandar es dependiente de terceros y puede variar.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/MouseWurX/Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo base sin cuantizar: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones de referencia con imatrix: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Fork Lamplight de llama.cpp: https://github.com/mousewurx/lamplight
+- Hugging Face: https://huggingface.co/MouseWurX/Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo base (uncensored): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo oficial Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repo de imatrix Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Motor Lamplight (fork de llama.cpp): https://github.com/mousewurx/lamplight
+- Issue/feedback en Lamplight: https://github.com/MouseWurX/lamplight/issues/new
+- Discusiones en Hugging Face: https://huggingface.co/MouseWurX/Qwen4-35B-A3B-Uncensored-GGUF/discussions
+- Perfil de MouseWurX en Hugging Face: https://huggingface.co/MouseWurX
+- Repo WickTrim: https://github.com/MouseWurX/WickTrim
+- Repo Lightsmith: https://github.com/MouseWurX/Lightsmith
+- Repo Bob: https://github.com/MouseWurX/Bob
+- Datasets de lecciones: https://huggingface.co/MouseWurX/datasets
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

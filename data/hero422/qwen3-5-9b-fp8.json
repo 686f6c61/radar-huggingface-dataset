@@ -5,11 +5,11 @@
   "author": "Hero422",
   "url": "https://huggingface.co/Hero422/qwen3.5-9b-fp8",
   "created_at": "2026-11-08T18:45:42.000Z",
-  "updated_at": "2026-11-08T19:02:27.000Z",
+  "updated_at": "2026-12-24T20:48:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hyper-AI/Qwen3.5-9B-fp8 · Hugging Face",
-      "url": "https://huggingface.co/Hyper-AI/Qwen3.5-9B-fp8",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Hyper-AI/Qwen3.5-9B-fp8 at main - Hugging Face",
-      "url": "https://huggingface.co/Hyper-AI/Qwen3.5-9B-fp8/tree/main",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

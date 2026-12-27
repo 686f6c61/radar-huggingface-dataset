@@ -46,11 +46,11 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 149,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",
-  "storage_bytes": 18076765616,
+  "storage_bytes": 18075541302,
   "storage_human": "18.1 GB",
   "context_length": null,
   "base_model": "BILGEM-AI/Bilge-9B-base",

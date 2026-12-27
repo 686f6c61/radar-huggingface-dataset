@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Whisper large-v3-turbo para bretón es un ajuste fino del modelo openai/whisper-large-v3-turbo de OpenAI, publicado por el usuario Bretagne en Hugging Face. Resuelve la transcripción automática de voz (ASR) en lengua bretona, un idioma de bajos recursos para el que apenas existen modelos especializados. El autor lo entrena sobre aproximadamente 700 horas de audio en bretón, reutilizando varias veces una colección limitada de datos anotados (unas 8 épocas), lo que constituye la primera línea base pública de ASR en bretón sobre la arquitectura Whisper turbo.
+Whisper large-v3-turbo audio_br-texte_br_v0 es un ajuste fino (fine-tuning) de whisper-large-v3-turbo de OpenAI, publicado por el usuario Bretagne en agosto de 2025, especializado en reconocimiento automático del habla (ASR) para el idioma bretón. El modelo parte de los 809 millones de parámetros de la arquitectura Whisper large-v3-turbo y se ha entrenado sobre aproximadamente 700 horas equivalentes de audio en bretón, procedentes de una colección de datasets reutilizada durante unas 8 épocas.
 
-El modelo parte de la arquitectura encoder-decoder de Whisper (transformer) con 808,9 millones de parámetros, y conserva la ventana de contexto de audio de 30 segundos propia de la familia Whisper large-v3-turbo. El autor lo presenta explícitamente como una experiencia o V0 para establecer una baseline, no como un modelo de producción: lo entrenó aprovechando una GPU A100 disponible durante un fin de semana (38 h 52 min de cómputo).
+El autor lo presenta explícitamente como una experiencia o versión 0 destinada a establecer una línea base (baseline) para ASR en bretón, un idioma con muy pocos recursos anotados. El modelo reporta un WER de 4,516 sobre el split de test de Common Voice 22.0 en bretón, aunque el propio autor advierte de que este resultado puede reflejar sobreajuste a los datos de entrenamiento más que una capacidad real de generalización.
 
-Su relevancia actual es doble: por un lado, demuestra que un ajuste fino ligero de Whisper turbo sobre pocos cientos de horas permite obtener un WER de 4,516 sobre el split de test de Common Voice 22.0 en bretón; por otro, sirve de punto de partida para técnicas de pseudo-etiquetado y ampliación de datos en idiomas minoritarios.
+Su relevancia radica en que demuestra que es viable adaptar un modelo Whisper multilingüe a un idioma de bajos recursos con un presupuesto de cómputo muy limitado (menos de 40 horas de GPU A100), y sirve como punto de partida para futuras iteraciones (el autor ya publica una versión v2).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) |
-| Parametros totales | 808.878.080 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | audio de 30 segundos por segmento (ventana nativa de Whisper) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion estandar de Whisper, no documentada por el autor) |
+| Arquitectura | Whisper (transformer encoder-decoder para speech-to-text) |
+| Parametros totales | 808.878.080 (~809M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | bretón (br) |
-| Licencia | no disponible |
+| Licencia | MIT (según la model card; el campo de licencia del Hub figura como no disponible) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de openai/whisper-large-v3-turbo, un transformer encoder-decoder con 809 M de parámetros y capacidad multilingüe. El autor parte de la premisa de los autores de distil-whisper (Gandhi, Platen y Rush, 2023), que estiman necesarias unas 1.000 horas de audio por idioma para alcanzar un WER inferior a 10 con un modelo de 750 M de parámetros. Como distil-whisper solo está disponible en inglés, utiliza whisper-large-v3-turbo, multilingüe y ya expuesto a bretón y galés durante el preentrenamiento (5 M de horas frente a las 700 K de distil-whisper), con la hipótesis de que se requieren menos horas de ajuste.
+El modelo hereda la arquitectura Whisper de OpenAI: un transformer encoder-decoder diseñado para transcripción de audio, en su variante large-v3-turbo, que reduce el número de capas del decoder respecto a large-v3 manteniendo el encoder. El modelo base fue entrenado por OpenAI sobre millones de horas de audio multilingüe (el autor cita 5M de horas para large-v3-turbo, frente a las 700K de distil-whisper).
 
-El entrenamiento se realizó sobre aproximadamente 700 horas de audio en bretón, aunque en la práctica son los datos de la colección br-audio-finetuning-asr-en-breton vistos unas 8 veces, ya que no existen suficientes horas anotadas en bretón. Esto implica un riesgo alto de sobreajuste y de generalización limitada. Los datos se agruparon en paquetes de 30 segundos antes de alimentar al modelo, siguiendo la observación de los autores de distil-whisper de que secuencias de esa longitud mejoran los resultados. El cómputo empleado fue una A100 PCIe 40/80 GB durante 38 h 52 min, con una huella estimada de 195 g de CO2 equivalente. No se documenta el uso de RLHF ni de DPO.
+El ajuste fino se realizó sobre aproximadamente 700 horas equivalentes de audio en bretón, extraídas de la colección de datasets de ASR en bretón del propio autor y vistas unas 8 épocas. Los datos se agruparon en paquetes de 30 segundos antes de alimentar al modelo, siguiendo la observación de los autores de distil-whisper de que secuencias de esa longitud mejoran los resultados. El entrenamiento se llevó a cabo en una A100 PCIe de 40/80 GB durante 38 h 52 min, con una huella estimada de 195 g de CO2 equivalente. No se menciona el uso de RLHF, DPO ni otras técnicas de alineación.
 
 ## Capacidades
 
-- Transcripción automática de voz (ASR) en bretón a partir de audio a 16 kHz.
-- Manejo de segmentos de audio de hasta 30 segundos, con agregación de frases cortas en paquetes de 30 s durante el entrenamiento.
-- Salida de texto en ortografía bretona, incluyendo caracteres propios como el apóstrofo modificador (ʼ).
-- Capacidad multilingüe heredada del modelo base, aunque el ajuste fino está orientado exclusivamente al bretón.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades de visión, audio más allá de ASR, ni modo de razonamiento explícito.
+- Transcripción de voz a texto (automatic-speech-recognition) en bretón.
+- Reconocimiento de audio de hasta 30 segundos por segmento, con la posibilidad de encadenar segmentos para audios más largos mediante el pipeline de Hugging Face.
+- Hereda las capacidades multilingües latentes del modelo base Whisper large-v3-turbo, aunque el ajuste se ha especializado exclusivamente en bretón.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento (thinking), ya que no es un modelo de lenguaje generativo de propósito general sino un modelo ASR.
+- No se documenta capacidad de visión ni de audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción de archivos de audio en bretón para archivos sonoros y patrimonio oral: el modelo convierte grabaciones de entrevistas, cuentos o radio en texto, aprovechando su ventana de 30 s por segmento y su WER de 4,516 sobre Common Voice 22.0.
-- Subtitulado automático de vídeos y programas en bretón: se puede integrar en un pipeline de ASR que genere subtítulos por segmentos de 30 s y los sincronice con la pista de audio.
-- Pseudo-etiquetado de audio sin transcripción: tal como propone el autor, el modelo sirve para generar transcripciones aproximadas de audio libre de derechos y ampliar así el corpus anotado en bretón.
-- Investigación en lenguas de bajos recursos: sirve como baseline reproducible para comparar futuras técnicas de aumento de datos, incorporación de galés o modelos de corrección de salida.
-- Herramientas de accesibilidad para hablantes de bretón: transcripción en tiempo casi real de conversaciones o clases, con la salvedad de que el modelo no está pensado para producción.
-- Evaluación de calidad de ASR en bretón: permite medir el WER sobre Common Voice 22.0 y comparar con otros ajustes finos o con el modelo base multilingüe.
+- Transcripción de archivos de audio en bretón: el modelo puede procesar grabaciones de hasta 30 segundos por segmento y encadenarse para audios más largos, siendo adecuado para digitalizar entrevistas, programas de radio o archivos orales en bretón.
+- Pseudo-etiquetado de corpus sin transcripción: tal como propone el propio autor, el modelo puede usarse para generar transcripciones automáticas de audio libre de derechos sin anotar, ampliando así el conjunto de datos disponible para futuros entrenamientos.
+- Línea base para investigación en ASR de bajos recursos: sirve como punto de comparación (baseline) para medir mejoras de futuros modelos o técnicas en bretón, dado su WER documentado en Common Voice 22.0.
+- Subtitulado automático de contenido audiovisual en bretón: puede integrarse en flujos de generación de subtítulos para vídeos o podcasts en esta lengua, con revisión humana posterior dada la tasa de error.
+- Evaluación de calidad de datasets de voz: el modelo permite detectar discrepancias entre transcripciones y audio en corpus existentes, ayudando a depurar conjuntos de datos.
+- Prototipado de asistentes de voz en bretón: aunque no es un modelo conversacional, puede combinarse con un LLM para construir un pipeline de reconocimiento de voz + generación de respuesta en aplicaciones de accesibilidad o atención en bretón.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| WER en split de test de Common Voice 22.0 (br) | 4,516 |
+| Metrica | Valor | Dataset |
+|---|---|---|
+| WER | 4,516 | Common Voice 22.0 (split de test, bretón) |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar de texto, ya que el modelo es de ASR. Tampoco se ofrece comparación numérica con el modelo base ni con otras alternativas en bretón.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un modelo ASR y no de un modelo de lenguaje generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 1,6-2 GB para los 809 M de parámetros, más el coste de activaciones y del procesador de audio.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 1 GB; en 4 bits, en torno a 0,5-0,7 GB (estimaciones a partir del número de parámetros, no documentadas por el autor).
-- GPU recomendadas: A100 (la usada en el entrenamiento), H100, L40S o RTX 4090 para mayor throughput; también funciona en GPUs consumer de gama media como RTX 3060 o superiores.
-- Cabe en GPUs consumer: sí, incluso en modelos con 6-8 GB de VRAM en fp16 y en GPUs integradas con cuantización agresiva.
-- Opciones de despliegue: pipeline de transformers (AutoModelForSpeechSeq2Seq y pipeline de automatic-speech-recognition), vLLM no aplica de forma nativa a Whisper, llama.cpp no soporta Whisper, faster-whisper y WhisperX son alternativas habituales para ASR.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware y del backend.
+- VRAM estimada para inferencia en precisión completa (fp32): en torno a 3,2 GB para los 809M de parámetros, más overhead de activaciones y del pipeline.
+- VRAM estimada en fp16/bf16: aproximadamente 1,6-2 GB, lo que permite ejecución en GPUs consumer.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) para inferencia; el entrenamiento se realizó en A100 PCIe 40/80 GB.
+- Cabe en GPU consumer: sí, en la mayoría de GPUs modernas con 4 GB o más de VRAM.
+- Opciones de despliegue: pipeline de Hugging Face Transformers (AutoModelForSpeechSeq2Seq + AutoProcessor), así como las integraciones habituales de Whisper (faster-whisper, whisper.cpp) si se convierten los pesos a los formatos correspondientes, aunque no se documenta explícitamente en la model card.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v0 | 808,9 M | 30 s | br | no disponible | Hugging Face |
-| openai/whisper-large-v3-turbo | 809 M | 30 s | multilingüe | MIT (modelo base de OpenAI) | Hugging Face |
-| distil-whisper (variantes) | ~756 M | 30 s | en | MIT | Hugging Face |
-| whisper-large-v3 | 1.550 M | 30 s | multilingüe | MIT | Hugging Face |
+| Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v0 | ~809M | 30 s/segmento | bretón | MIT (según model card) | Hugging Face |
+| openai/whisper-large-v3-turbo | ~809M | 30 s/segmento | multilingüe (incluye bretón de forma limitada) | MIT | Hugging Face |
+| distil-whisper (Gandhi et al.) | ~756M | 30 s/segmento | inglés | MIT | Hugging Face |
+| Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v2 | no disponible | 30 s/segmento | bretón | no disponible | Hugging Face (versión posterior) |
 
-No se dispone de resultados comparativos de WER en bretón para el modelo base ni para otras alternativas en la información proporcionada.
+El modelo se diferencia de whisper-large-v3-turbo en que está especializado en bretón y ajustado con datos adicionales de ese idioma, mientras que el modelo base de OpenAI ofrece cobertura multilingüe pero con rendimiento limitado en bretón. Frente a distil-whisper, la diferencia clave es el idioma (inglés frente a bretón) y el número de horas de entrenamiento. La versión v2 del mismo autor es la evolución natural de esta v0.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el modelo es una experiencia o V0 sin pretensión de producción, pensada para establecer una baseline.
-- Riesgo alto de sobreajuste: los datos de entrenamiento son una colección limitada vista unas 8 veces, por lo que la generalización a audio real fuera de Common Voice puede degradarse notablemente.
-- El WER de 4,516 sobre Common Voice 22.0 puede estar inflado por la familiaridad con esos datos; no debe extrapolarse a otros dominios.
-- Solo soporta bretón; no se ha evaluado su comportamiento en otros idiomas ni en audio con ruido, acentos o habla espontánea.
-- No se especifica licencia, lo que impide confirmar si el uso comercial está permitido; conviene contactar con el autor antes de desplegarlo en producción.
-- Riesgo de alucinación de texto en pasajes de audio ambiguos o silenciosos, comportamiento conocido en la familia Whisper.
-- No se documentan sesgos demográficos ni de acento; al estar entrenado sobre Common Voice, puede heredar los sesgos de ese corpus.
-- El modelo no incluye corrección posterior de la salida; el autor sugiere entrenar un modelo de corrección para limpiar las transcripciones.
-- No se documentan requisitos de latencia ni throughput, por lo que la planificación de producción requiere mediciones propias.
+- Riesgo de sobreajuste: el autor advierte explícitamente de que el modelo ha visto los datos de entrenamiento unas 8 épocas, por lo que el WER de 4,516 en Common Voice 22.0 puede no reflejar su capacidad real de generalización a audio nuevo.
+- Es una versión 0 experimental: el propio autor lo describe como una experiencia para establecer una línea base, sin "pretensión particular".
+- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse con un corpus limitado de bretón, es probable que el rendimiento varíe según el acento, la edad o el dominio del hablante.
+- Limitaciones de contexto: la ventana de audio es de 30 segundos por segmento, por lo que audios más largos requieren segmentación y encadenamiento.
+- Limitaciones de idioma: el ajuste se ha realizado exclusivamente en bretón; el comportamiento en otros idiomas no está documentado.
+- Restricciones de licencia: la model card indica licencia MIT, pero el campo de licencia del Hub figura como no disponible; conviene verificar antes de uso comercial.
+- Caveat para producción: dada su naturaleza experimental y el posible sobreajuste, no se recomienda su uso en producción sin una evaluación exhaustiva sobre datos propios y sin revisión humana de las transcripciones.
+- La model card incluye un ejemplo de código con el identificador "Bretagne/whisper-large-v3-turbo-breton", que no coincide con el ID real del repositorio; hay que usar el ID correcto al cargar el modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v0
+- Hugging Face: https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v0
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Dataset de evaluación: https://huggingface.co/datasets/Bretagne/common_voice_22.0_br
-- Colección de datos de ajuste fino: https://huggingface.co/collections/Bretagne/br-audio-finetuning-asr-en-breton-67a27f1fcf9d856beb5c97b9
+- Dataset Common Voice 22.0 en bretón: https://huggingface.co/datasets/Bretagne/common_voice_22.0_br
+- Colección de datasets de ASR en bretón: https://huggingface.co/collections/Bretagne/br-audio-finetuning-asr-en-breton-67a27f1fcf9d856beb5c97b9
 - Repositorio distil-whisper: https://github.com/huggingface/distil-whisper
 - Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Paper de distil-whisper (Gandhi, Platen y Rush, 2023): https://arxiv.org/abs/2311.00430
-- Calculadora de impacto medioambiental (Lacoste et al., 2019): https://mlco2.github.io/impact
-- Paper de Lacoste et al. (2019): https://arxiv.org/abs/1910.09700
+- Paper de impacto ambiental (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact#compute
+- Versión posterior v2: https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v2

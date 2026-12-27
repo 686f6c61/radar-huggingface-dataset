@@ -2,92 +2,91 @@
 
 ## Resumen
 
-`abdo-boda/abdo-agent` es un repositorio publicado en Hugging Face que, segun su model card, no contiene un modelo con pesos propios, sino un agente de escritorio en Python que delega la generacion en la API de Gemini (requiere una clave `GEMINI_API_KEY` de Google AI Studio). El proyecto expone 44 herramientas locales al modelo, entre ellas busqueda web, navegacion con Playwright, lectura y escritura de ficheros, ejecucion de codigo y comandos, correo y calendario de Google, recordatorios, procesamiento de imagenes y una capa de memoria persistente en disco.
+`abdo-boda/abdo-agent` no es un modelo de pesos abiertos, sino un paquete de codigo en Python que implementa un asistente de IA agente de ejecucion local, distribuido como repositorio en Hugging Face. El proyecto lo firma el usuario `abdo-boda` y su model card esta redactada en arabe egipcio. El componente de lenguaje no es un checkpoint propio del autor: el asistente funciona como cliente de la API de Gemini de Google, de modo que la inferencia se delega en un modelo propietario y el repositorio aporta la capa de orquestacion, herramientas, memoria y control de permisos.
 
-La caracteristica tecnica mas destacable es la autogeneracion de herramientas: el modelo puede crear nuevas funciones Python (`create_tool`), registrarlas en caliente en el mismo registry y utilizarlas en el mismo turno de conversacion. Un modulo de analisis estatico (`agent/approval.py` y clasificacion de codigo) asigna a cada herramienta una categoria de riesgo (`safe`, `external`, `money`, `delete`, `destructive`) y obliga a confirmacion explicita del usuario antes de ejecutar acciones externas o destructivas, registrando cada decision en `memory/audit.jsonl`.
+La propuesta tecnica se centra en un bucle de tool calling con 45 herramientas reales (busqueda web, navegacion con Playwright, lectura y escritura de ficheros, ejecucion de codigo y comandos de shell, correo y calendario de Google, recordatorios, procesamiento de imagenes y memoria persistente) y en una capacidad poco habitual: el propio asistente puede escribir nuevas herramientas en Python, registrarlas en caliente y usarlas en la misma sesion. Todas las acciones potencialmente peligrosas (envio de correo, pagos, borrados, comandos destructivos) pasan por una puerta de aprobacion que detiene la ejecucion hasta que el usuario acepta o rechaza, con registro de auditoria en disco.
 
-No hay informacion sobre arquitectura, parametros, contexto o licencia del proyecto ni de los modelos Gemini subyacentes; el repositorio se limita a la interfaz de agente. Es relevante como ejemplo de patron de agentes locales con control de permisos y extension dinamica de capacidades, no como modelo para evaluar por rendimiento.
+Su relevancia ahora es la de un ejemplo practico y autocontenido de agente local con permisos granulares y autoextension de herramientas, util para estudiar patrones de diseno de agentes antes de llevarlos a produccion. No hay informacion publicada sobre parametros, ventana de contexto, cuantizaciones ni licencia del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio es un agente en Python que invoca la API de Gemini; no distribuye pesos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible en la ficha; el README y la interfaz estan en arabe egipcio |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el proyecto distribuye codigo Python; no hay safetensors ni GGUF) |
+| Arquitectura | No disponible: no es un modelo de pesos; es un agente en Python 3.10 o superior sobre la API de Gemini |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (la fija el modelo Gemini invocado a traves de la API) |
+| Tipos de cuantizacion | No disponible (inferencia remota por API) |
+| Idiomas soportados | No disponibles a nivel de modelo; la interfaz, los mensajes de aprobacion y la documentacion estan en arabe |
+| Licencia | No disponible |
+| Formato de pesos | No disponible: el repositorio contiene codigo fuente y no pesos (no se indica safetensors ni GGUF) |
+
+Otros datos del repositorio: ID `abdo-boda/abdo-agent`, autor `abdo-boda`, etiqueta `region:us`, 0 descargas y 0 likes en el momento de la consulta, creado el 23 de diciembre de 2026 y actualizado el 24 de diciembre de 2026. Requisitos declarados: Python 3.10 o superior, clave de API de Gemini de Google AI Studio y, de forma opcional, las librerias `playwright` (control de navegador) y `pillow` (procesamiento de imagenes); el resto se apoya en la biblioteca estandar de Python.
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena ni publica un modelo propio: es un orquestador que envia el historial de conversacion y las definiciones de herramientas en formato JSON schema a la API de Gemini, y ejecuta localmente las llamadas a funcion que el modelo devuelve. El loop de agente se implementa con la biblioteca estandar de Python (sin `pip install` obligatorio); Playwright y Pillow son dependencias opcionales para navegacion y tratamiento de imagenes.
+No hay informacion sobre entrenamiento porque el proyecto no publica un modelo. La arquitectura real es la de un agente: un bucle de conversacion que pasa al modelo remoto de Gemini un catalogo de herramientas descrito con JSON Schema y ejecuta las llamadas devueltas en la maquina del usuario. Las herramientas se agrupan en busqueda y red (`web_search`, `fetch_url`, `download_file`), navegador completo (abrir, leer, listar enlaces, pulsar, escribir, capturar pantalla y cerrar), ficheros confinados al directorio `workspace/` (`read_file`, `write_file`, `append_file`, `list_files`, `file_search`, `file_info`, `copy_file`, `move_file`, `zip_files`, `unzip_file`, `delete_file`), ejecucion de codigo (`run_python`, `run_shell`), correo y calendario de Google autenticados una sola vez con `--google-auth`, memoria (`remember_fact`, `list_facts`, `forget_fact`, `search_history`), recordatorios locales, utilidades de imagen y metadatos de tiempo (`current_time`).
 
-Las innovaciones tecnicas se concentran en el plano del control: registro dinamico de herramientas escritas por el propio modelo (`tools_user/`), carga en caliente sin reiniciar, prohibicion de sobrescribir nombres de herramientas integradas, rechazo automatico de codigo que no compila, y un clasificador estatico que eleva la categoria de riesgo si detecta `urllib`, `requests`, `socket`, `smtplib`, `.post(`, `googleapis`, `stripe`, `paypal`, `checkout`, `payment`, `os.remove`, `unlink`, `shutil.rmtree`, `subprocess`, `os.system`, `eval` o `exec`. No hay informacion sobre datos de entrenamiento, RLHF ni DPO, porque no se entrena ningun modelo en el repositorio.
+La innovacion destacada es la autoextension de herramientas: el asistente invoca `create_tool` con nombre, descripcion, esquema de parametros y codigo Python; el fichero resultante se escribe en `tools_user/`, se importa y se registra en el `registry` sin reiniciar el proceso, y el modelo puede llamarlo en el mismo turno. Antes del registro se aplica un analisis estatico que eleva la categoria de riesgo aunque el modelo declare `safe`: la presencia de `urllib`, `requests`, `socket`, `smtplib`, `.post(` o `googleapis` la reclasifica como `external`; `stripe`, `paypal`, `checkout` o `payment` como `money`; `os.remove`, `unlink` o `shutil.rmtree` como `delete`; y `subprocess`, `os.system`, `eval` o `exec` como `destructive`. Ademas, una herramienta nueva no puede usar el nombre de una herramienta integrada, y el codigo invalido se rechaza y su fichero se elimina automaticamente. La puerta de aprobacion reside en `agent/approval.py`: las acciones `safe` se ejecutan directamente y el resto exige confirmacion interactiva (en terminal con `توافق؟ [y/N]`, en navegador con un panel de aceptar o rechazar que caduca a los 10 minutos), y cada decision queda registrada en `memory/audit.jsonl`.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno delegando en Gemini; el historial se inyecta desde `memory/history.jsonl`.
-- Tool calling con 44 herramientas definidas: `web_search`, `fetch_url`, `download_file`, navegacion completa con Playwright (`browser_open`, `browser_read`, `browser_links`, `browser_click`, `browser_type`, `browser_screenshot`, `browser_close`).
-- Gestion de ficheros restringida a `workspace/`: lectura, escritura, append, listado, busqueda, copia, movimiento, compresion y borrado.
-- Ejecucion de codigo y comandos: `run_python` y `run_shell`, con marcado de riesgo si el comando es destructivo.
-- Correo y calendario de Google mediante OAuth (`--google-auth`): `read_emails`, `read_email`, `send_email`, `calendar_list`, `calendar_create`, `calendar_delete`.
-- Recordatorios locales persistentes (`set_reminder`, `list_reminders`, `cancel_reminder`).
-- Procesamiento de imagenes con Pillow: `image_info`, `image_resize`, `image_convert`.
-- Memoria persistente de hechos del usuario (`remember_fact`, `list_facts`, `forget_fact`) almacenada en `memory/facts.md`.
-- Autogeneracion de herramientas: `create_tool`, `list_tools`, `tool_source`, `delete_tool`, `reload_tools`.
-- Interfaz de terminal (`python app.py`) y web local (`python app.py --web`, servidor en `127.0.0.1:8000`) con tarjeta de aprobacion o rechazo de acciones sensibles.
-- Registro de auditoria de todas las decisiones en `memory/audit.jsonl`.
+- Generacion de texto y razonamiento conversacional multi-turno mediante la API de Gemini, con interfaz en terminal y en navegador (`python app.py` y `python app.py --web`, en `http://127.0.0.1:8000`).
+- Orquestacion de 45 herramientas mediante function calling, con registro de categorias de riesgo por herramienta.
+- Autoextension: creacion, registro y recarga en caliente de herramientas nuevas en Python (`create_tool`, `list_tools`, `tool_source`, `delete_tool`, `reload_tools`).
+- Navegacion web automatizada de varias fases (abrir, leer, seguir enlaces, rellenar formularios, captura de pantalla) si se instala Playwright.
+- Ejecucion de codigo Python y de comandos de shell, con bloqueo de aprobacion para comandos destructivos.
+- Acceso a Gmail y Google Calendar en lectura, busqueda, envio y creacion o borrado de eventos, previa autenticacion OAuth con `--google-auth`.
+- Memoria persistente entre sesiones: hechos en `memory/facts.md` y busqueda sobre el historial de conversaciones en `memory/history.jsonl`.
+- Recordatorios locales sin necesidad de cuenta de usuario.
+- Procesamiento de imagenes basicas: dimensiones y tipo, redimensionado y conversion de formato con Pillow.
+- Gestion de ficheros dentro de un directorio de trabajo aislado `workspace/`.
+- Interfaz y mensajes de aprobacion en arabe; soporte multilingue no documentado fuera del propio modelo Gemini.
 
 ## Casos de uso
 
-- Automatizacion personal de busqueda y sintesis: el agente encadena `web_search`, `fetch_url` y `browser_read` para recopilar informacion de varias paginas y consolidarla en un informe, con aprobacion solo en el momento de descargar ficheros.
-- Gestion de correo y agenda: con OAuth configurado, `read_emails` y `calendar_list` permiten clasificar mensajes y proponer huecos de reunion; el envio con `send_email` y la creacion de eventos quedan detras de la puerta de aprobacion.
-- Asistente de escritorio con memoria: `remember_fact` y `memory/facts.md` persisten preferencias entre sesiones, y el historial de `memory/history.jsonl` se reinyecta al inicio de cada mensaje, lo que permite retomar tareas dias despues.
-- Extensibilidad sobre la marcha: cuando falta una capacidad, el modelo escribe la herramienta con `create_tool`, se guarda en `tools_user/`, se registra en caliente y se ejecuta en el mismo turno, como ilustra el ejemplo `word_count` del README.
-- Ejecucion de scripts auxiliares: `run_python` sirve para transformar ficheros del workspace (limpieza de CSV, renombrado masivo) sin salir de la sesion de chat.
-- Tratamiento de imagenes: `image_info`, `image_resize` e `image_convert` cubren conversion de formato y redimensionado para adjuntos o publicacion, siempre que Pillow este instalado.
-- Integracion en pipelines internos con aislamiento: ejecutando el proyecto dentro de un contenedor Docker sin acceso a red externa se limita el riesgo de las herramientas autogeneradas antes de habilitar permisos externos.
+- Automatizacion de tareas de investigacion web: el asistente encadena `web_search`, `fetch_url` y las herramientas de navegador para abrir paginas, extraer texto y enlaces y resumir hallazgos, con descarga de recursos mediante `download_file`.
+- Envio de correo asistido con control humano: lee y busca mensajes con `read_emails`, redacta respuestas y las envia con `send_email`, pero la herramienta esta clasificada como peligrosa y exige confirmacion explicita antes de cualquier envio, con trazabilidad en `memory/audit.jsonl`.
+- Gestion de agenda: crea, lista y elimina eventos de Google Calendar y fija recordatorios locales para avisos recurrentes sin depender de cuentas externas.
+- Automatizacion de ficheros y tareas de mantenimiento: listado, busqueda, copiado, movimiento, compresion y descompresion dentro de `workspace/`, con `delete_file` protegido por aprobacion.
+- Prototipado de scripts: `run_python` y `run_shell` permiten ejecutar fragmentos y automatizar tareas repetitivas, con revision obligatoria de comandos destructivos.
+- Extension dinamica de capacidad: si el usuario necesita una funcion inexistente, el asistente la escribe como modulo en `tools_user/` con su `NAME`, `DESCRIPTION`, `PARAMETERS`, `CATEGORY` y `run(args, ctx)`, la registra y la usa en la misma sesion; sirve para prototipar utilidades sobre datos locales sin reiniciar el proceso.
+- Asistente personal con memoria: guarda preferencias con `remember_fact` y recupera contexto de conversaciones anteriores con `search_history`.
+- Tratamiento rapido de imagenes: obtener metadatos, redimensionar y convertir formatos en un flujo local sin subir archivos a servicios externos.
+- Despliegue de bajo coste: toda la logica corre en local con biblioteca estandar de Python y una clave gratuita de Gemini de Google AI Studio, sin `pip install` obligatorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no reporta metricas de MMLU, HumanEval, GSM8K ni de tasa de exito en tareas agente.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El proyecto no ejecuta inferencia local: requiere una clave de Gemini API y conexion a internet; el consumo de VRAM es el correspondiente a la longitud del contexto enviado a la API, no a un modelo local.
-- CPU y RAM: Python 3.10 o superior; sin requisitos minimos declarados en el README.
-- GPU: no disponible; no se necesita GPU para el agente en si.
-- Despliegue: ejecucion directamente con `python app.py` o `python app.py --web`; el README recomienda ejecutarlo en Docker y no exponerlo a una red abierta.
-- Latencia y throughput: no disponibles; dependen de la latencia de la API de Gemini y del tiempo de ejecucion de cada herramienta local.
-- Opciones de servidor de inferencia (vLLM, llama.cpp, Ollama, TGI): no aplicables a este repositorio porque no distribuye pesos.
+- No hay requisitos de VRAM para inferencia local: el modelo linguistico se invoca en remoto a traves de la API de Gemini de Google.
+- Hardware minimo: cualquier maquina con Python 3.10 o superior y conexion a internet; la model card no fija CPU, RAM ni disco concretos.
+- GPU recomendadas: no disponibles; no se necesita GPU para el componente de modelo. Opcionalmente, una GPU local puede acelerar las tareas de navegador con Playwright o las operaciones con Pillow, pero no se documenta ningun requisito al respecto.
+- Opciones de despliegue: ejecucion directa con `python app.py` (terminal) o `python app.py --web` (interfaz web local en `127.0.0.1:8000`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no se sirve un checkpoint propio.
+- Latencia y throughput: no disponibles; dependen de la latencia de la API de Gemini y de las herramientas invocadas (por ejemplo, la navegacion con Playwright).
+- La model card advierte de que la proteccion real frente a codigo generado por el propio asistente es ejecutar el proyecto en un contenedor Docker y no exponerlo en una red abierta.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Pesos propios | Numero de herramientas | Confirmacion de acciones | Licencia |
-|---|---|---|---|---|---|
-| `abdo-boda/abdo-agent` | Agente local sobre API de Gemini | No | 44, con autogeneracion | Si, por categoria de riesgo y con auditoria | no disponible |
-| Claude Computer Use | Agente de sistema operativo | No (API) | Control grafico del escritorio | Si, segun configuracion del cliente | no disponible |
-| GPT-4o Assistants con Code Interpreter | Agente gestionado en la nube | No (API) | Sandbox de codigo y ficheros | no disponible en detalle | no disponible |
-| Modelos locales tipo Qwen o Llama con tool calling | Modelo con pesos | Si | Depende del framework de agentes | Depende del framework | dependen del modelo |
-
-No se identifican alternativas abiertas directamente comparables por conjunto de herramientas y modelo de permisos; la comparativa anterior se apoya solo en caracteristicas publicas conocidas y no en mediciones de rendimiento.
+No disponible. No se han proporcionado datos de otros modelos o agentes comparables, ni resultados de rendimiento que permitan establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye modelo ni pesos: cualquier evaluacion de calidad de respuesta corresponde al modelo Gemini que el usuario configure, no a `abdo-agent`.
-- La licencia no aparece en la ficha de Hugging Face, por lo que el uso comercial no puede darse por permitido sin consultar al autor.
-- El analisis estatico del codigo de las herramientas autogeneradas detecta patrones conocidos (`requests`, `subprocess`, `eval`, etc.) pero no garantiza seguridad: el propio README lo advierte y recomienda ejecucion en Docker sin acceso a red.
-- Riesgo de alucinacion del modelo subyacente en un agente con acceso a ficheros, correo y shell: una llamada erronea a `send_email`, `run_shell` o `delete_file` puede causar dano real si el usuario aprueba sin revisar.
-- El servidor web local (`--web`) no declara autenticacion ni cifrado; exponerlo fuera de `127.0.0.1` es desaconsejado por el autor.
-- La documentacion y la interfaz estan en arabe egipcio, e incluye terminos coloquiales; no hay traduccion oficial al castellano ni al ingles.
-- No hay pruebas de fiabilidad, cobertura de tokens de contexto ni soporte oficial descrito; las dependencias opcionales (Playwright, Pillow) y el OAuth de Google pueden cambiar sin versionado declarado.
-- El proyecto se creo el 23 de diciembre de 2026 y no registra descargas ni likes; no existe comunidad ni soporte verificable.
+- Licencia no disponible: no se especifica permiso de uso comercial, modificacion ni redistribucion, por lo que debe contactarse con el autor antes de cualquier uso en produccion.
+- El asistente depende de una clave de API de Gemini externa; los datos de la conversacion y el contenido de las herramientas se envian a la API de Google.
+- El analisis estatico de las herramientas generadas por el propio modelo solo detecta patrones evidentes; la propia model card reconoce que codigo Python arbitrario puede eludirlo y recomienda aislar la ejecucion en Docker y no exponer el servicio en red abierta.
+- Riesgo de alucinacion no mitigado de forma especifica: la generacion de herramientas puede producir codigo incorrecto o esquemas de parametros erroneos; los ficheros que fallan se eliminan, pero no se documenta verificacion funcional previa al registro.
+- Confinamiento de ficheros limitado al directorio `workspace/`; no se detalla que ocurre si una herramienta nueva generada por el modelo omite `ctx.safe_path`.
+- Las operaciones de correo y calendario exigen credenciales OAuth de Google, con los riesgos asociados a almacenarlas en la maquina del usuario; la model card indica que `.env` esta en `.gitignore`, pero no detalla el almacenamiento del token de Google.
+- Documentacion e interfaz integramente en arabe egipcio; el soporte de otros idiomas depende del modelo Gemini invocado y no esta probado en el repositorio.
+- Estado del repositorio: 0 descargas y 0 likes, creado el 23 de diciembre de 2026 y actualizado el 24 de diciembre de 2026, sin pipeline declarado; no hay evidencia de mantenimiento, versionado semantico ni tests publicados.
+- No apto para uso en redes publicas ni para ejecutar acciones legales o financieras sin supervision humana: las acciones clasificadas como `money`, `delete`, `destructive` y `external` requieren aprobacion interactiva y caducan a los 10 minutos en la interfaz web.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/abdo-boda/abdo-agent
-- Clave de Gemini API: https://aistudio.google.com/apikey
-- Interfaz web local (tras ejecutar `python app.py --web`): http://127.0.0.1:8000
+- Clave de API de Gemini de Google AI Studio: https://aistudio.google.com/apikey
+- Interfaz web local del proyecto: http://127.0.0.1:8000
+- No se han encontrado en la busqueda web enlaces adicionales relevantes al proyecto; los resultados devueltos tratan sobre ejercicios abdominales y no guardan relacion con este repositorio.

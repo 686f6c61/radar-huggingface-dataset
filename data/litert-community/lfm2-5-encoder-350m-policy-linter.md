@@ -2,102 +2,96 @@
 
 ## Resumen
 
-LFM2.5-Encoder-350M-Policy-Linter es un modelo de clasificacion de tokens (token classification) de LiquidAI, redistribuido por la comunidad litert-community en formato LiteRT (`.tflite`) para inferencia en dispositivo. Su tarea es el "policy linting" en modo zero-shot: el usuario escribe reglas de cumplimiento en lenguaje natural y el modelo puntua cada token del documento contra cada regla en una sola pasada de CPU.
+LFM2.5-Encoder-350M-Policy-Linter es un modelo encoder de 350 millones de parametros desarrollado por LiquidAI y convertido a LiteRT (`.tflite`) por la comunidad `litert-community` para inferencia en dispositivo (on-device) y entornos edge. Su tarea es el "policy linting" zero-shot: el usuario escribe reglas de cumplimiento en lenguaje natural y el modelo puntua cada token del documento frente a cada regla en una sola pasada de CPU, sin necesidad de reentrenamiento.
 
-El modelo base es un encoder LFM2.5 de 350 millones de parametros. La version LiteRT incluye dos artefactos: `wi8fc` (cuantizacion int8 de rango dinamico en capas lineales y embeddings, 365 MB) y `fp16` (pesos en fp16 con computo en float, 713 MB). El modelo acepta hasta 8 reglas simultaneas y dos longitudes de secuencia fijas (128 y 512 tokens), con batch 1 y padding a la derecha.
+La pieza clave es un tensor auxiliar `rule_pool` de forma `[1, 8, S]` que indica, mediante pesos de mean-pooling, que tokens del prompt pertenecen a cada regla (hasta 8 reglas simultaneas). El modelo devuelve una matriz de puntuaciones `[1, S, 8]` y una sigmoid > 0.5 marca el token como infractor de esa regla. El prompt tiene la estructura `Policy:\n- <regla 1>\n- <regla 2>...\n\nText:\n<documento>`.
 
-Su relevancia radica en que permite ejecutar comprobaciones de politicas sobre documentos sin conexion, en movil o portatil, con latencias de decenas a cientos de milisegundos, evitando enviar texto potencialmente sensible a un servicio en la nube.
+Su relevancia actual es doble: es una alternativa compacta (365 MB en int8) y offline a la clasificacion de texto generativa para tareas de compliance, y demuestra un patron de arquitectura para acoplar reglas dinamicas a un encoder sin modificar sus pesos. Existen dos firmas, `lint_128` y `lint_512`, con batch 1 y padding a la derecha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder LFM2.5 (token classification) |
-| Parametros totales | 350M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 o 512 tokens segun firma (`lint_128`, `lint_512`) |
-| Tipos de cuantizacion | int8 dynamic-range (`wi8fc`) y fp16 |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (licencia `other` con nombre `lfm1.0`) |
-| Formato de pesos | TFLite (`.tflite`), tokenizer en `tokenizer.json` |
-| Tamano del repo | 3.1 GB |
-| Tamano de artefactos | 365 MB (`wi8fc`), 713 MB (`fp16`) |
-| Reglas por pasada | Hasta 8 (`rule_pool` de forma `[1, 8, S]`) |
+| Arquitectura | Encoder (base `LiquidAI/LFM2.5-Encoder-350M-Policy-Linter`), convertido a LiteRT; detalles internos del encoder (attention, hibridacion, etc.) no disponibles |
+| Parametros totales | 350M (segun nombre del modelo; no se detalla si incluye embeddings) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 o 512 tokens (dos firmas: `lint_128`, `lint_512`), batch 1 |
+| Tipos de cuantizacion | int8 dynamic-range (`wi8fc`, 365 MB) y fp16 (713 MB) |
+| Idiomas soportados | No disponible |
+| Licencia | `lfm1.0` (licencia propietaria de LiquidAI; el hub la marca como `other`) |
+| Formato de pesos | TFLite (`.tflite`); tokenizer en `tokenizer.json` |
 | Pipeline | token-classification |
-| Libreria | litert (ai-edge-litert) |
+| Tamano del repo | 3.1 GB |
+| Reglas simultaneas | Hasta 8 (8 filas en `rule_pool`, 8 canales en la salida) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de LiquidAI/LFM2.5-Encoder-350M-Policy-Linter, un encoder de la familia LFM2.5 de LiquidAI con 350M de parametros, adaptado a clasificacion de tokens. La inferencia se realiza mediante el runtime LiteRT con XNNPACK.
+El modelo es un encoder de 350M convertido con LiteRT para ejecucion en CPU de movil y escritorio. La innovacion funcional es la interfaz de "policy linting": en lugar de clasificar el texto en categorias fijas, el modelo consume un vector `rule_pool` que identifica los tokens de cada regla en el prompt y produce `[1, S, 8]` de puntuaciones por token y por regla. Para obtener la prediccion se aplica `sigmoid(score[t, r]) > 0.5` sobre los tokens del documento, ignorando los del encabezado y las reglas.
 
-La interfaz de la red recibe `input_ids`, `attention_mask` y una matriz `rule_pool` de forma `[1, 8, S]` que codifica, para cada regla, los pesos de mean-pooling sobre los tokens de esa regla (1/n por token; filas no usadas a cero). El prompt sigue la plantilla `Policy:\n- <regla 1>\n- <regla 2>...\n\nText:\n<documento>`. La salida es un tensor `float32 [1, S, 8]` con puntuaciones por token y por regla, puestas a cero en posiciones de padding; la umbralizacion `sigmoid(score[t, r]) > 0.5` marca el token t bajo la regla r. La construccion de `rule_pool` replica la del modelo hermano LFM2.5-Encoder-350M-Prompt-Router, sustituyendo la cabecera `Categories:` por `Policy:`.
-
-No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO. La model card solo indica la naturaleza zero-shot de la tarea y que el modelo puntua todos los tokens contra todas las reglas en una unica pasada.
+La receta `wi8fc` cuantiza a int8 las capas lineales y el embedding, manteniendo las convoluciones en float; la receta `fp16` almacena pesos en fp16 con computo float y es la que se ejecuta en los NPU Snapdragon (Hexagon, compilado AOT). Esta segunda no cabe en CPUs de movil por el unpacking fp32 por firma de XNNPACK. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de tokens contra hasta 8 reglas de politica expresadas en lenguaje natural (zero-shot).
-- Deteccion por token de fragmentos que incumplen una regla (por ejemplo, correos personales o fechas comprometidas).
-- Puntuacion simultanea de multiples reglas en una sola pasada sobre el documento.
-- Ejecucion completamente en dispositivo (CPU) mediante LiteRT, sin dependencia de red.
-- Firmas fijas `lint_128` y `lint_512` para documentos cortos y medios.
-- Soporte de cuantizacion int8 dynamic-range para movil y escritorio, y fp16 para CPU de escritorio y compilacion AOT hacia NPU Hexagon de Snapdragon.
-- No dispone de generacion de texto, tool calling, capacidades de agente, vision ni audio segun la informacion disponible.
+- Clasificacion a nivel de token (token classification) contra hasta 8 reglas escritas en lenguaje natural, en modo zero-shot.
+- Deteccion de infracciones dentro de documentos: el modelo marca tokens concretos, no solo etiqueta el texto completo.
+- Ejecucion offline en CPU o NPU, sin conexion, en movil y escritorio (firmas `lint_128` y `lint_512`).
+- Combinacion de multiples reglas en una sola pasada: la matriz de salida permite evaluar todas las reglas a la vez.
+- Capacidad multilingue y de generacion no disponible (es un encoder de clasificacion).
+- Sin soporte documentado de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Revision de comunicaciones de atencion al cliente antes de su envio: se pasan reglas como "no compartir datos de contacto personales" y el modelo marca los tokens exactos del borrador que las incumplen, en local y sin exportar el texto.
-- Cumplimiento de politicas internas en correos corporativos: analisis por lotes de borradores o documentos de hasta 512 tokens con hasta 8 reglas, integrable en un cliente de correo mediante LiteRT.
-- Filtrado de respuestas de agentes LLM en produccion: verificacion posterior a la generacion para marcar fechas comprometidas, importes o promesas antes de mostrarlas al usuario.
-- Deteccion de datos personales en notas de campo o formularios: la regla se escribe en texto libre ("no incluir identificadores personales") y las puntuaciones por token localizan el fragmento a redactar.
-- Analisis de contratos o clausulas breves en movil: con la firma `lint_512` y el artefacto `wi8fc` (365 MB), el modelo funciona en telefono o portatil sin conexion.
-- Triaje de mensajes entrantes frente a una politica de moderacion: multiples reglas en una sola pasada (128 tokens) con latencias de decenas de milisegundos en CPU.
-- Auditoria offline en entornos regulados: el procesamiento íntegro en dispositivo evita enviar informacion sensible a servicios externos.
+- Revision de comunicaciones de atencion al cliente: el modelo marca tokens como "tom@example.com" o "March 3" bajo reglas como "no compartir datos personales" o "no prometer fechas", permitiendo bloquear o marcar borradores antes de enviarlos.
+- Cumplimiento de politicas corporativas en correos y chats internos: se cargan hasta 8 reglas en lenguaje natural y el sistema filtra cada mensaje con una pasada de 35 a 115 ms en CPU de escritorio, integrándose en el flujo de envio.
+- Moderacion de foros y comentarios: las reglas (insultos, doxes, promociones) se ajustan sin reentrenar el modelo, lo que permite actualizar la politica de moderacion cambiando solo el texto de las reglas.
+- Filtrado de contratos y documentos legales: senalar clausulas o fragmentos que violan guias de cumplimiento (por ejemplo, plazos o responsabilidades) antes de revision humana, con la ventaja de que el modelo devuelve los fragmentos exactos marcados.
+- Verificacion de respuestas de campañas o comunicaciones reguladas: las reglas sobre promesas de fechas y datos de contacto se aplican como paso previo en pipelines de publicacion.
+- Pilotos de privacidad en movil: al ser un `.tflite` de 365 MB que corre en CPU de smartphone (143 ms en `lint_512` en iPhone 17 Pro), se puede ejecutar localmente y evitar enviar documentos sensibles a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card incluye mediciones de latencia de una pasada sobre secuencia paddeada con el artefacto int8 (`wi8fc`) en CPU:
+No se han publicado resultados de benchmarks academicos en la informacion disponible. La unica metrica de rendimiento es de latencia:
 
 | Dispositivo | Hilos | `lint_128` | `lint_512` |
 |---|---|---|---|
-| Apple M4 Max (macOS) | 8 | 35,1 ms | 114,6 ms |
-| iPhone 17 Pro | 6 | no medido | 143 ms |
+| Apple M4 Max (macOS, XNNPACK) | 8 | 35,1 ms | 114,6 ms |
+| iPhone 17 Pro | 6 | No medido | 143 ms |
 
-Las cifras de Mac son la mediana de 20 ejecuciones en caliente (`ai-edge-litert` 2.1.6, XNNPACK, sistema en reposo).
+Medido con `ai-edge-litert` 2.1.6 sobre una secuencia con padding, CPU, archivo int8 (`wi8fc`), mediana de 20 ejecuciones en caliente en Mac.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: aproximadamente 365 MB para `wi8fc` y 713 MB para `fp16` (pesos del artefacto); el overhead de XNNPACK anade memoria adicional.
-- GPU: no se emplea GPU; la inferencia de referencia es en CPU. El artefacto `fp16` es el que ejecuta la NPU Hexagon de Snapdragon tras compilacion AOT.
-- Consumidor: cabe en CPU de movil y escritorio; en CPU de telefono, `fp16` esta limitado por memoria (desempaquetado fp32 por firma en XNNPACK), por lo que se recomienda `wi8fc` en movil.
-- Despliegue: runtime `ai-edge-litert` con `SignatureRunner` (`lint_128` / `lint_512`), uso de `tokenizer.json` de Hugging Face; en Android/iOS, APIs SignatureRunner equivalentes.
-- Latencia y throughput: 35,1 ms / 114,6 ms en M4 Max (8 hilos) y 143 ms para `lint_512` en iPhone 17 Pro, segun la tabla anterior.
+- VRAM/almacenamiento: 365 MB en int8 (`wi8fc`) y 713 MB en fp16. No requiere GPU: la inferencia es en CPU o NPU.
+- CPU de movil: el archivo `wi8fc` es el recomendado (el fp16 no cabe en memoria de CPU de movil por el unpacking fp32 de XNNPACK por firma).
+- NPU: Snapdragon (Hexagon) ejecuta el archivo fp16 compilado AOT.
+- Escritorio: Apple M4 Max y cualquier CPU de escritorio con XNNPACK; no hay datos para RTX 4090, A100 u H100.
+- Despliegue: LiteRT (`ai-edge-litert`), API SignatureRunner en Android/iOS; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (son entornos para LLM generativos, no para este encoder).
+- Latencia: 35,1 ms (`lint_128`) y 114,6 ms (`lint_512`) en M4 Max; 143 ms (`lint_512`) en iPhone 17 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| litert-community/LFM2.5-Encoder-350M-Policy-Linter (este) | 350M | 128/512 tokens | Policy linting token-level, hasta 8 reglas | lfm1.0 | LiteRT en Hugging Face |
-| LiquidAI/LFM2.5-Encoder-350M-Policy-Linter | 350M | no disponible | Policy linting (modelo base) | lfm1.0 | Hugging Face |
-| litert-community/LFM2.5-Encoder-350M-Prompt-Router | 350M | 128/512 tokens (por analogia de firma) | Enrutado de prompts por categorias | no disponible en la informacion | LiteRT en Hugging Face |
+No se han identificado modelos comparables publicados en la informacion disponible. Como referencia interna de la familia, el repo hermano `LFM2.5-Encoder-350M-Prompt-Router` comparte arquitectura y construccion de `rule_pool` (con cabecera `Categories:` en lugar de `Policy:`), pero no se dispone de sus especificaciones detalladas ni de benchmarks comparativos.
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM2.5-Encoder-350M-Policy-Linter | 350M | 128 / 512 tokens | lfm1.0 | TFLite | Hugging Face + demo Space |
+| LFM2.5-Encoder-350M-Prompt-Router | No disponible | No disponible | No disponible | TFLite | Hugging Face (litert-community) |
+| Alternativas de clasificacion similares | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la model card.
-- Riesgo de alucinacion: al ser un clasificador de tokens, el riesgo es de falsos positivos o negativos, no de texto inventado; el umbral fijo 0.5 puede no ser adecuado para todas las reglas.
-- Longitud: los documentos deben caber en 128 o 512 tokens junto con la cabecera y las reglas; la firma `lint_512` no necesariamente admite 512 tokens de documento completo.
-- Reglas: maximo 8 reglas por pasada; las filas no usadas de `rule_pool` deben ir a cero.
-- Interpretacion de scores: solo deben leerse las marcas de reglas reales y dentro del rango de tokens del documento, ya que la cabecera y las reglas comparten secuencia.
-- Idiomas soportados: no disponibles; debe validarse el comportamiento en castellano.
-- Licencia `lfm1.0`: consultar los terminos del archivo LICENSE antes de uso comercial; es una licencia no estandar.
-- En telefonos CPU, `fp16` puede superar limites de memoria; usar `wi8fc`.
-- Tarea especifica: el modelo no es de proposito general; no genera texto ni ejecuta razonamiento libre.
+- Es un encoder de clasificacion por token; no genera texto ni razona de forma generativa.
+- Limite de 8 reglas simultaneas y de 128 o 512 tokens totales (incluyendo el encabezado de politica y las reglas, no solo el documento); un documento largo debe fragmentarse.
+- Las predicciones se leen solo sobre los tokens del documento: incluir en el rango tokens del encabezado o de las reglas produce falsos positivos.
+- No se ha publicado informacion sobre sesgos, idiomas soportados ni calidad en dominios distintos de compliance.
+- La licencia `lfm1.0` es propietaria de LiquidAI; el repositorio la marca como `other`. Antes de uso comercial en produccion hay que revisar los terminos del archivo `LICENSE`, que no estan transcritos en la informacion disponible.
+- El archivo fp16 no es adecuado para CPU de movil; hay que elegir la variante `wi8fc`.
+- El umbral `sigmoid > 0.5` es un punto de partida; no hay datos publicados de precision/recall para calibrarlo por caso de uso.
+- Al ser una conversion comunitaria (`litert-community`) del modelo de LiquidAI, la exactitud de la conversion no esta verificada contra el modelo original con benchmarks comparativos.
 
 ## Enlaces
 
-- https://huggingface.co/litert-community/LFM2.5-Encoder-350M-Policy-Linter
-- https://huggingface.co/LiquidAI/LFM2.5-Encoder-350M-Policy-Linter
-- https://huggingface.co/spaces/LiquidAI/policy-linting (demo)
-- https://huggingface.co/litert-community/LFM2.5-Encoder-350M-Prompt-Router (modelo hermano)
+- Hugging Face: https://huggingface.co/litert-community/LFM2.5-Encoder-350M-Policy-Linter
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-Encoder-350M-Policy-Linter
+- Demo Space: https://huggingface.co/spaces/LiquidAI/policy-linting
+- Repo hermano Prompt-Router: https://huggingface.co/litert-community/LFM2.5-Encoder-350M-Prompt-Router
